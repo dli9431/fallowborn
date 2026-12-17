@@ -1,0 +1,358 @@
+'use strict';
+const { dependsOnRuntime } = require('../support/runtime-dependencies');
+dependsOnRuntime(__filename, [
+  'data/climate.js', 'data/map_data.js', 'data/units.js', 'data/geographies.js',
+  'js/climate.js', 'js/weather.js', 'js/armies.js', 'js/council.js', 'js/economy.js',
+  'js/ui_panels.js', 'js/ui_misc.js', 'js/mods.js', 'js/world.js', 'css/style.css'
+]);
+const { test, expect } = require('../support/fixture');
+const { openGame } = require('../support/game/navigation');
+const { startDeterministicGame } = require('../support/game/start');
+const { startWarSafety } = require('../support/game/war-safety');
+
+/* The weather forecast, county tooltips and route preview (docs/designs/
+   war.md, Weather forecast and route days). The forecast is uncertain and
+   narrowed by the stewardship of whoever keeps the player's stores; the
+   county sheet states each weather kind's effects behind the shared
+   Details disclosure; and the selected host's route shows the days today's
+   weather adds. Nothing is simulated; every read is pure. */
+
+test.describe.configure({ mode:'parallel' });
+
+/* One kind per calendar season for every county of one climate zone,
+   through the JSON mod path the zone's chances use. */
+const STAGE_WEATHER = function (zoneId, kinds) {
+  const zone = FB.climateZone(zoneId);
+  const row = { name:zone.name, seasons:zone.seasons, weather:kinds.map(function (kind) {
+    const chances = {}; chances[kind] = 1; return chances;
+  }) };
+  const candidate = { climateZones:{} };
+  candidate.climateZones[zoneId] = row;
+  FB.mods.apply(JSON.parse(JSON.stringify(candidate)));
+  FB.weatherReset();
+};
+
+test('forecast accuracy follows the stores keeper’s skill and never changes results',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function () {
+      const s = FB.state, ids = FB.world.provs.map(function (pr) { return pr.id; });
+      const rng = FB.getRngState(), uid = FB.getUidCounter();
+      const savedBefore = FB.save.serialize();
+      const skills = [0, 4, 8, 12, 16, 20];
+      const rows = skills.map(function (skill) {
+        const right = [];
+        let wrongOk = true, same = true;
+        ids.forEach(function (id) {
+          const truth = FB.weatherForecast(s, id, { certain:true });
+          const f = FB.weatherForecast(s, id, { skill:skill });
+          if (!truth) { if (f) same = false; return; }
+          const t = FB.weatherKindAt(s, id, f.year, f.season);
+          if (t !== truth.kind || f.year !== truth.year || f.season !== truth.season) same = false;
+          if (f.accuracy >= 1) return;
+          right.push(f.kind === truth.kind);
+          if (f.kind !== truth.kind && !FB.weatherKind(f.kind)) wrongOk = false;
+        });
+        return { skill:skill, accuracy:FB.weatherForecastAccuracy(skill), right:right,
+          rate:right.filter(Boolean).length / right.length, count:right.length,
+          wrongOk:wrongOk, same:same };
+      });
+      let nested = true;
+      for (let i = 1; i < rows.length; i++) {
+        rows[i].right.forEach(function (ok, n) { if (rows[i - 1].right[n] && !ok) nested = false; });
+      }
+      const snapshot = JSON.stringify(ids.map(function (id) { return FB.weatherForecast(s, id); }));
+      FB.weatherReset();
+      const again = JSON.stringify(ids.map(function (id) { return FB.weatherForecast(s, id); }));
+      return {
+        rows:rows.map(function (r) {
+          return { skill:r.skill, accuracy:r.accuracy, rate:r.rate, count:r.count, wrongOk:r.wrongOk, same:r.same };
+        }),
+        nested:nested, stable:snapshot === again,
+        keeper:FB.weatherKeeper(s),
+        pure:FB.getRngState() === rng && FB.getUidCounter() === uid &&
+          FB.save.serialize() === savedBefore
+      };
+    });
+    expect(result.rows[0].count).toBeGreaterThan(100);
+    result.rows.forEach(function (row) {
+      expect(row.same).toBe(true);
+      expect(row.wrongOk).toBe(true);
+      expect(Math.abs(row.rate - row.accuracy)).toBeLessThan(0.1);
+    });
+    expect(result.rows[0].accuracy).toBeCloseTo(0.6, 8);
+    expect(result.rows[5].accuracy).toBeCloseTo(0.95, 8);
+    expect(result.rows[5].rate).toBeGreaterThan(result.rows[0].rate + 0.2);
+    // a better keeper never turns a right forecast wrong
+    expect(result.nested).toBe(true);
+    expect(result.stable).toBe(true);
+    expect(result.pure).toBe(true);
+  });
+
+test('the household steward or the council treasurer sets the forecast skill',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function () {
+      const s = FB.state, ids = FB.world.provs.map(function (pr) { return pr.id; });
+      s.player.retainers = []; s.player.familyOffices = {};
+      const none = FB.weatherKeeper(s);
+      const noneRate = ids.filter(function (id) {
+        const f = FB.weatherForecast(s, id);
+        return f && f.accuracy < 1;
+      }).length;
+      const skillOf = function (c) { return FB.skillSnapshot(s, c, 'ste'); };
+      // a household steward
+      const steward = s.chars[Object.keys(s.chars).sort().filter(function (id) {
+        return !s.chars[id].dead && id !== s.player.charId;
+      })[0]];
+      steward.skills = Object.assign({}, steward.skills, { ste:14 });
+      s.player.retainers.push({ charId:steward.id, office:'steward', pay:2, startedTurn:s.turn, unpaid:0 });
+      const household = FB.weatherKeeper(s);
+      const multi = ids.filter(function (id) {
+        const f = FB.weatherForecast(s, id);
+        return f && f.accuracy < 1;
+      })[0];
+      function readSheet() {
+        FB.game.setPaused(true);
+        FB.ui.selectProvince(multi);
+        FB.ui.refresh();
+        const keeper = document.querySelector('[data-county-forecast-keeper="' + multi + '"]');
+        const sure = document.querySelector('[data-county-forecast-confidence="' + multi + '"]');
+        return { keeper:keeper ? keeper.textContent : null, sure:sure ? sure.textContent : null };
+      }
+      const noneSheet = (function () {
+        const keep = s.player.retainers; s.player.retainers = [];
+        const out = readSheet();
+        s.player.retainers = keep;
+        return out;
+      })();
+      const householdSheet = readSheet();
+      const householdAccuracy = FB.weatherForecast(s, multi).accuracy;
+      const fromSteward = ids.map(function (id) {
+        const a = FB.weatherForecast(s, id), b = FB.weatherForecast(s, id, { skill:household.skill });
+        return !a ? !b : a.kind === b.kind && a.accuracy === b.accuracy;
+      }).every(Boolean);
+      // the council treasurer comes first when a realm keeps one
+      const rid = Object.keys(s.realms).sort().filter(function (id) {
+        if (id === 'player' || !s.realms[id].alive) return false;
+        const c = FB.realmRulerCharacterSnapshot(s, id);
+        return !!c && !c.dead;
+      })[0];
+      const ruler = FB.realmRulerCharacterSnapshot(s, rid);
+      const seatAsked = [];
+      FB.councilDecisionSeat = function (state, role) {
+        seatAsked.push(role);
+        return { id:'treasurer', holderId:rid, effective:true };
+      };
+      const council = FB.weatherKeeper(s);
+      const councilSheet = readSheet();
+      const councilAccuracy = FB.weatherForecast(s, multi).accuracy;
+      return {
+        sheets:{ none:noneSheet, household:householdSheet, council:councilSheet,
+          householdAccuracy:householdAccuracy, councilAccuracy:councilAccuracy },
+        none:none, noneCount:noneRate, household:household, council:council,
+        stewardSkill:skillOf(steward), rulerSkill:skillOf(ruler), stewardId:steward.id,
+        rulerId:ruler.id, fromSteward:fromSteward, seatAsked:seatAsked,
+        accuracy:{ none:FB.weatherForecastAccuracy(none.skill),
+          household:FB.weatherForecastAccuracy(household.skill),
+          council:FB.weatherForecastAccuracy(council.skill) }
+      };
+    });
+    expect(result.noneCount).toBeGreaterThan(100);
+    expect(result.none).toEqual({ source:'none', charId:null, skill:0 });
+    expect(result.household.source).toBe('household');
+    expect(result.household.charId).toBe(result.stewardId);
+    expect(result.household.skill).toBe(result.stewardSkill);
+    // the base skill of 14 plus the steward's traits, which may add or subtract
+    expect(result.household.skill).toBeGreaterThan(8);
+    expect(result.fromSteward).toBe(true);
+    expect(result.seatAsked).toContain('market');
+    expect(result.council.source).toBe('council');
+    expect(result.council.charId).toBe(result.rulerId);
+    expect(result.council.skill).toBe(result.rulerSkill);
+    // the county sheet says who keeps the stores and how sure the forecast is
+    expect(result.sheets.none.keeper).toContain('No one keeps your stores');
+    expect(result.sheets.none.sure).toBe('60% sure');
+    expect(result.sheets.household.keeper).toContain('Your household steward keeps the stores');
+    expect(result.sheets.household.keeper).toContain('stewardship ' + result.household.skill);
+    expect(result.sheets.household.sure).toBe(Math.round(result.sheets.householdAccuracy * 100) + '% sure');
+    expect(result.sheets.council.keeper).toContain('Your council’s treasurer keeps the stores');
+    expect(result.sheets.council.sure).toBe(Math.round(result.sheets.councilAccuracy * 100) + '% sure');
+    expect(result.accuracy.household).toBeGreaterThan(result.accuracy.none);
+    expect(result.accuracy.council).toBeGreaterThanOrEqual(result.accuracy.none);
+  });
+
+[
+  { name:'desktop', width:1505, height:900 },
+  { name:'phone', width:390, height:844 }
+].forEach(function (viewport) {
+  test('county tooltips state the weather effects on ' + viewport.name,
+    async function ({ page }, testInfo) {
+      await page.setViewportSize({ width:viewport.width, height:viewport.height });
+      await openGame(page, testInfo);
+      await startDeterministicGame(page);
+      const staged = await page.evaluate(function (source) {
+        const s = FB.state, pid = s.player.provinceId;
+        const zoneId = FB.climateZoneOf(pid);
+        const stage = new Function('return ' + source)();
+        const now = s.date.season, next = (now + 1) % 4;
+        const kinds = ['fair', 'fair', 'fair', 'fair'];
+        kinds[now] = 'wet'; kinds[next] = 'storms';
+        stage(zoneId, kinds);
+        s.player.retainers = []; s.player.familyOffices = {};
+        const rng = FB.getRngState(), uid = FB.getUidCounter();
+        FB.game.setPaused(true);
+        FB.ui.selectProvince(pid);
+        FB.ui.refresh();
+        return {
+          pid:pid, today:FB.weatherAt(s, pid), next:FB.weatherForecast(s, pid),
+          textWet:FB.weatherEffectsText(s, 'wet'), textStorms:FB.weatherEffectsText(s, 'storms'),
+          pure:FB.getRngState() === rng && FB.getUidCounter() === uid
+        };
+      }, STAGE_WEATHER.toString());
+      expect(staged.today).toBe('wet');
+      expect(staged.next.kind).toBe('storms');
+      expect(staged.next.accuracy).toBe(1);
+      expect(staged.textWet).toContain('march +35%, harvest -15%');
+      expect(staged.textWet).toContain('in battle -10%');
+      expect(staged.textWet).toContain('water +20%');
+      expect(staged.textStorms).toContain('march +15%');
+      expect(staged.textStorms).toContain('no tournaments');
+      expect(staged.pure).toBe(true);
+      const pid = staged.pid;
+      const card = page.locator('[data-county-weather-card="' + pid + '"]');
+      const forecastCard = page.locator('[data-county-forecast-card="' + pid + '"]');
+      await expect(card.locator('[data-county-weather]')).toHaveText('Wet');
+      await expect(forecastCard.locator('[data-county-forecast-confidence]')).toHaveText('100% sure');
+      const effects = page.locator('[data-county-weather-effects="' + pid + '"]');
+      const forecastEffects = page.locator('[data-county-forecast-effects="' + pid + '"]');
+      await expect(effects).toContainText('march +35%, harvest -15%');
+      await expect(forecastEffects).toContainText('march +15%, ');
+      await expect(page.locator('[data-county-forecast-keeper="' + pid + '"]'))
+        .toContainText('the forecast is certain');
+      if (viewport.name === 'desktop') {
+        await card.locator('.land-kv').hover();
+        await expect(page.locator('#tooltip')).toBeVisible();
+        await expect(page.locator('#tooltip')).toContainText('march +35%, harvest -15%');
+        await forecastCard.locator('.land-kv').hover();
+        await expect(page.locator('#tooltip')).toContainText('march +15%');
+        await expect(page.locator('#tooltip')).toContainText('the forecast is certain');
+      } else {
+        for (const which of ['weather', 'forecast']) {
+          const info = page.locator('[data-county-' + which + '-card="' + pid + '"] .settcard-info');
+          const details = page.locator('[data-county-' + which + '-details="' + pid + '"]');
+          await expect(details).toHaveClass(/hidden/);
+          await info.dispatchEvent('click');
+          await expect(info).toHaveAttribute('aria-expanded', 'true');
+          await expect(details).not.toHaveClass(/hidden/);
+          await expect(details).toContainText(which === 'weather' ? 'march +35%' : 'march +15%');
+          await info.dispatchEvent('click');
+          await expect(details).toHaveClass(/hidden/);
+        }
+      }
+    });
+});
+
+test('the route preview adds the days today’s weather costs', async function ({ page }, testInfo) {
+  await startWarSafety(page, testInfo);
+  const staged = await page.evaluate(function (source) {
+    const s = FB.state, host = FB.playerHost(s), home = host.at;
+    const stage = new Function('return ' + source)();
+    const zoneId = FB.climateZoneOf(home);
+    function landRoute(id) {
+      const pr = FB.world.byId[id];
+      if (!pr || pr.wasteland) return null;
+      const path = FB.findPath(home, id);
+      if (!path || path.length < 3 || path.length > 5) return null;
+      let from = home;
+      for (let i = 0; i < path.length; i++) {
+        const next = FB.world.byId[path[i]];
+        if (!next || next.wasteland || FB.waterCrossing(from, path[i])) return null;
+        from = path[i];
+      }
+      return path;
+    }
+    const candidates = FB.world.provs.map(function (pr) { return pr.id; }).sort().filter(function (id) {
+      return !!landRoute(id);
+    }).slice(0, 14);
+    const rng = FB.getRngState(), uid = FB.getUidCounter();
+    // keep the destinations whose cheapest route is the same dry and wet,
+    // so a leg-by-leg comparison describes the route the host takes
+    stage(zoneId, ['fair', 'fair', 'fair', 'fair']);
+    const dryPaths = {};
+    candidates.forEach(function (id) {
+      const plan = FB.armyOrderPlan(s, host, id);
+      if (plan.ok) dryPaths[id] = JSON.stringify(plan.path);
+    });
+    stage(zoneId, ['wet', 'wet', 'wet', 'wet']);
+    const dests = candidates.filter(function (id) {
+      const plan = FB.armyOrderPlan(s, host, id);
+      return plan.ok && dryPaths[id] === JSON.stringify(plan.path);
+    });
+    function legs(plan) {
+      let from = host.at;
+      return plan.path.map(function (to) {
+        const days = FB.armyLegQuote(s, host, from, to).totalDays;
+        from = to;
+        return days;
+      });
+    }
+    function sum(list) { return list.reduce(function (a, b) { return a + b; }, 0); }
+    stage(zoneId, ['fair', 'fair', 'fair', 'fair']);
+    const fairPlan = FB.armyOrderPlan(s, host, dests[0]);
+    const fairLegs = legs(fairPlan);
+    stage(zoneId, ['wet', 'wet', 'wet', 'wet']);
+    const wetPlan = FB.armyOrderPlan(s, host, dests[0]);
+    const wetLegs = legs(Object.assign({}, wetPlan, { path:fairPlan.path }));
+    FB.game.setPaused(true);
+    FB.selectArmy(host.id);
+    FB.ui.selectProvince(dests[0]);
+    FB.ui.refresh();
+    const out = {
+      dest:dests[0], second:dests[1], count:dests.length,
+      fair:{ days:fairPlan.totalDays, weather:fairPlan.weatherDays, path:fairPlan.path },
+      wet:{ days:wetPlan.totalDays, weather:wetPlan.weatherDays, path:wetPlan.path },
+      samePath:JSON.stringify(wetPlan.path) === JSON.stringify(fairPlan.path),
+      fairSum:sum(fairLegs), wetSum:sum(wetLegs),
+      pure:FB.getRngState() === rng && FB.getUidCounter() === uid,
+      armyRoutePreview:typeof FB.armyRoutePreview
+    };
+    return out;
+  }, STAGE_WEATHER.toString());
+  expect(staged.count).toBeGreaterThan(1);
+  expect(staged.armyRoutePreview).toBe('function');
+  expect(staged.pure).toBe(true);
+  // fair weather has no march factor: no extra days
+  expect(staged.fair.weather).toBe(0);
+  expect(staged.fair.days).toBe(staged.fairSum);
+  // wet ground adds days, and exactly the leg-by-leg difference on the route taken
+  expect(staged.samePath).toBe(true);
+  expect(staged.wet.weather).toBeGreaterThan(0);
+  expect(staged.wet.days).toBe(staged.wetSum);
+  expect(staged.wet.weather).toBe(staged.wetSum - staged.fairSum);
+  expect(staged.wet.days).toBe(staged.fair.days + staged.wet.weather);
+
+  // the Land tab's host card shows the whole march and the days weather adds
+  const row = page.locator('[data-host-route-preview="' + staged.dest + '"]');
+  await expect(row).toBeVisible();
+  await expect(row).toHaveAttribute('data-route-days', String(staged.wet.days));
+  await expect(row).toHaveAttribute('data-route-weather-days', String(staged.wet.weather));
+  await expect(row).toContainText('about ' + staged.wet.days + ' days, ' + staged.wet.weather +
+    ' of them added by the weather');
+  const fairRow = await page.evaluate(function (input) {
+    // a second county, planned under fair weather: no weather days are mentioned
+    const stage = new Function('return ' + input.source)();
+    stage(FB.climateZoneOf(FB.playerHost(FB.state).at), ['fair', 'fair', 'fair', 'fair']);
+    FB.ui.selectProvince(input.second);
+    FB.ui.refresh();
+    const el = document.querySelector('[data-host-route-preview="' + input.second + '"]');
+    return el ? { text:el.textContent, days:el.getAttribute('data-route-days'),
+      weather:el.getAttribute('data-route-weather-days') } : null;
+  }, { second:staged.second, source:STAGE_WEATHER.toString() });
+  expect(fairRow).not.toBeNull();
+  expect(fairRow.weather).toBe('0');
+  expect(fairRow.text).toMatch(/about \d+ days$/);
+  expect(fairRow.text).not.toContain('weather');
+});

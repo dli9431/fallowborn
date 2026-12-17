@@ -1019,6 +1019,42 @@ faster), times the destination's weather this season (`marchMult` in
 `FBDATA.weatherKinds`: wet ground 1.35, storms 1.15) — the day-weighted search
 therefore detours around bad going and mud on its own. A leg is quoted with today's
 weather, so a route planned in a wet autumn is priced by that autumn.
+`FB.armyOrderPlan` also returns `weatherDays`: the days today's weather adds to the
+route it chose, counted leg by leg against the same leg without weather (the same
+rounding, land legs only; sea crossings keep their own clock). It is derived on the
+finished route, so the search itself and every route stay as before.
+
+**Presentation: weather forecast and route days.** The county sheet (Land tab) shows
+Weather and Forecast rows (`data-county-weather`, `data-county-forecast`), each with
+the shared Details disclosure (a `settcard`: side tooltip on roomy layouts, the `?`
+toggle elsewhere; `data-county-weather-card`, `data-county-forecast-card`,
+`data-county-weather-details`, `data-county-forecast-details`). Details state what the
+kind does, for example "march +35%, harvest -15%, … in battle -10%, water +20%"
+(`FB.weatherEffectsText`, `data-county-weather-effects`, `data-county-forecast-effects`),
+listing march days, harvest, supply use, battle quality by unit class, site capacity
+and the hardship and tournament flags that kind sets. The forecast is uncertain
+(`FB.weatherForecast`): next season's kind, right with probability 60% plus 3% for each
+point of stewardship of whoever keeps the player's stores, at most 95%
+(`FB.weatherForecastAccuracy`; the council seat with the `market` decision role, the
+treasurer, when a realm council is seated, else the household steward, retainer or
+family member; no keeper means stewardship 0). The face shows the kind and
+`{percent}% sure` (`data-county-forecast-confidence`); Details name the keeper's
+office and stewardship (`data-county-forecast-keeper`). Whether one county's forecast
+is right is one roll from the weather's own seeded hash (county and season, salts
+independent of the front values), never a random draw and never saved, so reloading
+gives the same forecast and a better keeper never turns a right forecast wrong. A
+wrong forecast names another kind from the zone's chances for that season; a zone with
+one possible kind is certain (100%). `FB.weatherForecast(state, countyId, {certain:true})`
+is the weather itself for rules, and `{skill:n}` previews a keeper. Nothing reads the
+uncertain forecast for a result.
+
+With a player-commanded host selected, its war card shows a Route row
+(`data-host-route-preview`, `data-route-days`, `data-route-weather-days`) for the
+selected county, or the goal it marches on: "about N days", and "N of them added by the
+weather" when today's weather adds days. It reads `FB.armyRoutePreview`, the same cached
+plan as the map's preview line, so it is pure. The preview prices every leg with today's
+weather; a change of season on the way changes the later legs, which the card's Details
+say. The order toast for an ordinary land march adds the same weather days.
 Wasteland provinces are never a route leg at all: the search skips them live, so
 they are impassable scenery for armies exactly as for travel, couriers, and trade,
 while a wasteland converted to a real county during play (see
