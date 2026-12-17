@@ -16,8 +16,8 @@
     },
     "passes": [["day", 350], ["day", 351], ["day", 352], ["day", 353], ["day", 354], ["day", 355],
       ["day", 356], ["day", 357], ["day", 358], ["day", 359], ["season", 360], ["day", 361]],
-    "stateBytes": 2503971,
-    "sha256": "1286fd26e1ca45dc17066f06e5e7097845d4315cec2953089334071fbd0bc475"
+    "stateBytes": 2503987,
+    "sha256": "96bde9fc30824ed11ef340f62b522516c28f8185ec25dbb22025c26d2d891399"
   },
   "1066": {
     "label": "season", "turn": 361, "date": { "year": 1067, "season": 0, "day": 2 },
@@ -35,7 +35,7 @@
     },
     "passes": [["day", 350], ["day", 351], ["day", 352], ["day", 353], ["day", 354], ["day", 355],
       ["day", 356], ["day", 357], ["day", 358], ["day", 359], ["season", 360], ["day", 361]],
-    "stateBytes": 2763014,
-    "sha256": "59528724a01681ddee7e68b663a3096d90706d53a286590cc73c185ecfea09fe"
+    "stateBytes": 2763078,
+    "sha256": "c4e5d83d0b8cb3bbce3f15d3b86f2bb333e8bd6a9b931ce2b9ca3a51cd72ce17"
   }
 }

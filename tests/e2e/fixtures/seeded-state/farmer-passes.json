@@ -1,18 +1,18 @@
 {
   "867": [
     { "name": "season", "result": "season", "turn": 90, "date": { "year": 867, "season": 1, "day": 1 },
-      "rng": 2536209238, "uid": 86, "stateBytes": 2139301,
-      "sha256": "98b5b416db59934f8a975b0bd42f979f741b32a56deedf0770130fb46313b5aa" },
+      "rng": 2536209238, "uid": 86, "stateBytes": 2139317,
+      "sha256": "c3c618d006f4e95498f1ee25cb1ada105b7172045d4290e141831b32df5ee8de" },
     { "name": "year", "result": "season", "turn": 360, "date": { "year": 868, "season": 0, "day": 1 },
-      "rng": 611898413, "uid": 127, "stateBytes": 2553914,
-      "sha256": "492e3ee24db09a6e40fb21c6f1506340a1e50a30ae42b0f5f5d4c81de8882dd7" }
+      "rng": 611898413, "uid": 127, "stateBytes": 2553930,
+      "sha256": "c1cf76f8b038ae504e6dd9ef43aad964b93c2eb0a8f2110b1c16f9921c857da9" }
   ],
   "1066": [
     { "name": "season", "result": "season", "turn": 90, "date": { "year": 1066, "season": 1, "day": 1 },
-      "rng": 3262291305, "uid": 60, "stateBytes": 2400463,
-      "sha256": "0d2c7292b886267b0851156a22a4f7844ec402abd072b7f8f931b9083c01cb32" },
+      "rng": 3262291305, "uid": 60, "stateBytes": 2400526,
+      "sha256": "8960c8da3ddfd57ff10ca8b1e64b8bf5ce3c7b665b464ca0920c9195a64e0055" },
     { "name": "year", "result": "season", "turn": 360, "date": { "year": 1067, "season": 0, "day": 1 },
-      "rng": 484016019, "uid": 112, "stateBytes": 2827394,
-      "sha256": "15a08552d13fc29ff2abd088d4c13a02ae9690d58a59cdfbef921c82c29b261d" }
+      "rng": 484016019, "uid": 112, "stateBytes": 2827457,
+      "sha256": "67efbd57f05e4fa232068257dee8ba372b6c7ad40a6d944895894a388c49c278" }
   ]
 }
