@@ -394,11 +394,11 @@ const FORK = {
   '867':[
     RULER_SEASON['867'],
     { label:'institutions', turn:361, date:{ year:868, season:0, day:2 }, rng:3098981096, uid:88,
-      hosts:5, aiHosts:4, wars:3, armiesFnv:1857858718,
-      slices:forkSlices(2556747844, 2304349584, 3637113241, 122832441, 2805146083, 1275495488,
-        2910947079, 2759407169, 3054039340, 333448592, 3846711632),
-      calls:'ad6bf33449da8efc23873afbbf1ea8f101071cd0d71e8a7c29096d773fa46e30', stateBytes:2506841,
-      sha256:'edd30984bad75a58497aec05c8309e0c711c58cbdca063d55fd73a7e745082bc' }
+      hosts:5, aiHosts:4, wars:3, armiesFnv:2425669520,
+      slices:forkSlices(1643744218, 4257326363, 2070621203, 122832441, 2805146083, 2650595802,
+        80985465, 2759407169, 3054039340, 333448592, 3846711632),
+      calls:'ad6bf33449da8efc23873afbbf1ea8f101071cd0d71e8a7c29096d773fa46e30', stateBytes:2506872,
+      sha256:'77c477069f0e4f29e8abf84da21599a928e09c43d7941e33188810af5aa98216' }
   ],
   '1066':[
     RULER_SEASON['1066'],

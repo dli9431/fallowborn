@@ -132,7 +132,10 @@ test('shipped events use season kinds that reproduce their former calendar seaso
         if (ev.trigger.seasons !== undefined) legacy.push(ev.id);
         const fault = FB.seasonKindTriggerFault(ev.trigger);
         if (fault) faults.push(ev.id + ': ' + fault);
-        if (ev.trigger.seasonKinds) converted[ev.id] = ev.trigger.seasonKinds.slice();
+        /* An event that names weather kinds was written for season kinds and
+           never had calendar seasons, so it is not a conversion; its season
+           kinds are still checked for faults above. */
+        if (ev.trigger.seasonKinds && !ev.trigger.weatherKinds) converted[ev.id] = ev.trigger.seasonKinds.slice();
       });
       try {
         Object.keys(former).forEach(function (id) {
