@@ -371,8 +371,10 @@ window.FB = window.FB || {};
     const M = FB.map, dpr = M.dpr, out = [], s = FB.state;
     if (M.playerProv && FB.world.byId[M.playerProv]) {
       const pr = FB.world.byId[M.playerProv];
-      const x = (pr.cx - sx) * z, y = (pr.cy - sy) * z + 14 * dpr;
-      out.push([x - 9 * dpr, y - 13 * dpr, x + 9 * dpr, y + 4 * dpr]);
+      const x = (pr.cx - sx) * z, y = (pr.cy - sy) * z;
+      out.push(M.homeFlagBox(x, y, dpr));
+      // the strip below the county centre stays clear as well, as it always has
+      out.push([x - 9 * dpr, y + 1 * dpr, x + 9 * dpr, y + 18 * dpr]);
     }
     if (s && s.armies && s.armies.length && FB.armyWorldPos) {
       const u = Math.max(15, 14 + Math.min(8, z * 1.25)) * dpr;
@@ -561,7 +563,7 @@ window.FB = window.FB || {};
   }
 
   function paint(ctx, drawn) {
-    const M = FB.map, dpr = M.dpr;
+    const M = FB.map, dpr = M.dpr, look = FB.mapLook.current();
     const focusOn = M.focusGroupActive, members = M.focusMembers;
     function focused(idx) { return !focusOn || !!(members && members[idx]); }
     /* Font and colors are set only when they change: parsing them for every
@@ -581,12 +583,15 @@ window.FB = window.FB || {};
       if (d.kind !== KIND.realm) continue;
       if (!turned) { ctx.save(); ctx.textBaseline = 'middle'; turned = true; }
       if (d.font !== font) { ctx.font = d.font; font = d.font; }
-      style(focused(d.focusIdx) ? 'rgba(40,30,18,0.72)' : 'rgba(40,30,18,0.34)');
+      const on = focused(d.focusIdx);
+      style(on ? look.realmInk : look.realmInkDim, look.realmHalo, Math.max(1, d.size * 0.2));
       if (d.angle) {
         ctx.setTransform(Math.cos(d.angle), Math.sin(d.angle), -Math.sin(d.angle), Math.cos(d.angle), d.x, d.y);
+        if (on) ctx.strokeText(d.text, 0, 0);
         ctx.fillText(d.text, 0, 0);
       } else {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
+        if (on) ctx.strokeText(d.text, d.x, d.y);
         ctx.fillText(d.text, d.x, d.y);
       }
     }
@@ -595,17 +600,18 @@ window.FB = window.FB || {};
       const d = drawn[i];
       if (d.kind === KIND.realm) continue;
       if (d.font !== font) { ctx.font = d.font; font = d.font; }
+      // dark names on a light halo, the colors from data/map_look.js
       if (d.kind === KIND.title) {
-        style('#e8dec4', 'rgba(20,16,10,0.85)', 3 * dpr);
+        style(look.labelInk, look.labelHalo, 3 * dpr);
         ctx.strokeText(d.text, d.x, d.y);
         ctx.fillText(d.text, d.x, d.y);
         continue;
       }
       const on = focused(d.idx);
       style(d.wasteland
-        ? (on ? 'rgba(230,225,210,0.55)' : 'rgba(230,225,210,0.30)')
-        : (on ? 'rgba(255,250,235,0.92)' : 'rgba(255,250,235,0.48)'),
-      on ? 'rgba(20,16,10,0.7)' : 'rgba(20,16,10,0.38)', 3 * dpr);
+        ? (on ? look.wasteInk : look.wasteInkDim)
+        : (on ? look.labelInk : look.labelInkDim),
+      on ? look.labelHalo : look.labelHaloDim, 3 * dpr);
       ctx.strokeText(d.text, d.x, d.y);
       ctx.fillText(d.text, d.x, d.y);
       if (d.kind === KIND.capital) {

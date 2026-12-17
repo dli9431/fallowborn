@@ -2608,6 +2608,41 @@ The engine uses it for the player's rank-claim eligibility (majority of a
 duchy/kingdom/empire), realm naming, and the Land panel's hierarchy display. Mods may add
 to all three maps.
 
+### The map look
+
+`data/map_look.js` holds `FBDATA.mapLook`, the colors the map is painted with. It is
+presentation only: no simulation, save or world data reads it. A mod sets the optional
+top-level `mapLook` key with only the entries it changes; each section merges over the
+built-in one key by key, so a mod never repeats the whole table.
+
+```json
+{ "mapLook": {
+  "terrain": { "steppe": "#d8c98a" },
+  "sea": { "top": "#3f7488", "grain": 3 },
+  "realm": { "strength": 0.65 } } }
+```
+
+Colors are `#rrggbb` strings. The table has `schema` (1), `terrain` (a tint per terrain id;
+`farmland` is required because a terrain without a tint draws as farmland), `wasteland`
+(`color`, and `mix` 0-1 toward it), `land.grain` (0-0.3, brightness spread of the land
+speckle), `realm` (`strength` 0.4-0.9, the weight of a realm's color over the ground, and
+`wash` 0-0.3, how far every realm except the player's own moves toward grey), `sea`
+(`top` and `bottom` of the water, `void` for the plain water beyond the map, `grain` 0-12
+levels of speckle and `cell` 1, 2, 4, 8 or 16 image pixels per speckle cell), `ink` and
+`borders` (`demesne`, `realm`, `sovereign` and `coast`, 0.2-1: the share of the ground
+color each line keeps, lower is stronger; sovereign must not exceed realm, and realm must
+not exceed demesne), `label` (`ink`, `halo`, `haloAlpha` 0.3-1 and `wasteInk` for
+wasteland names), `seat` (`line` and `alpha`, the red ruled line under a county seat's
+name) and `home` (`cloth`, `pole` and `edge` of the home flag).
+
+The merged table must pass `FB.mapLook.catalogFaults`, and a mod that fails it is rejected
+whole: every section is complete and in range, the label `ink` has a contrast ratio of at
+least 4.5 against the `halo` (3 for `wasteInk`), the flag `cloth` has 3 against its `pole`,
+and every terrain tint lies at least 40 apart (RGB distance) from both sea colors so land
+reads against water. The player's own realm color and opacity from Settings are used
+exactly as chosen. The palette is read once per base rebuild, so it adds no canvas and no
+per-frame work.
+
 ### Adding a realm
 
 ```json

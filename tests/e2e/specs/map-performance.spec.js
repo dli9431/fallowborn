@@ -3,6 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'js/mapview.js', 'js/ui_misc.js', 'js/main.js', 'js/world.js', 'js/siteart.js',
   'js/armies.js',
+  'data/map_look.js',
   'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js',
   'js/map_labels.js'
 ]);
@@ -166,4 +167,39 @@ Object.keys(PROFILES).forEach(function (profileKey) {
         });
     });
   });
+});
+
+/* The map look (data/map_look.js) is baked into the existing base and flat
+   images: rebuilding the base creates no canvas, the three world canvases
+   keep their size, and frames reuse one compiled palette. */
+test.describe('map look adds no canvas and no per-frame palette work', function () {
+  test.use({ viewport:{ width:1280, height:800 }, deviceScaleFactor:1 });
+  test('buildBase creates no canvas and render reuses the compiled palette',
+    async function ({ page }, testInfo) {
+      await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+      const result = await page.evaluate(function () {
+        const M = FB.map, w = FB.world;
+        const before = FB.mapLook.current();
+        let created = 0;
+        const original = document.createElement;
+        document.createElement = function (name) {
+          if (String(name).toLowerCase() === 'canvas') created++;
+          return original.apply(document, arguments);
+        };
+        try { M.buildBase(); } finally { document.createElement = original; }
+        const rebuilt = FB.mapLook.current();
+        M.render();
+        const afterRender = FB.mapLook.current();
+        M.render();
+        return {
+          created:created,
+          sizes:[M.base, M.baseFlat, M.hilite].map(function (c) { return [c.width, c.height]; }),
+          world:[w.W, w.H],
+          reusedByFrames:rebuilt === afterRender && afterRender === FB.mapLook.current()
+        };
+      });
+      expect(result.created).toBe(0);
+      result.sizes.forEach(function (size) { expect(size).toEqual(result.world); });
+      expect(result.reusedByFrames).toBe(true);
+    });
 });
