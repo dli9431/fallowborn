@@ -594,6 +594,13 @@ test('seven African review openings preserve complete earlier worlds and validat
             prior.revision === raw.revision;
           delete a.openingLandmarks; delete b.openingLandmarks;
           if (!landmarks) { mismatch.push(row.id + ' ' + id + ' openingLandmarks'); return false; }
+          // Realm names are renamed only on the date's fresh revision (data/realm_names_starts.js),
+          // so a retained African revision keeps the names its earlier world had.
+          if (prior.revision === raw.revision) {
+            [a, b].forEach(function (w) {
+              w.realms = (w.realms || []).map(function (r) { const c = Object.assign({},r); delete c.name; return c; });
+            });
+          }
           // a world without its own table starts empty, never with the legacy 476 catalogue
           const existing = prior.localInstitutions || {};
           const unchanged = Object.assign({},next.localInstitutions); delete unchanged[row.iid];
