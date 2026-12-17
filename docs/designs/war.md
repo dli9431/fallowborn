@@ -1019,6 +1019,15 @@ faster), times the destination's weather this season (`marchMult` in
 `FBDATA.weatherKinds`: wet ground 1.35, storms 1.15) — the day-weighted search
 therefore detours around bad going and mud on its own. A leg is quoted with today's
 weather, so a route planned in a wet autumn is priced by that autumn.
+An AI host (any host the player neither owns nor commands) also weighs supply: the
+search orders its routes by cost rather than days alone, each land leg's days times
+`1 + balance.aiWeatherRouteWeight * (w - 1)`, where `w` is the destination's supply
+weight today (`FB.weatherSupplyWeightAt`: the weather's `drainMult` times
+`supplyWinterDrainMult` in a season of hardship, the factors of daily supply use).
+Of two routes of equal days it therefore takes the one through milder weather, and it
+accepts a slightly longer march to avoid a hard frost. The default weight is 1; zero
+restores the days-only route. Quoted days, arrival and supply use are unchanged, and
+the player's hosts keep the fastest route.
 Wasteland provinces are never a route leg at all: the search skips them live, so
 they are impassable scenery for armies exactly as for travel, couriers, and trade,
 while a wasteland converted to a real county during play (see

@@ -6,7 +6,7 @@
   var investmentBenefits = ['tax','dev','research','piety','levy','retinue','archers','defense','siege',
     'populationCapacity','populationFamineProtection','populationCrisisProtection','migrationAttraction',
     'communityFaithPressure','garrison','siegeDelay'];
-  var tuning = {aiRaidTargetDevelopmentWeight:[0,100]};
+  var tuning = {aiRaidTargetDevelopmentWeight:[0,100],aiWeatherHoldCost:[0,10],aiWeatherRouteWeight:[0,10]};
   var families = {
     war:{key:'aiWarPolicy', metrics:[],
       parameters:{chance:unit,bellicoseChance:unit,minimumStrengthRatio:ratio,
