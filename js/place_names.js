@@ -7,9 +7,12 @@
    All three are plain data (data/place_names.js) that a mod can extend.
 
    This file checks those tables and answers which name a culture uses, and
-   which name a county opens a world with. It reads only its arguments and
-   FBDATA, draws no random numbers and writes nothing. Design:
-   docs/designs/provinces.md (Names by ruling culture).
+   which name a county opens a world with. Those reads use only their
+   arguments and FBDATA and write nothing. During play a daily phase then
+   gives a county its ruling culture's name after years of unbroken rule,
+   recorded in state.placeNames and shown on the bound world. Nothing here
+   draws random numbers. Design: docs/designs/provinces.md (Names by ruling
+   culture).
    ========================================================================= */
 (function () {
   'use strict';
@@ -192,15 +195,18 @@
 
   /* ---------- opening names ---------- */
 
-  /* The name a county of this main culture opens a world of this year with,
-     and its main settlement's name, which is null when the table leaves the
-     settlement alone. Null when the table has no name for the county. */
-  function starting(pid, culture, year) {
+  function openingEntry(pid, culture, year) {
     var row = places(pid);
     if (!row || !isFinite(year)) return null;
     var at = entryFor(pid, groupIn(authoredLineage(culture), year)), open = row.openBefore;
     if (!at && open && year < open.year) at = entry(pid, open.entry);
-    at = at && aged(pid, at.id, year);
+    return at && aged(pid, at.id, year);
+  }
+  /* The name a county of this main culture opens a world of this year with,
+     and its main settlement's name, which is null when the table leaves the
+     settlement alone. Null when the table has no name for the county. */
+  function starting(pid, culture, year) {
+    var at = openingEntry(pid, culture, year);
     return at ? { name:at.name, head:headName(pid, at.id) } : null;
   }
   /* The fields of a prepared county row that its opening name changes, or
@@ -218,7 +224,182 @@
     return out;
   }
 
+  /* ---------- names during play ----------
+     state.placeNames is optional and keyed by county id. It holds only the
+     counties whose name changed or whose clock runs:
+       entry  the id of the name the county has now, absent while it has the
+              name its world opened with
+       group  the ruling name group whose wait is running
+       since  the turn that wait began, always given with group
+     It never holds a name's text, so a corrected spelling reaches old saves. */
+  var YEAR_DAYS = 360;
+
+  /* world -> county id -> the starting names this file replaced there. Built
+     worlds are cached and shared between campaigns. */
+  var replaced = new WeakMap();
+  var book = null;
+
+  /* The counties of the bound world whose name can change, in map order, with
+     the entry each opened with (null when its name came from elsewhere). A
+     county moved off the base's seed is a different place and has none. */
+  function changeable() {
+    var world = FB.world, rows = FBDATA.provinces;
+    if (book && book.world === world && book.rows === rows && book.table === FBDATA.placeNames) return book;
+    var seeds = Object.create(null), date = FB.activeBookmark && FB.activeBookmark.date;
+    (FB.activeGeography && FB.activeGeography.provinces || []).forEach(function (seed) {
+      if (seed && seed.id) seeds[seed.id] = seed;
+    });
+    book = { world:world, rows:rows, table:FBDATA.placeNames, ids:[], began:Object.create(null) };
+    (rows || []).forEach(function (row) {
+      var list = names(row.id), seed = seeds[row.id];
+      if (!list || list.length < 2 || !world.byId[row.id] || !seed || seed.x !== row.x || seed.y !== row.y) return;
+      var at = date ? openingEntry(row.id, row.culture, date.year) : null;
+      if (!at || at.name !== row.name) at = list.filter(function (one) { return one.name === row.name; })[0];
+      book.ids.push(row.id);
+      book.began[row.id] = at ? at.id : null;
+    });
+    return book;
+  }
+
+  function redraw() {
+    if (FB.ui && FB.ui.resetLocationSearchCache) FB.ui.resetLocationSearchCache();
+    if (FB.map && FB.map.relabel) FB.map.relabel();
+  }
+  /* Give a county and its main settlement their starting names back. */
+  function putBack(world, pid) {
+    var all = replaced.get(world), was = all && all[pid];
+    if (!was) return false;
+    world.byId[pid].name = was.name;
+    if (was.site) was.site.name = was.head;
+    delete all[pid];
+    return true;
+  }
+  /* Show the entry a county's record names, or its starting name. */
+  function show(state, pid) {
+    var world = FB.world, changed = putBack(world, pid);
+    var row = own(state.placeNames, pid) ? state.placeNames[pid] : null;
+    var at = row && row.entry ? entry(pid, row.entry) : null;
+    if (!at) return changed;
+    var pr = world.byId[pid], info = world.sitesByProv && world.sitesByProv[pid];
+    var first = Array.isArray(pr.settlements) ? pr.settlements[0] : null;
+    var site = info && info.list[0], head = headName(pid, at.id);
+    if (!head || !first || first.ownName === true || !site || site.site !== first.site) site = null;
+    var all = replaced.get(world);
+    if (!all) replaced.set(world, all = Object.create(null));
+    all[pid] = { name:pr.name, site:site, head:site && site.name };
+    pr.name = at.name;
+    if (site) site.name = head;
+    return true;
+  }
+  /* Every starting name of the bound world, as no campaign had changed it. */
+  function startingNames() {
+    var world = FB.world, all = world && replaced.get(world), changed = false;
+    if (all) Object.keys(all).forEach(function (pid) { changed = putBack(world, pid) || changed; });
+    return changed;
+  }
+
+  /* Drop what a save names that this catalogue does not have. The county then
+     shows its starting name, and a lost clock starts again at its next check. */
+  function repair(state) {
+    if (state.placeNames === undefined) return;
+    if (!state.placeNames || typeof state.placeNames !== 'object' || Array.isArray(state.placeNames)) {
+      delete state.placeNames;
+      return;
+    }
+    var began = changeable().began;
+    Object.keys(state.placeNames).forEach(function (pid) {
+      var row = state.placeNames[pid];
+      if (!(pid in began) || !row || typeof row !== 'object') { delete state.placeNames[pid]; return; }
+      var known = typeof row.entry === 'string' && entry(pid, row.entry);
+      var runs = typeof row.group === 'string' && own(FBDATA.placeNameGroups, row.group) &&
+        typeof row.since === 'number' && Math.floor(row.since) === row.since &&
+        row.since >= 0 && row.since <= state.turn;
+      record(state, pid, known ? row.entry : null, runs ? row.group : null, row.since);
+    });
+  }
+  function record(state, pid, id, group, since) {
+    var row = {};
+    if (id) row.entry = id;
+    if (group) { row.group = group; row.since = since; }
+    if (id || group) state.placeNames[pid] = row;
+    else delete state.placeNames[pid];
+  }
+
+  /* Show a campaign's names on the bound world. The world may carry another
+     campaign's, so every starting name comes back first. A null state leaves
+     the starting names. */
+  function adopt(state) {
+    if (!FB.world || !FB.world.byId) return;
+    book = null;
+    var changed = startingNames();
+    if (state && state.placeNames !== undefined) {
+      repair(state);
+      Object.keys(state.placeNames || {}).forEach(function (pid) { changed = show(state, pid) || changed; });
+    }
+    if (changed) redraw();
+  }
+
+  /* The name group of the county's top sovereign. seen keeps the answer for
+     each sovereign while many counties are read at once. */
+  function rulingGroup(state, pid, seen) {
+    var holder = state.owner && state.owner[pid];
+    if (!holder) return null;
+    var top = FB.topRealm(state, holder);
+    if (!own(seen, top)) {
+      var ruler = FB.political.governingIdentity(state, top);
+      seen[top] = groupOf(ruler && ruler.eliteCultureId, state, state.date.year);
+    }
+    return seen[top];
+  }
+  /* One county's check. True when its name changed. */
+  function check(state, pid, seen) {
+    if (FB.world.byId[pid].wasteland) return false;
+    var year = state.date.year, began = changeable().began[pid];
+    var row = own(state.placeNames, pid) ? state.placeNames[pid] : {};
+    var had = row.entry || began, now = had ? aged(pid, had, year) : null;
+    var group = rulingGroup(state, pid, seen), target = entryFor(pid, group), since = row.since;
+    var id = now ? now.id : null;
+    target = target && aged(pid, target.id, year);
+    if (!target || target.id === id) group = null;
+    else if (row.group !== group) since = state.turn;
+    else {
+      var shared = groupOf(FB.countyCulture(state, pid), state, year) === group;
+      var years = FBDATA.balance[shared ? 'placeNameSharedYears' : 'placeNameTakeoverYears'];
+      if (state.turn - since >= years * YEAR_DAYS) { id = target.id; group = null; }
+    }
+    record(state, pid, id === began ? null : id, group, since);
+    return id !== had && show(state, pid);
+  }
+  /* The first day of a campaign, and of a save from before this record, starts
+     every clock. Each later day checks a few counties, picked by its number. */
+  function day(state) {
+    var ids = changeable().ids, seen = {}, changed = false, due = ids;
+    if (!ids.length) return;
+    if (state.placeNames === undefined) state.placeNames = {};
+    else {
+      var count = Math.min(FBDATA.balance.placeNameChecksPerDay, ids.length);
+      due = [];
+      for (var i = 0; i < count; i++) due.push(ids[(state.turn * count + i) % ids.length]);
+    }
+    due.forEach(function (pid) { changed = check(state, pid, seen) || changed; });
+    if (changed) redraw();
+  }
+
+  /* Binding a world, starting a campaign and restoring a save all restore the
+     world's converted wastelands first. Its names follow at the same moment. */
+  var restoreLand = FB.restoreWastelandSettlements;
+  FB.restoreWastelandSettlements = function (state) {
+    if (startingNames()) redraw();
+    var result = restoreLand.apply(this, arguments);
+    adopt(state);
+    return result;
+  };
+  FB.dayPhases.register({ id:'world.placeNames', order:295, cadence:'daily', mode:'both',
+    condition:null, run:function (s) { day(s); } });
+
   FB.placeNames = {
+    adopt:adopt,
+    day:day,
     roots:function () { return ROOTS.slice(); },
     faults:faults,
     groupOf:groupOf,

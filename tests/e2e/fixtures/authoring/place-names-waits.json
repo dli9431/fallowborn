@@ -1,0 +1,17 @@
+{
+  "name": "Quick new names for London",
+  "balance": {
+    "placeNameTakeoverYears": 3,
+    "placeNameSharedYears": 1,
+    "placeNameChecksPerDay": 50
+  },
+  "placeNames": {
+    "london": {
+      "head": true,
+      "names": [
+        { "id": "english", "name": "Lundenburh", "group": "english" },
+        { "id": "norse", "name": "Lundunir", "head": "Lundunaborg", "group": "norse" }
+      ]
+    }
+  }
+}

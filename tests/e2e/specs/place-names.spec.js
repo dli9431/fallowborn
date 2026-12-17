@@ -6,6 +6,7 @@ dependsOnRuntime(__filename, [
   'data/cultures.js',
   'data/county_names_476.js', 'data/settlement_heads_476.js', 'js/world.js',
   'js/place_names.js',
+  'js/day_phases.js',
   'js/schema.js',
   'js/mods.js'
 ]);

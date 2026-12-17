@@ -229,11 +229,26 @@ window.FB = window.FB || {};
     return out;
   }
 
+  /* Place names by ruling culture (js/place_names.js): whole numbers. */
+  var PLACE_NAME_KEYS = {
+    placeNameTakeoverYears:[1, 500],
+    placeNameSharedYears:[1, 500],
+    placeNameChecksPerDay:[1, 50]
+  };
+  function placeNameFaults(key, value) {
+    var range = own(PLACE_NAME_KEYS, key) ? PLACE_NAME_KEYS[key] : null;
+    return !range || typeof value !== 'number' || !isFinite(value) || wholeIn(value, range) ? []
+      : [{ rule:'whole', key:key, min:range[0], max:range[1] }];
+  }
+
   var baseProblems = L.problems, baseDescribe = L.describe;
   L.problems = function (table) {
     var out = baseProblems(table);
     if (!plainObject(table)) return out;
-    for (var key in table) if (own(table, key)) out.push.apply(out, localLifeFaults(key, table[key]));
+    for (var key in table) if (own(table, key)) {
+      out.push.apply(out, localLifeFaults(key, table[key]));
+      out.push.apply(out, placeNameFaults(key, table[key]));
+    }
     return out;
   };
   L.describe = function (problem) {

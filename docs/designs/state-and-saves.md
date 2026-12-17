@@ -2238,6 +2238,24 @@ unchanged. Settlement lists, map labels and map search read the saved display na
 search resolves overrides per query so loading a different save cannot stale names.
 This is cosmetic naming only and introduces no technology eligibility requirement.
 
+### Place names
+
+An optional `state.placeNames` table, keyed by county id, holds only the counties whose name
+changed in this campaign or whose clock for a new ruling culture is running
+(`docs/designs/provinces.md`, Names during play):
+
+- `entry`: the id of the county's current entry in `FBDATA.placeNames`, absent while the county
+  has its starting name;
+- `group` and `since`: the ruling name group being waited for and the `state.turn` its wait
+  began, always together.
+
+It never holds a name's text, so a corrected spelling reaches old saves. A save without the
+table needs no migration: it shows its starting names, and every clock starts on the first day
+played. Restoring drops a row for an unknown or no longer nameable county, an entry the table
+no longer has, and a clock whose group is unknown or whose day is not between 0 and the current
+turn; the county then shows its starting name and the next check starts a new clock. The cached
+world holds the shown names, so every bind and restore first puts the starting names back.
+
 
 Settlement charter reviews keep total upfront cost, time, concise benefit, dues,
 holding-limit penalty and current blocker visible. Secondary rules use the shared

@@ -18,30 +18,33 @@ dependsOnFixtureGuard(__filename);
 // A campaign's saved telemetry record carries its activation markers, so a new marker
 // (firstDeedDone, firstFocusSet, firstPlayPressed) changes the play hashes and adds its
 // bytes without moving RNG or UIDs.
+// The first day adds the county name record (state.placeNames), empty here because no 867
+// clock runs. House and lordship names keep their county's opening name, so a change to
+// data/place_names.js changes the hashes and bytes too, never RNG or UIDs.
 // Since 0df5e71f every creation step draws on its own stream, which moved every
 // value below once; a step that draws more or less now moves only its own part.
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:3090597222, uid:21,
-      refreshes:2, autosaves:0, stateBytes:1982143, sha256:'fa845a3a47b906fbbd3bddb50f458d6a7641088b8620088a7aba7bd20c21b65a',
-      sortedSha256:'a804a2b4eca31c09fc67fac71855c64abb89f5c6aabb907d812e50598b023c67' },
+      refreshes:2, autosaves:0, stateBytes:1982215, sha256:'af2213edcb87c809ba67b127ca0bb0b59399d2aca4be123317055e86e92e56b1',
+      sortedSha256:'30c984b7672388a47dd46a8ec4ad469ff181e70ee385debc438e40f655074ea9' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1754493679, uid:93,
-      refreshes:4, autosaves:1, stateBytes:2139433, sha256:'db6f0e3268d8f242fd11e417e02eb7ab5c103e5c76fc77d4fc8d50d08365ad3f',
-      sortedSha256:'4c5c0e205e8c02ec6829a96db1f32af8458c6049807e85476e51ebbeba76fae6' },
+      refreshes:4, autosaves:1, stateBytes:2139505, sha256:'137dfa8bc9977ed341323a1f70c3e5ba010aad0a0906332d6db1b07181a5e8ca',
+      sortedSha256:'c172ce3d363ca7f476880c6b067f495451c5062c7fda5d1c6e1d68d15f7c6444' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:1789631061, uid:133,
-      refreshes:8, autosaves:2, stateBytes:2566414, sha256:'bf6e715b9fa178216d81f3b02c7f66ab32b4beb9cc1cdd6a32eb090f0244439a',
-      sortedSha256:'974c237f1ffe18ff9b756b7cc31adce38e8bcee284134b6c9c1bc0b402a3b4d5' }
+      refreshes:8, autosaves:2, stateBytes:2566485, sha256:'82a9e3a688b9103b376699c73eaf0ddf139ed533c352442eb1f61b28b1f5a5d0',
+      sortedSha256:'f9b68fde9e3caaf9f4601732b4cf25726ad144a5545c92d6c9738c6195abdc37' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:755475159, uid:38,
-      refreshes:1, autosaves:0, stateBytes:1958878, sha256:'eff582461c46eb3e2ab154dd411336b7608e09304a244ca17d3b819fc240ef8b',
-      sortedSha256:'2a69f2fc077b027eca3e61f0c927adad0ae86faffd19362569edad310b67f4bc' },
+      refreshes:1, autosaves:0, stateBytes:1958932, sha256:'9ba9e319e960919e9540907773bc24543a1f99c25e870543e5d3e74edacca669',
+      sortedSha256:'0cb45afc999639f48e8d843d1f9024f4b6da448196282e1859a42f14295ee382' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:2266420281, uid:103,
-      refreshes:2, autosaves:0, stateBytes:2108545, sha256:'9641f115712e460df40fe3740e44e1c95bcd37e7aed4198e7e586fc32dc830cb',
-      sortedSha256:'a1fbd05876b9cabbe2aaaa8be944655b8160ebc8fc124716c597500cfdb4f80d' },
+      refreshes:2, autosaves:0, stateBytes:2108599, sha256:'947ae6e81f8a97e3881f677c6047ea7574e278336c7b0d9201b9c9fdd4c7f3aa',
+      sortedSha256:'386c8e9793c0cd6639ea8f03311232b3238f23e3d10b87843fa3003bffa180b9' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:613026844, uid:142,
-      refreshes:3, autosaves:0, stateBytes:2550349, sha256:'2fd2d006378ce6ac81ad8a6b919ba8e7dc8760824ebcba9bb97b5fe346bf815f',
-      sortedSha256:'be860cfe11883048bf0b2d38bb14d3bc5b5fc37bfdac12d94e8461f638ab3a9e' }
+      refreshes:3, autosaves:0, stateBytes:2550402, sha256:'774af96795def3287dbe84a40c22b78813af2e21595a044c68e33378aef3f423',
+      sortedSha256:'d1437dc0b05852e283b7a3ed5eff4aa30249a6929fedde184572e13856ac49a3' }
   ]
 };
 
@@ -90,6 +93,7 @@ function withSortedKeys(value) {
             const result = G.passDay();
             captures.push({
               name:stage.name, result:result, turn:s.turn, date:s.date,
+              countyNames:Object.keys(FBDATA.placeNames).map(function (id) { return FB.world.byId[id].name; }),
               state:JSON.stringify(s), rng:FB.getRngState() >>> 0,
               uid:FB.getUidCounter(), refreshes:refreshes, autosaves:autosaves
             });
@@ -102,6 +106,21 @@ function withSortedKeys(value) {
       const fingerprints = captures.map(function (capture) {
         const state = capture.state;
         delete capture.state;
+        /* Report the county name record, the state without it, and the fields
+           holding a name from that table, so a moved fingerprint shows whether
+           the record, saved names or something else moved it. */
+        const rest = JSON.parse(state), record = rest.placeNames, shown = capture.countyNames, holding = {};
+        delete rest.placeNames;
+        delete capture.countyNames;
+        Object.keys(rest).forEach(function (key) {
+          const text = JSON.stringify(rest[key]) || '';
+          const found = shown.filter(function (name) { return text.indexOf(name) >= 0; });
+          if (found.length) holding[key] = found;
+        });
+        const restText = JSON.stringify(rest);
+        console.log('DAILY_PARITY_NAMES ' + JSON.stringify({ mode:mode, name:capture.name, record:record,
+          restBytes:Buffer.byteLength(restText, 'utf8'),
+          restSha256:crypto.createHash('sha256').update(restText).digest('hex'), holding:holding }));
         capture.stateBytes = Buffer.byteLength(state, 'utf8');
         capture.sha256 = crypto.createHash('sha256').update(state).digest('hex');
         capture.sortedSha256 = crypto.createHash('sha256')

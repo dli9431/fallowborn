@@ -111,6 +111,7 @@ window.FBDATA = window.FBDATA || {};
   FBDATA.techImpactReviews = {
     baselineVersion:'1.127.1',
     features:{
+      place_names:{ mode:'none', rationale:'Who rules a place is not a discovery. A county takes the name its ruler’s culture used after years of unbroken rule, and no technology speeds that up or prevents it.' },
       rise_paths:{ mode:'none', rationale:'The path a household rises by depends on its culture, its religion and the year. Rising in rank is a social matter that no discovery grants or blocks.' },
       rise_path_steps:{ mode:'none', rationale:'A step to the next rank asks for land, service, learning, wealth, patronage and the ruler’s consent. Discoveries grant none of these. Enterprises and commands that a route asks for keep their own technology gates.' },
       rise_path_heirs:{ mode:'none', rationale:'Whether a rank passes to an heir depends on the household’s people, its followers and the settlements it holds. Whether a child of a bound parent is free is a matter of custom. No discovery grants or ends either.' },
