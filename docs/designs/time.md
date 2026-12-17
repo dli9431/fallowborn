@@ -946,6 +946,14 @@ The calendar is global. state.date.season counts 0 Spring to 3 Winter for the wh
 
 FB.localSeason(state, provinceId) returns the kind, FB.seasonKindAt(provinceId, calendarSeason) answers for another calendar season, and FB.localSeasonHas / FB.seasonKindHasAt test a property. Zones and kinds are derived from data and never saved. europe_regional assigns northern_temperate to every county, whose kinds are the calendar's own (Spring is spring, Winter is winter), so 867 and 1066 keep their previous seasons. The 476 bookmark assigns regional climates without changing the shared base. Its Mediterranean dry summers and mild winters, continental winters and arid hot dry summers use ordinary season-kind flags. southern_temperate turns the calendar half a year around. Authored due dates such as a tenure duty's firstDueSeason name calendar seasons, not local kinds. See MODDING.md, Climate zones and season kinds.
 
+### Weather
+
+Seasons also vary from year to year. js/weather.js gives every county one weather kind per season (data/climate.js: drought, fair, wet, storms, hard_frost), chosen by the county's climate zone from its chances for the calendar season. The choice reads a slow field of weather fronts: fronts sit about four seed-grid degrees apart, each lasts about two seasons and the field moves east 1.5 degrees a season, every front carries one value hashed from the campaign's world seed and bookmark (FB.creationScope, the seed source seed-stability work keeps stable), and a county takes the value of the nearest front to its seed point in space and season. Neighbouring counties therefore share weather while each kind still comes up as often as its zone's chance. FB.weatherAt(state, countyId) returns today's kind, FB.weatherForecast(state, countyId) next season's (certain for now) and FB.weatherKindAt any season.
+
+Weather is derived and never saved, and it draws nothing from any random stream. One byte per county holds a season's kinds; the array is built on the first read after a load or a season change (only the current and next season are kept) and dropped when the campaign, world, bookmark or tables change. FB.weatherReset() drops it after an in-place table change. No rule reads weather or its declared effect fields yet, so no simulation result depends on it. This is presentation only and adds no technology-impact entry.
+
+Presentation: the Land panel's County section adds a Weather row (today's kind, data-county-weather) and a Forecast row (next season's local season and kind, for example Autumn: Wet, data-county-forecast) below Local season. Both are plain text and are omitted for a county whose zone has no weather.
+
 ## County support recovery
 
 The annual tick moves every stored county support base 15% toward neutral.

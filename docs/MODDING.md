@@ -2965,10 +2965,38 @@ The shipped kinds are spring and summer (fair weather), autumn, winter (hardship
 Climate zones:
 - name (required): the display name shown on province sheets.
 - seasons (required): four season kind ids, for calendar seasons 0 (Spring) to 3 (Winter) in order.
+- weather (optional): four objects, for calendar seasons 0 (Spring) to 3 (Winter) in order, each mapping weather kind ids to relative chances (numbers from 0 to 1000000 with a total above 0). A zone without weather has no weather, and its counties show no Weather row.
 
 The shipped zones are northern_temperate (today's seasons), mediterranean (dry summer, mild winter), arid (hot dry summer, cool season), continental (cold winter), and steppe (the four calendar seasons), and southern_temperate, which turns the calendar half a year around (calendar Spring is local autumn). FBDATA.defaultClimateZone (northern_temperate) is the zone of any county no base assigns. europe_regional assigns northern_temperate everywhere, so 867 and 1066 keep their long-standing seasons. The 476 bookmark overrides those assignments regionally.
 
 Engine rules ask for a county's local season kind (FB.localSeason(state, provinceId)) and read the kind's properties; they never compare the calendar index for a climate meaning. Province sheets show the local season with its zone. Zones and local seasons are derived from data and never saved, so a data change applies to running campaigns.
+
+Weather varies a season from year to year. data/climate.js defines weather kinds (FBDATA.weatherKinds) and each zone's weather chances. Every county has one weather kind per season, read with FB.weatherAt(state, countyId); FB.weatherForecast(state, countyId) gives next season's. The kind comes from a slow field of weather fronts derived from the campaign's world seed and bookmark, the year and season, and the county's seed point: each front carries one value, a county takes the value of the nearest front, and its zone's chances for the calendar season turn that value into a kind, taking kinds in FBDATA.weatherKinds order. Neighbouring counties therefore usually share weather, a front lasts about two seasons and moves east, and over many seasons each kind comes up as often as its chance. Weather draws nothing from any random stream and is never saved; the same seed always gives the same weather, also after a save is loaded.
+
+```json
+{
+  "climateZones": {
+    "tropical_savanna": { "name": "Tropical savanna", "seasons": ["dry", "wet", "wet", "dry"],
+      "weather": [
+        { "drought": 40, "fair": 60 },
+        { "fair": 30, "wet": 50, "storms": 20 },
+        { "fair": 40, "wet": 50, "storms": 10 },
+        { "drought": 50, "fair": 50 }
+      ] }
+  }
+}
+```
+
+Weather kinds:
+- name (required): the display name, shown on the county sheet.
+- hardship, fairWeather: true or false, as on season kinds.
+- harvestMult, marchMult, drainMult: multipliers above 0 and at most 4 for farming output, march days and supply loss.
+- battleFactors: battle class (levy, arch, cav, ret, mercs, as in balance.terrainBattleFactors) to a multiplier above 0 and at most 4.
+- siteCapacity: water, grazing or launching to a multiplier from 0 to 4 of site resource capacity.
+- seaRisk: 0 to 1.
+- tint: a #rrggbb map colour.
+
+Any other field is rejected. No rule reads the effect fields yet; they are validated so later rules can use them. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones, naming the shipped weather kinds; weatherKinds is not yet a top-level mod key. A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather row with today's kind and a Forecast row with next season's local season and kind.
 
 ### County resources
 
