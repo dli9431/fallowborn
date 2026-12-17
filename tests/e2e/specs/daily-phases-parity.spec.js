@@ -18,33 +18,34 @@ dependsOnFixtureGuard(__filename);
 // A campaign's saved telemetry record carries its activation markers, so a new marker
 // (firstDeedDone, firstFocusSet, firstPlayPressed) changes the play hashes and adds its
 // bytes without moving RNG or UIDs.
-// The first day adds the county name record (state.placeNames), empty here because no 867
-// clock runs. House and lordship names keep their county's opening name, so a change to
-// data/place_names.js changes the hashes and bytes too, never RNG or UIDs.
+// The first day adds the county name record (state.placeNames): the group each named 867
+// county opens with. House and lordship names keep their county's opening name, so a change
+// to data/place_names.js or a region file changes the hashes and bytes too, never RNG or UIDs.
+// The table covers the whole map, so only the counties this world has are reported.
 // Since 0df5e71f every creation step draws on its own stream, which moved every
 // value below once; a step that draws more or less now moves only its own part.
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:3090597222, uid:21,
-      refreshes:2, autosaves:0, stateBytes:1982215, sha256:'af2213edcb87c809ba67b127ca0bb0b59399d2aca4be123317055e86e92e56b1',
-      sortedSha256:'30c984b7672388a47dd46a8ec4ad469ff181e70ee385debc438e40f655074ea9' },
+      refreshes:2, autosaves:0, stateBytes:1983423, sha256:'25bb40a657d002d8150b9b7264f9aca9b10919b1f62952efd757c0093f31655f',
+      sortedSha256:'4be9c96a3bd095eebbb8d07336d25ea6793b9f3fb271b440c847890c1efb151d' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1754493679, uid:93,
-      refreshes:4, autosaves:1, stateBytes:2139505, sha256:'137dfa8bc9977ed341323a1f70c3e5ba010aad0a0906332d6db1b07181a5e8ca',
-      sortedSha256:'c172ce3d363ca7f476880c6b067f495451c5062c7fda5d1c6e1d68d15f7c6444' },
+      refreshes:4, autosaves:1, stateBytes:2140733, sha256:'f80264ddd57e47293ed281b69e40080278eb8780fa1b752364c1946cc68cca8e',
+      sortedSha256:'f24f75b0fc3d64e5b8601de08e08f445f9e18c56c7760a8220eea77a957535d3' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:1789631061, uid:133,
-      refreshes:8, autosaves:2, stateBytes:2566485, sha256:'82a9e3a688b9103b376699c73eaf0ddf139ed533c352442eb1f61b28b1f5a5d0',
-      sortedSha256:'f9b68fde9e3caaf9f4601732b4cf25726ad144a5545c92d6c9738c6195abdc37' }
+      refreshes:8, autosaves:2, stateBytes:2567728, sha256:'20d068a2a6df651eb5b8b00d5ce8a6ca04ac372c9484b965dc7d7d4b0eb80389',
+      sortedSha256:'4718966057e17c48502109f59b070c691c08bb41c65478c6214b7f6ef5e190ab' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:755475159, uid:38,
-      refreshes:1, autosaves:0, stateBytes:1958932, sha256:'9ba9e319e960919e9540907773bc24543a1f99c25e870543e5d3e74edacca669',
-      sortedSha256:'0cb45afc999639f48e8d843d1f9024f4b6da448196282e1859a42f14295ee382' },
+      refreshes:1, autosaves:0, stateBytes:1960150, sha256:'8fe224cb06eb36d0fae7e7f6283867733db73ec228f749d7ae7d98ed11e0b8c0',
+      sortedSha256:'0914f45ccf24284f22d7ebd7ba602d68f36d4f0666eaceb0c4992a09cc389889' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:2266420281, uid:103,
-      refreshes:2, autosaves:0, stateBytes:2108599, sha256:'947ae6e81f8a97e3881f677c6047ea7574e278336c7b0d9201b9c9fdd4c7f3aa',
-      sortedSha256:'386c8e9793c0cd6639ea8f03311232b3238f23e3d10b87843fa3003bffa180b9' },
+      refreshes:2, autosaves:0, stateBytes:2109835, sha256:'11004b896e9d362794468d54ff4ac08406afa0ba582b2b94c8a65fc92f666204',
+      sortedSha256:'ff9a9aafb6f05c3a61063ce7e7b429403b8434a40eb4ab3a9157ed069c7dc87f' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:613026844, uid:142,
-      refreshes:3, autosaves:0, stateBytes:2550402, sha256:'774af96795def3287dbe84a40c22b78813af2e21595a044c68e33378aef3f423',
-      sortedSha256:'d1437dc0b05852e283b7a3ed5eff4aa30249a6929fedde184572e13856ac49a3' }
+      refreshes:3, autosaves:0, stateBytes:2551654, sha256:'de81ca3d1837aea648050036e1f523c2988589f4302ed6cbfa0ce9e92f1c5643',
+      sortedSha256:'23b5d839e99603a6141cc793399451ff46fe0398606509d4070a2634c281ece1' }
   ]
 };
 
@@ -93,7 +94,8 @@ function withSortedKeys(value) {
             const result = G.passDay();
             captures.push({
               name:stage.name, result:result, turn:s.turn, date:s.date,
-              countyNames:Object.keys(FBDATA.placeNames).map(function (id) { return FB.world.byId[id].name; }),
+              countyNames:Object.keys(FBDATA.placeNames).filter(function (id) { return !!FB.world.byId[id]; })
+                .map(function (id) { return FB.world.byId[id].name; }),
               state:JSON.stringify(s), rng:FB.getRngState() >>> 0,
               uid:FB.getUidCounter(), refreshes:refreshes, autosaves:autosaves
             });
