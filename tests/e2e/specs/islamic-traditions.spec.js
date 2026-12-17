@@ -238,8 +238,11 @@ test('dated fresh rollout selects only accepted worlds and preserves mixed popul
       const valid = dates.every(function (id) { return !FB.validateBookmark(FB.bookmark(id)).length; });
       // The declared royal families (HF07 to HF09) join only the selected fresh
       // revision of a date; every other part of the world must still match.
-      function plain(rows) {
-        return rows.map(function (r) { const c = Object.assign({},r); delete c.royalCourt; return c; });
+      // Realm names are renamed only on a date's fresh revision (data/realm_names_starts.js).
+      function plain(rows, fresh) {
+        return rows.map(function (r) {
+          const c = Object.assign({},r); delete c.royalCourt; if (fresh) delete c.name; return c;
+        });
       }
       const failed = Object.keys(selected).filter(function (id) {
         const fresh = FB.bookmark(id,selected[id]), previous = FB.bookmark(id,
@@ -263,7 +266,8 @@ test('dated fresh rollout selects only accepted worlds and preserves mixed popul
           fresh.revision === FBDATA.bookmarks[id].revision;
         delete a.openingLandmarks; delete b.openingLandmarks;
         return !(fresh.revision === selected[id] && landmarks &&
-          JSON.stringify(plain(fresh.realms)) === JSON.stringify(plain(expectedCourts)) &&
+          JSON.stringify(plain(fresh.realms, fresh.revision === FBDATA.bookmarks[id].revision)) ===
+            JSON.stringify(plain(expectedCourts, fresh.revision === FBDATA.bookmarks[id].revision)) &&
           JSON.stringify(fresh.provinces) === JSON.stringify(expectedProvinces) && JSON.stringify(a) === JSON.stringify(b) &&
           Object.keys(previous.localInstitutions || {}).every(function (iid) {
             return JSON.stringify(fresh.localInstitutions[iid]) === JSON.stringify(previous.localInstitutions[iid]);
