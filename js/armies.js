@@ -5264,10 +5264,17 @@ window.FB = window.FB || {};
         });
       }
     }
+    /* A host nearer the viewer (larger world y) paints over a farther one.
+       The order depends only on positions, so it is kept with them. */
+    const order = state.armies.map(function (army, index) {
+      const pos = positions[army.id] || [0, 0];
+      return { army:army, index:index, y:pos[1] };
+    }).sort(function (p, q) { return p.y - q.y || p.index - q.index; })
+      .map(function (row) { return row.army; });
     armyLayoutCache = {
       state:state, world:FB.world, armies:state.armies, seasonKey:seasonKey,
       revision:armyRenderRevision, zoom:z, dpr:dpr, count:count,
-      byProv:byProv, positions:positions, stackCounts:stackCounts,
+      byProv:byProv, positions:positions, stackCounts:stackCounts, order:order,
       cutOff:{}, cutOffTurn:state.turn
     };
     return armyLayoutCache;
@@ -5498,18 +5505,359 @@ window.FB = window.FB || {};
     return armyCrestCanvas;
   }
 
-  FB.renderArmies = function (ctx, toScreen, z, dpr) {
-    const s = FB.state;
-    if (!s || !s.armies || !s.armies.length) return;
-    const sel = FB.selectedArmy(s);
+  FB.armyCrest = playerArmyCrest;
+
+  /* Host markers. Each marker is painted once into a small canvas and copied
+     on every frame. A marker's shape names its side without color: your hosts
+     carry the family crest on a heater shield, war enemies a red shield with
+     a star, every other realm a ringed round shield in its own color. One,
+     two or three spears stand for under 300, under 1,000 and 1,000 or more
+     men; a pennon on each spear means mostly riders. Battle and cut-off
+     warnings are drawn badges, not emoji. The cache holds a fixed number of
+     markers and drops the least recently used. */
+  const MARKER_INK = '#2c1d12', MARKER_PAPER = '#f4e8c8', MARKER_GOLD = '#f0c04a';
+  const MARKER_STEEL = '#dcdcd0', MARKER_WOOD = '#b98d54';
+  const MARKER_MINE = '#2f8a4c', MARKER_ENEMY = '#b8352a', MARKER_OTHER = '#888888';
+  const MARKER_CUT = '#8d2f25', MARKER_STAR_HUB = '#7a2219';
+  const MARKER_CACHE_LIMIT = 48;
+  FB.ARMY_MARKER_CACHE_LIMIT = MARKER_CACHE_LIMIT;
+  FB.ARMY_MARKER_TIERS = { mid:300, large:1000 };
+  const markerCache = new Map();
+
+  function markerTier(men) {
+    return men >= FB.ARMY_MARKER_TIERS.large ? 2
+      : (men >= FB.ARMY_MARKER_TIERS.mid ? 1 : 0);
+  }
+
+  /* mostly riders: more than half the men serve in mounted unit roles */
+  function markerMounted(army) {
+    let riders = 0, all = 0;
+    const units = army.units || {};
+    for (const id in units) {
+      if (id === 'total') continue;
+      const n = Math.max(0, Number(units[id]) || 0);
+      all += n;
+      if (n && FB.unitClassMounted(id)) riders += n;
+    }
+    return all > 0 && riders * 2 > all;
+  }
+
+  function markerShieldPath(c, w, h) {
+    c.beginPath();
+    c.moveTo(-w, -h); c.lineTo(w, -h); c.lineTo(w, -h * 0.05);
+    c.quadraticCurveTo(w * 0.92, h * 0.62, 0, h);
+    c.quadraticCurveTo(-w * 0.92, h * 0.62, -w, -h * 0.05);
+    c.closePath();
+  }
+
+  function paintMarkerSpears(c, tier, mounted, color) {
+    const fans = [[0.2], [-0.3, 0.3], [-0.46, 0, 0.46]][tier];
+    const top = mounted ? -1.72 : -1.34;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (let i = 0; i < fans.length; i++) {
+      const turn = fans[i];
+      c.save();
+      c.translate(0, 0.35); c.rotate(turn);
+      c.beginPath(); c.moveTo(0, 0.25); c.lineTo(0, top);
+      c.lineWidth = 0.17; c.strokeStyle = MARKER_INK; c.stroke();
+      c.lineWidth = 0.07; c.strokeStyle = MARKER_WOOD; c.stroke();
+      if (mounted) {
+        const way = turn < 0 ? -1 : 1;
+        c.beginPath();
+        c.moveTo(0, top + 0.08); c.lineTo(way * 0.58, top + 0.16);
+        c.lineTo(way * 0.38, top + 0.3); c.lineTo(way * 0.58, top + 0.46);
+        c.lineTo(0, top + 0.5); c.closePath();
+        c.fillStyle = color; c.fill();
+        c.lineWidth = 0.07; c.strokeStyle = MARKER_INK; c.stroke();
+      }
+      c.beginPath();
+      c.moveTo(0, top - 0.34); c.lineTo(0.12, top - 0.06);
+      c.lineTo(0, top + 0.06); c.lineTo(-0.12, top - 0.06); c.closePath();
+      c.fillStyle = MARKER_STEEL; c.fill();
+      c.lineWidth = 0.07; c.strokeStyle = MARKER_INK; c.stroke();
+      c.restore();
+    }
+  }
+
+  function paintMarkerShield(c, spec, crest) {
+    c.save(); c.translate(0, -0.12); c.lineJoin = 'round';
+    if (spec.side === 'mine') {
+      markerShieldPath(c, 0.66, 0.78); c.fillStyle = MARKER_INK; c.fill();
+      markerShieldPath(c, 0.59, 0.71); c.fillStyle = spec.color; c.fill();
+      markerShieldPath(c, 0.45, 0.55); c.fillStyle = MARKER_PAPER; c.fill();
+      if (crest) {
+        c.save();
+        markerShieldPath(c, 0.45, 0.55); c.clip();
+        c.drawImage(crest, -0.54, -0.63, 1.08, 1.26);
+        c.restore();
+      }
+      markerShieldPath(c, 0.45, 0.55);
+      c.lineWidth = 0.05; c.strokeStyle = MARKER_INK; c.stroke();
+    } else {
+      const r = 0.6;
+      c.beginPath(); c.arc(0, 0, r + 0.07, 0, Math.PI * 2);
+      c.fillStyle = MARKER_INK; c.fill();
+      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2);
+      c.fillStyle = spec.color; c.fill();
+      const light = c.createRadialGradient(-0.22, -0.26, 0.05, 0, 0, r);
+      light.addColorStop(0, 'rgba(255,248,226,0.34)');
+      light.addColorStop(1, 'rgba(30,18,10,0.22)');
+      c.fillStyle = light; c.fill();
+      if (spec.side === 'enemy') {
+        c.fillStyle = MARKER_PAPER;
+        for (let i = 0; i < 8; i++) {
+          c.save(); c.rotate(i * Math.PI / 4);
+          c.beginPath();
+          c.moveTo(-0.13, -0.14); c.lineTo(0, -0.54); c.lineTo(0.13, -0.14);
+          c.closePath(); c.fill();
+          c.restore();
+        }
+      } else {
+        c.beginPath(); c.arc(0, 0, 0.42, 0, Math.PI * 2);
+        c.lineWidth = 0.1; c.strokeStyle = MARKER_PAPER; c.stroke();
+      }
+      c.beginPath(); c.arc(0, 0, 0.17, 0, Math.PI * 2);
+      c.fillStyle = spec.side === 'enemy' ? MARKER_STAR_HUB : MARKER_PAPER;
+      c.fill();
+      c.lineWidth = 0.06; c.strokeStyle = MARKER_INK; c.stroke();
+    }
+    c.restore();
+  }
+
+  function paintMarkerBadge(c, kind) {
+    c.beginPath(); c.arc(0, 0, 1, 0, Math.PI * 2);
+    c.fillStyle = kind === 'battle' ? MARKER_GOLD : MARKER_CUT; c.fill();
+    c.lineWidth = 0.2; c.strokeStyle = MARKER_INK; c.stroke();
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    if (kind === 'battle') {
+      for (let k = 0; k < 2; k++) {
+        c.save(); c.rotate((k ? 1 : -1) * Math.PI / 4);
+        c.beginPath(); c.moveTo(0, 0.62); c.lineTo(0, -0.72);
+        c.lineWidth = 0.22; c.strokeStyle = MARKER_INK; c.stroke();
+        c.beginPath(); c.moveTo(-0.26, 0.3); c.lineTo(0.26, 0.3);
+        c.lineWidth = 0.2; c.stroke();
+        c.restore();
+      }
+    } else {
+      c.strokeStyle = MARKER_PAPER; c.lineWidth = 0.28;
+      c.beginPath();
+      c.moveTo(-0.66, 0); c.lineTo(-0.38, 0); c.moveTo(0.38, 0); c.lineTo(0.66, 0);
+      c.stroke();
+      c.lineWidth = 0.2;
+      c.beginPath(); c.moveTo(0.16, -0.52); c.lineTo(-0.16, 0.52); c.stroke();
+    }
+  }
+
+  /* spec: {kind:'host', side, color, tier, mounted, crest} or
+     {kind:'battle'} or {kind:'cutoff'}. Returns {canvas, half, top}: the
+     canvas and the anchor offsets that put its drawing origin on the host.
+     u is the marker size in canvas pixels; it is rounded so that a smooth
+     zoom reuses a handful of images. */
+  function markerSprite(u, spec) {
+    const size = Math.max(4, Math.round(u));
+    const kind = spec.kind || 'host';
+    const key = kind === 'host'
+      ? [size, 'host', spec.side, spec.color, spec.tier, spec.mounted ? 1 : 0,
+        spec.side === 'mine' ? (spec.crestKey || '') : ''].join('|')
+      : [size, kind].join('|');
+    const cached = markerCache.get(key);
+    if (cached) {
+      markerCache.delete(key);
+      markerCache.set(key, cached);
+      return cached;
+    }
+    const canvas = document.createElement('canvas');
+    let half, top;
+    if (kind === 'host') {
+      half = Math.ceil(size * 1.5); top = Math.ceil(size * 1.9);
+      canvas.width = half * 2; canvas.height = top + Math.ceil(size * 0.85);
+    } else {
+      const r = Math.max(2, size * 0.36);
+      half = top = Math.ceil(r * 1.2);
+      canvas.width = canvas.height = half * 2;
+    }
+    const c = canvas.getContext('2d');
+    if (kind === 'host') {
+      c.translate(half, top); c.scale(size, size);
+      c.beginPath(); c.ellipse(0, 0.58, 0.66, 0.2, 0, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(30,18,10,0.34)'; c.fill();
+      paintMarkerSpears(c, spec.tier, spec.mounted, spec.color);
+      paintMarkerShield(c, spec, spec.crest);
+    } else {
+      c.translate(half, top); c.scale(Math.max(2, size * 0.36), Math.max(2, size * 0.36));
+      paintMarkerBadge(c, kind);
+    }
+    const sprite = { canvas:canvas, half:half, top:top };
+    markerCache.set(key, sprite);
+    while (markerCache.size > MARKER_CACHE_LIMIT) {
+      markerCache.delete(markerCache.keys().next().value);
+    }
+    return sprite;
+  }
+  FB.armyMarkerSprite = markerSprite;
+
+  FB.armyMarkerCache = function () {
+    const keys = [];
+    markerCache.forEach(function (sprite, key) { keys.push(key); });
+    return { limit:MARKER_CACHE_LIMIT, size:markerCache.size, keys:keys };
+  };
+
+  FB.armyMarkerCacheClear = function () { markerCache.clear(); };
+
+  /* inputs the side rules share across a frame's hosts */
+  function markerLookEnv(state) {
     const commandedIds = Object.create(null);
     let commandedHost = null;
-    for (const host of s.armies) {
-      if (host.realm !== 'player' && FB.playerControlsHost(s, host)) {
+    for (const host of state.armies) {
+      if (host.realm !== 'player' && FB.playerControlsHost(state, host)) {
         commandedIds[host.id] = true;
         if (!commandedHost) commandedHost = host;
       }
     }
+    return {
+      commandedIds:commandedIds, commandedHost:commandedHost,
+      playerGreatCamp:FB.playerGreatHolyWarCamp
+        ? FB.playerGreatHolyWarCamp(state) : null,
+      greatCampByRealm:{}
+    };
+  }
+
+  /* The side rules of host markers: yours (or under your command) first,
+     then your side of a holy war, then your enemies, then everyone else in
+     their realm's own color. */
+  function hostMarkerLook(s, a, env) {
+    const mine = a.realm === 'player' || !!env.commandedIds[a.id];
+    const realm = mine ? null : s.realms[a.realm];
+    if (env.greatCampByRealm[a.realm] === undefined) {
+      env.greatCampByRealm[a.realm] = FB.greatHolyWarCamp
+        ? (FB.greatHolyWarCamp(s, a.realm) || null) : null;
+    }
+    const camp = env.greatCampByRealm[a.realm];
+    const playerCamp = env.playerGreatCamp;
+    const hostileToMe = !mine &&
+      (a.rebellionId || (playerCamp && camp && playerCamp !== camp) ||
+       (s.player.war && s.player.war.enemy === a.realm) ||
+       (env.commandedHost && FB.armiesHostile(s, env.commandedHost, a)));
+    const friendlyToMe = !mine && playerCamp && camp === playerCamp;
+    const green = mine || friendlyToMe || (!playerCamp && camp === 'attackers');
+    const red = !green &&
+      (hostileToMe || (!playerCamp && camp === 'defenders'));
+    return {
+      mine:mine,
+      side:mine ? 'mine' : (red ? 'enemy' : 'other'),
+      color:green ? MARKER_MINE
+        : (red ? MARKER_ENEMY : (realm && realm.color ? realm.color : MARKER_OTHER)),
+      tier:markerTier(a.men),
+      mounted:markerMounted(a)
+    };
+  }
+
+  /* provinces where hostile hosts stand together: a battle is joined there
+     today (they clash in the daily tick) */
+  function armyBattleProvinces(s, layout) {
+    const battles = {};
+    const byProv = layout.byProv;
+    for (const pid in byProv) {
+      const here = byProv[pid];
+      for (let i = 0; i < here.length && !battles[pid]; i++) {
+        for (let j = i + 1; j < here.length; j++) {
+          if (FB.armiesHostile(s, here[i], here[j])) {
+            battles[pid] = true;
+            break;
+          }
+        }
+      }
+    }
+    return battles;
+  }
+
+  /* What the map shows for one host: the inputs of its marker. */
+  FB.armyMarkerLook = function (state, army) {
+    const z = (FB.map && FB.map.zoom) || 1;
+    const dpr = (FB.map && FB.map.dpr) || 1;
+    const layout = armyRenderLayout(state, z, dpr);
+    const look = hostMarkerLook(state, army, markerLookEnv(state));
+    look.battle = !!armyBattleProvinces(state, layout)[army.at];
+    look.cutOff = !!(FB.hostCutOff && FB.hostCutOff(state, army));
+    look.stack = layout.stackCounts[army.at + '|' + army.realm] || 0;
+    return look;
+  };
+
+  function markerHostSprite(u, look, crest, crestKey) {
+    return markerSprite(u, { kind:'host', side:look.side, color:look.color,
+      tier:look.tier, mounted:look.mounted,
+      crest:look.mine ? crest : null, crestKey:look.mine ? crestKey : '' });
+  }
+
+  /* the strength number sits on a small paper tag under the shield */
+  let tagMeasure = null;
+  const tagWidths = {};
+  let tagWidthCount = 0;
+  function markerTagWidth(font, label) {
+    const key = font + '|' + label;
+    if (tagWidths[key] === undefined) {
+      if (!tagMeasure) tagMeasure = document.createElement('canvas').getContext('2d');
+      tagMeasure.font = font;
+      if (tagWidthCount >= 256) {
+        for (const old in tagWidths) delete tagWidths[old];
+        tagWidthCount = 0;
+      }
+      tagWidths[key] = tagMeasure.measureText(label).width;
+      tagWidthCount++;
+    }
+    return tagWidths[key];
+  }
+
+  function drawMarkerTag(ctx, label, x, y, dpr, mine, chosen) {
+    const font = 'bold ' + Math.round(10.5 * dpr) + 'px Georgia, serif';
+    const w = markerTagWidth(font, label) / 2 + 4.5 * dpr;
+    const h = 6.8 * dpr, r = 3 * dpr, half = Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(x - w + r, y - h); ctx.lineTo(x + w - r, y - h);
+    ctx.arc(x + w - r, y - h + r, r, -half, 0);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arc(x + w - r, y + h - r, r, 0, half);
+    ctx.lineTo(x - w + r, y + h);
+    ctx.arc(x - w + r, y + h - r, r, half, Math.PI);
+    ctx.lineTo(x - w, y - h + r);
+    ctx.arc(x - w + r, y - h + r, r, Math.PI, half * 3);
+    ctx.closePath();
+    ctx.fillStyle = chosen ? MARKER_GOLD : (mine ? '#fff3cf' : MARKER_PAPER);
+    ctx.fill();
+    ctx.lineWidth = (mine ? 1.5 : 1) * dpr;
+    ctx.strokeStyle = mine && !chosen ? MARKER_MINE : MARKER_INK;
+    ctx.stroke();
+    ctx.font = font;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = MARKER_INK;
+    ctx.fillText(label, x, y + 0.6 * dpr);
+  }
+
+  /* the flag or cross that ends a drawn route, in the route's side color */
+  function drawRouteEnd(ctx, x, y, dpr, enemy, color) {
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(dpr, dpr);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (enemy) {
+      ctx.moveTo(-3, -3); ctx.lineTo(3, 3); ctx.moveTo(3, -3); ctx.lineTo(-3, 3);
+      ctx.lineWidth = 2.2; ctx.strokeStyle = color; ctx.stroke();
+    } else {
+      ctx.moveTo(-2.5, 4.5); ctx.lineTo(-2.5, -4.5); ctx.lineTo(4.5, -2);
+      ctx.lineTo(-2.5, 0.6);
+      ctx.lineWidth = 1.6; ctx.strokeStyle = color; ctx.stroke();
+      ctx.fillStyle = color; ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  FB.renderArmies = function (ctx, toScreen, z, dpr) {
+    const s = FB.state;
+    if (!s || !s.armies || !s.armies.length) return;
+    const sel = FB.selectedArmy(s);
+    const lookEnv = markerLookEnv(s);
+    const commandedIds = lookEnv.commandedIds;
+    const commandedHost = lookEnv.commandedHost;
     const layout = armyRenderLayout(s, z, dpr);
 
     // Helper to draw a host's planned movement route on the map
@@ -5527,20 +5875,38 @@ window.FB = window.FB || {};
         hostWorldPosition(s, host, z, dpr);
       const p0 = toScreen(startPos[0], startPos[1]);
 
-      // 1. Draw dashed route line
+      // 1. Draw the route: a pale halo, a solid line in the marker's side
+      // color (a preview has no side yet), then the dashed line on top
+      const traceRoute = function () {
+        ctx.beginPath();
+        ctx.moveTo(p0[0], p0[1]);
+        for (let i = 0; i < path.length; i++) {
+          const pr = FB.world.byId[path[i]];
+          if (!pr) continue;
+          const sp = toScreen(pr.cx, pr.cy);
+          ctx.lineTo(sp[0], sp[1]);
+        }
+      };
+      const sideColor = isEnemy ? MARKER_ENEMY : MARKER_MINE;
+      const priorCap = ctx.lineCap, priorJoin = ctx.lineJoin;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      traceRoute();
+      ctx.strokeStyle = 'rgba(244, 232, 200, 0.75)';
+      ctx.lineWidth = 5.4 * dpr;
+      ctx.stroke();
+      if (!isPreview) {
+        traceRoute();
+        ctx.strokeStyle = sideColor;
+        ctx.lineWidth = 3.2 * dpr;
+        ctx.stroke();
+      }
       ctx.strokeStyle = routeStroke;
       ctx.lineWidth = (isPreview ? 2.4 : 2.2) * dpr;
       ctx.setLineDash([5 * dpr, 4 * dpr]);
-      ctx.beginPath();
-      ctx.moveTo(p0[0], p0[1]);
-      for (let i = 0; i < path.length; i++) {
-        const pr = FB.world.byId[path[i]];
-        if (!pr) continue;
-        const sp = toScreen(pr.cx, pr.cy);
-        ctx.lineTo(sp[0], sp[1]);
-      }
+      traceRoute();
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.lineCap = priorCap; ctx.lineJoin = priorJoin;
 
       // 2. Draw intermediate waypoint nodes
       for (let i = 0; i < path.length - 1; i++) {
@@ -5569,11 +5935,8 @@ window.FB = window.FB || {};
         ctx.fillStyle = routeFill;
         ctx.fill();
 
-        ctx.font = Math.round(12 * dpr) + 'px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = isEnemy ? 'rgba(255, 190, 155, 0.98)' : routeStroke;
-        ctx.fillText(isEnemy ? '➜' : '🚩', destPt[0], destPt[1]);
+        drawRouteEnd(ctx, destPt[0], destPt[1], dpr, isEnemy,
+          isPreview ? MARKER_INK : sideColor);
       }
     }
 
@@ -5602,21 +5965,9 @@ window.FB = window.FB || {};
       }
     }
 
-    /* provinces where hostile hosts stand together: a battle is joined there
-       today (they clash in the daily tick) — marked below so the fray reads */
+    // counties where a battle is joined today are marked below
     const byProv = layout.byProv;
-    const battles = {};
-    for (const pid in byProv) {
-      const here = byProv[pid];
-      for (let i = 0; i < here.length && !battles[pid]; i++) {
-        for (let j = i + 1; j < here.length; j++) {
-          if (FB.armiesHostile(s, here[i], here[j])) {
-            battles[pid] = true;
-            break;
-          }
-        }
-      }
-    }
+    const battles = armyBattleProvinces(s, layout);
 
     // when zoomed out, highlight the county borders of provinces containing troops
     if (z < 1.35 && FB.provinceOutline) {
@@ -5673,120 +6024,74 @@ window.FB = window.FB || {};
       layout.cutOffTurn = s.turn;
     }
     const cutOffMemo = layout.cutOff;
-    const playerGreatCamp = FB.playerGreatHolyWarCamp
-      ? FB.playerGreatHolyWarCamp(s) : null;
-    const greatCampByRealm = {};
-    for (const a of s.armies) {
+    const u = Math.max(15, 14 + Math.min(8, z * 1.25)) * dpr;
+    const reach = Math.max(40, Math.ceil(u * 2.2));
+    const crest = playerArmyCrest(s);
+    const crestKey = crest ? armyCrestSeed : '';
+    const seen = [];
+    for (let oi = 0; oi < layout.order.length; oi++) {
+      const a = layout.order[oi];
       const pos = layout.positions[a.id] || hostWorldPosition(s, a, z, dpr);
       const sc = toScreen(pos[0], pos[1]);
-      const u = Math.max(15, 14 + Math.min(8, z * 1.25)) * dpr;
       const x = sc[0];
       const y = sc[1];
-      if (x < -40 || y < -40 || x > ctx.canvas.width + 40 || y > ctx.canvas.height + 40) continue;
-      const mine = a.realm === 'player' || !!commandedIds[a.id];
-      const realm = mine ? null : s.realms[a.realm];
-      if (greatCampByRealm[a.realm] === undefined) {
-        greatCampByRealm[a.realm] = FB.greatHolyWarCamp
-          ? (FB.greatHolyWarCamp(s, a.realm) || null) : null;
-      }
-      const armyGreatCamp = greatCampByRealm[a.realm];
-      const hostileToMe = !mine &&
-        (a.rebellionId || (playerGreatCamp && armyGreatCamp && playerGreatCamp !== armyGreatCamp) ||
-         (s.player.war && s.player.war.enemy === a.realm) ||
-         (commandedHost && FB.armiesHostile(s, commandedHost, a)));
-      const friendlyToMe = !mine && playerGreatCamp &&
-        armyGreatCamp === playerGreatCamp;
-      // your side always marches in green, your war enemy in red; everyone
-      // else keeps their realm's color
-      const col = (mine || friendlyToMe ||
-        (!playerGreatCamp && armyGreatCamp === 'attackers')) ? '#3fae4a'
-        : ((hostileToMe || (!playerGreatCamp && armyGreatCamp === 'defenders'))
-          ? '#c8352b' : (realm ? realm.color : '#888888'));
-
-      // base disc in the host's color over a soft shadow: the side a host
-      // fights for reads at a glance — two pennants alone did not
-      ctx.fillStyle = 'rgba(0,0,0,0.4)';
-      ctx.beginPath(); ctx.ellipse(x, y + u * 0.34, u * 0.74, u * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.ellipse(x, y + u * 0.3, u * 0.68, u * 0.24, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = Math.max(1, u * 0.05); ctx.stroke();
-      // three spearmen: dark bodies, round heads, sloped spears
-      ctx.strokeStyle = '#221d16'; ctx.lineWidth = Math.max(1, u * 0.09);
-      ctx.fillStyle = '#2c2620';
-      for (let k = -1; k <= 1; k++) {
-        const sx = x + k * u * 0.34, sy = y + (k === 0 ? 0 : u * 0.1);
-        ctx.beginPath(); ctx.arc(sx, sy - u * 0.34, u * 0.13, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(sx, sy - u * 0.22); ctx.lineTo(sx, sy + u * 0.26); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(sx + u * 0.12, sy + u * 0.1); ctx.lineTo(sx + u * 0.3, sy - u * 0.5); ctx.stroke();
-      }
-      // banner: pole + pennant in the host's color
-      ctx.strokeStyle = '#1c1712'; ctx.lineWidth = Math.max(1, u * 0.08);
-      ctx.beginPath(); ctx.moveTo(x + u * 0.52, y + u * 0.3); ctx.lineTo(x + u * 0.52, y - u * 0.95); ctx.stroke();
-      ctx.fillStyle = col;
+      if (x < -reach || y < -reach || x > ctx.canvas.width + reach ||
+          y > ctx.canvas.height + reach) continue;
+      seen.push({ a:a, x:x, y:y, look:hostMarkerLook(s, a, lookEnv) });
+    }
+    /* Passes keep a crowd readable: a ring under the chosen host, then every
+       shield (farther hosts first), then tags and badges, so no number is
+       hidden behind a neighbor's shield. */
+    for (let i = 0; i < seen.length; i++) {
+      if (!sel || sel.id !== seen[i].a.id) continue;
+      const x = seen[i].x, y = seen[i].y;
       ctx.beginPath();
-      ctx.moveTo(x + u * 0.52, y - u * 0.95);
-      ctx.lineTo(x + u * 1.05, y - u * 0.78);
-      ctx.lineTo(x + u * 0.52, y - u * 0.58);
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.stroke();
-      // gold ring for your selected host
-      if (sel && sel.id === a.id) {
-        ctx.strokeStyle = '#ffe28a'; ctx.lineWidth = 2 * dpr;
-        ctx.beginPath(); ctx.arc(x, y - u * 0.15, u * 1.05, 0, Math.PI * 2); ctx.stroke();
+      ctx.ellipse(x, y + u * 0.46, u * 1.28, u * 0.58, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(240, 192, 74, 0.38)'; ctx.fill();
+      ctx.lineWidth = 4.4 * dpr; ctx.strokeStyle = MARKER_INK; ctx.stroke();
+      ctx.lineWidth = 2.4 * dpr; ctx.strokeStyle = MARKER_GOLD; ctx.stroke();
+    }
+    for (let i = 0; i < seen.length; i++) {
+      const sprite = markerHostSprite(u, seen[i].look, crest, crestKey);
+      ctx.drawImage(sprite.canvas, Math.round(seen[i].x - sprite.half),
+        Math.round(seen[i].y - sprite.top));
+    }
+    for (let i = 0; i < seen.length; i++) {
+      const a = seen[i].a, x = seen[i].x, y = seen[i].y;
+      const mine = seen[i].look.mine;
+      if (z >= 1.3) {
+        const lbl = a.men >= 1000 ? (Math.round(a.men / 100) / 10) + 'k' : String(a.men);
+        drawMarkerTag(ctx, lbl, x, y + u * 0.86, dpr, mine, sel && sel.id === a.id);
       }
-      // Ownership stays readable without color or selection. Leave the row
-      // immediately above the spearmen for battle and encirclement warnings.
-      if (mine) {
-        const crest = playerArmyCrest(s);
-        if (crest) {
-          ctx.drawImage(crest, x - 12 * dpr, y - u * 1.7 - 28 * dpr,
-            24 * dpr, 28 * dpr);
-        }
-      }
-      // crossed swords over a host locked with an enemy in this province today
+      // crossed swords over a host locked with an enemy in this county today
       if (battles[a.at]) {
-        ctx.font = Math.round(u * 0.85) + 'px Georgia';
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 2.5 * dpr; ctx.strokeStyle = 'rgba(20,16,10,0.85)';
-        ctx.strokeText('⚔', x, y - u * 1.0);
-        ctx.fillStyle = '#ffd75e';
-        ctx.fillText('⚔', x, y - u * 1.0);
+        const badge = markerSprite(u, { kind:'battle' });
+        ctx.drawImage(badge.canvas, Math.round(x - u * 0.66 - badge.half),
+          Math.round(y - u * 0.72 - badge.top));
       }
-      // ✂ over a cut-off host: no road home, no mercy in a shattering
+      // a broken road over a cut-off host: no road home, no mercy in a rout
       if (FB.hostCutOff) {
         if (cutOffMemo[a.id] === undefined) {
           cutOffMemo[a.id] = FB.hostCutOff(s, a);
         }
         if (cutOffMemo[a.id]) {
-          ctx.font = Math.round(u * 0.8) + 'px Georgia';
-          ctx.textAlign = 'center';
-          ctx.lineWidth = 2.5 * dpr; ctx.strokeStyle = 'rgba(20,16,10,0.85)';
-          ctx.strokeText('✂', x + u * 0.7, y - u * 1.0);
-          ctx.fillStyle = '#ff9a7a';
-          ctx.fillText('✂', x + u * 0.7, y - u * 1.0);
+          const badge = markerSprite(u, { kind:'cutoff' });
+          ctx.drawImage(badge.canvas, Math.round(x + u * 0.66 - badge.half),
+            Math.round(y - u * 0.72 - badge.top));
         }
       }
-      // a stacked-count badge when banners of one realm share the province
+      // a stacked-count badge when banners of one realm share the county
       const stackCount = stackCounts[a.at + '|' + a.realm] || 0;
       if (stackCount > 1) {
-        ctx.font = Math.round(9 * dpr) + 'px Georgia';
-        ctx.textAlign = 'center';
-        const badge = '×' + stackCount;
-        const bx = x + u * 0.85, by = y + u * 0.75;
-        ctx.lineWidth = 2.5 * dpr; ctx.strokeStyle = 'rgba(20,16,10,0.85)';
-        ctx.strokeText(badge, bx, by);
-        ctx.fillStyle = '#ffe28a';
-        ctx.fillText(badge, bx, by);
-      }
-      // strength label
-      if (z >= 1.3) {
-        ctx.font = Math.round(10 * dpr) + 'px Georgia';
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 2.5 * dpr; ctx.strokeStyle = 'rgba(20,16,10,0.8)';
-        const lbl = a.men >= 1000 ? (Math.round(a.men / 100) / 10) + 'k' : String(a.men);
-        ctx.strokeText(lbl, x, y + u * 0.75);
-        ctx.fillStyle = mine ? '#ffe9a8' : 'rgba(255,250,235,0.9)';
-        ctx.fillText(lbl, x, y + u * 0.75);
+        const bx = x + u * 0.7, by = y + u * 0.3;
+        ctx.beginPath(); ctx.arc(bx, by, u * 0.36, 0, Math.PI * 2);
+        ctx.fillStyle = MARKER_INK; ctx.fill();
+        ctx.lineWidth = Math.max(1, u * 0.07); ctx.strokeStyle = MARKER_INK;
+        ctx.stroke();
+        ctx.font = 'bold ' + Math.round(u * 0.46) + 'px Georgia, serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = MARKER_PAPER;
+        ctx.fillText('×' + stackCount, bx, by + u * 0.02);
       }
     }
   };

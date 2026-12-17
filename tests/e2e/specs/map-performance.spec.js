@@ -2,6 +2,7 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'js/mapview.js', 'js/ui_misc.js', 'js/main.js', 'js/world.js', 'js/siteart.js',
+  'js/armies.js',
   'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js',
   'js/map_labels.js'
 ]);
@@ -82,5 +83,87 @@ Object.keys(PROFILES).forEach(function (profileKey) {
         console.log('map-performance-labels ' + JSON.stringify(digest));
         assertLabelsRecorded(report);
       });
+  });
+});
+
+/* The same measurement with many hosts in view: forty hosts of every side
+   stand in the centre county and the counties around it, so the host markers
+   (shield images copied from a small cache, strength tags and badges) are in
+   every frame at far, middle and close zoom. The figures compare with the
+   cases above, which have no host staged. */
+const MANY_HOSTS_PER_COUNTY = 4;
+const MANY_HOSTS_COUNTIES = 10;
+
+async function stageManyHosts(page) {
+  return page.evaluate(function (input) {
+    FB.game.setPaused(true);
+    const s = FB.state, world = FB.world;
+    // counties reached from the centre by adjacency, nearest first
+    const seen = {}, order = [];
+    seen[input.center] = true; order.push(input.center);
+    for (let i = 0; i < order.length && order.length < input.counties; i++) {
+      Object.keys(world.adj[order[i]] || {}).sort().forEach(function (id) {
+        const pr = world.byId[id];
+        if (!seen[id] && pr && !pr.wasteland && order.length < input.counties) {
+          seen[id] = true; order.push(id);
+        }
+      });
+    }
+    const realms = Object.keys(s.realms).sort().filter(function (id) {
+      return id !== 'player' && s.realms[id].alive;
+    });
+    s.player.war = { enemy:realms[0], target:input.center, wins:0, losses:0, seasons:0,
+      defending:false, strength:1 };
+    const sides = ['player', realms[0], realms[1], realms[2]];
+    const armies = [];
+    order.forEach(function (pid, ci) {
+      for (let k = 0; k < input.perCounty; k++) {
+        const men = [150, 450, 1200, 800][(ci + k) % 4];
+        const riders = (ci + k) % 3 === 0;
+        armies.push({ id:'perf-host-' + armies.length, realm:sides[k % sides.length], at:pid, from:pid,
+          men:men, size:men, units:riders ? { cav:men } : { levy:men },
+          path:[], moveLeft:0, supply:100 });
+      }
+    });
+    s.armies = armies;
+    FB.selectArmy(null);
+    FB.map.request();
+    return { hosts:armies.length, counties:order.length };
+  }, { center:CENTER_COUNTY_ID, counties:MANY_HOSTS_COUNTIES, perCounty:MANY_HOSTS_PER_COUNTY });
+}
+const CENTER_COUNTY_ID = 'ravenna';
+
+Object.keys(PROFILES).forEach(function (profileKey) {
+  const profile = PROFILES[profileKey];
+  test.describe(profileKey + ' ' + profile.width + ' by ' + profile.height + ' at ratio ' + profile.ratio +
+    ', many hosts in view', function () {
+    test.use({ viewport:{ width:profile.width, height:profile.height }, deviceScaleFactor:profile.ratio,
+      hasTouch:profileKey === 'phone' });
+
+    Object.keys(ZOOMS).forEach(function (zoomKey) {
+      test('records map timings with many hosts in view at ' + zoomKey + ' zoom, CPU throttled ' + CPU_THROTTLE + 'x',
+        async function ({ page }, testInfo) {
+          await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+          const staged = await stageManyHosts(page);
+          expect(staged.hosts).toBe(MANY_HOSTS_PER_COUNTY * staged.counties);
+          expect(staged.hosts).toBeGreaterThanOrEqual(20);
+          const raw = await measureMap(page, zoomKey);
+          const report = buildReport(raw, { project:testInfo.project.name, profile:profileKey,
+            viewport:{ width:profile.width, height:profile.height }, ratio:profile.ratio, zoomKey:zoomKey });
+          const name = 'map-performance-hosts-' + profileKey + '-' + zoomKey;
+          await testInfo.attach(name + '.json', { contentType:'application/json',
+            body:Buffer.from(JSON.stringify(report, null, 2)) });
+          const digest = { project:report.project, profile:profileKey, zoom:zoomKey, ratio:profile.ratio,
+            cpuThrottle:CPU_THROTTLE, hosts:staged.hosts, retainedBytes:report.canvases.retainedBytes,
+            totalBytes:report.canvases.totalBytes, longTasks:{}, summary:{} };
+          Object.keys(report.measures).forEach(function (key) { digest.summary[key] = report.measures[key].summary; });
+          Object.keys(report.longTasks).forEach(function (key) {
+            digest.longTasks[key] = { count:report.longTasks[key].count, summary:report.longTasks[key].summary };
+          });
+          testInfo.annotations.push({ type:'map-performance-hosts', description:JSON.stringify(digest) });
+          console.log('map-performance-hosts ' + JSON.stringify(digest));
+          assertRecorded(report);
+        });
+    });
   });
 });
