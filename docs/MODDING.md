@@ -2998,6 +2998,32 @@ Weather kinds:
 
 Any other field is rejected. No rule reads the effect fields yet; they are validated so later rules can use them. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones, naming the shipped weather kinds; weatherKinds is not yet a top-level mod key. A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather row with today's kind and a Forecast row with next season's local season and kind.
 
+### County resources
+
+Every county has a short list of resources, for example grain or wine, each at level 1 (present), 2 (notable) or 3 (rich). The list is derived and never saved. The county sheet shows it as a Resources row. Nothing reads it for production, markets or armies yet. County resources are not the physical site resources of site resource profiles (js/site_resources.js, FBDATA.siteResourceProfiles): those are capacities at a named site, while these describe a whole county, and the two share no ids or fields.
+
+data/county_resources.js holds FBDATA.countyResources:
+
+```json
+{
+  "kinds": { "grain": { "name": "Grain" }, "wine": { "name": "Wine" } },
+  "terrainDefaults": { "farmland": [ { "resource": "grain", "levelAtDev": [1, 4, 7] } ] },
+  "overrides": { "bordeaux": { "wine": 2 } }
+}
+```
+
+- kinds: resource ids in display order, each with a name (required, localized like other data names). The shipped kinds are grain, timber, wool, horses, salt, iron, wine and fish. A mod cannot add kinds; the table has no mod root.
+- terrainDefaults: per terrain id, a list of rows with resource (a kind) and levelAtDev, one to three rising whole development values that earn level 1, 2 and 3. A county below the first value lacks the resource, and development is read live. Shipped: grain on farmland, timber on forest, wool on hills, horses and wool on steppe, fish on marsh; mountains, desert and tundra have none. Salt, iron, wine and fish are not derived.
+- overrides: county id to a record of resource id to level, 0 to 3. A level sets the resource and 0 removes a derived one. The table applies to every world that has the county.
+
+A geography base or a bookmark may carry its own countyResources field, which a mod supplies like any other geography or bookmark:
+
+```json
+"countyResources": { "provinces": { "e2e_bay": { "salt": 3, "grain": 0 } } }
+```
+
+Precedence is the bookmark, then the geography base, then the shipped overrides. The highest layer that names a county supplies that county's whole record; a lower layer's record for it is not merged in, and the record applies on top of the terrain defaults. A bookmark's field is read from its root declaration and is not a revision field. An extending geography inherits its parent's field unless it carries its own. The only key is provinces; every county id must exist in the base or bookmark, every resource id must be a kind, and every level must be a whole number from 0 to 3. A fault makes the geography or bookmark invalid (a mod's geography is rejected on apply). Scenery counties have no resources.
+
 ### Lexicons
 
 The lexicon holds the words that name political concepts: vassal, liege, fief, holding, levy, crown authority, council, estates, manor, serf, knight, baron, the title levels (county, duchy, kingdom, empire) and the eight-tier rank ladder. It also holds the institutional, economic and religious words that event text uses, such as reeve, bailiff, steward, herald, parish, tithe, guild, plough, pilgrim, deity, cleric, temple, faith_head, monastic and abbot, so a sentence names the concept and the campaign supplies the word. FBDATA.lexicons (data/lexicons.js) has a base entry and four layers: eras (keyed by FBDATA.eras id), governments (FBDATA.governmentForms id), faiths (FBDATA.religions id) and cultures (FBDATA.cultures id). A lookup takes the most specific layer that defines the word: the viewer's culture, then their faith and its ancestors nearest first, then the government form resolved by FB.station.context for their own realm, immediate liege or residence holder, then the campaign's era, then base. Mods merge entries through the top-level lexicons key: terms merge by term id, labels by kind and id, and a supplied rank ladder replaces the old one. The composed table is validated before it is applied.

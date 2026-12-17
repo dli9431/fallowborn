@@ -1297,6 +1297,33 @@ save. The source save is read only; it is neither modified nor copied into test
 fixtures. Without the environment variable the diagnostic is skipped. Ordinary
 agent test-execution restrictions apply to this diagnostic too.
 
+### Map performance baseline
+
+`map-performance.spec.js` is a Chromium diagnostic that records how the map
+performs today. Each case starts a fixed 476 campaign (Ravenna) at a desktop size
+(1920 by 1200, ratio 1) or a phone size (390 by 844, ratio 3), applies Chromium CPU
+throttling of 4 times, and measures one zoom band: far (the fitted whole world),
+middle (zoom 4, the raster band) or close (zoom 14, the settlement emblem band).
+Six cases cover two sizes and three zooms, each in a fresh campaign.
+
+Every case keeps all of its samples, with their median, 95th percentile, range and
+interquartile range, for these measures: pan frame time (30 steps) and the render
+cost inside it, zoom frame time (30 in and out steps) and its render cost,
+`buildBase` time after a staged ownership change of 12 counties between two realms
+(7 samples, alternating direction) with the first frame drawn after it, time to first
+map (7 samples; rebinding the world, rebuilding the base and drawing the first frame,
+where the first sample is cold), long tasks in each phase from a PerformanceObserver,
+and the retained map canvas bytes (width times height times 4 for the visible canvas,
+base, flat, highlight and border caches). The page-side loop wraps `FB.map.render`
+and `FB.map.buildBase` for the length of one run and restores them; the game
+carries no measuring code. The report is attached as `map-performance-<size>-<zoom>.json`,
+added to the run annotations and logged as one `map-performance` line.
+
+The assertions only check that each figure was recorded (sample counts, finite
+values, a long task observer, the canvas inventory and the requested pixel ratio).
+No timing is held to a limit, so a slow runner never fails the spec. The medians
+and 95th percentiles from the attachments become the baseline for the map limits.
+
 ### Army logistics and treasury stress save
 
 `saves/logistics-stress-save.txt` is an owner-local FBS1 export,

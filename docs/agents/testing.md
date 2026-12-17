@@ -34,6 +34,10 @@ Local load measurements
 
 For owner-controlled startup diagnostics, append ?loadTiming=1 to the local game URL and reload. This records the main menu, bookmark selection and game loading, including Quick Start, Observe and saved games. Each load prints a console report; JSON.stringify(FB.game.loadTiming.reports(), null, 2) returns the latest twenty reports for copying. FB.game.loadTiming.enable(true) enables subsequent loads in the current page, and enable(false) disables them when no load is active. This is local-only, opt-in and transient. Interpret operation selfMs without double counting totalMs, and keep unattributed time distinct from measured synchronous work. The measurement contract is in docs/designs/ui.md. Agents may author coverage in tests/e2e/specs/load-timing.spec.js and inspect owner-provided reports, but must not run measurements or the harness on the local machine.
 
+Map performance baseline
+
+tests/e2e/specs/map-performance.spec.js is a diagnostic spec that records map pan and zoom frame times, buildBase time after an ownership change, time to first map, long tasks and retained map canvas bytes at far, middle and close zoom for a desktop and a phone size under Chromium CPU throttling. It attaches every sample with medians, 95th percentiles and spread as JSON, and asserts only that each figure was recorded, never a speed. Run it in GitHub Actions only; details are in docs/TESTS.md.
+
 Local fast-forward profiler
 
 The built-in profiler in js/main.js is disabled by default and available only from file:// or HTTP(S) on localhost, 127.0.0.1, or IPv6 loopback. It is session-only: nothing is stored in saves, preferences, or telemetry.
