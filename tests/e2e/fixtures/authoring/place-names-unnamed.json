@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "note": "Inhabited counties of some start that no place name table names, each with the reason. tests/e2e/specs/place-names.spec.js fails when an inhabited county is neither named nor listed here, or when a listed county gains an entry. The reasons repeat the region research records under docs/research/.",
+  "counties": {
+    "jenne_district": "No name group covers the Sahelian peoples (place-names-africa.md).",
+    "gao_district": "No name group covers the Sahelian peoples (place-names-africa.md).",
+    "chad_lakeshore": "No name group covers the Sahelian peoples (place-names-africa.md).",
+    "kumbi_district": "No name group covers the Sahelian peoples (place-names-africa.md).",
+    "timbuktu_district": "No name group covers the Sahelian peoples (place-names-africa.md).",
+    "torne_district": "No medieval name of the Torne valley was found (place-names-baltic.md).",
+    "athens": "No name in another group than the Greek one it has (place-names-byzantium.md).",
+    "thebes": "No medieval name found (place-names-byzantium.md).",
+    "korinth": "No names found in the source opened (place-names-byzantium.md).",
+    "sinope": "Only Greek, Latin and modern Turkish names found (place-names-byzantium.md).",
+    "sardis": "Nothing recorded beyond its Greek name (place-names-byzantium.md).",
+    "rasht": "No early form found (place-names-persia.md).",
+    "shebar_valley": "No Persian name found (place-names-persia.md).",
+    "gomal_valley": "No Persian or Arabic name found (place-names-persia.md).",
+    "thar_margin": "No Persian or Arabic name found (place-names-persia.md).",
+    "nurata_foothills": "No county name found (place-names-persia.md).",
+    "lower_syr_darya": "A river and steppe region with no recorded town (place-names-persia.md).",
+    "sarysu_corridor": "A steppe corridor with no town (place-names-persia.md).",
+    "magas": "Identification uncertain and no differing name recorded (place-names-rus-caucasus.md).",
+    "upper_kama": "A scenery district with no recorded Finnic or Slavic name (place-names-rus-caucasus.md).",
+    "vychegda_district": "A scenery district with no recorded Finnic or Slavic name (place-names-rus-caucasus.md).",
+    "onega_district": "A scenery district with no recorded Finnic or Slavic name (place-names-rus-caucasus.md)."
+  }
+}

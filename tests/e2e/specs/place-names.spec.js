@@ -3,6 +3,10 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html',
   'data/place_names.js',
+  'data/place_names_england_wales.js', 'data/place_names_north_atlantic.js', 'data/place_names_france_north.js',
+  'data/place_names_france_south.js', 'data/place_names_italy.js', 'data/place_names_central_europe.js',
+  'data/place_names_baltic.js', 'data/place_names_rus_caucasus.js', 'data/place_names_byzantium.js',
+  'data/place_names_near_east.js', 'data/place_names_africa.js', 'data/place_names_persia.js',
   'data/cultures.js',
   'data/county_names_476.js', 'data/settlement_heads_476.js', 'js/world.js',
   'js/place_names.js',
@@ -16,6 +20,7 @@ const { openGameWithMods } = require('../support/game/stored-mod');
 const { loadRegion, regionSource } = require('../support/game/place-names');
 const norseMod = require('../fixtures/authoring/place-names-norse.json');
 const ageingMod = require('../fixtures/authoring/place-names-ageing.json');
+const unnamed = require('../fixtures/authoring/place-names-unnamed.json');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -42,6 +47,17 @@ const OPENINGS = {
   '1204':{ lisboa:['Lisboa', 'Lisboa'], valencia:['Balansiya', 'Balansiya'], coruna:['Faro', 'Faro'] },
   '1241':{ toledo:['Toledo', 'Toledo'], sevilla:['Ishbiliya', 'Ishbiliya'], mallorca:['Mayurqa', 'Mayurqa'],
     coruna:['A Coruña', 'A Coruña'] }
+};
+
+/* Counties whose main settlement keeps its name in each start, because another
+   settlement of the county already has the table's head name. */
+const CLASHES = {
+  '476':['sirte'],
+  '867':['osijek', 'tarsos', 'philippopolis'],
+  '1066':['osijek', 'philippopolis'],
+  '1096':['verdun', 'osijek', 'philippopolis'],
+  '1204':['osijek', 'philippopolis', 'aghmat'],
+  '1241':['szekesfehervar', 'rostov', 'suzdal', 'ravenna', 'osijek', 'philippopolis', 'aghmat']
 };
 
 async function openStart(page, info, id) {
@@ -93,13 +109,34 @@ for (const id of Object.keys(OPENINGS)) {
           FBDATA.geographies, table]);
       }
       const before = shared(), shown = {}, repeated = [], changed = [];
+      /* Words that make a name an English description rather than a name. */
+      const described = new RegExp('\\b(communities|community|settlements|households|coast|coastal|shore|district|districts|' +
+        'lower|middle|upper|inner|outer|northern|southern|eastern|western|central|southeastern|northwestern|' +
+        'southwestern|northeastern|valley|interior|plateau|uplands|highlands|lowlands|foothills|basin|plain|plains|' +
+        'downs|oasis|oases|mouth|lake|lakes|lakeshore|delta|crossings|channels|estuary|approaches|stronghold|' +
+        'headwaters|confluence|corridor|margin|steppe|marches|hills|islands|forest)\\b', 'i');
       await activate();
+      const year = FB.activeBookmark.date.year, descriptions = [], clashes = [], realms = [];
       FB.world.provs.forEach(function (province) {
         if (province.wasteland) return;
         const list = FB.world.sitesByProv[province.id].list;
         shown[province.id] = [province.name, list[0].name];
         if (list.slice(1).some(function (site) { return site.name === list[0].name; }))
           repeated.push(province.id + ':' + list[0].name);
+        if (described.test(province.name) || described.test(list[0].name))
+          descriptions.push([province.id, province.name, list[0].name]);
+      });
+      /* A main settlement that kept its name because another settlement of
+         the county already had the table's one. */
+      FB.activeBookmark.provinces.forEach(function (row) {
+        const at = !row.wasteland && FB.placeNames.starting(row.id, row.culture, year);
+        const list = Array.isArray(row.settlements) ? row.settlements : [];
+        if (!at || !at.head || !list[0] || list[0].name === at.head) return;
+        if (list.slice(1).some(function (entry) { return entry && entry.name === at.head; }))
+          clashes.push([row.id, at.name, list[0].name, at.head]);
+      });
+      (FB.activeBookmark.realms || []).forEach(function (realm) {
+        if (typeof realm.name === 'string' && described.test(realm.name)) realms.push([realm.id, realm.name]);
       });
       /* Without the table the same world prepares the names it had before. */
       FBDATA.placeNames = {};
@@ -111,9 +148,11 @@ for (const id of Object.keys(OPENINGS)) {
         if (was[0] !== now[0] || was[1] !== now[1]) changed.push([row.id, was[0], now[0], was[1], now[1]]);
       });
       return { shown:shown, repeated:repeated, changed:changed, shared:before === shared(),
-        strangers:changed.filter(function (row) { return !table[row[0]]; }) };
+        strangers:changed.filter(function (row) { return !table[row[0]]; }),
+        descriptions:descriptions, clashes:clashes, realms:realms };
     }, id);
-    const report = JSON.stringify({ id:id, changed:result.changed });
+    const report = JSON.stringify({ id:id, changed:result.changed, clashes:result.clashes,
+      descriptions:result.descriptions, realms:result.realms });
     console.log('PLACE_NAMES_LIVE ' + report);
     await info.attach('place-names-' + id + '.json', { contentType:'application/json', body:Buffer.from(report) });
     Object.keys(OPENINGS[id]).forEach(function (county) {
@@ -123,6 +162,12 @@ for (const id of Object.keys(OPENINGS)) {
     expect({ strangers:result.strangers, repeated:result.repeated, shared:result.shared })
       .toEqual({ strangers:[], repeated:[], shared:true });
     expect(result.changed.length).toBeGreaterThan(0);
+    /* The county takes the new name; its main settlement keeps its own,
+       because another settlement there already has the new one. */
+    expect(result.clashes.map(function (row) { return row[0]; }).sort(), 'clashes').toEqual((CLASHES[id] || []).slice().sort());
+    result.clashes.forEach(function (row) {
+      expect(result.shown[row[0]], row[0]).toEqual([row[1], row[2]]);
+    });
   });
 }
 
@@ -147,8 +192,10 @@ test('a moved county, a county without an entry and a settlement with its own na
       }) });
     return JSON.stringify(FBDATA.bookmarks.e2e_moved_names);
   });
-  const shown = (await openings(page, [{ id:'e2e_moved_names' }], ['toledo', 'urgell', 'cordoba', 'sevilla', 'london']))[0];
+  const shown = (await openings(page, [{ id:'e2e_moved_names' }], ['toledo', 'urgell', 'cordoba', 'sevilla', 'london', 'athens']))[0];
   expect(shown.toledo[0]).toBe('Toledo');
+  /* Athens has no entry in any table. */
+  expect(shown.athens[0]).toBe('Athens');
   expect({ urgell:shown.urgell, cordoba:shown.cordoba, sevilla:shown.sevilla, london:shown.london }).toEqual({
     urgell:['Urgell', 'Urgell'], cordoba:['Qurtuba', 'Kept'], sevilla:['Ishbiliya', 'Ishbiliya'], london:['London', 'London'] });
   expect(await page.evaluate(function () { return JSON.stringify(FBDATA.bookmarks.e2e_moved_names); })).toBe(shared);
@@ -182,23 +229,82 @@ test('a starting name follows the authored culture, its year and openBefore', as
 
 test('the region helper reports faults, missing counties, repeated names and a county named twice', async function ({ page }, info) {
   await openGame(page, info);
+  /* Counties no shipped table names, so the probes add to the loaded table. */
   function county(names) { return { head:true, names:names }; }
-  const latin = { id:'latin', name:'Eboracum', group:'latin' };
-  const good = await loadRegion(page, { counties:['york', 'lincoln', 'chester'], skipped:['chester'],
-    source:regionSource({ york:county([latin, { id:'english', name:'York', group:'english' }]) }) });
-  expect(good).toEqual({ error:null, added:['york'], faults:[], missing:['lincoln'], repeated:[] });
-  const faulty = await loadRegion(page, { counties:['london', 'lincoln'],
+  const latin = { id:'latin', name:'Probe Athenae', group:'latin' };
+  const good = await loadRegion(page, { counties:['athens', 'korinth', 'sinope'], skipped:['sinope'],
+    source:regionSource({ athens:county([latin, { id:'english', name:'Probe Athens', group:'english' }]) }) });
+  expect(good).toEqual({ error:null, added:['athens'], faults:[], missing:['korinth'], repeated:[] });
+  const faulty = await loadRegion(page, { counties:['sardis', 'thebes'],
     source:regionSource({
-      london:county([{ id:'early', name:'Londinium', group:'latin', until:900, becomes:'late' }, { id:'late', name:'Eboracum' }]),
-      lincoln:county([{ id:'latin', name:'Lindum', group:'no_such_group' }])
+      sardis:county([{ id:'early', name:'Probe Sardeis', group:'latin', until:900, becomes:'late' }, { id:'late', name:'Probe Athenae' }]),
+      thebes:county([{ id:'latin', name:'Probe Thebae', group:'no_such_group' }])
     }) });
   expect(faulty.faults).toHaveLength(1);
-  expect(faulty.faults[0]).toContain('placeNames.lincoln.names[0].group');
+  expect(faulty.faults[0]).toContain('placeNames.thebes.names[0].group');
   expect({ error:faulty.error, added:faulty.added, missing:faulty.missing, repeated:faulty.repeated })
-    .toEqual({ error:null, added:['lincoln', 'london'], missing:[], repeated:['latin:Eboracum york/london'] });
+    .toEqual({ error:null, added:['sardis', 'thebes'], missing:[], repeated:['latin:Probe Athenae athens/sardis'] });
   const twice = await loadRegion(page, { counties:['sevilla'], source:regionSource({ sevilla:county([latin]) }) });
   expect({ error:twice.error, added:twice.added }).toEqual({ error:'County already has place names: sevilla', added:[] });
   expect((await loadRegion(page, { file:'data/place_names.js', counties:['sevilla'] })).missing).toEqual([]);
+});
+
+test('the loaded table covers every inhabited county of every start and repeats no name in a group', async function ({ page }, info) {
+  await openGame(page, info);
+  /* Every county a start opens on its seed, as the prepared worlds pass them
+     to FB.placeNames.opening. */
+  const starts = await page.evaluate(function (ids) {
+    const opening = FB.placeNames.opening, out = {};
+    let current = null;
+    FB.placeNames.opening = function (county) {
+      if (current) current[county.id] = true;
+      return opening.apply(this, arguments);
+    };
+    try {
+      ids.forEach(function (id) {
+        current = {};
+        FB.compileBuildingSeasons(FB.bookmark(id));
+        out[id] = Object.keys(current).sort();
+      });
+    } finally { FB.placeNames.opening = opening; }
+    return out;
+  }, ['451', '476', '493', '568', '634', '711', '800', '867', '1066', '1096', '1204', '1241']);
+  const inhabited = {};
+  Object.keys(starts).forEach(function (id) {
+    expect(starts[id].length, id).toBeGreaterThan(100);
+    starts[id].forEach(function (county) { inhabited[county] = true; });
+  });
+  const listed = Object.keys(unnamed.counties);
+  const result = await loadRegion(page, { source:'', counties:Object.keys(inhabited), skipped:listed });
+  console.log('PLACE_NAMES_TABLE ' + JSON.stringify({ missing:result.missing, repeated:result.repeated,
+    counties:Object.keys(inhabited).length }));
+  expect({ error:result.error, added:result.added, faults:result.faults, missing:result.missing, repeated:result.repeated })
+    .toEqual({ error:null, added:[], faults:[], missing:[], repeated:[] });
+  /* A listed county has a reason, no entry, and is inhabited in some start. */
+  const stale = await page.evaluate(function (ids) {
+    return ids.filter(function (id) { return Object.prototype.hasOwnProperty.call(FBDATA.placeNames, id); });
+  }, listed);
+  expect(stale).toEqual([]);
+  expect(listed.filter(function (id) { return !inhabited[id]; })).toEqual([]);
+  expect(listed.filter(function (id) { return !String(unnamed.counties[id]).trim(); })).toEqual([]);
+});
+
+test('a main settlement keeps its name when another settlement of the county already has the new one', async function ({ page }, info) {
+  await openGame(page, info);
+  const result = await page.evaluate(function () {
+    const row = { id:'sevilla', culture:'hispano_roman', name:'Baetis',
+      settlements:[{ site:'probe_a', name:'Old head' }, { site:'probe_b', name:'Hispalis' }] };
+    const before = JSON.stringify(row);
+    const clash = FB.placeNames.opening(row, 476);
+    const free = FB.placeNames.opening(Object.assign({}, row, {
+      settlements:[{ site:'probe_a', name:'Old head' }, { site:'probe_b', name:'Italica' }] }), 476);
+    return { clash:clash, free:free, pure:before === JSON.stringify(row) };
+  });
+  expect(result).toEqual({
+    clash:{ name:'Hispalis' },
+    free:{ name:'Hispalis', settlements:[{ site:'probe_a', name:'Hispalis' }, { site:'probe_b', name:'Italica' }] },
+    pure:true
+  });
 });
 
 test('the shipped tables are valid and cultures find their group through ancestors', async function ({ page }, info) {

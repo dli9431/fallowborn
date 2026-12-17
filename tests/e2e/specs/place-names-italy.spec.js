@@ -11,6 +11,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -60,6 +61,8 @@ const NO_OPENING = [
 
 test('the Italy table loads without faults, covers every county and repeats no name', async function ({ page }, info) {
   await openGame(page, info);
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, 'data/place_names_italy.js')).toBe(true);
   const result = await loadRegion(page, { file:'data/place_names_italy.js', counties:COUNTIES, skipped:SKIPPED });
   expect(result.error).toBe(null);
   expect(result.faults).toEqual([]);

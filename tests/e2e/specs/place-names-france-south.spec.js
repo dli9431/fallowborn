@@ -10,6 +10,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 /* The thirty counties this region names. Every one has an entry; none is skipped. */
 const COUNTIES = ['bordeaux', 'agen', 'perigueux', 'poitiers', 'angouleme', 'limoges', 'toulouse', 'albi',
@@ -19,6 +20,8 @@ const COUNTIES = ['bordeaux', 'agen', 'perigueux', 'poitiers', 'angouleme', 'lim
 
 test('the Southern France table is valid, names all thirty counties and repeats no name in a group', async function ({ page }, info) {
   await openGame(page, info);
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, 'data/place_names_france_south.js')).toBe(true);
   const result = await loadRegion(page, { file:'data/place_names_france_south.js', counties:COUNTIES, skipped:[] });
   expect(result).toEqual({ error:null, added:COUNTIES.slice().sort(), faults:[], missing:[], repeated:[] });
 });

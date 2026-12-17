@@ -10,6 +10,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 /* The counties this region was assigned, and the one it leaves out. */
 const COUNTIES = ['agder', 'stavanger', 'bergen', 'oslo', 'tonsberg', 'trondheim', 'halogaland', 'uppsala', 'birka',
@@ -20,6 +21,8 @@ const SKIPPED = ['torne_district'];
 
 test('the Baltic region table has no faults, covers its counties and repeats no name in a group', async function ({ page }, info) {
   await openGame(page, info);
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, 'data/place_names_baltic.js')).toBe(true);
   const result = await loadRegion(page, { file:'data/place_names_baltic.js', counties:COUNTIES, skipped:SKIPPED });
   expect(result.error).toBeNull();
   expect(result.faults).toEqual([]);

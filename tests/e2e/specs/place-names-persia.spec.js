@@ -11,6 +11,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 /* The counties this region names, and those it leaves out because no group
    that ruled them has a recorded name (docs/research/place-names-persia.md). */
@@ -83,6 +84,8 @@ test('the Persia, Central Asia and Sindh names are valid, complete and right for
     }, Promise.resolve());
   }, DATES);
 
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, 'data/place_names_persia.js')).toBe(true);
   const region = await loadRegion(page, { file:'data/place_names_persia.js', counties:NAMED.concat(SKIPPED), skipped:SKIPPED });
   expect(region.error).toBeNull();
   expect(region.added).toEqual(NAMED.slice().sort());

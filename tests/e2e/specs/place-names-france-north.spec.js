@@ -11,6 +11,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -26,6 +27,8 @@ const SKIPPED = [];
    so its counties are cleared first. */
 async function openRegion(page, info) {
   await openGame(page, info);
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, 'data/place_names_france_north.js')).toBe(true);
   await page.evaluate(function (ids) {
     ids.forEach(function (id) { delete FBDATA.placeNames[id]; });
   }, COUNTIES);

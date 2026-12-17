@@ -207,7 +207,7 @@
       { id:'arabic', name:'Medina' }
     ] },
     yamama:{ openBefore:{ year:650, entry:'arabic' }, names:[
-      { id:'arabic', name:'Yamama', group:'arabic' }
+      { id:'arabic', name:'Yamama', head:'Hajar', group:'arabic' }
     ] },
     qatif:{ openBefore:{ year:650, entry:'arabic' }, names:[
       { id:'arabic', name:'Qatif', group:'arabic' }

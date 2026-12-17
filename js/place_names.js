@@ -209,14 +209,22 @@
     var at = openingEntry(pid, culture, year);
     return at ? { name:at.name, head:headName(pid, at.id) } : null;
   }
+  /* Whether a settlement after the first already has this name. */
+  function heldByAnother(settlements, name) {
+    for (var i = 1; i < settlements.length; i++) if (settlements[i] && settlements[i].name === name) return true;
+    return false;
+  }
   /* The fields of a prepared county row that its opening name changes, or
-     null. The row and its settlements may be shared, so they are only read. */
+     null. The row and its settlements may be shared, so they are only read.
+     The main settlement keeps its name when another settlement of the county
+     already holds the new one; the county's own name still changes. */
   function opening(county, year) {
     var at = starting(county.id, county.culture, year), out = null;
     if (!at) return null;
     if (at.name !== county.name) out = { name:at.name };
     var first = Array.isArray(county.settlements) ? county.settlements[0] : null;
-    if (at.head && first && first.ownName !== true && first.name !== at.head) {
+    if (at.head && first && first.ownName !== true && first.name !== at.head &&
+        !heldByAnother(county.settlements, at.head)) {
       out = out || {};
       out.settlements = county.settlements.slice();
       out.settlements[0] = Object.assign({}, first, { name:at.head });

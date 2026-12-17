@@ -92,7 +92,7 @@ silistra | latin | Durostorum | game data (476); https://en.wikipedia.org/wiki/S
 silistra | greek | Dorostolon, then Dristra from 1000 | https://en.wikipedia.org/wiki/Silistra | medium | Dorostolon is read from the titles of the battle articles; the article gives Dristra as the Byzantine name from 1001.
 silistra | slavic | Drastar | https://en.wikipedia.org/wiki/Silistra | medium | Medieval Bulgarian; the article says the town was called Drastar after 1186 and does not document Silistra before the Ottoman period.
 silistra | turkic | Silistre | https://en.wikipedia.org/wiki/Silistra | low | Ottoman form; the article cites a record of 1570.
-vidin | latin | Bononia | game data (476); https://en.wikipedia.org/wiki/Vidin | high | Roman fort.
+vidin | latin | (none) | game data (476); https://en.wikipedia.org/wiki/Vidin | high | The Roman fort was Bononia, but Bologna holds that name in the latin group and no other Latin form was found, so the entry is left out. The 476 world's own dated name still shows Bononia.
 vidin | greek | Vidyne | https://en.wikipedia.org/wiki/Vidin | high | Anna Komnene's form in the Alexiad.
 vidin | slavic | Vidin | game data (counties.js); https://en.wikipedia.org/wiki/Vidin | medium | From Slavic Badin or Bdin; the article gives no date.
 vidin | hungarian | Bodony | https://en.wikipedia.org/wiki/Vidin | high | The name during the Hungarian occupation of 1365 to 1369.
@@ -148,6 +148,7 @@ sardis: no source was opened; nothing is recorded here beyond the greek name the
 
 ## Groups with nothing found
 
+latin for vidin: Bononia is held by Bologna in the same group (data/place_names_italy.js), and a distinguishing Latin form was not found.
 hungarian: no recorded name for Constantinople, Thessalonica or the Greek and Anatolian counties. Hungarian entries exist only for Vidin, Knin, Zadar and Sisak.
 persian, syriac and coptic: none of these counties has a name from them in the pages opened.
 armenian: Cilicia, Sebasteia, Trebizond, Constantinople and Nicosia only; the Armenian names for Caesarea and Ancyra were not found.

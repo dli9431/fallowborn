@@ -808,8 +808,12 @@ county's realm knows it, and until then the site keeps its kind.
 use, and a culture no group lists uses its nearest listed ancestor's. `FBDATA.placeNames`
 gives a county one entry per group, and `FBDATA.placeSiteNames` does the same for single
 settlements. An entry may age into another entry of its list after a year. The shipped
-table covers the counties of the Iberian peninsula and Mallorca with Latin, Arabic and
-Romance names; a place with no recorded name in a group has no entry for it.
+table covers the whole map: `data/place_names.js` holds the Iberian peninsula and Mallorca,
+and twelve region files, `data/place_names_REGION.js`, loaded after it from `index.html`,
+hold the rest. A place with no recorded name in a group has no entry for it. The few inhabited
+counties no group has a recorded name for are listed, with the reason, in
+`tests/e2e/fixtures/authoring/place-names-unnamed.json` and in each region's research record
+under `docs/research/place-names-REGION.md`; they keep the names their worlds give them.
 `js/place_names.js` owns the checks (`FB.placeNames.faults`) and the reads:
 `groupOf(culture, state, year)`,
 `entryFor(county, group)`, `aged(county, entryId, year)` and `headName(county, entryId)`.
@@ -820,7 +824,9 @@ culture).
 Every world opens with these names. After `resolveGeography` in `js/world.js` has chosen a
 county's dated name, `FB.placeNames.opening` replaces it with the name the county's main
 culture used in the start year, and gives the entry's head name to the first settlement
-unless that row has `ownName`. Generated settlements, which most counties have in 800, keep
+unless that row has `ownName`. When another settlement of the county already has the head
+name, the first settlement keeps its own name and only the county's name changes, so no
+county opens with two settlements of one name. Generated settlements, which most counties have in 800, keep
 their generated names. The main culture decides, not the ruler: Hispano-Roman
 counties keep Latin names in 711, and Andalusi ones have Arabic names in 867. A county the
 table does not cover, one whose culture has no entry, and one moved off the base's seed all

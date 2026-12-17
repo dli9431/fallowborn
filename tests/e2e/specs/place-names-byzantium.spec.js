@@ -12,6 +12,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 /* The counties the region file names, and the ones it leaves out with a reason
    in docs/research/place-names-byzantium.md. */
@@ -23,6 +24,8 @@ const SKIPPED = ['athens', 'thebes', 'korinth', 'sinope', 'sardis'];
 
 test('the Byzantium and Balkans table has no faults, covers its counties and repeats no name in a group', async function ({ page }, info) {
   await openGame(page, info);
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, 'data/place_names_byzantium.js')).toBe(true);
   const result = await loadRegion(page, {
     file:'data/place_names_byzantium.js', counties:NAMED.concat(SKIPPED), skipped:SKIPPED
   });
