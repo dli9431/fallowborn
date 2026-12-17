@@ -13,7 +13,8 @@
       recipient:FB.T('The receiving institution has no matching property record.'), fund:FB.T('The restricted fund cannot accept this amount.'),
       serviceUnavailable:FB.T('No matching local service can use this fund.'), funded:FB.T('The fund already covers this target.'),
       payer:FB.T('Only an authorized household payer can fund this shortfall.'),
-      project:FB.T('An eligible, controlled project with this sponsor is required.') }[code] || FB.T('Review the current terms again.');
+      project:FB.T('An eligible, controlled project with this sponsor is required.'),
+      weather:FB.T('No forecast here calls for this prayer.') }[code] || FB.T('Review the current terms again.');
   }
   function name(s, cid, id, d, patron) {
     return FB.dataText(s, cid, patron ? 'religiousPatronage' : 'religiousActivity', id, d, 'name', {});

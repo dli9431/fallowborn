@@ -100,6 +100,10 @@ Jewish household worship and study additionally accept the explicit Jewish/Samar
 
 Samaritan review selectors cover only 476, 493, 711, 800 and 1204; Karaite selectors cover only 1066 and 1204. Distinct identities, community presence, lay membership and household observance stay separate. No new journey or calendar declaration is added: Gerizim/Jerusalem route permissions, priestly rites, legal arbitration and specialist authorization remain held. Legacy unwrapped travel remains unchanged. New frozen commitments and voluntary Sardis property use the existing save contract without repair-time seeding. Dated participation retains technology impact none.
 
+Prayers for the weather
+
+A local activity may declare weather: forecastKinds (up to eight weather kind ids) and a county modifier id. It is offered, and quoted as allowed, only while next season's forecast (FB.weatherForecast, which the stores keeper narrows) at the person's location names one of the kinds; otherwise the quote's reason is weather and the Religious activities sheet shows "No forecast here calls for this prayer." The deed that opens the sheet is not listed for a person only such an activity would make visible. A weather activity may be said again for each forecast it answers, so the commitment check ignores the milestone it already earned, while the milestone reward (the declared piety) is still paid once. Completion adds the modifier to the county where the prayer was said and records one news entry for a managed household participant. The shipped prayer_for_rain answers a drought forecast for every faith, costs 2 gold and takes 3 days; weather_prayers_for_rain carries a famine effect that softens a lean harvest shock with building famine protection. The field is rejected on journey and patronage declarations, is preserved in the frozen saved commitment, draws nothing at random and adds no saved field beyond the existing commitment record. Technology impact weather_player_actions is none.
+
 Presentation
 
 District religious activity review

@@ -3036,6 +3036,24 @@ Weather kinds:
 
 Any other field is rejected. March, battle and supply read today's weather in the county concerned; scheduled games read the weather of the season their start date falls in. The shipped effects: wet (march 1.35, cavalry, horse archers and missile troops 0.9, harvest 0.85, water 1.2), storms (march 1.15, missile troops 0.85, horse archers 0.9, clears fairWeather), drought (supply use 1.1, harvest 0.75, water and grazing 0.6), fair (harvest 1.05) and hard_frost (sets hardship, clears fairWeather, supply use 1.15, harvest 0.9, water 0.7, grazing 0.5). balance.supplyWinterDrainMult, a number from 1 to 4, is 1.4 so that hard frosts do not count winter twice. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones, naming the shipped weather kinds; weatherKinds is not yet a top-level mod key. A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather row with today's kind and a Forecast row with next season's local season and kind.
 
+### What the player can do about the weather
+
+Four deeds answer next season's forecast (the one the stores keeper narrows, FB.weatherForecast). Each is a declarative deed in data/actions.js whose deedRoutines row runs the operation `weather_action` with a typed `weatherAction` record, so a mod changes an action by supplying a complete declarative deed with its own routine (see New declarative deeds and Routine operations). The deed is listed only while the forecast calls for it, and its Details show the exact terms.
+
+```json
+{ "operation": "weather_action",
+  "weatherAction": { "kind": "provisions", "units": 60, "unitCost": 0.1125,
+    "forecastKinds": ["drought", "wet"], "modifier": "weather_provisions_laid_in" } }
+```
+
+- kind (required): `provisions` buys `units` (a whole number 1 to 500) of the staple good from the home county's market at `unitCost` (a number above 0 to 100) gold each times the local price, rounded up. The units leave the market stock, so local prices rise, and the purse pays. It is refused when the market holds fewer units, the purse is short or the modifier is already in force. `relief_give` makes the player's own public distribution (the existing surplus distribution, js/treasury.js) of `multiple` (1 to 4, default 1) times the least it allows, to every county the player holds; it needs a landed player, a treasury that holds the sum and no distribution inside its cooldown. `relief_ask` asks the lord of the home county to make the same distribution early from the lord's own treasury, to every county the lord holds; it is offered only to a household whose county has a lord and is refused while the lord's treasury or cooldown cannot allow it; the deed's own `costs` are the petition. `granary` spends nothing and names, for each county with a matching forecast, the built or buildable building whose role is `buildingRole` (default `food_store`) and its famine protection, as Details lines and Chronicle entries.
+- forecastKinds: up to eight weather kind ids the action answers. Missing or empty means any bad season: a kind whose harvestMult is below 1 or which sets hardship.
+- modifier: a county modifier (scope county) added for its own days to the counties helped. The shipped weather_provisions_laid_in, weather_relief and weather_prayers_for_rain carry a `famine` effect, which softens famine events and the lean harvest market shock together with the building famine protection.
+
+Each kind rejects the fields of the others, and the record is validated with the routine, so a bad record rejects the mod. The shipped deeds are weather_lay_in_provisions, weather_give_relief, weather_ask_relief and weather_check_granaries.
+
+A religious activity may declare `weather`, a record of forecastKinds (up to eight kind ids) and a county `modifier` id, on a local profile only. The activity is offered only while next season's forecast at the person's location names one of the kinds, may be said again for each such forecast (its milestone reward is paid once), and adds the modifier to the county where it was said when it completes. The shipped prayer_for_rain answers a drought forecast; it costs 2 gold and takes 3 days.
+
 ### County resources
 
 Every county has a short list of resources, for example grain or wine, each at level 1 (present), 2 (notable) or 3 (rich). The list is derived and never saved. The county sheet shows it as a Resources row. Nothing reads it for production, markets or armies yet. County resources are not the physical site resources of site resource profiles (js/site_resources.js, FBDATA.siteResourceProfiles): those are capacities at a named site, while these describe a whole county, and the two share no ids or fields.
@@ -10558,6 +10576,7 @@ Routine operations. `operation` names one trusted engine transaction from the de
 | contingent_command | a ruler's contingent the player may take and does not yet lead | the command status | the player takes the contingent |
 | host_demobilization | the player's own war and field host, not a great holy war host | none | the host is sent home |
 | claim_renunciation | a fabricated claim | none | the claim is renounced |
+| weather_action | the forecast calls for the routine's weatherAction (see What the player can do about the weather) | the action's first blocker (market stock, purse, treasury, cooldown) | lay in provisions, give or ask for relief, or look to the granaries |
 | extraordinary_levy | a landed player whose realm the named levy's eligibility admits | the levy quote's first blocker (no land, already in force, a fiscal settlement, withheld council or Estates consent, no receiving treasury, nothing to collect) | the extraordinary levy named by the routine's extraordinaryLevy field (Economy as data, Typed taxes and levies) |
 
 The built-in hire_mercs (15 gold), demand_taxes, renew_castellany, resign_castellany, seek_field_command, demuster_host and abandon_claim run from such routines with the outcomes and draw order of their former handlers. Hiring a company shows its gold cost in the Deeds details, and a short purse now reads with the shared cost wording.

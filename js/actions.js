@@ -5569,6 +5569,21 @@ window.FB = window.FB || {};
 
   /* ---- Block: work and life operations ---- */
 
+  /* What the player can do about the weather (js/weather.js). The routine's
+     weatherAction record names the action: lay in provisions, give or ask
+     for relief, or look to the granaries. The deed is listed only while the
+     forecast calls for it. */
+  const WEATHER_OPERATION = 'weather_action';
+  function weatherStatus(s, routine) {
+    return FB.weatherActionStatus(s, routine && routine.weatherAction);
+  }
+  deedOperation(WEATHER_OPERATION, {
+    guard:function (s, routine) { return weatherStatus(s, routine).visible; },
+    can:function (s, routine) { return weatherStatus(s, routine).reason || true; },
+    notes:function (s, routine) { return weatherStatus(s, routine).notes; },
+    run:function (s, routine) { FB.weatherActionRun(s, routine.weatherAction); }
+  });
+
   /* ---- Block: faith and church operations ---- */
 
   /* ---- Block: realm and war operations ---- */
@@ -5741,13 +5756,16 @@ window.FB = window.FB || {};
       const d = table[id], def = deeds[id], handler = def && DEED_HANDLER_BY_ID[def.handler], path = 'deedRoutines.' + id;
       if (!def || !handler || def.handler !== 'declarative_deed' && typeof handler.run === 'function' || (refs.deedEvents || FBDATA.deedEvents)[id]) errors.push(path + ' needs an action with shared transaction dispatch.');
       if (!object(d)) { errors.push(path + ' must be a record.'); continue; }
-      fields(d, ['costs','effects','queueEvent','operation','income','message','chance','success','failure','policyFields','extraordinaryLevy'], path);
+      fields(d, ['costs','effects','queueEvent','operation','income','message','chance','success','failure','policyFields','extraordinaryLevy','weatherAction'], path);
       if (d.costs !== undefined) validateDeclarativeResourceMap(d.costs,path + '.costs',errors,true);
       if (d.operation !== undefined && (typeof d.operation !== 'string' || !Object.prototype.hasOwnProperty.call(DEED_OPERATIONS, d.operation))) errors.push(path + '.operation is unknown.');
       // The extraordinary levy operation names its FBDATA.extraordinaryLevies row.
       if ((d.operation === LEVY_OPERATION) !== (d.extraordinaryLevy !== undefined)) errors.push(path + '.extraordinaryLevy is needed by the ' + LEVY_OPERATION + ' operation and by no other.');
       else if (d.extraordinaryLevy !== undefined && (typeof d.extraordinaryLevy !== 'string' ||
           !Object.prototype.hasOwnProperty.call(refs.extraordinaryLevies || FBDATA.extraordinaryLevies || {}, d.extraordinaryLevy))) errors.push(path + '.extraordinaryLevy is unknown.');
+      // The weather action operation names its action in a typed record.
+      if ((d.operation === WEATHER_OPERATION) !== (d.weatherAction !== undefined)) errors.push(path + '.weatherAction is needed by the ' + WEATHER_OPERATION + ' operation and by no other.');
+      else if (d.weatherAction !== undefined) errors.push.apply(errors, FB.weatherActionFaults(d.weatherAction, refs, path + '.weatherAction'));
       if (d.chance !== undefined || d.success !== undefined || d.failure !== undefined) {
         if (d.effects !== undefined || d.queueEvent !== undefined || d.operation !== undefined || d.income !== undefined || d.message !== undefined) errors.push(path + ' keeps its effects, events and news on its success and failure branches.');
         chance(d.chance,path + '.chance');

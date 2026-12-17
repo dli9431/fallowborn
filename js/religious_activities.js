@@ -34,6 +34,7 @@
       return Object.keys(table).some(function (id) {
         var d = table[id];
         if (!live(s,d) || d.faithIds.length && d.faithIds.indexOf(c.religion) < 0) return false;
+        if (d.weather && !weatherOffered(s, d, c.id)) return false;
         if (!d.institutionId) return true;
         if (!institutions) institutions = FB.localInstitutionDefinitions(s);
         var institution = institutions[d.institutionId];
@@ -50,6 +51,12 @@
   function live(s, d) {
     return d.period.yearMin <= s.date.year && (d.period.yearMax === null || s.date.year <= d.period.yearMax) &&
       (!d.openings.length || d.openings.some(function (o) { return o.id === s.start.id && o.revision === (s.start.revision || 'baseline'); }));
+  }
+  /* An activity with a weather field answers a forecast: it is offered only
+     while next season's forecast at the person's location names one of its
+     kinds (js/weather.js). */
+  function weatherOffered(s, d, cid) {
+    return !!FB.weatherForecastMatches && !!FB.weatherForecastMatches(s, at(s, cid), d.weather.forecastKinds);
   }
   function at(s, cid) {
     if (FB.householdParties && FB.householdParties.journeys && FB.householdParties.journeys.location(s,cid)) return FB.characterLocation(s,s.chars[cid]);
@@ -121,8 +128,11 @@
     var faults = [], activities = data.religiousActivities || {}, patrons = data.religiousPatronage || {};
     Object.keys(activities).forEach(function (id) {
       var d = activities[id];
-      if (!ident(id) || !keys(d, ['name','period','openings','faithIds','affiliationIds','roleIds','institutionId','mode','purpose','siteId','payer','cost','reserve','duration','calendar','interruption','recipient','milestone','reward','legacy','service','ai','provinceIds','protectedWorship']) ||
+      if (!ident(id) || !keys(d, ['name','period','openings','faithIds','affiliationIds','roleIds','institutionId','mode','purpose','siteId','payer','cost','reserve','duration','calendar','interruption','recipient','milestone','reward','legacy','service','ai','provinceIds','protectedWorship','weather']) ||
           !commonValid(d) || ['journey','local'].indexOf(d.mode) < 0 || ['household','public'].indexOf(d.payer) < 0 ||
+          d.weather !== undefined && (d.mode !== 'local' || !keys(d.weather, ['forecastKinds','modifier']) ||
+            !Array.isArray(d.weather.forecastKinds) || d.weather.forecastKinds.length > 8 || !d.weather.forecastKinds.every(ident) ||
+            !ident(d.weather.modifier) || plain(data.modifiers) && (!plain(data.modifiers[d.weather.modifier]) || data.modifiers[d.weather.modifier].scope !== 'county')) ||
           d.provinceIds !== undefined && (d.mode !== 'local' || !list(d.provinceIds) || !d.provinceIds.length ||
             d.provinceIds.some(function (v, i) { return d.provinceIds.indexOf(v) !== i; })) ||
           d.protectedWorship !== undefined && (d.mode !== 'local' || typeof d.protectedWorship !== 'boolean') ||
@@ -168,7 +178,9 @@
     if (!d || !c || FB.religiousActivityCatalogFaults(FBDATA).length) return null;
     var p = payer(s, cid, d.payer), travel = null, h = d.institutionId && house(s, d.institutionId), reason = null;
     if (!participant(s, d, cid)) reason = 'eligibility';
-    if (c.religiousActivity || Object.keys(c.religiousActivityHistory || {}).length >= 64 || earned(c, d, s)) reason = reason || 'commitment';
+    // A prayer for the weather may be said again for every forecast it answers.
+    if (c.religiousActivity || Object.keys(c.religiousActivityHistory || {}).length >= 64 || !d.weather && earned(c, d, s)) reason = reason || 'commitment';
+    if (d.weather && !weatherOffered(s, d, cid)) reason = reason || 'weather';
     if (activeIds(s).length >= 64) reason = reason || 'capacity';
     if (cid === s.player.charId && s.player.travel) reason = reason || 'travel';
     if (d.mode === 'journey') {
@@ -229,6 +241,14 @@
       h.activitySpent = (h.activitySpent || 0) + cost;
     }
     d = copy(d); d.id = a.activityId; reward(s, cid, d);
+    if (d.weather) {
+      // The prayers ease the season at the place they were said.
+      FB.addModifier(s, d.weather.modifier, a.location, { silent:true });
+      if (FB.religiousActivityManaged(s, cid) && FB.world.byId[a.location]) {
+        FB.news(s, FB.msg('news.weather.prayers', '🙏 Prayers for the season are said at {county}.',
+          { county:FB.world.byId[a.location].name }));
+      }
+    }
     return true;
   };
   FB.religiousActivityTick = function (s) {
