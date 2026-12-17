@@ -578,6 +578,8 @@ test('seven African review openings preserve complete earlier worlds and validat
     await openGame(page,info);
     expect(await page.evaluate(function (rows) {
       const before = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
+      // Names each part of an earlier world that its African revision changed.
+      const mismatch = [];
       const results = rows.map(function (row) {
         const revision = row.prior + '_african_v1', raw = FBDATA.bookmarks[row.id];
         const revised = FB.bookmark(row.id,revision), d = revised.localInstitutions[row.iid];
@@ -591,10 +593,24 @@ test('seven African review openings preserve complete earlier worlds and validat
           const landmarks = JSON.stringify(a.openingLandmarks) === JSON.stringify(b.openingLandmarks) ||
             prior.revision === raw.revision;
           delete a.openingLandmarks; delete b.openingLandmarks;
-          if (!landmarks) return false;
+          if (!landmarks) { mismatch.push(row.id + ' ' + id + ' openingLandmarks'); return false; }
+          // Realm names are renamed only on the date's fresh revision (data/realm_names_starts.js),
+          // so a retained African revision keeps the names its earlier world had.
+          if (prior.revision === raw.revision) {
+            [a, b].forEach(function (w) {
+              w.realms = (w.realms || []).map(function (r) { const c = Object.assign({},r); delete c.name; return c; });
+            });
+          }
           // a world without its own table starts empty, never with the legacy 476 catalogue
           const existing = prior.localInstitutions || {};
           const unchanged = Object.assign({},next.localInstitutions); delete unchanged[row.iid];
+          Object.keys(Object.assign({},a,b)).forEach(function (key) {
+            if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) mismatch.push(row.id + ' ' + id + ' ' + key);
+          });
+          (a.realms || []).forEach(function (r, i) {
+            const n = (b.realms || [])[i];
+            if (n && n.id === r.id && n.name !== r.name) mismatch.push(row.id + ' ' + id + ' realm ' + r.id + ' ' + r.name + ' > ' + n.name);
+          });
           return JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(existing) === JSON.stringify(unchanged);
         });
         const site = (FB.geography(FB.bookmarkGeography(revised)).sites || FBDATA.settlementSites)[d.site];
@@ -607,10 +623,10 @@ test('seven African review openings preserve complete earlier worlds and validat
           site.x >= -11 && site.x <= 70 && site.y >= 13 && site.y <= 66 &&
           !/_african_v1$/.test(raw.revision);
       });
-      return {results:results,institutions:FB.religiousInstitutionCatalogFaults(FBDATA),
+      return {results:results,mismatch:mismatch,institutions:FB.religiousInstitutionCatalogFaults(FBDATA),
         activities:FB.religiousActivityCatalogFaults(FBDATA),
         pure:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter()};
-    },AFRICAN_DATED)).toEqual({results:[true,true,true,true,true,true,true],institutions:[],activities:[],pure:true});
+    },AFRICAN_DATED)).toEqual({results:[true,true,true,true,true,true,true],mismatch:[],institutions:[],activities:[],pure:true});
   });
 
 // Exercise the placed activity rules independently in each dated world.
