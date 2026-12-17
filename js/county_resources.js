@@ -151,12 +151,20 @@ window.FB = window.FB || {};
     return isFinite(value) && value >= 0 ? value : 1;
   };
 
+  /* The share of the resources' market and riders effects that apply
+     (balance.countyResourceEffectMult, 0 to 1; 1 when unset). */
+  function effectMult() {
+    const value = FBDATA.balance ? Number(FBDATA.balance.countyResourceEffectMult) : NaN;
+    return isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
+  }
+
   /* A county's production bonus per market good from its resources, as
      {goodId: fraction}: each resource adds its level times the kind's
      market bonus, scaled by its weather. Goods the market table lacks are
      left out. Reads only; draws nothing. */
   FB.countyResourceMarketBonus = function (state, provinceId) {
-    const out = {}, goods = FBDATA.marketGoods || {};
+    const out = {}, goods = FBDATA.marketGoods || {}, mult = effectMult();
+    if (!(mult > 0)) return out;
     FB.countyResourcesAt(state, provinceId).forEach(function (entry) {
       const def = FB.countyResourceKind(entry.id);
       if (!def || !plain(def.market)) return;
@@ -165,7 +173,7 @@ window.FB = window.FB || {};
         const bonus = Number(def.market[goodId]);
         if (!own(goods, goodId) || !isFinite(bonus) || bonus <= 0) return;
         if (weather === null) weather = FB.countyResourceWeather(state, provinceId, entry.id);
-        out[goodId] = (out[goodId] || 0) + entry.level * bonus * weather;
+        out[goodId] = (out[goodId] || 0) + entry.level * bonus * weather * mult;
       });
     });
     return out;
@@ -176,13 +184,15 @@ window.FB = window.FB || {};
      adds its level times that share, scaled by its weather. */
   FB.countyResourceRiderRelief = function (state, provinceId) {
     let relief = 0;
+    const mult = effectMult();
+    if (!(mult > 0)) return 0;
     FB.countyResourcesAt(state, provinceId).forEach(function (entry) {
       const def = FB.countyResourceKind(entry.id);
       const share = def ? Number(def.riders) : NaN;
       if (!isFinite(share) || share <= 0) return;
       relief += entry.level * share * FB.countyResourceWeather(state, provinceId, entry.id);
     });
-    return Math.max(0, Math.min(1, relief));
+    return Math.max(0, Math.min(1, relief * mult));
   };
 
   function kindEffectFaults(id, def) {

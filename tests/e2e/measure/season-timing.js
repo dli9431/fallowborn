@@ -11,6 +11,7 @@
    Modes:
      node measure/season-timing.js measure --game <dir> --out <file>
        [--seasons 4] [--shard 1/8] [--only <id,id>] [--port 4180] [--read-audit]
+       [--mod <file.json>]
      node measure/season-timing.js report --in <dir-or-file> --out <file>
        [--summary <file.md>] [--baseline <file>]
 
@@ -339,12 +340,19 @@ function profileHotSpots(profile, count) {
     });
 }
 
-async function measureStart(browser, url, start, seasons, profileDir, auditGame) {
+async function measureStart(browser, url, start, seasons, profileDir, auditGame, modText) {
   const context = await newContext(browser);
   let page;
   const result = { id:start.id, bookmark:start.bookmark, scenario:start.scenario,
     ruler:start.ruler, code:start.code, status:'ok', seasons:[], pageErrors:[] };
   try {
+    if (modText) {
+      /* The ordinary stored-mod import: the game reads fb_mods at boot and
+         applies the mod before content preparation completes. */
+      await context.addInitScript(function (text) {
+        try { localStorage.setItem('fb_mods', JSON.stringify([text])); } catch (error) { /* about:blank */ }
+      }, modText);
+    }
     page = await context.newPage();
     if (auditGame) {
       const audit = require('../fixtures/residual-read-audit/probe');
@@ -357,6 +365,10 @@ async function measureStart(browser, url, start, seasons, profileDir, auditGame)
       if (result.pageErrors.length < 5) result.pageErrors.push(String(error && error.message || error));
     });
     await openReady(page, url);
+    if (modText) {
+      result.modCount = await page.evaluate(function () { FB.mods.assertReady(); return FB.mods.count(); });
+      if (result.modCount !== 1) throw new Error('The mod was not applied');
+    }
     if (!(await beginStart(page, start))) throw new Error('Profiler unavailable on this origin or build');
     result.start = await page.evaluate(workloadInPage);
     if (auditGame) await page.evaluate(require('../fixtures/residual-read-audit/probe').install);
@@ -440,6 +452,13 @@ async function measure(args) {
   const game = path.resolve(args.game || path.join(__dirname, '..', '..', '..'));
   const port = Number(args.port) || 4180;
   const seasons = Math.max(1, Number(args.seasons) || 4);
+  // --mod <file> loads one JSON mod in every measured start (not in the catalogue listing).
+  let modText = null;
+  if (args.mod) {
+    if (args.mod === true) throw new Error('--mod needs a file');
+    modText = fs.readFileSync(path.resolve(args.mod), 'utf8');
+    JSON.parse(modText);
+  }
   const url = 'http://127.0.0.1:' + port + '/';
   const server = await serve(game, port);
   const browser = await chromium.launch();
@@ -467,7 +486,7 @@ async function measure(args) {
       const began = Date.now();
       // --cpu-profile records a V8 CPU profile per season; pair it with --only for a few starts.
       const profileDir = args['cpu-profile'] ? path.join(path.dirname(path.resolve(args.out)), 'cpuprofiles') : null;
-      const result = await measureStart(browser, url, start, seasons, profileDir,args['read-audit'] ? game : null);
+      const result = await measureStart(browser, url, start, seasons, profileDir,args['read-audit'] ? game : null, modText);
       result.wallSeconds = round((Date.now() - began) / 1000);
       output.starts.push(result);
       console.log(start.id + ': ' + result.status + ' ' + result.seasons.map(function (s) {
