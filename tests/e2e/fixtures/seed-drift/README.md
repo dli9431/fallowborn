@@ -30,6 +30,11 @@ moves no uid. Any other added or removed character (an opening actor, a story's
 cast, a camp member, an institution's representative) shifts every later uid,
 and with it every section that records ids, while the rolled values stay put.
 
+Names can move a section without any roll. A county-rank realm takes its place
+name from its county, and its court's house is "of" that place, so renaming a
+county in `data/place_names.js` moves the `realms` section of every start where
+such a realm holds it. `rng` and `uids` then stay put.
+
 The cases "adding one declared court moves only that realm" and "removing a
 declared court restores every section" prove this through an ordinary JSON mod.
 

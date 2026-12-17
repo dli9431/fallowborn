@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/place_names.js', 'js/place_names.js',
   'data/story_household_effects_711_800_1204.js', 'js/story_household_observer.js',
   'data/government_rollout.js','js/government_administration.js','js/government_recognition.js',
   'data/story_courts_476.js',
@@ -146,8 +147,10 @@ test('711 activation owns a full map, mixed communities and a separate hierarchy
           const d = b.duchies[p.duchy], k = d && b.kingdoms[d.kingdom];
           return /^d_711_/.test(p.duchy) && k && b.empires[k.empire];
         }),
+        // A county listed in data/place_names.js opens with its main culture's name.
         periodNames:inhabited.every(function (p) {
-          return Array.isArray(p.names) && !p.names.length && FB.world.byId[p.id].name === p.name;
+          const shown = FB.world.byId[p.id], listed = FB.placeNames.starting(p.id, shown.culture, 711);
+          return Array.isArray(p.names) && !p.names.length && shown.name === (listed ? listed.name : p.name);
         }),
         shares:inhabited.every(function (p) {
           return p.communities.reduce(function (sum, c) { return sum + c.populationShare0; }, 0) === 10000;
@@ -163,7 +166,7 @@ test('711 activation owns a full map, mixed communities and a separate hierarchy
     expect(result).toMatchObject({ faults:[], diagnostics:[], attached:CAMPAIGNS,
       era:'early_medieval', geography:'europe_regional_2', owners:true, hierarchy:true,
       periodNames:true, shares:true, sites:true, forms:true,
-      names:['Asturian uplands','Iria Flavia',"Al-Mada'in",'Brahmanabad','Volubilis'] });
+      names:['Asturia','Iria Flavia',"Al-Mada'in",'Brahmanabad','Volubilis'] });
     expect(result.gothic).toEqual([
       { culture:'hispano_roman', religion:'catholic', populationShare0:8500 },
       { culture:'gothic', religion:'catholic', paired:true, populationShare0:1000 },
