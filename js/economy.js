@@ -5180,7 +5180,22 @@ window.FB = window.FB || {};
       amount *= 1 + (FB.techBonus ? FB.techBonus(state, 'trade') : 0);
     }
     amount *= 1 + enterpriseChainFactor(state, e, chainSeen || {});
+    amount *= enterpriseWeatherFactor(state, e);
     return amount;
+  }
+
+  /* A farming enterprise works the land: the farmer profession on the land
+     terrains it declares, never a coastal boat or a press without fields. */
+  FB.enterpriseFarming = function (type) {
+    const def = FBDATA.enterprises[type];
+    return !!def && def.profession === 'farmer' && !def.coastal &&
+      Array.isArray(def.terrains) && def.terrains.length > 0;
+  };
+  /* Farming output follows the county's weather this season (harvestMult,
+     js/weather.js); every other enterprise ignores the weather. */
+  function enterpriseWeatherFactor(state, e) {
+    if (!e || !e.provinceId || !FB.weatherFactor || !FB.enterpriseFarming(e.type)) return 1;
+    return FB.weatherFactor(state, e.provinceId, 'harvestMult');
   }
 
   FB.enterpriseYield = function (state, e, chainSeen) {

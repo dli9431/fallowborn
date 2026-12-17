@@ -11019,17 +11019,20 @@ window.FB = window.FB || {};
       else if (shockProvince === 'context') {
         shockProvince = ctx.locationId || ctx.provinceId || p.provinceId;
       }
-      out.push(impact('market', {
-        seasons:fx.marketShock.remaining || fx.marketShock.seasons || 1,
+      // A lean harvest shows only where the weather made the season bad (js/market.js).
+      const shock = FB.leanHarvestShock ? FB.leanHarvestShock(state,
+        Object.assign({}, fx.marketShock, { provinceId:shockProvince })) : fx.marketShock;
+      if (shock) out.push(impact('market', {
+        seasons:shock.remaining || shock.seasons || 1,
         provinceId:shockProvince,
-        goodId:fx.marketShock.goodId || null,
-        production:Number(fx.marketShock.production) || 0,
-        demand:Number(fx.marketShock.demand) || 0,
-        flow:Number(fx.marketShock.flow) || 0,
-        severe:fx.marketShock.severe === true,
-        reward:(Number(fx.marketShock.production) || 0) +
-          (Number(fx.marketShock.flow) || 0) -
-          (Number(fx.marketShock.demand) || 0) > 0
+        goodId:shock.goodId || null,
+        production:Number(shock.production) || 0,
+        demand:Number(shock.demand) || 0,
+        flow:Number(shock.flow) || 0,
+        severe:shock.severe === true,
+        reward:(Number(shock.production) || 0) +
+          (Number(shock.flow) || 0) -
+          (Number(shock.demand) || 0) > 0
       }));
     }
     if (fx.addTrait || fx.addTraitOnce) out.push(impact('trait', {

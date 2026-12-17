@@ -1575,9 +1575,30 @@
     ensuredMarket = null;
   };
 
+  /* A lean harvest takes hold only in a county whose weather gave it a bad
+     season (FB.weatherLeanHarvest in js/weather.js), never from a roll
+     alone, and the county's building famine protection softens its
+     production and flow losses. Returns the shock to apply (other sources
+     unchanged), or null when the county's season was not bad. Reads only;
+     draws nothing. */
+  FB.leanHarvestShock = function (state, shock) {
+    if (!shock || typeof shock !== 'object' || shock.source !== 'lean_harvest') return shock;
+    const pid = shock.provinceId || shock.pid || null;
+    if (!pid || !FB.weatherLeanHarvest || FB.weatherLeanHarvest(state, pid) === null) return null;
+    const protection = FB.countyBuildingFamineProtection
+      ? Math.max(0, Math.min(1, Number(FB.countyBuildingFamineProtection(state, pid)) || 0)) : 0;
+    if (!protection) return shock;
+    const out = Object.assign({}, shock);
+    if (Number(out.production) < 0) out.production = Number(out.production) * (1 - protection);
+    if (Number(out.flow) < 0) out.flow = Number(out.flow) * (1 - protection);
+    return out;
+  };
+
   FB.addMarketShock = function (state, shock) {
     const market = FB.ensureMarket(state);
     if (!market) return false;
+    shock = FB.leanHarvestShock(state, shock);
+    if (!shock) return false;
     const item = normalShock(shock, market.shocks.length);
     if (!item) return false;
     for (let i = 0; i < market.shocks.length; i++) {

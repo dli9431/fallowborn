@@ -21,7 +21,14 @@
    (FB.seasonHasOn in js/climate.js, so supply loss and tournament dates
    follow), and its marchMult, drainMult and battleFactors multiply the
    terrain factors of march days, daily supply use and battle quality
-   (js/armies.js, js/logistics.js). */
+   (js/armies.js, js/logistics.js).
+
+   Weather also takes part in harvests, food and herds: harvestMult scales
+   the output of farming enterprises (FB.enterpriseYield in js/economy.js),
+   a lean harvest market shock holds only in a county whose season or the
+   one before had a harvestMult below 1 (FB.addMarketShock in
+   js/market.js), and siteCapacity scales the renewing water, grazing and
+   launching capacity of site resources (js/site_resources.js). */
 window.FB = window.FB || {};
 
 (function () {
@@ -200,9 +207,9 @@ window.FB = window.FB || {};
     return state && state.date ? FB.weatherKind(FB.weatherAt(state, countyId)) : null;
   }
 
-  /* A multiplier field of today's weather in a county (marchMult or
-     drainMult); 1 when the county has no weather or the kind leaves the
-     field out. */
+  /* A multiplier field of today's weather in a county (harvestMult,
+     marchMult or drainMult); 1 when the county has no weather or the kind
+     leaves the field out. */
   FB.weatherFactor = function (state, countyId, field) {
     const kind = todayKind(state, countyId);
     const value = kind ? Number(kind[field]) : NaN;
@@ -232,6 +239,38 @@ window.FB = window.FB || {};
   FB.weatherFlagAt = function (state, countyId, year, season, property) {
     const kind = FB.weatherKind(FB.weatherKindAt(state, countyId, year, season));
     return kind && typeof kind[property] === 'boolean' ? kind[property] : null;
+  };
+
+  /* The harvestMult of a county's weather in a year and calendar season;
+     1 when the county has no weather or the kind leaves it out. */
+  function harvestMultAt(state, countyId, year, season) {
+    const kind = FB.weatherKind(FB.weatherKindAt(state, countyId, year, season));
+    const value = kind ? Number(kind.harvestMult) : NaN;
+    return isFinite(value) && value > 0 ? value : 1;
+  }
+
+  /* Whether a county had a bad harvest season: the lower harvestMult of
+     today's season and the season before, when it is below 1; else null.
+     A lean harvest market shock holds only there, never from a roll. */
+  FB.weatherLeanHarvest = function (state, countyId) {
+    if (!state || !state.date || !countyId) return null;
+    const t = seasonIndex(state.date.year, state.date.season);
+    let low = 1;
+    for (let back = 0; back <= 1; back++) {
+      const at = t - back, year = Math.floor(at / 4);
+      low = Math.min(low, harvestMultAt(state, countyId, year, at - year * 4));
+    }
+    return low < 1 ? low : null;
+  };
+
+  /* The siteCapacity multiplier of a county's weather for one site unit
+     (water, grazing or launching) in a year and calendar season; 1 when
+     the county has no weather or the kind leaves the unit out. */
+  FB.weatherSiteCapacity = function (state, countyId, unit, year, season) {
+    const kind = FB.weatherKind(FB.weatherKindAt(state, countyId, year, season));
+    const table = kind && plain(kind.siteCapacity) ? kind.siteCapacity : null;
+    const value = table && own(table, unit) ? Number(table[unit]) : NaN;
+    return isFinite(value) && value >= 0 ? value : 1;
   };
 
   /* Drop the derived arrays, for a table change made in place. */

@@ -124,7 +124,24 @@
     return {profileId:a.profileId,period:current,stock:0,consumed:0,reservations:[]};
   }
   function reserved(row) { return row.reservations.reduce(function (n,c) { return n + c.amount; },0); }
-  function available(a,row) { return (a.profile.kind === 'storage' ? row.stock : a.profile.capacity - row.consumed) - reserved(row); }
+  /* Renewing capacity follows the weather: a flow or access source's
+     capacity for one period is its profile capacity times the siteCapacity
+     its county's weather gives the unit on the period's first day
+     (js/weather.js), rounded down, so it never changes within a period.
+     Stores keep their size. */
+  function capacity(s,a,at) {
+    var p = a.profile;
+    if (p.kind === 'storage' || !FB.weatherSiteCapacity || !s || !s.date || !integer(at,0,Number.MAX_SAFE_INTEGER)) return p.capacity;
+    var date = FB.dateAtTurn(s,at * p.periodDays);
+    return Math.max(0,Math.floor(p.capacity * FB.weatherSiteCapacity(s,a.countyId,p.unit,date.year,date.season) + 1e-9));
+  }
+  /* Saved claims are bounded by the larger of the profile and weather
+     capacity, so claims recorded before weather took part stay valid;
+     new claims only ever take the weather capacity (available below). */
+  function ceiling(s,a,at) { return Math.max(a.profile.capacity,capacity(s,a,at)); }
+  function available(s,a,row) {
+    return Math.max(0,(a.profile.kind === 'storage' ? row.stock : capacity(s,a,row.period) - row.consumed) - reserved(row));
+  }
   function authority(s,a,actor) {
     var who = identity(s,actor), holder = FB.settlementHolder(s,a.countyId,a.slot);
     var evidence = {holder:holder,identity:who,allowed:false,appointments:[]};
@@ -155,8 +172,8 @@
     return p.sources.filter(function (a) { return (!countyId || a.countyId === countyId) && (!siteId || a.siteId === siteId); }).map(function (a) {
       var row = project(s,a), auth = actor && authority(s,a,actor);
       return {id:a.id,profileId:a.profileId,countyId:a.countyId,siteId:a.siteId,kind:a.profile.kind,unit:a.profile.unit,
-        capacity:a.profile.capacity,period:row.period,periodDays:a.profile.periodDays || null,suitability:copy(a.suitability),
-        stock:row.stock,consumed:row.consumed,reserved:reserved(row),available:available(a,row),
+        capacity:capacity(s,a,row.period),period:row.period,periodDays:a.profile.periodDays || null,suitability:copy(a.suitability),
+        stock:row.stock,consumed:row.consumed,reserved:reserved(row),available:available(s,a,row),
         reservations:copy(row.reservations),connectedSourceId:a.connectedSourceId || null,allowed:!!auth && auth.allowed};
     });
   };
@@ -193,7 +210,7 @@
     if (!who) return q;
     if (request.operation === 'reserve') {
       if (request.reservationId !== undefined || request.destinationId !== undefined || !integer(request.amount,1,1000000)) { q.reason = 'amount'; return q; }
-      q.allowed = auth.allowed && request.amount <= available(a,row) && row.reservations.length < 64;
+      q.allowed = auth.allowed && request.amount <= available(s,a,row) && row.reservations.length < 64;
       q.reason = auth.allowed ? 'capacity' : 'authority';
     } else {
       if (request.amount !== undefined || !integer(request.reservationId,1,Number.MAX_SAFE_INTEGER) ||
@@ -254,18 +271,19 @@
       if (!a || !keys(row,['profileId','period','stock','consumed','reservations']) || row.profileId !== a.profileId ||
           (a.profile.kind === 'storage' ? row.period !== null : !integer(row.period,0,period(s,a.profile))) ||
           !integer(row.stock,0,a.profile.kind === 'storage' ? a.profile.capacity : 0) ||
-          row.stock > 0 && !a.connectedSourceId ||
-          !integer(row.consumed,0,a.profile.kind === 'storage' ? 0 : a.profile.capacity) ||
+          row.stock > 0 && !a.connectedSourceId) invalid(path);
+      var bound = a.profile.kind === 'storage' ? a.profile.capacity : ceiling(s,a,row.period);
+      if (!integer(row.consumed,0,a.profile.kind === 'storage' ? 0 : bound) ||
           !Array.isArray(row.reservations) || row.reservations.length > 64) invalid(path);
       row.reservations.forEach(function (c) {
         if (!keys(c,['id','actor','characterId','generation','amount']) || !integer(c.id,1,r.nextId - 1) || own(seen,c.id) ||
             !actorRef(c.actor) || typeof c.characterId !== 'string' || !own(s.chars,c.characterId) ||
             (c.actor.kind === 'character' ? c.actor.id !== c.characterId || c.generation !== null :
               !own(s.realms,c.actor.id) && c.actor.id !== 'player' || !integer(c.generation,0,FB.realmRulerGeneration(s,c.actor.id))) ||
-            !integer(c.amount,1,a.profile.capacity)) invalid(path);
+            !integer(c.amount,1,bound)) invalid(path);
         seen[c.id] = true;
       });
-      if (available(a,row) < 0) invalid(path);
+      if ((a.profile.kind === 'storage' ? row.stock : bound - row.consumed) - reserved(row) < 0) invalid(path);
     });
     return true;
   };

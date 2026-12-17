@@ -25,6 +25,8 @@ dependsOnFixtureGuard(__filename);
 // Each county's weather (js/weather.js) multiplies march days, battle quality and the
 // supply use of hosts in the field, so a weather table change can move the hashes and,
 // through the choices of those hosts, RNG; weather itself draws nothing.
+// Weather also scales farming yield and renewing site capacity, and decides where a
+// lean harvest market shock takes hold, so a weather table change can move them too.
 // Since 0df5e71f every creation step draws on its own stream, which moved every
 // value below once; a step that draws more or less now moves only its own part.
 const baseline = {
