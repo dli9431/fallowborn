@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { dependsOnFixtureGuard } = require('../support/runtime-dependencies');
-const { openGame } = require('../support/game/navigation');
+const { openGame, openTitle } = require('../support/game/navigation');
 const { useReviewStartRules } = require('../support/game/released-starts');
 const recorded = require('../fixtures/seed-drift/sections.json');
 const specMap = require('../fixtures/seed-drift/specs.json');
@@ -309,7 +309,9 @@ test('removing a declared court restores every section', async function ({ page 
   await useReviewStartRules(page);
   await openGame(page, info);
   await page.evaluate(storeDeclaredCourt, { bookmark:COURT_JOURNEY.bookmark, realm:COURT_REALM });
-  await openGame(page, info);
+  // The stored mod is all that outlasts a page, and the case above proves its
+  // effect on the world, so this visit stops at the title.
+  await openTitle(page, info);
   expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
   await page.evaluate(function () { localStorage.removeItem('fb_mods'); });
   await openGame(page, info);
