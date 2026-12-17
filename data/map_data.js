@@ -1421,6 +1421,11 @@ FBDATA.balance = {
   followerGiftMost: 20, followerGiftFade: 2, // goodwill from gifts, and how much is forgotten each season
   followerGrief: 25, followerStay: 5, // loyalty lost when the head changes; followers an heir needs where a path gives no number
   settlementFoundingSeasons: 4,
+  /* Place names by ruling culture (js/place_names.js). Years of unbroken rule
+     before the ruling culture's name replaces a county's name, and the shorter
+     wait when the county's main culture uses the same group of names; then how
+     many counties each day checks. */
+  placeNameTakeoverYears: 25, placeNameSharedYears: 5, placeNameChecksPerDay: 2,
   /* Local life as data (docs/MODDING.md). Yearly county support
      (js/modifiers.js), settlement households (js/localfolk.js) and each
      settlement's weight in its county market (js/market.js). */

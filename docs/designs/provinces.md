@@ -813,7 +813,7 @@ Romance names; a place with no recorded name in a group has no entry for it.
 `js/place_names.js` owns the checks (`FB.placeNames.faults`) and the reads:
 `groupOf(culture, state, year)`,
 `entryFor(county, group)`, `aged(county, entryId, year)` and `headName(county, entryId)`.
-They are pure, draw no random numbers and write nothing. Mods extend the tables by id;
+These reads are pure, draw no random numbers and write nothing. Mods extend the tables by id;
 fields and the file format for one region are in `docs/MODDING.md` (Place names by ruling
 culture).
 
@@ -829,10 +829,45 @@ before a year, as Álava and Pamplona do while Basque names are unrecorded.
 `FB.placeNames.starting(county, culture, year)` gives the same answer for any county. Both
 follow parents in the raw `FBDATA.cultures`, because a world is prepared before its cultures
 are compiled. House names that follow a county's name follow its opening name. The names
-each start changed are in `docs/research/place-names-starts.md`. Names do not change during
-play.
+each start changed are in `docs/research/place-names-starts.md`.
+
+#### Names during play
+
+A county takes the name of the culture that rules it once that rule has lasted.
+
+- The ruling culture is the elite culture (`FB.political.governingIdentity`) of the county's
+  top sovereign, not of a vassal who holds it. A new sovereign of the same name group keeps
+  the clock running; one of another group starts it again.
+- The wait is `FBDATA.balance.placeNameTakeoverYears` (25), or `placeNameSharedYears` (5)
+  when the county's main culture is in the ruling group.
+- A ruling group with no entry for the county changes nothing and stops the clock.
+- The current name ages by its own `until` and `becomes`, whoever rules.
+- A settlement name the player typed is shown before any of these.
+- Realm names, saved house names and written Chronicle lines keep the name they were made with.
+
+The daily phase `world.placeNames` checks `placeNameChecksPerDay` (2) counties, chosen by
+`state.turn` from the counties with more than one entry that sit on the base's seed, in map
+order. A change can therefore show up to one pass late, and a loss and reconquest between two
+checks goes unnoticed. The first day of a campaign, or of a save from before this rule, checks
+every county once so that all clocks start together. Nothing runs at the new year.
+
+`state.placeNames` records the result (`docs/designs/state-and-saves.md`, Place names).
+`FB.placeNames.adopt(state)` is the one function that shows it on the bound world. Built
+worlds are cached and shared between campaigns, so it first gives every county and main
+settlement its starting name back, then applies the campaign's entries. It runs whenever the
+world's converted wastelands are restored, which is when a world is bound, a campaign starts
+or a save is restored, and when content preparation hands a running campaign its map back. The
+prepared definitions are never written.
+
+Technology impact: `place_names` is `none`. Who rules a place is not a discovery. A county
+takes the name its ruler's culture used after years of unbroken rule, and no technology speeds
+that up or prevents it.
 
 ## Presentation
+
+A changed county name appears on the map, in map search and on every sheet that names the
+county. The map draws its labels again once for the changes of a day, and once at the end of a
+fast-forward burst (`FB.map.relabel`). The borders and land are not redrawn.
 
 Period presentation uses the existing map markers, crest canvases and purse displays. The map's fixed-size art cache includes style data; retained topbar and player-host crests include the era's emblem style. House identity, names, shape-coded settlement kinds, hit targets and keyboard/mobile flows stay the same. Purse accessible labels use the resolved localized currency label and the normal long money formatter. The title shell always retains the game's own heraldic crest.
 

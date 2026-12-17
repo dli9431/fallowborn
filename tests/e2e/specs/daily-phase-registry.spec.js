@@ -9,6 +9,7 @@ const { startDeterministicGame } = require('../support/game/start');
 const { scanSource } = require('../support/source-literals');
 
 dependsOnRuntime(__filename, [
+  'js/place_names.js',
   'index.html', 'js/main.js', 'js/day_phases.js', 'js/systems.js', 'js/util.js',
   'js/events.js', 'js/intrigue.js', 'js/world.js', 'js/fiscal.js', 'js/save.js', 'js/save_v4.js'
 ]);
@@ -20,7 +21,7 @@ test('registered phase order, cadence and mode match the documented list',
     const doc = fs.readFileSync(path.join(root, 'docs/designs/time.md'), 'utf8');
     const rows = Array.from(doc.matchAll(/^\| (\d+) \| `([^`]+)` \| `(daily|seasonBoundary|newYear)` \| `(play|observe|both)` \|$/gm))
       .map(function (m) { return { order:Number(m[1]), id:m[2], cadence:m[3], mode:m[4] }; });
-    expect(rows.length).toBe(126);
+    expect(rows.length).toBe(127);
     expect(await page.evaluate(function () {
       return FB.dayPhases.list().map(function (p) {
         if (!(p.condition === null || typeof p.condition === 'function') || typeof p.run !== 'function') {

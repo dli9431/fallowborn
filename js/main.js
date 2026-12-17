@@ -2790,6 +2790,7 @@ FB.CHANGELOG = [
       if (geography) FB.initProjection(geography.gridWidth,geography.bounds);
       if (world && FB.map && FB.map.useWorld) FB.map.useWorld();
       FB.state = state; G.paused = paused; G.contentReady = ready;
+      FB.placeNames.adopt(state);
       G.observe = observing; document.body.classList.toggle('observing',!!observing);
       campaignContentId = selected; campaignContentData = selectedData;
       FB.setRngState(rng); FB.setUidCounter(uid);
@@ -2874,6 +2875,7 @@ FB.CHANGELOG = [
         FB.activateBookmark(priorState.start.id,function () {},function (activationError) {
           if (activationError) { finish(activationError); return; }
           FB.state = priorState; G.paused = priorPaused;
+          FB.placeNames.adopt(priorState);
           restoreCampaignView(priorMapView);
           finish(null);
         },{revision:priorState.start.revision || 'baseline',geography:priorState.start.geography});

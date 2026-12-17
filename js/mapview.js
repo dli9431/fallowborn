@@ -1274,6 +1274,13 @@ window.FB = window.FB || {};
   }
 
   /* ---------- render loop ---------- */
+  /* Place names changed: measure the labels again and draw once. M.request
+     joins the changes of one frame, and of a whole fast-forward burst. */
+  M.relabel = function () {
+    const caches = M.dejureBorderCache || {};
+    Object.keys(caches).forEach(function (mode) { if (caches[mode]) caches[mode].labelLayout = null; });
+    M.request();
+  };
   M.request = function () {
     if (!M.canvas || !FB.world) return;
     if (FB.game && FB.game.fastForwarding) {

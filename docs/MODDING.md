@@ -4717,9 +4717,23 @@ A county whose world lists no settlements for it, as most are in 800, changes on
 name; its generated settlements keep theirs. A county keeps the name its world gives it when it is not listed, when its main culture has
 no entry and `openBefore` does not apply, or when it sits away from the geography's seed for
 that county. To rename a listed county, replace its `placeNames` entry rather than its
-province row. Names do not change during play.
+province row.
 
-Keep entry ids stable and correct a spelling in place.
+During play a listed county with at least two entries takes the entry of its ruling culture's
+group after years of unbroken rule. The culture is that of the county's top sovereign. A group
+without an entry for the county leaves its name alone, and a name with `until` ages whoever
+rules. Three balance keys tune this; an era or a bookmark may set them too, and a value outside
+the range is refused like any other balance fault:
+
+| Key | Default | Meaning | Accepted values |
+|---|---|---|---|
+| `placeNameTakeoverYears` | `25` | Years of unbroken rule before the ruling culture's name takes over | whole number from 1 to 500 |
+| `placeNameSharedYears` | `5` | The same wait when the county's main culture uses the ruling culture's group | whole number from 1 to 500 |
+| `placeNameChecksPerDay` | `2` | Counties checked each day, in turn | whole number from 1 to 50 |
+
+Saves hold entry ids and group ids, never the names. Keep entry ids stable and correct a
+spelling in place. A save that names an entry your mod no longer has shows the county's
+starting name.
 
 The shipped groups are `latin`, `greek`, `arabic` (from 632), `syriac`, `coptic`, `nubian`,
 `ethiopic`, `armenian`, `georgian`, `persian`, `turkic` (550), `iberian_romance` (750),

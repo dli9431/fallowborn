@@ -136,6 +136,11 @@ autosave still precedes mortality. A deferred refresh stays deferred, a live
 refresh retains its option, and visible/autoresolved events finish through
 exactly one existing post-event path. No system's own rules or saved data change.
 
+`world.placeNames` is registered by `js/place_names.js`. It checks a few counties
+a day for a lasting change of ruling culture (`docs/designs/provinces.md`, Names
+during play), picks them by `state.turn` and draws no random numbers, so normal
+speed and fast-forward agree. No boundary phase does any of this work.
+
 The complete built-in order is below. `condition` supplies optional-hook and
 availability checks in the engine declarations; related calculations that form
 one accounting transaction remain together within their phase.
@@ -171,6 +176,7 @@ one accounting transaction remain together within their phase.
 | 270 | `modifiers.day` | `daily` | `both` |
 | 280 | `intrigue.day` | `daily` | `both` |
 | 290 | `politics.day` | `daily` | `both` |
+| 295 | `world.placeNames` | `daily` | `both` |
 | 300 | `observe.marketSeason` | `seasonBoundary` | `observe` |
 | 310 | `observe.treasurySeason` | `seasonBoundary` | `observe` |
 | 320 | `observe.authoritySeason` | `seasonBoundary` | `observe` |
