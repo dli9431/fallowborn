@@ -1963,6 +1963,7 @@
         base:countyBase(state, pid),
         endowments:FB.marketEndowments(state, pid),
         tradeTech:techByRealm[techKey],
+        resources:resourceBonus(state, pid),
         shocks:shockIndex[pid]
       };
     }
@@ -1994,6 +1995,12 @@
     }
   }
 
+  /* The county's resource production bonus per good (js/county_resources.js),
+     read once per county per season; weather scales it there. */
+  function resourceBonus(state, pid) {
+    return FB.countyResourceMarketBonus ? FB.countyResourceMarketBonus(state, pid) : {};
+  }
+
   function countyProduction(state, pid, ids, demand, report, context) {
     const pr = FB.world.byId[pid];
     const cached = context && context.counties[pid];
@@ -2020,10 +2027,13 @@
     }
     const out = [];
     const roles = context ? context.roles : goodRoles();
+    const resources = cached ? cached.resources : resourceBonus(state, pid);
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
       const food = roles.food[id] !== undefined;
-      let modifier = 1 + (endowment.production[id] || 0) + tech * profile.techWeight + building;
+      const resource = resources[id] || 0;
+      if (report.resources) report.resources[i] = resource;
+      let modifier = 1 + (endowment.production[id] || 0) + tech * profile.techWeight + building + resource;
       if (context) {
         modifier += context.modifiers[pid]
           ? context.modifiers[pid].production : 0;
@@ -2240,7 +2250,7 @@
         production:emptyVector(ids, 0), demand:emptyVector(ids, 0),
         imports:emptyVector(ids, 0), exports:emptyVector(ids, 0),
         enterprise:emptyVector(ids, 0), household:emptyVector(ids, 0),
-        spoilage:emptyVector(ids, 0),
+        spoilage:emptyVector(ids, 0), resources:emptyVector(ids, 0),
         severe:emptyVector(ids, 0), priorPrice:market.counties[pid][1].slice(),
         playerEnterprise:0
       };
@@ -2394,7 +2404,8 @@
         imports:report ? report.imports[i] : null,
         exports:report ? report.exports[i] : null,
         household:report ? report.household[i] : null,
-        enterprise:report ? report.enterprise[i] : null
+        enterprise:report ? report.enterprise[i] : null,
+        resources:report && report.resources ? report.resources[i] : null
       };
     }
     const shocks = [];

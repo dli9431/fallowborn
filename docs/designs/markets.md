@@ -288,6 +288,26 @@ craft worker. Market Stalls and Trading Houses add distribution capacity rather
 than stock. Broker improves local exchange, Caravan Factor overland capacity,
 and Maritime Factor strait capacity.
 
+County resources (data/county_resources.js, js/county_resources.js) add a
+production bonus to the goods they match. The season snapshot reads
+`FB.countyResourceMarketBonus(state, pid)` once per county: each resource adds
+its level times its kind's `market` bonus, scaled by the county's weather
+that season where the kind names a scale (grain and wine by harvestMult,
+wool and horses by the grazing siteCapacity, fish by one less the seaRisk).
+The bonus joins the additive production modifier beside endowments,
+technology, buildings and modifiers, so market shocks still multiply the
+whole and a level-0 override or a county without resources leaves output
+unchanged. Shipped bonuses per level are small beside endowments (0.01 to
+0.06 per good). The last season's bonus per good is shown in the in-memory
+county view as `resources`. Resources only add production: flow passes, the
+reserve target and spoilage are unchanged and still create or destroy no
+stock. Household enterprise output does not read resources. Their only
+military effects are through supply: armies buy provisions from these
+markets, and a county's horses ease the provisions of mounted men in hosts
+drawing on it (`riders` share per level, js/logistics.js, applied like a
+supply tradition's pasture). This is a numeric extension of existing market
+production and supply use; it adds no capability or technology gate.
+
 `FB.addMarketShock` accepts a JSON-safe record with stable `id`, optional
 `provinceId` and `goodId`, signed `production`, `demand`, and `flow` fractions,
 `severe`, and `remaining` seasons. Values and ids are normalized. Re-adding the

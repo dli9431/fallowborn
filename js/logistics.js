@@ -303,12 +303,18 @@
     const total = number(army.men);
     return { mounted:mounted, mouths:total + mounted, days:carried / Math.max(100, total) };
   }
+  /* The county's horses ease mounted men's provisions (riders share of
+     its resources, js/county_resources.js), read live. */
+  function riderRelief(state, pid) {
+    return FB.countyResourceRiderRelief && pid ? FB.countyResourceRiderRelief(state, pid) : 0;
+  }
   /* The tradition's share of today's use: drain multiplier, forage by
-     terrain and local season, pasture for mounted men, then the days its
-     supply trains carry. */
+     terrain and local season, pasture for mounted men, the county's horses
+     for mounted men, then the days its supply trains carry. */
   function traditionUse(state, army, pid, use, c) {
     const row = hostTradition(state, army, c);
-    if (row.plain && !c.anyTrain) return use;
+    const horses = riderRelief(state, pid);
+    if (row.plain && !c.anyTrain && !horses) return use;
     let factor = row.drain;
     const pr = FB.world.byId[pid] || {};
     const forage = row.forage && row.forage[pr.terrain];
@@ -317,9 +323,10 @@
       const share = kind && forage[kind] !== undefined ? forage[kind] : forage.any;
       if (share) factor *= 1 - share;
     }
-    const parts = (row.pasture && row.pasture.terrains[pr.terrain]) || c.anyTrain ? hostComposition(army, c) : null;
+    const parts = (row.pasture && row.pasture.terrains[pr.terrain]) || c.anyTrain || horses ? hostComposition(army, c) : null;
     if (row.pasture && row.pasture.terrains[pr.terrain] && parts.mouths > 0)
       factor *= 1 - row.pasture.share * parts.mounted / parts.mouths;
+    if (horses && parts.mouths > 0) factor *= 1 - horses * parts.mounted / parts.mouths;
     let out = use * Math.max(0, factor);
     if (parts && parts.days > 0) out = out * 100 / (100 + parts.days * out);
     return out;
