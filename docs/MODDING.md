@@ -4712,8 +4712,9 @@ with `names` entries that have no `head`. These are checked, but no world reads 
 
 Every start names a listed county for its main culture in the start year. The table wins over
 the county's own `name` and `names` and over the geography's dated names, and the entry's
-head name goes to the county's first settlement unless that settlement has `ownName: true`.
-A county whose world lists no settlements for it, as most are in 800, changes only its own
+head name goes to the county's first settlement unless that settlement has `ownName: true`
+or another settlement of the county already has that name; then only the county's name
+changes. A county whose world lists no settlements for it, as most are in 800, changes only its own
 name; its generated settlements keep theirs. A county keeps the name its world gives it when it is not listed, when its main culture has
 no entry and `openBefore` does not apply, or when it sits away from the geography's seed for
 that county. To rename a listed county, replace its `placeNames` entry rather than its
@@ -4763,8 +4764,15 @@ anything changes, with a message such as `Invalid data at placeNames.york.names[
 
 With this mod the Anglo-Saxon county of York and its main settlement open 867 as Eoforwic.
 
-The shipped counties of one region may live in a file of their own,
-`data/place_names_REGION.js`, loaded after `data/place_names.js`. It holds one literal table
+The shipped tables cover the whole map. `data/place_names.js` holds the Iberian counties,
+and twelve region files hold the rest: `england_wales`, `north_atlantic`, `france_north`,
+`france_south`, `italy`, `central_europe`, `baltic`, `rus_caucasus`, `byzantium`,
+`near_east`, `africa` and `persia`. A county none of them names keeps its world's name; the
+few such inhabited counties are listed with the reason in
+`tests/e2e/fixtures/authoring/place-names-unnamed.json`.
+
+Each region file, `data/place_names_REGION.js`, is loaded from `index.html` after
+`data/place_names.js`. It holds one literal table
 named `PLACES`, which the translation extractor reads, and the same short join:
 
 ```js
@@ -4788,6 +4796,8 @@ named `PLACES`, which the translation extractor reads, and the same short join:
 A county belongs to one file, so the join throws when another file already named it.
 `loadRegion` in `tests/e2e/support/game/place-names.js` loads such a file into an open game
 and returns its faults, its missing counties and any name two counties share in one group.
+For a file `index.html` already loads, it reads the loaded table instead. A mod adds its
+counties through the `placeNames` key, not through a region file.
 
 ## Buildings
 

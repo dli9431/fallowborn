@@ -159,8 +159,10 @@
       { id:'slavic', name:'Drastar', group:'slavic' },
       { id:'turkic', name:'Silistre', group:'turkic' }
     ] },
+    /* No latin entry: Bologna holds Bononia in that group, and the Danube fort
+       had no other recorded Latin name. Its world's dated name is already
+       Bononia while Latin names are in use. */
     vidin:{ head:true, names:[
-      { id:'latin', name:'Bononia', group:'latin' },
       { id:'greek', name:'Vidyne', group:'greek' },
       { id:'slavic', name:'Vidin', group:'slavic' },
       { id:'hungarian', name:'Bodony', group:'hungarian' }

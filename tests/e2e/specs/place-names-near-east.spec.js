@@ -11,6 +11,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -65,7 +66,7 @@ const LANDMARKS = [
   ['mecca', 'arabian_476', 451, 'Makka', 'Makka'],
   ['medina', 'arabian_476', 451, 'Yathrib', 'Yathrib'],
   ['medina', 'arabic', 634, 'Medina', 'Medina'],
-  ['yamama', 'arabian_476', 568, 'Yamama', null],
+  ['yamama', 'arabian_476', 568, 'Yamama', 'Hajar'],
   ['qatif', 'arabian_476', 568, 'Qatif', null],
   ['sanaa', 'south_arabian_476', 451, 'Sanaa', 'Sanaa'],
   ['aden', 'south_arabian_476', 568, 'Aden', 'Aden'],
@@ -82,6 +83,8 @@ const LANDMARKS = [
 
 test('the Egypt, Syria, Iraq and Arabia table has no faults, covers every county and repeats no name in a group', async function ({ page }, info) {
   await openGame(page, info);
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, 'data/place_names_near_east.js')).toBe(true);
   const result = await loadRegion(page, { file:'data/place_names_near_east.js', counties:COUNTIES, skipped:SKIPPED });
   expect(result.error).toBeNull();
   expect(result.added).toEqual(COUNTIES.slice().sort());

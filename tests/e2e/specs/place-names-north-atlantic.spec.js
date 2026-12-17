@@ -11,6 +11,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 /* The counties this region covers, and the five that have no entry. */
 const COUNTIES = ['scone', 'dundee', 'aberdeen', 'elgin', 'inverness', 'edinburgh', 'stirling', 'glasgow',
@@ -23,6 +24,8 @@ const SKIPPED = ['iceland_south', 'iceland_central_highlands', 'iceland_west_hig
 
 test('the north Atlantic table is valid, covers every county and names its landmarks', async function ({ page }, info) {
   await openGame(page, info);
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, 'data/place_names_north_atlantic.js')).toBe(true);
   const region = await loadRegion(page, { file:'data/place_names_north_atlantic.js', counties:COUNTIES, skipped:SKIPPED });
   expect(COUNTIES).toHaveLength(38);
   expect(region.error).toBeNull();

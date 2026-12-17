@@ -195,7 +195,10 @@ test('each day checks two counties in turn and no boundary phase does the work',
   const result = await page.evaluate(function () {
     const s = FB.state, P = window.PLACES, rng = FB.getRngState(), uid = FB.getUidCounter();
     function size() { return Object.keys(s.placeNames).length; }
-    const ids = Object.keys(FBDATA.placeNames).filter(function (id) { return !FB.world.byId[id].wasteland; });
+    /* The start's own counties that the table names; it names some this start lacks. */
+    const ids = FB.world.provs.filter(function (pr) {
+      return !pr.wasteland && Object.prototype.hasOwnProperty.call(FBDATA.placeNames, pr.id);
+    }).map(function (pr) { return pr.id; });
     const out = { fresh:s.placeNames === undefined };
     ids.forEach(function (id) { P.rule(id, 'asturias'); });
     // The first day starts every clock together.
@@ -288,6 +291,9 @@ test('normal speed and fast-forward give the same names, record and random state
       const G = FB.game, s = FB.state, target = s.turn + 45;
       const opened = [FB.world.byId.toledo.name, FB.world.byId.sevilla.name];
       FB.ui.closeModal();
+      /* The whole map takes about 250 days at two checks a day; the highest
+         accepted rate reaches every county within the 45 days. */
+      FBDATA.balance.placeNameChecksPerDay = 50;
       /* Arabic rulers and people: the shared wait ends some days from now. */
       s.placeNames.toledo = { entry:'romance', group:'arabic', since:s.turn + 8 - 1800 };
       s.placeNames.sevilla = { entry:'romance', group:'arabic', since:s.turn + 12 - 1800 };
@@ -297,7 +303,9 @@ test('normal speed and fast-forward give the same names, record and random state
       } finally { G.fastForwarding = false; }
       return { opened:opened, reached:s.turn === target, rng:FB.getRngState() >>> 0, uid:FB.getUidCounter(),
         record:JSON.stringify(s.placeNames),
-        names:Object.keys(FBDATA.placeNames).map(function (id) { return FB.world.byId[id].name; }),
+        names:FB.world.provs.filter(function (pr) {
+          return Object.prototype.hasOwnProperty.call(FBDATA.placeNames, pr.id);
+        }).map(function (pr) { return pr.name; }),
         changed:[FB.world.byId.toledo.name, FB.world.byId.sevilla.name] };
     }, fast));
   }

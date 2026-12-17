@@ -11,6 +11,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -27,6 +28,8 @@ const GROUPS = ['slavic', 'norse', 'greek', 'turkic', 'arabic', 'persian', 'hung
 
 test('the region file is valid, names or skips every county and repeats no name in a group', async function ({ page }, info) {
   await openGame(page, info);
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, FILE)).toBe(true);
   const result = await loadRegion(page, { file:FILE, counties:COUNTIES, skipped:SKIPPED });
   expect(result.error).toBeNull();
   expect(result.added).toEqual(NAMED.slice().sort());

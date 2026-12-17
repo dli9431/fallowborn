@@ -126,7 +126,7 @@ For each county the arabic entry is also the openBefore entry before 650 unless 
 - mecca, greek, Macoraba, W/Mecca, low, Ptolemy; the identification with Mecca is doubted.
 - mecca, arabic, Makka, W/Mecca, medium, In the Quran (48:24); Bakkah and Umm al-Qura are other Quranic names. Plainly older than 632.
 - medina, arabic, Yathrib, W/Medina, high, Pre-Islamic, in a Nabonidus inscription of the 6th century BC; until 627, then Medina (Taybah and Madinat an-Nabi are later forms).
-- yamama, arabic, Yamama, W/Al-Yamama, high, Pre-Islamic; Hajar was the main town.
+- yamama, arabic, Yamama, W/Al-Yamama, high, Pre-Islamic; Hajar was the main town, so the main settlement takes Hajar as its head name.
 - qatif, arabic, Qatif, W/Qatif, medium, Pre-Islamic oasis; al-Khatt is the older name, in poetry before Islam.
 - sanaa, arabic, Sanaa, W/Sanaa, high, In Sabaean inscriptions, mostly from the 3rd century.
 - aden, greek, Eudaemon, W/Aden, medium, Arabia Eudaemon, the first century BC.

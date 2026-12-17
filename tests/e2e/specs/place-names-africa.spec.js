@@ -13,6 +13,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { loadRegion } = require('../support/game/place-names');
+const { loadedAtStartup } = require('../support/game/place-names');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -94,6 +95,8 @@ async function openStart(page, info, id) {
 
 test('the africa region file has no faults and names or skips every assigned county', async function ({ page }, info) {
   await openStart(page, info, '451');
+  /* index.html loads the file, so its counties are named from the start. */
+  expect(await loadedAtStartup(page, REGION)).toBe(true);
   const result = await loadRegion(page, { file:REGION, counties:ASSIGNED, skipped:SKIPPED });
   expect(result.error).toBeNull();
   expect(result.added).toEqual(ADDED.slice().sort());
