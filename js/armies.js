@@ -2467,9 +2467,22 @@ window.FB = window.FB || {};
      computed once per search instead of once per edge (the fromPid/toPid
      seam of FB.armySeaTransportCapacity stays national — constant per
      route — until future fleets need it otherwise). */
+  /* An AI host weighs a land leg's days by today's supply weight where it
+     leads (FB.weatherSupplyWeightAt), so of two routes it takes the one
+     through milder weather. balance.aiWeatherRouteWeight scales the weight;
+     the player's hosts and hosts the player commands route by days alone. */
+  function aiRouteWeight(state, army) {
+    if (!army || army.realm === 'player' || !FB.weatherSupplyWeightAt) return 0;
+    const weight = Number(FB.balanceFor
+      ? FB.balanceFor(state, army.realm, 'aiWeatherRouteWeight') : B().aiWeatherRouteWeight);
+    if (!(isFinite(weight) && weight > 0)) return 0;
+    return FB.playerControlsHost && FB.playerControlsHost(state, army) ? 0 : weight;
+  }
+
   function legQuoteMemo(state, army) {
     return {
       state: state,
+      routeWeight: aiRouteWeight(state, army),
       crossings: B().armySeaCrossings || {},
       hostMen: Math.max(0, Math.round(Number(army && army.men) || 0)),
       landDays: FB.armyMarchDays(state, army.realm, army),
@@ -2498,7 +2511,16 @@ window.FB = window.FB || {};
       const landDays = Math.max(1, Math.round(memo.landDays *
         terrainMarchFactor(terrainOf(toPid)) * weatherMarchFactor(memo.state, toPid) *
         FB.landRouteUnits(fromPid,toPid)));
+      /* The search orders routes by cost in hundredths of a day; an AI
+         host's land leg adds its weather's supply weight there. */
+      let cost = landDays * 100;
+      if (memo.routeWeight > 0 && memo.state && memo.state.date) {
+        const weight = FB.weatherSupplyWeightAt(memo.state, toPid,
+          memo.state.date.year, memo.state.date.season);
+        cost = Math.max(1, Math.round(cost * Math.max(0.1, 1 + memo.routeWeight * (weight - 1))));
+      }
       return land[routeKey] = {
+        cost:cost,
         water:false,
         crossingClass:null,
         hostMen:memo.hostMen,
@@ -2520,6 +2542,7 @@ window.FB = window.FB || {};
       Math.max(0.05, 1 - memo.seaSpeed) /
       Math.max(0.05, 1 + memo.campaignSpeed)));
     return {
+      cost:cycles * cycleDays * 100,
       water:true,
       crossingClass:crossingClass,
       hostMen:memo.hostMen,
@@ -2590,8 +2613,14 @@ window.FB = window.FB || {};
     return order;
   }
 
+  /* A route search node's cost: hundredths of a day weighted for an AI
+     host's weather (quoteFromMemo), or plain days in a search without it. */
+  function routeCost(node) {
+    return node.cost === undefined ? node.totalDays : node.cost;
+  }
+
   function routeCompare(a, b) {
-    const order = a.totalDays - b.totalDays || a.legs - b.legs;
+    const order = routeCost(a) - routeCost(b) || a.legs - b.legs;
     const timing = FB.game && FB.game._fastForwardTiming;
     if (timing) timing.count('Paths: route comparisons');
     if (order) return order;
@@ -2745,7 +2774,7 @@ window.FB = window.FB || {};
     }
     const adj = FB.world.adj;
     const start = {
-      pid:fromPid, path:[], totalDays:0, legs:0, waterLegs:0
+      pid:fromPid, path:[], totalDays:0, cost:0, legs:0, waterLegs:0
     };
     const frontier = [], best = {}, blocked = [], settled = Object.create(null);
     best[fromPid] = start;
@@ -2798,12 +2827,13 @@ window.FB = window.FB || {};
               FB.armyFriendlyProvince(state, army, neighbor))) continue;
         const quote = quoteFromMemo(memo, current.pid, neighbor);
         const totalDays = current.totalDays + quote.totalDays, legs = current.legs + 1;
+        const cost = current.cost + quote.cost;
         const blockedNeighbor = neighbor !== toPid && fortBlocks(neighbor);
         const previous = best[neighbor];
         // Strictly worse costs cannot win the lexicographic path tie-break.
         // Fort candidates still enter the original fallback bookkeeping.
-        if (!blockedNeighbor && previous && (totalDays > previous.totalDays ||
-            (totalDays === previous.totalDays && legs > previous.legs))) {
+        if (!blockedNeighbor && previous && (cost > previous.cost ||
+            (cost === previous.cost && legs > previous.legs))) {
           if (timing) timing.count('Paths: dominated allocations skipped');
           continue;
         }
@@ -2811,6 +2841,7 @@ window.FB = window.FB || {};
           pid:neighbor,
           parent:current, path:null,
           totalDays:totalDays,
+          cost:cost,
           legs:legs,
           waterLegs:current.waterLegs + (quote.water ? 1 : 0)
         };
@@ -2838,7 +2869,7 @@ window.FB = window.FB || {};
       const fallbackEntry = timing && timing.enter('Paths: fort fallback');
       try {
       const virtualStart = {
-        pid:fromPid, path:[], totalDays:0, legs:0, waterLegs:0,
+        pid:fromPid, path:[], totalDays:0, cost:0, legs:0, waterLegs:0,
         firstFort:null, firstFortLength:0, firstFortDays:0,
         firstFortWaterLegs:0
       };
@@ -2873,9 +2904,10 @@ window.FB = window.FB || {};
                 FB.armyFriendlyProvince(state, army, neighbor))) continue;
           const quote = quoteFromMemo(memo, current.pid, neighbor);
           const totalDays = current.totalDays + quote.totalDays, legs = current.legs + 1;
+          const cost = current.cost + quote.cost;
           const previous = virtualBest[neighbor];
-          if (previous && (totalDays > previous.totalDays ||
-              (totalDays === previous.totalDays && legs > previous.legs))) {
+          if (previous && (cost > previous.cost ||
+              (cost === previous.cost && legs > previous.legs))) {
             if (timing) timing.count('Paths: fallback dominated allocations skipped');
             continue;
           }
@@ -2883,6 +2915,7 @@ window.FB = window.FB || {};
             pid:neighbor,
             parent:current, path:null,
             totalDays:totalDays,
+            cost:cost,
             legs:legs,
             waterLegs:current.waterLegs + (quote.water ? 1 : 0),
             firstFort:current.firstFort,

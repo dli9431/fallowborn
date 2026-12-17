@@ -38,7 +38,12 @@
    roll per county and season that does not depend on skill, so a better
    keeper never turns a right forecast wrong), never from a random draw,
    and it reads and writes nothing saved. FB.weatherForecast with
-   certain:true is the weather itself, for rules and tests. */
+   certain:true is the weather itself, for rules and tests.
+
+   AI rulers plan around it from the same factors: a campaign whose target
+   has a costly forecast waits (FB.weatherForecastCost, js/wars.js), and an
+   AI host's route search weighs each land leg by today's supply weight
+   (FB.weatherSupplyWeightAt, js/armies.js). */
 window.FB = window.FB || {};
 
 (function () {
@@ -360,6 +365,34 @@ window.FB = window.FB || {};
     const table = kind && plain(kind.siteCapacity) ? kind.siteCapacity : null;
     const value = table && own(table, unit) ? Number(table[unit]) : NaN;
     return isFinite(value) && value >= 0 ? value : 1;
+  };
+
+  /* The supply weight of a county's season: the weather's drainMult times
+     balance.supplyWinterDrainMult when the season carries hardship there
+     (season kind or weather), the two factors daily supply use reads
+     (js/armies.js, js/logistics.js). 1 for a mild season. AI route choice
+     reads it for today and campaign timing for next season. */
+  FB.weatherSupplyWeightAt = function (state, countyId, year, season) {
+    const kind = FB.weatherKind(FB.weatherKindAt(state, countyId, year, season));
+    const drain = kind ? Number(kind.drainMult) : NaN;
+    const hard = FB.seasonHasOn
+      ? FB.seasonHasOn(state, countyId, year, season, 'hardship') : false;
+    const winter = Number(FBDATA.balance && FBDATA.balance.supplyWinterDrainMult);
+    return (isFinite(drain) && drain > 0 ? drain : 1) *
+      (hard ? (isFinite(winter) && winter > 0 ? winter : 1.4) : 1);
+  };
+
+  /* Next season's campaign cost in a county: the forecast's supply weight
+     times its march factor, so a hard winter or a muddy season costs a
+     host more days and more supply. 1 for a mild season. */
+  FB.weatherForecastCost = function (state, countyId) {
+    if (!state || !state.date) return 1;
+    const t = seasonIndex(state.date.year, state.date.season) + 1;
+    const year = Math.floor(t / 4), season = t - year * 4;
+    const kind = FB.weatherKind(FB.weatherKindAt(state, countyId, year, season));
+    const march = kind ? Number(kind.marchMult) : NaN;
+    return FB.weatherSupplyWeightAt(state, countyId, year, season) *
+      (isFinite(march) && march > 0 ? march : 1);
   };
 
   /* Drop the derived arrays, for a table change made in place. */

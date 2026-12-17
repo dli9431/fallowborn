@@ -1156,6 +1156,18 @@
       declarationHit:hit, conquestHit:conquestHit, worstOwnedSupport:worst, targetSupport:targetSupport };
   };
 
+  /* An AI ruler holds a campaign whose target's forecast would cost a
+     host at least balance.aiWeatherHoldCost: next season's supply weight
+     times its march factor (FB.weatherForecastCost, js/weather.js), the
+     factors the player sees in hardship, supply use and march days. A hard
+     season reads 1.4 by default and holds; zero turns the hold off. One
+     forecast read per target, with no draw. */
+  FB.aiCampaignWeatherHolds = function (state, rid, target) {
+    const limit = Number(FB.balanceFor(state, rid, 'aiWeatherHoldCost'));
+    if (!(limit > 0) || !FB.weatherForecastCost || !target) return false;
+    return FB.weatherForecastCost(state, target) >= limit;
+  };
+
   FB.generateVassalCampaigns = function (state) {
     if (state.warAISeason === state.turn) return;
     state.warAISeason = state.turn;
@@ -1208,7 +1220,12 @@
     // Lawful opportunity is an invariant tier, even for custom first/weighted
     // policies. A zero-weight lawful tier declines rather than turning aggressive.
     const lawful = candidates.some(function (c) { return c.cause.type !== 'aggression'; });
-    const targets = candidates.filter(function (c) { return !lawful || c.cause.type !== 'aggression'; });
+    // Weather timing applies after the lawful tier, so a claim held for a
+    // hard season never turns the ruler to an aggressive target instead.
+    const targets = candidates.filter(function (c) {
+      return (!lawful || c.cause.type !== 'aggression') && !FB.aiCampaignWeatherHolds(state, rid, c.cause.target);
+    });
+    if (!targets.length) return;
     const facts = FB.aiExpansionFacts(state,rid,targets.map(function (c) { return c.cause.target; }),inspection.frontier);
     const chosen = FB.aiDecisions.choose(state,rid,'expansion',targets.map(function (c) {
       return {id:c.cause.target,eligible:true,facts:Object.assign(facts[c.cause.target],{

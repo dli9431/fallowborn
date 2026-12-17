@@ -1055,6 +1055,16 @@ weather" when today's weather adds days. It reads `FB.armyRoutePreview`, the sam
 plan as the map's preview line, so it is pure. The preview prices every leg with today's
 weather; a change of season on the way changes the later legs, which the card's Details
 say. The order toast for an ordinary land march adds the same weather days.
+
+An AI host (any host the player neither owns nor commands) also weighs supply: the
+search orders its routes by cost rather than days alone, each land leg's days times
+`1 + balance.aiWeatherRouteWeight * (w - 1)`, where `w` is the destination's supply
+weight today (`FB.weatherSupplyWeightAt`: the weather's `drainMult` times
+`supplyWinterDrainMult` in a season of hardship, the factors of daily supply use).
+Of two routes of equal days it therefore takes the one through milder weather, and it
+accepts a slightly longer march to avoid a hard frost. The default weight is 1; zero
+restores the days-only route. Quoted days, arrival and supply use are unchanged, and
+the player's hosts keep the fastest route.
 Wasteland provinces are never a route leg at all: the search skips them live, so
 they are impassable scenery for armies exactly as for travel, couriers, and trade,
 while a wasteland converted to a real county during play (see
