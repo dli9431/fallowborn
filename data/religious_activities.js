@@ -650,6 +650,18 @@ FBDATA.religiousActivities = {
     legacy:null,service:{fund:'ritual_supplies',cost:2}
   }
 };
+/* A prayer for rain answers a drought forecast (js/weather.js). It is offered
+   only while next season's forecast at the person's county names one of
+   weather.forecastKinds, may be said again for each such forecast, and adds
+   weather.modifier to the county where it was said. */
+FBDATA.religiousActivities.prayer_for_rain = {
+  name:'Prayers for rain', period:{ yearMin:1, yearMax:null }, openings:[],
+  faithIds:[], affiliationIds:[], roleIds:[], institutionId:null,
+  mode:'local', purpose:null, siteId:null, payer:'household', cost:2, reserve:0,
+  duration:3, calendar:'any_day', interruption:'retain_cost', recipient:'participant',
+  milestone:'prayer_for_rain_done', reward:{ piety:1, prestige:0, skills:{} }, legacy:null, service:null,
+  weather:{ forecastKinds:['drought'], modifier:'weather_prayers_for_rain' }
+};
 FBDATA.religiousPatronage = {
   sasanian_household_support_476:{
     name:'Support local Zoroastrian service',period:{yearMin:476,yearMax:493},
@@ -855,5 +867,8 @@ FBDATA.techImpactReviews.features.hindu_service_patronage_711 = {
 
 FBDATA.techImpactReviews.features.zoroastrian_later_household_learning = {
   mode:'none',rationale:'Dated local household study requires time and participation, without a discovery gate, endowed school or specialist qualification.'
+};
+FBDATA.techImpactReviews.features.weather_player_actions = {
+  mode:'none', rationale:'Laying in provisions, relief, prayers for rain and the granary prompt answer a forecast with ordinary money, market stock, public treasuries and buildings already owned, so no discovery gate is credible.'
 };
 });

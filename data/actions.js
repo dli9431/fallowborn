@@ -1346,3 +1346,43 @@ FBDATA.stallNudges = [
   { id:'press_play', stall:'paused', play:true,
     text:'💡 Time is paused. Press Play to let the days pass: your daily focus works each day and the world brings events to you.' }
 ];
+
+/* What the player can do about the weather (js/weather.js). Each deed runs the
+   weather_action operation and is listed only while next season's forecast calls
+   for it: forecastKinds names the kinds it answers, and none means any bad season
+   (a harvest below 1 or a hardship for hosts). A mod changes an action by supplying
+   a complete declarative deed with its own routine. Prayers for rain are the
+   prayer_for_rain religious activity (data/religious_activities.js). The
+   modifier ids are county modifiers (data/modifiers.js). provisions buys units
+   of the staple from the local market at unitCost gold each times the local
+   price; relief_give is a public distribution of multiple times the least the
+   treasury may give; relief_ask asks the lord to make his early; granary only
+   points at the buildings with the buildingRole that give famine protection. */
+(function () {
+  'use strict';
+  function weatherDeed(deed, routine) {
+    deed.handler = 'declarative_deed'; deed.flow = 'no_day'; deed.spendsDay = false;
+    deed.visibility = { ageMin:16 };
+    FBDATA.deeds.push(deed);
+    FBDATA.deedRoutines[deed.id] = routine;
+  }
+  weatherDeed({ id:'weather_lay_in_provisions', label:'🌾 Lay in provisions', order:8410,
+    desc:'A hard season is forecast. Buy grain from the local market now, before the price rises.',
+    section:'work', group:'work', cooldownDays:90 },
+    { operation:'weather_action', weatherAction:{ kind:'provisions', units:60, unitCost:0.1125,
+      modifier:'weather_provisions_laid_in' } });
+  weatherDeed({ id:'weather_give_relief', label:'🍞 Give relief before the season', order:8411,
+    desc:'A hard season is forecast. Make a public distribution now, while your people can still be helped.',
+    section:'realm', group:'realm', cooldownDays:0 },
+    { operation:'weather_action', weatherAction:{ kind:'relief_give', multiple:1,
+      modifier:'weather_relief' } });
+  weatherDeed({ id:'weather_ask_relief', label:'🍞 Ask your lord for relief', order:8412,
+    desc:'A hard season is forecast. Petition your lord to open his public distribution early.',
+    section:'life', group:'life', cooldownDays:0 },
+    { costs:{ gold:2 }, operation:'weather_action', weatherAction:{ kind:'relief_ask',
+      modifier:'weather_relief' } });
+  weatherDeed({ id:'weather_check_granaries', label:'🌾 Look to the granaries', order:8413,
+    desc:'A hard season is forecast. See which granaries stand ready, and which county still lacks one.',
+    section:'work', group:'work', cooldownDays:30 },
+    { operation:'weather_action', weatherAction:{ kind:'granary', buildingRole:'food_store' } });
+})();

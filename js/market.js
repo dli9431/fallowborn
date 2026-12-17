@@ -1585,8 +1585,11 @@
     if (!shock || typeof shock !== 'object' || shock.source !== 'lean_harvest') return shock;
     const pid = shock.provinceId || shock.pid || null;
     if (!pid || !FB.weatherLeanHarvest || FB.weatherLeanHarvest(state, pid) === null) return null;
-    const protection = FB.countyBuildingFamineProtection
+    let protection = FB.countyBuildingFamineProtection
       ? Math.max(0, Math.min(1, Number(FB.countyBuildingFamineProtection(state, pid)) || 0)) : 0;
+    // What the player did ahead of the season (js/weather.js): provisions laid
+    // in, relief and prayers carry a famine modifier that softens the shock too.
+    if (FB.modBonus) protection = Math.min(1, protection + Math.max(0, -(Number(FB.modBonus(state, 'famine', pid)) || 0)));
     if (!protection) return shock;
     const out = Object.assign({}, shock);
     if (Number(out.production) < 0) out.production = Number(out.production) * (1 - protection);

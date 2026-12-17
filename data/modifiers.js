@@ -26,6 +26,23 @@ FBDATA.modifiers = {
     upkeep:{ gold:2 },
     fx:{ famine:-0.30, commonVoice:8, marketProvisions:0.15 }
   },
+  /* Answers to a forecast hard season (js/weather.js). Their famine effect
+     softens famine events and a lean harvest's market shock. */
+  weather_provisions_laid_in: {
+    name:'Provisions Laid In', icon:'🌾',
+    desc:'Grain bought ahead of a hard season fills the household’s stores.',
+    scope:'county', days:180, fx:{ famine:-0.15 }
+  },
+  weather_relief: {
+    name:'Relief Ahead of the Season', icon:'🍞',
+    desc:'Relief was given ahead of a hard season, easing the want to come.',
+    scope:'county', days:180, fx:{ famine:-0.15, commonVoice:3 }
+  },
+  weather_prayers_for_rain: {
+    name:'Prayers for Rain', icon:'🙏',
+    desc:'The county has prayed for the season, and hope eases the want to come.',
+    scope:'county', days:90, fx:{ famine:-0.10, commonVoice:3 }
+  },
   custom_confirmed: {
     name:'Custom Confirmed', icon:'📜',
     desc:'Old rights stand confirmed by charter.',

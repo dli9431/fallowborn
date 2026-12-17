@@ -550,4 +550,224 @@ window.FB = window.FB || {};
       weather:FB.weatherKindName(state, forecast.kind)
     });
   };
+
+  /* What the player can do about the weather. Four deeds (data/actions.js)
+     run the one deed operation weather_action (js/actions.js), each with a
+     typed weatherAction record in its deedRoutines row: lay in provisions
+     through the local market, give relief or ask a lord for it through the
+     public distribution (js/treasury.js), and look to the granaries, the
+     buildings with famine protection. A prayer for rain is a religious
+     activity whose weather field names the forecast it answers
+     (data/religious_activities.js). Each answers the forecast the player
+     sees, so the stores keeper's skill decides how often it is right. They
+     save only county modifiers and the ordinary purse, market stock and
+     treasury, and draw nothing at random. */
+  const ACTION_KINDS = ['provisions', 'relief_give', 'relief_ask', 'granary'];
+  const ACTION_FIELDS = {
+    provisions:['kind', 'forecastKinds', 'units', 'unitCost', 'modifier'],
+    relief_give:['kind', 'forecastKinds', 'multiple', 'modifier'],
+    relief_ask:['kind', 'forecastKinds', 'modifier'],
+    granary:['kind', 'forecastKinds', 'buildingRole']
+  };
+  function ident(value) { return typeof value === 'string' && /^[a-z][a-z0-9_]{0,79}$/.test(value); }
+
+  /* Whether a weather kind is a bad season for the people: its harvest is
+     below 1 or it is a hardship for hosts. */
+  FB.weatherBadKind = function (id) {
+    const kind = FB.weatherKind(id);
+    return !!kind && (kind.hardship === true || Number(kind.harvestMult) < 1);
+  };
+
+  /* Next season's forecast in a county when it names one of the kinds (any
+     bad season when the list is empty or missing); else null. */
+  FB.weatherForecastMatches = function (state, countyId, kinds) {
+    const forecast = state && state.date && countyId ? FB.weatherForecast(state, countyId) : null;
+    if (!forecast) return null;
+    const named = Array.isArray(kinds) && kinds.length;
+    return (named ? kinds.indexOf(forecast.kind) >= 0 : FB.weatherBadKind(forecast.kind)) ? forecast : null;
+  };
+
+  /* Faults of a routine's weatherAction record (js/actions.js), as text.
+     refs.modifiers names the county modifiers a mod may use. */
+  FB.weatherActionFaults = function (spec, refs, path) {
+    const errors = [];
+    if (!plain(spec)) return [path + ' must be a record.'];
+    if (ACTION_KINDS.indexOf(spec.kind) < 0) return [path + '.kind is unknown.'];
+    Object.keys(spec).forEach(function (key) {
+      if (ACTION_FIELDS[spec.kind].indexOf(key) < 0) errors.push(path + '.' + key + ' is unsupported.');
+    });
+    if (spec.forecastKinds !== undefined && (!Array.isArray(spec.forecastKinds) || spec.forecastKinds.length > 8 ||
+        !spec.forecastKinds.every(ident))) errors.push(path + '.forecastKinds needs at most eight weather kind ids.');
+    if (spec.kind === 'provisions') {
+      if (!Number.isInteger(spec.units) || spec.units < 1 || spec.units > 500) errors.push(path + '.units is out of bounds.');
+      if (typeof spec.unitCost !== 'number' || !isFinite(spec.unitCost) || spec.unitCost <= 0 || spec.unitCost > 100) errors.push(path + '.unitCost is out of bounds.');
+    }
+    if (spec.kind === 'relief_give' && spec.multiple !== undefined &&
+        (typeof spec.multiple !== 'number' || !isFinite(spec.multiple) || spec.multiple < 1 || spec.multiple > 4)) errors.push(path + '.multiple is out of bounds.');
+    if (spec.kind === 'granary' && spec.buildingRole !== undefined && !ident(spec.buildingRole)) errors.push(path + '.buildingRole is unsupported.');
+    if (spec.modifier !== undefined) {
+      const table = (refs && refs.modifiers) || FBDATA.modifiers || {};
+      if (!ident(spec.modifier) || !own(table, spec.modifier) || !plain(table[spec.modifier]) || table[spec.modifier].scope !== 'county') {
+        errors.push(path + '.modifier needs a county modifier.');
+      }
+    }
+    return errors;
+  };
+
+  /* The counties the player answers for: the held counties of a landed
+     household, else its home county. */
+  function actionCounties(state) {
+    const p = state.player || {};
+    const landed = FB.station && FB.station.isLanded && FB.station.isLanded(p, state) && Array.isArray(p.provs) && p.provs.length;
+    return landed ? p.provs.slice() : (p.provinceId ? [p.provinceId] : []);
+  }
+  function countyName(id) { return FB.world && FB.world.byId[id] ? FB.world.byId[id].name : String(id); }
+  function addActionModifier(state, spec, id) {
+    if (spec.modifier && FB.addModifier) FB.addModifier(state, spec.modifier, id, { silent:true });
+  }
+  function builtIds(state, pid, role) {
+    return (FB.builtIn ? FB.builtIn(state, pid) : []).filter(function (b) {
+      const def = b && !b.ruined ? FBDATA.buildings && FBDATA.buildings[b.id] : null;
+      return def && def.role === role;
+    }).map(function (b) { return b.id; });
+  }
+  function protectionOf(id) {
+    const def = FBDATA.buildings && FBDATA.buildings[id];
+    return def ? Number(def.populationFamineProtection) || 0 : 0;
+  }
+  function percent(value) { return Math.round(value * 100); }
+  /* The granary to point at in a county: the best one standing there, else
+     the best of that role the county could still raise. */
+  function granaryFor(state, spec, pid) {
+    const role = spec.buildingRole || 'food_store';
+    const built = builtIds(state, pid, role).sort(function (a, b) { return protectionOf(b) - protectionOf(a) || (a < b ? -1 : 1); });
+    if (built.length) return { stands:true, id:built[0], protection:protectionOf(built[0]) };
+    const defs = FBDATA.buildings || {};
+    const options = Object.keys(defs).filter(function (id) {
+      return defs[id] && defs[id].role === role && protectionOf(id) > 0;
+    }).sort(function (a, b) { return protectionOf(b) - protectionOf(a) || (a < b ? -1 : 1); });
+    return options.length ? { stands:false, id:options[0], protection:protectionOf(options[0]) } : null;
+  }
+
+  /* A lord's distribution quote reads every treasury, so it is kept for the
+     day and campaign it was made for. */
+  let quoteCache = null;
+  function lordQuote(state, lord) {
+    if (!FB.publicDistributionQuote) return null;
+    const gold = FB.treasuryAvailable ? FB.treasuryAvailable(state, lord) : 0;
+    if (!quoteCache || quoteCache.state !== state || quoteCache.turn !== state.turn || quoteCache.lord !== lord ||
+        quoteCache.gold !== gold) {
+      quoteCache = { state:state, turn:state.turn, lord:lord, gold:gold, quote:FB.publicDistributionQuote(state, lord) };
+    }
+    return quoteCache.quote;
+  }
+
+  /* The status of one action: { visible, reason, cost, ... }. visible is
+     whether the deed is offered at all (the forecast calls for it);
+     reason is the first blocker or null. Pure reads. */
+  FB.weatherActionStatus = function (state, spec) {
+    const out = { visible:false, reason:null, notes:[], counties:[] };
+    if (!state || !state.player || !state.date || !plain(spec)) return out;
+    if (spec.kind === 'provisions') {
+      const pid = state.player.provinceId;
+      const roles = FB.marketGoodRoles ? FB.marketGoodRoles() : null;
+      const forecast = FB.weatherForecastMatches(state, pid, spec.forecastKinds);
+      if (!forecast || !roles || !roles.staple) return out;
+      const snap = FB.marketProvisionSnapshot ? FB.marketProvisionSnapshot(state, pid) : null;
+      out.visible = true; out.counties = [pid]; out.good = roles.staple; out.forecast = forecast;
+      out.cost = snap ? Math.ceil(spec.units * spec.unitCost * snap.price) : 0;
+      out.notes.push(FB.T('Buys {units} measures of provisions from the local market for {money:cost}, so local prices rise.',
+        { units:spec.units, cost:out.cost }));
+      if (!snap || snap.stock + 0.0001 < spec.units) out.reason = FB.T('The local market holds too few provisions to sell.');
+      else if (state.player.gold < out.cost) out.reason = FB.T('You need {money:cost} to lay in provisions.', { cost:out.cost });
+      else if (spec.modifier && FB.hasModifier && FB.hasModifier(state, spec.modifier, pid)) out.reason = FB.T('Provisions are already laid in here.');
+      return out;
+    }
+    if (spec.kind === 'relief_give') {
+      out.counties = actionCounties(state).filter(function (id) { return FB.weatherForecastMatches(state, id, spec.forecastKinds); });
+      const quote = out.counties.length && FB.publicDistributionQuote ? FB.publicDistributionQuote(state, 'player') : null;
+      if (!quote || !quote.eligible) return out;
+      out.visible = true; out.amount = Math.ceil(quote.minimum * (spec.multiple || 1));
+      out.notes.push(FB.T('Gives {money:amount} from the treasury as a public distribution to every county you hold, and eases the hard season in {count} of them.',
+        { amount:out.amount, count:out.counties.length }));
+      if (!quote.ready) out.reason = FB.T('A public distribution was made too recently.');
+      else if (quote.available < out.amount) out.reason = FB.T('The treasury holds less than {money:amount}.', { amount:out.amount });
+      return out;
+    }
+    if (spec.kind === 'relief_ask') {
+      const pid = state.player.provinceId;
+      const lord = pid ? ((state.holder || {})[pid] || (state.owner || {})[pid]) : null;
+      if (!lord || lord === 'player' || !state.realms || !state.realms[lord] ||
+          !FB.weatherForecastMatches(state, pid, spec.forecastKinds)) return out;
+      const quote = lordQuote(state, lord);
+      out.visible = true; out.counties = [pid]; out.lord = lord;
+      out.amount = quote ? Math.ceil(quote.minimum) : 0;
+      out.notes.push(FB.T('{realm} may make its public distribution early, from its own treasury, to every county it holds.',
+        { realm:state.realms[lord].name }));
+      if (!quote || !quote.eligible || !quote.ready || quote.available < out.amount) {
+        out.reason = FB.T('{realm} cannot spare relief now.', { realm:state.realms[lord].name });
+      }
+      return out;
+    }
+    if (spec.kind === 'granary') {
+      out.counties = actionCounties(state).filter(function (id) { return FB.weatherForecastMatches(state, id, spec.forecastKinds); });
+      if (!out.counties.length) return out;
+      out.visible = true; out.granaries = [];
+      out.counties.slice(0, 4).forEach(function (id) {
+        const pick = granaryFor(state, spec, id);
+        out.granaries.push({ county:id, pick:pick });
+        const name = pick ? FB.dataText(state, null, 'building', pick.id, FBDATA.buildings[pick.id], 'name', {}) : '';
+        out.notes.push(!pick ? FB.T('{county}: no building of this kind exists to raise.', { county:countyName(id) })
+          : pick.stands ? FB.T('{county}: {building} stands ready ({percent}% famine protection).',
+            { county:countyName(id), building:name, percent:percent(pick.protection) })
+          : FB.T('{county}: no granary yet. {building} would give {percent}% famine protection; raise it from Build.',
+            { county:countyName(id), building:name, percent:percent(pick.protection) }));
+      });
+      return out;
+    }
+    return out;
+  };
+
+  /* Do an action; false when it cannot be done now. */
+  FB.weatherActionRun = function (state, spec) {
+    quoteCache = null;
+    const status = FB.weatherActionStatus(state, spec);
+    if (!status.visible || status.reason) return false;
+    if (spec.kind === 'provisions') {
+      const pid = status.counties[0];
+      if (!FB.marketTakeStock(state, pid, status.good, spec.units)) return false;
+      state.player.gold -= status.cost;
+      addActionModifier(state, spec, pid);
+      FB.news(state, FB.msg('news.weather.provisions',
+        '🌾 {units} measures of provisions are laid in at {county} for {money:cost}.',
+        { units:spec.units, county:countyName(pid), cost:status.cost }));
+      return true;
+    }
+    if (spec.kind === 'relief_give') {
+      if (!FB.publicDistribution(state, 'player', status.amount)) return false;
+      status.counties.forEach(function (id) { addActionModifier(state, spec, id); });
+      FB.news(state, FB.msg('news.weather.relief_given',
+        '🍞 You give relief ahead of a hard season at {count} of your counties.', { count:status.counties.length }));
+      return true;
+    }
+    if (spec.kind === 'relief_ask') {
+      if (!FB.publicDistribution(state, status.lord, status.amount)) return false;
+      addActionModifier(state, spec, status.counties[0]);
+      FB.news(state, FB.msg('news.weather.relief_asked',
+        '🍞 {realm} grants relief to its counties on your plea, ahead of the hard season at {county}.',
+        { realm:state.realms[status.lord].name, county:countyName(status.counties[0]) }));
+      return true;
+    }
+    status.granaries.forEach(function (row) {
+      if (!row.pick) return;
+      FB.news(state, row.pick.stands
+        ? FB.msg('news.weather.granary_stands',
+          '🌾 {building} at {county} stands ready against the hard season ({percent}% famine protection).',
+          { building:FB.dataParam('building', row.pick.id), county:countyName(row.county), percent:percent(row.pick.protection) })
+        : FB.msg('news.weather.granary_needed',
+          '🌾 {county} has no granary against the hard season. {building} would give {percent}% famine protection.',
+          { building:FB.dataParam('building', row.pick.id), county:countyName(row.county), percent:percent(row.pick.protection) }));
+    });
+    return true;
+  };
 })();

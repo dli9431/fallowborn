@@ -488,6 +488,22 @@ Typed rows in data/market_profiles.js, open to JSON mods, extend those keys. Wit
 
 FB.marketContentFaults checks the rows. The content block ships demand profiles by faith and culture, harvest failures, plague windows and fair seasons by county, and county endowments for the 451 to 711 worlds. Fields and ranges: docs/MODDING.md (Market profiles). Technology impact: none (market_profiles).
 
+## Laying in provisions
+
+Weather forecast actions let a household buy ahead of a forecast bad season. The deed weather_lay_in_provisions
+runs the weather_action operation with a provisions record (docs/MODDING.md, What the player can do about the weather).
+It is offered only while next season's forecast at the home county is a bad season (harvest below 1 or hardship for
+hosts) and reads the current provisions stock and quoted price through FB.marketProvisionSnapshot, so a review
+initializes nothing. Doing it takes the units from the county's stock with FB.marketTakeStock and pays units times
+unitCost times the local price, rounded up, from the household purse: stock and gold are both conserved and the lower
+stock raises the next price. It adds the weather_provisions_laid_in county modifier, whose famine effect, with the
+county's building famine protection and any relief or prayers, softens a lean harvest shock (FB.leanHarvestShock). No
+random draw is made and nothing new is saved; the modifier, the purse and the market stock are the existing records.
+The same family of deeds gives or asks for relief through the public distribution (finance.md) and points at the
+granary role buildings. Technology impact weather_player_actions is none: ordinary money, stock and buildings answer a
+forecast, and no discovery gate is credible. The presentation is the shared Deeds list and Details, with the first
+blocker shown as the deed's disabled reason.
+
 ## Presentation
 
 ### Market lens and sheet
