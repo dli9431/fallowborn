@@ -75,3 +75,21 @@ reports even when comparison fails. Numeric workflow-call inputs from dispatch
 must be explicitly converted at the reusable call boundary. Tooling checks do
 not satisfy performance targets; actual matched CI comparisons and separate
 profile evidence remain owner-controlled acceptance.
+
+A season subject is BOOKMARK:SCENARIO, optionally followed by a form,
+BOOKMARK:SCENARIO@weather-neutral. The form loads the JSON mod in
+tests/e2e/fixtures/weather-neutral/ in the candidate only (season-timing.js
+--mod, through the ordinary stored-mod import; the run fails when the mod is
+not applied, and the baseline must report no mod) and runs the season workload
+as for the plain subject. The mod gives every shipped climate zone no weather
+and sets balance.countyResourceEffectMult to 0, supplyWinterDrainMult back to 1.5 and the two AI weather balance keys to 0, so a batch that adds weather
+and county resources replays the old game and its seasons pair again. Weather
+kinds are not a mod key, so neutral data means zones without weather
+(docs/MODDING.md, Climate zones and season kinds and County resources).
+weather-neutral.spec.js proves that with the mod the seeded 867 and 1066 ruler
+seasons reproduce the fingerprints recorded before weather. The matching rule
+is unchanged. For every season sample the tool rejects for a mismatched
+workload it also writes an UNMATCHED line to summary.txt (and unmatched rows to
+comparison.json): each side's median cost per simulated day with its range, and
+its workload (days, armies, active wars, characters, held counties). An
+unmatched line is not a paired result and claims no gain.

@@ -1,0 +1,17 @@
+{
+  "name": "Weather-neutral",
+  "climateZones": {
+    "northern_temperate": { "name": "Northern temperate", "seasons": ["spring", "summer", "autumn", "winter"] },
+    "mediterranean": { "name": "Mediterranean", "seasons": ["spring", "dry_summer", "autumn", "mild_winter"] },
+    "arid": { "name": "Arid", "seasons": ["spring", "hot_dry", "autumn", "cool_season"] },
+    "continental": { "name": "Continental", "seasons": ["spring", "summer", "autumn", "winter"] },
+    "steppe": { "name": "Steppe", "seasons": ["spring", "summer", "autumn", "winter"] },
+    "southern_temperate": { "name": "Southern temperate", "seasons": ["autumn", "winter", "spring", "summer"] }
+  },
+  "balance": {
+    "countyResourceEffectMult": 0,
+    "supplyWinterDrainMult": 1.5,
+    "aiWeatherHoldCost": 0,
+    "aiWeatherRouteWeight": 0
+  }
+}

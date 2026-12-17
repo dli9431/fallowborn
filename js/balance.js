@@ -245,7 +245,8 @@ window.FB = window.FB || {};
      of daily supply use stacks with a weather kind's drainMult, each at
      most 4, so a layer cannot make a hard season free or ruinous. */
   var WEATHER_KEYS = {
-    supplyWinterDrainMult:[1, 4]
+    supplyWinterDrainMult:[1, 4],
+    countyResourceEffectMult:[0, 1]
   };
   function weatherFaults(key, value) {
     var range = own(WEATHER_KEYS, key) ? WEATHER_KEYS[key] : null;

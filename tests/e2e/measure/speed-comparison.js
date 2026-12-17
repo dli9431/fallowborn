@@ -16,6 +16,53 @@ function stats(values) {
     min:sorted[0], max:sorted[sorted.length-1]};
 }
 
+// A season subject may end in @form: the candidate then loads that form's mod
+// (an ordinary JSON mod through the stored-mod import) and the baseline runs
+// unmodded. Each form names one fixture under tests/e2e/fixtures.
+const SUBJECT_FORMS = {'weather-neutral':['fixtures','weather-neutral','weather-neutral-mod.json']};
+
+function parseSubject(subject) {
+  const text = String(subject), at = text.indexOf('@');
+  if (at < 0) return {subject:text, base:text, form:null, mod:null};
+  const base = text.slice(0, at), form = text.slice(at + 1);
+  if (!base || base === 'content' || !Object.prototype.hasOwnProperty.call(SUBJECT_FORMS, form)) {
+    throw new Error('Unknown subject form: ' + text);
+  }
+  return {subject:text, base:base, form:form, mod:path.resolve.apply(path, [__dirname,'..'].concat(SUBJECT_FORMS[form]))};
+}
+
+function perDay(sample) {
+  return sample.value / sample.detail.days;
+}
+
+// Season pairs rejected for a workload mismatch still show their cost: a batch
+// that changes results by design has no paired result, but each side's cost per
+// simulated day and its workload are reported, never as a comparison.
+function unmatchedLines(pairs, keys) {
+  const groups = new Map();
+  pairs.forEach(function (pair, index) {
+    keys.forEach(function (key) {
+      const a = (pair.baseline || {})[key], b = (pair.candidate || {})[key];
+      if (!a || !b || !a.detail || !b.detail || !a.browser || !b.browser || a.browser !== b.browser ||
+          !a.workload || !b.workload || a.workload === b.workload ||
+          !(a.value > 0) || !(b.value > 0) || !Number.isFinite(a.value) || !Number.isFinite(b.value) ||
+          !(a.detail.days > 0) || !(b.detail.days > 0)) return;
+      if (!groups.has(key)) groups.set(key, {metric:key, browser:a.browser, pairs:[], baseline:[], candidate:[],
+        baselineWorkload:a.detail, candidateWorkload:b.detail});
+      const group = groups.get(key);
+      group.pairs.push(index + 1);
+      group.baseline.push(perDay(a)); group.candidate.push(perDay(b));
+    });
+  });
+  const out = [];
+  groups.forEach(function (group) {
+    out.push({metric:group.metric, browser:group.browser, pairs:group.pairs, paired:false,
+      baselineMsPerDay:stats(group.baseline), candidateMsPerDay:stats(group.candidate),
+      baselineWorkload:group.baselineWorkload, candidateWorkload:group.candidateWorkload});
+  });
+  return out;
+}
+
 function comparePairs(pairs) {
   if (pairs.length < 3) throw new Error('At least three complete pairs are required');
   const rows = new Map(), rejected = [];
@@ -50,10 +97,12 @@ function comparePairs(pairs) {
       improvementPercent:stats(row.gains), fasterPairs:row.gains.filter(function (n) { return n > 0; }).length,
       pairs:pairs.length});
   });
-  return {valid:rejected.length === 0 && metrics.length > 0, metrics:metrics, rejected:rejected};
+  return {valid:rejected.length === 0 && metrics.length > 0, metrics:metrics, rejected:rejected,
+    unmatched:unmatchedLines(pairs, keys)};
 }
 
-function extract(data, subject, seasons) {
+// mods is how many mods the measured side must have loaded (0 or 1).
+function extract(data, subject, seasons, mods) {
   const out = {};
   if (subject === 'content') {
     if (!Array.isArray(data) || data.length !== 2) throw new Error('Missing content workloads');
@@ -73,6 +122,7 @@ function extract(data, subject, seasons) {
       throw new Error('Missing or profiled season workload');
     }
     const start = data.starts[0];
+    if ((start.modCount || 0) !== (mods || 0)) throw new Error('Unexpected mod count in season workload');
     if (start.id !== subject || !start.code || start.status !== 'ok' || !Array.isArray(start.pageErrors) || start.pageErrors.length ||
         !Array.isArray(start.seasons) || start.seasons.length !== seasons) {
       throw new Error('Incomplete or failed season workload');
@@ -88,8 +138,10 @@ function extract(data, subject, seasons) {
       const workload = JSON.stringify([start.code, row.index, row.from, row.to.date, row.days,
         row.to.turn, row.to.rng, row.to.uid, row.to.characters, row.to.realms,
         row.to.armies, row.to.activeWars, row.to.heldCounties, row.to.directSettlements, row.to.settlementLimit]);
+      const detail = {days:row.days, armies:row.to.armies, activeWars:row.to.activeWars,
+        characters:row.to.characters, heldCounties:row.to.heldCounties};
       ['simulationMs','elapsedMs'].forEach(function (field) {
-        out['season-' + row.index + '/' + field] = {value:row[field], browser:data.browser, workload:workload};
+        out['season-' + row.index + '/' + field] = {value:row[field], browser:data.browser, workload:workload, detail:detail};
       });
     });
   }
@@ -117,6 +169,16 @@ function summary(report) {
       row.fasterPairs + '/' + row.pairs + ' pairs.');
   });
   report.rejected.forEach(function (row) { lines.push('REJECTED: ' + JSON.stringify(row)); });
+  (report.unmatched || []).forEach(function (row) {
+    const side = function (name, perDayCost, load) {
+      return name + ' ' + perDayCost.median.toFixed(2) + ' ms per simulated day [' + perDayCost.min.toFixed(2) + ', ' +
+        perDayCost.max.toFixed(2) + '] (' + load.days + ' days; armies ' + load.armies + ', wars ' + load.activeWars +
+        ', characters ' + load.characters + ', held counties ' + load.heldCounties + ')';
+    };
+    lines.push('UNMATCHED (not a paired result; the workloads differ, so no gain is claimed): ' + row.metric +
+      ' in pairs ' + row.pairs.join(', ') + ': ' + side('baseline', row.baselineMsPerDay, row.baselineWorkload) + '; ' +
+      side('candidate', row.candidateMsPerDay, row.candidateWorkload) + '.');
+  });
   if (report.error) lines.push('ERROR: ' + report.error);
   return lines.join('\n') + '\n';
 }
@@ -139,6 +201,7 @@ function run(options) {
   try {
     if (!Number.isInteger(repeats) || repeats < 3 || repeats > 9 ||
         !Number.isInteger(seasons) || seasons < 1 || seasons > 8) throw new Error('Invalid repeats or seasons');
+    const target = parseSubject(subject);
     const roots = {baseline:path.resolve(environment.BASELINE_GAME), candidate:path.resolve(environment.CANDIDATE_GAME)};
     report.baseline = revision(roots.baseline); report.candidate = revision(roots.candidate);
     report.driver = revision(path.resolve(__dirname, '../../..'));
@@ -159,13 +222,15 @@ function run(options) {
         } else {
           file = path.join(directory,'season.json');
           args = [path.join(__dirname,'season-timing.js'),'measure','--game',roots[side],
-            '--only',subject,'--seasons',String(seasons),'--out',file];
+            '--only',target.base,'--seasons',String(seasons),'--out',file];
+          // The mod loads in the candidate only; the baseline runs unmodded.
+          if (target.mod && side === 'candidate') args.push('--mod',target.mod);
         }
         execute(process.execPath, args, {env:env, stdio:'inherit', timeout:60*60*1000});
         const data = JSON.parse(fs.readFileSync(file,'utf8'));
         if (subject === 'content' ? data.some(function (row) { return row.gameCommit !== report[side]; }) :
             data.gameCommit !== report[side]) throw new Error('Measurement revision mismatch');
-        pair[side] = extract(data, subject, seasons);
+        pair[side] = extract(data, target.base, seasons, target.mod && side === 'candidate' ? 1 : 0);
       }
       pairs.push(pair);
     }
@@ -180,5 +245,6 @@ function run(options) {
   return report;
 }
 
-module.exports = {stats:stats, comparePairs:comparePairs, extract:extract, pairOrder:pairOrder, run:run};
+module.exports = {stats:stats, comparePairs:comparePairs, extract:extract, pairOrder:pairOrder, run:run,
+  parseSubject:parseSubject};
 if (require.main === module && !run().valid) process.exitCode = 1;
