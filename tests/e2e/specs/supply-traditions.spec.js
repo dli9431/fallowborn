@@ -23,6 +23,8 @@ dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'js/balance.js',
   'js/armies.js',
   'js/logistics.js',
+  'js/weather.js',
+  'data/climate.js',
   'js/market.js',
   'js/mods.js',
   'js/day_phases.js'

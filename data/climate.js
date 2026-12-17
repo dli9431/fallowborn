@@ -24,9 +24,10 @@
    calendar seasons 0 (Spring) to 3 (Winter), the relative chance of each
    weather kind; js/weather.js derives every county's weather from the
    campaign's world seed, the season and the county's seed point, so
-   neighbouring counties share it and fronts drift east. The effect fields
-   of a weather kind are declared and validated here but not yet read by
-   any rule. Weather is derived, never saved.
+   neighbouring counties share it and fronts drift east. A weather kind may
+   set or clear its season's hardship and fairWeather, and its marchMult,
+   drainMult and battleFactors multiply the terrain factors of march days,
+   daily supply use and battle quality. Weather is derived, never saved.
    ========================================================================= */
 window.FBDATA = window.FBDATA || {};
 
@@ -98,22 +99,33 @@ FBDATA.climateZones = {
 /* Weather kinds, in the order a weather front runs from dry to cold: a
    county's front value picks the kind whose share of the zone's chances
    covers it, so neighbouring zones with different tables still lean the
-   same way. Effect fields (all optional, read by no rule yet): hardship
-   and fairWeather (true or false), harvestMult, marchMult and drainMult
-   (multipliers above 0, at most 4), battleFactors (battle class to a
-   multiplier above 0, at most 4, as in balance.terrainBattleFactors),
-   siteCapacity (water, grazing or launching to a multiplier from 0 to 4),
-   seaRisk (0 to 1) and tint (#rrggbb, for a later map layer). */
+   same way. Effect fields, all optional:
+   - hardship and fairWeather (true or false) set or clear the season
+     kind's flag for that county and season (FB.seasonHasOn): hardship
+     raises supply use by balance.supplyWinterDrainMult, and scheduled
+     games need fairWeather on their start date.
+   - marchMult, drainMult (multipliers above 0, at most 4) multiply the
+     terrain's march days into the county and its daily supply use.
+   - battleFactors maps a unit class id or a unit role (data/units.js) to a
+     multiplier above 0, at most 4, of that class's battle quality there,
+     on top of balance.terrainBattleFactors; a class's own id wins over
+     its role.
+   - harvestMult, siteCapacity (water, grazing or launching to a multiplier
+     from 0 to 4), seaRisk (0 to 1) and tint (#rrggbb) are declared for
+     later rules and map layers and read by no rule yet.
+   A hard frost carries hardship on its own, so its drainMult stays small
+   and the hardship multiplier sits below its value before weather. */
 FBDATA.weatherKinds = {
   drought:{ name:'Drought', harvestMult:0.75, drainMult:1.1,
     siteCapacity:{ water:0.6, grazing:0.6 }, tint:'#c89a4a' },
   fair:{ name:'Fair', harvestMult:1.05, tint:'#9fbf6a' },
   wet:{ name:'Wet', harvestMult:0.85, marchMult:1.35,
-    battleFactors:{ cav:0.9, arch:0.9 }, siteCapacity:{ water:1.2 }, tint:'#5f86a8' },
-  storms:{ name:'Storms', marchMult:1.15, seaRisk:0.2,
-    battleFactors:{ arch:0.85 }, tint:'#56607a' },
-  hard_frost:{ name:'Hard frost', hardship:true, harvestMult:0.9, drainMult:1.3,
-    siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#b8d0e0' }
+    battleFactors:{ cavalry:0.9, horse_archer:0.9, missile:0.9 },
+    siteCapacity:{ water:1.2 }, tint:'#5f86a8' },
+  storms:{ name:'Storms', fairWeather:false, marchMult:1.15, seaRisk:0.2,
+    battleFactors:{ missile:0.85, horse_archer:0.9 }, tint:'#56607a' },
+  hard_frost:{ name:'Hard frost', hardship:true, fairWeather:false, harvestMult:0.9,
+    drainMult:1.15, siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#b8d0e0' }
 };
 
 /* The zone of a county whose geography base assigns none. */

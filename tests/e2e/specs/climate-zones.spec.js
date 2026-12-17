@@ -9,6 +9,7 @@ dependsOnRuntime(__filename, [
   'data/events_peasant.js', 'data/events_451.js',
   'data/events_church_rulers.js', 'data/events_rise_slavic_baltic.js', 'data/events_rise_norse.js',
   'data/events_rise_persia_caucasus.js', 'data/events_rise_steppe.js',
+  'js/weather.js',
   'js/climate.js', 'js/world.js', 'js/events.js', 'js/armies.js',
   'js/logistics.js', 'js/tournaments.js', 'js/ui_tournaments.js',
   'js/mods.js', 'js/ui_panels.js', 'js/ui_modals.js'
@@ -94,6 +95,10 @@ for (const id of ['867', '1066']) {
       expect(await activate(page, id)).toBe(null);
       const parity = await page.evaluate(function (kinds) {
         const mismatches = [];
+        /* the calendar's season kinds alone: weather may set or clear
+           hardship (weather-war.spec.js), so this parity reads none */
+        const savedWeather = FBDATA.weatherKinds;
+        FBDATA.weatherKinds = {};
         FB.world.provs.forEach(function (pr) {
           if (FB.climateZoneOf(pr.id) !== 'northern_temperate') {
             mismatches.push(pr.id + ' zone ' + FB.climateZoneOf(pr.id));
@@ -107,6 +112,7 @@ for (const id of ['867', '1066']) {
             }
           }
         });
+        FBDATA.weatherKinds = savedWeather;
         return { count:FB.world.provs.length, mismatches:mismatches.slice(0, 5) };
       }, KINDS);
       expect(parity.count).toBeGreaterThan(100);
@@ -164,6 +170,10 @@ test('a southern zone moves winter supply drain and event winters to the other c
         return pr.id !== pid && !pr.wasteland;
       })[0].id;
       const savedSeason = s.date.season;
+      /* season kinds alone: a season's weather multiplies the drain and may
+         set hardship (weather-war.spec.js), so this comparison reads none */
+      const savedWeather = FBDATA.weatherKinds;
+      FBDATA.weatherKinds = {};
       const army = { realm:'player', at:pid, units:{} };
       function sample() {
         const out = { drain:[], localWinter:[], legacyWinter:[], neighbor:[], kinds:[] };
@@ -186,6 +196,7 @@ test('a southern zone moves winter supply drain and event winters to the other c
       } finally {
         delete climate.provinces[pid];
         s.date.season = savedSeason;
+        FBDATA.weatherKinds = savedWeather;
       }
     });
     const north = result.north, south = result.south;
@@ -217,6 +228,10 @@ test('scheduled games open in the venue’s local fair-weather seasons',
       const s = FB.state, pid = s.player.provinceId, id = s.player.charId;
       const T = FB.tournaments, climate = FBDATA.geographies.europe_regional.climate;
       const savedSeason = s.date.season;
+      /* season kinds alone: storms or a hard frost clear fair weather
+         (weather-war.spec.js), so this comparison reads no weather */
+      const savedWeather = FBDATA.weatherKinds;
+      FBDATA.weatherKinds = {};
       function seasons(turns) {
         const out = {};
         turns.forEach(function (turn) { out[T.date(s, turn).season] = true; });
@@ -233,6 +248,7 @@ test('scheduled games open in the venue’s local fair-weather seasons',
       } finally {
         delete climate.provinces[pid];
         s.date.season = savedSeason;
+        FBDATA.weatherKinds = savedWeather;
       }
     });
     // northern venue: calendar Spring and Summer; southern: Autumn and Winter

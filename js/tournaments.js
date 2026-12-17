@@ -632,10 +632,13 @@ window.FB = window.FB || {};
     });
     return { total:total, prizes:prizes, services:services, preparation:total - sum - services };
   };
-  function dayOfYear(s, turn) { return ((s.date.season * 90 + s.date.day - 1 + turn - s.turn) % 360 + 360) % 360; }
   /* Games open only in a fair-weather season of the venue's climate
-     (spring or summer in temperate zones). */
-  function fairWeather(s, turn, provinceId) { return FB.seasonKindHasAt(provinceId, Math.floor(dayOfYear(s, turn) / 90), 'fairWeather'); }
+     (spring or summer in temperate zones), unless that season's weather
+     there clears it (storms, a hard frost) or sets it (FB.seasonHasOn). */
+  function fairWeather(s, turn, provinceId) {
+    var d = T.date(s, turn);
+    return FB.seasonHasOn(s, provinceId, d.year, d.season, 'fairWeather');
+  }
   T.date = function (s, turn) {
     var offset = s.date.season * 90 + s.date.day - 1 + turn - s.turn;
     var day = ((offset % 360) + 360) % 360;
@@ -645,13 +648,14 @@ window.FB = window.FB || {};
     var out = [], last = root(s).starts[id];
     var minTurn = last === undefined ? -Infinity : last + D.spacing;
     var base = s.date.season * 90 + s.date.day - 1;
-    var seasonOk = [null, null, null, null];
+    var seasonOk = {};
     for (var d = D.noticeMin; d <= D.noticeMax; d++) {
       var turn = s.turn + d;
       if (turn < minTurn) continue;
-      var seasonIdx = Math.floor((((base + d) % 360) + 360) % 360 / 90);
-      var ok = seasonOk[seasonIdx];
-      if (ok === null) ok = seasonOk[seasonIdx] = FB.seasonKindHasAt(provinceId, seasonIdx, 'fairWeather');
+      var offset = base + d, seasonIdx = Math.floor((((offset % 360) + 360) % 360) / 90);
+      var year = s.date.year + Math.floor(offset / 360), key = year * 4 + seasonIdx;
+      var ok = seasonOk[key];
+      if (ok === undefined) ok = seasonOk[key] = FB.seasonHasOn(s, provinceId, year, seasonIdx, 'fairWeather');
       if (ok) out.push(turn);
     }
     return out;
