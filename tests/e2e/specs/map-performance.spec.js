@@ -3,12 +3,14 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'js/mapview.js', 'js/ui_misc.js', 'js/main.js', 'js/world.js', 'js/siteart.js',
   'js/armies.js',
-  'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js'
+  'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js',
+  'js/map_labels.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, measureMap, buildReport, assertRecorded } =
   require('../support/game/map-performance');
+const { measureLabels, buildLabelReport, assertLabelsRecorded } = require('../support/game/map-performance');
 
 /* Map performance baseline: a diagnostic that opens a fixed 476 campaign and
    records, at far, middle and close zoom, pan and zoom frame times, buildBase
@@ -54,6 +56,33 @@ Object.keys(PROFILES).forEach(function (profileKey) {
           assertRecorded(report);
         });
     });
+
+    /* Map name labels at the zooms that show realm names: the realm name
+       position search after an invalidation, the label share of each pan
+       frame, and the reuse of searched positions while panning and of the
+       whole layout on still frames. */
+    test('records map label search and pan label timings, CPU throttled ' + CPU_THROTTLE + 'x',
+      async function ({ page }, testInfo) {
+        await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+        const raw = await measureLabels(page);
+        const report = buildLabelReport(raw, { project:testInfo.project.name, profile:profileKey,
+          viewport:{ width:profile.width, height:profile.height }, ratio:profile.ratio });
+        const name = 'map-performance-labels-' + profileKey;
+        await testInfo.attach(name + '.json', { contentType:'application/json',
+          body:Buffer.from(JSON.stringify(report, null, 2)) });
+        const digest = { project:report.project, profile:profileKey, ratio:profile.ratio, cpuThrottle:CPU_THROTTLE,
+          zooms:{} };
+        Object.keys(report.zooms).forEach(function (key) {
+          const row = report.zooms[key], summary = {};
+          Object.keys(row.measures).forEach(function (measure) { summary[measure] = row.measures[measure].summary; });
+          digest.zooms[key] = { mapZoom:row.mapZoom, band:row.band, realmNamesPlaced:row.realmNamesPlaced,
+            drawnByKind:row.drawnByKind, searchesWhilePanning:row.searchesWhilePanning,
+            stillFramesReused:row.stillFramesReused, summary:summary };
+        });
+        testInfo.annotations.push({ type:'map-performance-labels', description:JSON.stringify(digest) });
+        console.log('map-performance-labels ' + JSON.stringify(digest));
+        assertLabelsRecorded(report);
+      });
   });
 });
 

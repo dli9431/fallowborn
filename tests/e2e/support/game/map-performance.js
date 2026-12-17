@@ -234,6 +234,121 @@ async function measureMap(page, zoomKey) {
   }
 }
 
+/* Map name labels, measured at the zooms that show realm names. Runs in the
+   page. input = { zooms:[null or zoom], center, samples }. For each zoom it
+   records the realm name position search after an ownership-style
+   invalidation, the label share of each pan frame, the searches run while
+   panning (expected none), stationary frame reuse and the drawn labels by
+   kind. It wraps FB.mapLabels.draw and FB.map.render only while measuring. */
+async function measureLabelsInPage(input) {
+  const M = FB.map, labels = FB.mapLabels;
+  const originalDraw = labels.draw, originalRender = M.render;
+  const log = { draw:0, render:0 };
+  function nextFrame() { return new Promise(function (resolve) { requestAnimationFrame(resolve); }); }
+  function round(value) { return Math.round(value * 100) / 100; }
+  labels.draw = function () {
+    const t0 = performance.now();
+    try { return originalDraw.apply(this, arguments); } finally { log.draw += performance.now() - t0; }
+  };
+  M.render = function () {
+    const t0 = performance.now();
+    try { return originalRender.apply(this, arguments); } finally { log.render += performance.now() - t0; }
+  };
+  const out = [];
+  try {
+    FB.game.setPaused(true);
+    for (const zoom of input.zooms) {
+      if (zoom === null) M.fitView(); else M.centerOn(input.center, zoom, true);
+      M.request(); await nextFrame(); labels.flush(); M.request(); await nextFrame();
+      const band = labels.bandOf(M.zoom, M.dpr);
+      const searchMs = [];
+      for (let i = 0; i < input.samples.search; i++) {
+        labels.invalidate();
+        labels.realmLayout(band);
+        const t0 = performance.now();
+        labels.flush();
+        searchMs.push(round(performance.now() - t0));
+        M.request(); await nextFrame();
+      }
+      const step = 0.05 * Math.min(M.canvas.width, M.canvas.height);
+      const panLabelMs = [], panRenderMs = [], panFrameMs = [];
+      const searchesBefore = labels.stats.placements;
+      let last = await nextFrame();
+      for (let i = 0; i < input.samples.pan; i++) {
+        log.draw = 0; log.render = 0;
+        M.panBy(Math.round(Math.cos(i * 0.5) * step), Math.round(Math.sin(i * 0.5) * step));
+        const stamp = await nextFrame();
+        panLabelMs.push(round(log.draw)); panRenderMs.push(round(log.render)); panFrameMs.push(round(stamp - last));
+        last = stamp;
+      }
+      const searchesWhilePanning = labels.stats.placements - searchesBefore;
+      const reusedBefore = labels.stats.reusedFrames;
+      for (let i = 0; i < input.samples.still; i++) M.render();
+      const kinds = {};
+      Object.keys(labels.KIND).forEach(function (name) {
+        kinds[name] = labels.drawn.filter(function (label) { return label.kind === labels.KIND[name]; }).length;
+      });
+      out.push({ zoom:zoom, mapZoom:round(M.zoom), band:band, realmNamesPlaced:(labels.realmLayout(band) || { labels:[] }).labels.length,
+        searchMs:searchMs, panLabelMs:panLabelMs, panRenderMs:panRenderMs, panFrameMs:panFrameMs,
+        searchesWhilePanning:searchesWhilePanning, stillFrames:input.samples.still,
+        stillFramesReused:labels.stats.reusedFrames - reusedBefore, drawnByKind:kinds });
+    }
+  } finally {
+    labels.draw = originalDraw; M.render = originalRender;
+  }
+  return out;
+}
+
+const LABEL_ZOOMS = { far:null, middle:4 };
+const LABEL_SAMPLES = { search:7, pan:30, still:10 };
+
+async function measureLabels(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate:CPU_THROTTLE });
+  try {
+    return await page.evaluate(measureLabelsInPage, { center:CENTER_COUNTY, samples:LABEL_SAMPLES,
+      zooms:Object.keys(LABEL_ZOOMS).map(function (key) { return LABEL_ZOOMS[key]; }) });
+  } finally {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 });
+    await cdp.detach();
+  }
+}
+
+function buildLabelReport(raw, context) {
+  const keys = Object.keys(LABEL_ZOOMS), zooms = {};
+  raw.forEach(function (row, i) {
+    zooms[keys[i]] = { mapZoom:row.mapZoom, band:row.band, realmNamesPlaced:row.realmNamesPlaced,
+      drawnByKind:row.drawnByKind, searchesWhilePanning:row.searchesWhilePanning,
+      stillFrames:row.stillFrames, stillFramesReused:row.stillFramesReused,
+      measures:{
+        realmSearchMs:{ samples:row.searchMs, summary:summarize(row.searchMs) },
+        panLabelMs:{ samples:row.panLabelMs, summary:summarize(row.panLabelMs) },
+        panRenderMs:{ samples:row.panRenderMs, summary:summarize(row.panRenderMs) },
+        panFrameMs:{ samples:row.panFrameMs, summary:summarize(row.panFrameMs) }
+      } };
+  });
+  return { project:context.project, profile:context.profile, viewport:context.viewport, ratio:context.ratio,
+    cpuThrottle:CPU_THROTTLE, campaign:CAMPAIGN_CODE, center:CENTER_COUNTY, samplesRequested:LABEL_SAMPLES,
+    zooms:zooms };
+}
+
+/* Presence of every figure, plus the label contract that panning reuses the
+   searched positions and a still frame reuses the whole layout. */
+function assertLabelsRecorded(report) {
+  Object.keys(LABEL_ZOOMS).forEach(function (key) {
+    const row = report.zooms[key];
+    expect(row, key + ' label figures').toBeTruthy();
+    finite(row.measures.realmSearchMs.samples, LABEL_SAMPLES.search, key + ' realm name search');
+    finite(row.measures.panLabelMs.samples, LABEL_SAMPLES.pan, key + ' pan labels');
+    finite(row.measures.panRenderMs.samples, LABEL_SAMPLES.pan, key + ' pan render');
+    finite(row.measures.panFrameMs.samples, LABEL_SAMPLES.pan, key + ' pan frame');
+    // a whole-world phone view may have no room for any realm name
+    if (key !== 'far') expect(row.realmNamesPlaced, key + ' realm names placed').toBeGreaterThan(0);
+    expect(row.searchesWhilePanning, key + ' searches while panning').toBe(0);
+    expect(row.stillFramesReused, key + ' still frames reused').toBe(LABEL_SAMPLES.still);
+  });
+}
+
 function finite(values, count, label) {
   expect(values.length, label + ' sample count').toBe(count);
   values.forEach(function (value) {
@@ -294,3 +409,6 @@ function assertRecorded(report) {
 
 module.exports = { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, SAMPLES, measureMap, buildReport,
   assertRecorded, summarize };
+module.exports.measureLabels = measureLabels;
+module.exports.buildLabelReport = buildLabelReport;
+module.exports.assertLabelsRecorded = assertLabelsRecorded;

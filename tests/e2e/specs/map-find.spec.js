@@ -4,6 +4,7 @@ dependsOnRuntime(__filename, [
   'index.html',
   'js/keys.js',
   'js/mapview.js',
+  'js/map_labels.js',
   'js/world.js',
   'js/lordships.js',
   'data/counties.js',
@@ -602,9 +603,26 @@ test('de jure filters replace county labels with title names until close zoom',
           map.viewY = pr.cy - 240 / map.zoom;
           drawn = [];
           map.render();
+          /* Other filters show realm, capital and county names without
+             overlap: the county name is drawn, or every place it may take
+             (its center, one line above or below) is already held by a name
+             of higher priority. */
+          var ordinaryDrawn = drawn.indexOf(FB.L(pr.name)) >= 0;
+          var fs = Math.round(10 * map.dpr + Math.min(4, map.zoom));
+          map.ctx.font = (pr.wasteland ? 'italic ' : '') + fs + 'px Georgia';
+          var half = map.ctx.measureText(FB.L(pr.name)).width / 2 + 2 * map.dpr;
+          var cx = (pr.cx - map.viewX) * map.zoom, cy = (pr.cy - map.viewY) * map.zoom;
+          var heldByHigher = [0, -1.05 * fs, 1.05 * fs].every(function (dy) {
+            var r = [cx - half, cy + dy - fs - 2 * map.dpr, cx + half, cy + dy + 2 * map.dpr];
+            return FB.mapLabels.drawn.some(function (label) {
+              return label.id !== pr.id && label.boxes.some(function (b) {
+                return r[0] < b[2] && b[0] < r[2] && r[1] < b[3] && b[1] < r[3];
+              });
+            });
+          });
           out.push({ wideCounties:wide.counties, titleDrawn:titleDrawn,
             reused:reused, closeCounties:closeCounties, countyDrawn:countyDrawn,
-            ordinaryCounty:drawn.indexOf(FB.L(pr.name)) >= 0 });
+            ordinaryCounty:ordinaryDrawn || heldByHigher });
         } finally { map.ctx.fillText = original; }
       });
       FB.world.sitesRender = sites;
