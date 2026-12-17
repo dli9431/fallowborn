@@ -627,7 +627,7 @@ FBDATA.bookmarkRegions476['gaul_iberia'] = {
       } },
     vasconian_campaign_476:{ id:'vasconian_campaign_476', type:'campaign',
       name:'The Visigoths against the Basques',
-      desc:'From 581 to 600, while it holds Pompaelo, the Visigothic Kingdom can attack the Basque Communities in the Alavese uplands, where households defend their customary rights.',
+      desc:'From 581 to 600, while it holds Pompaelo, the Visigothic Kingdom can attack the Basque Communities around Veleia in the Alavese uplands, where households defend their customary rights.',
       firstYear:581, lastYear:600, durationDays:2880,
       actor:{ realmId:'aquitaine' }, target:{ provinceId:'alava', ownerIds:['basques_476'] },
       conditions:[{ kind:'owner', provinceId:'pamplona', realmId:'aquitaine' }],
