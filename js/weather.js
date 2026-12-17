@@ -13,8 +13,15 @@
    seed-stability work keeps stable), hashed with FB.hashSeed. One byte per
    county holds a season's kinds; the array is built on the first read
    after a load or a season change and dropped when the campaign, world,
-   seed or tables change. No rule reads weather yet; the county sheet
-   shows it with next season's forecast. */
+   seed or tables change. The county sheet shows it with next season's
+   forecast.
+
+   Weather takes part in war and supply through the existing hooks: a kind
+   may set or clear its season's hardship and fairWeather flags
+   (FB.seasonHasOn in js/climate.js, so supply loss and tournament dates
+   follow), and its marchMult, drainMult and battleFactors multiply the
+   terrain factors of march days, daily supply use and battle quality
+   (js/armies.js, js/logistics.js). */
 window.FB = window.FB || {};
 
 (function () {
@@ -92,17 +99,28 @@ window.FB = window.FB || {};
 
   let cache = null;
 
+  /* The derived arrays belong to a seed scope, not to one state object, so
+     a scratch copy of the state shares them. The last state read is
+     remembered so the march and supply hooks, which ask once per route edge
+     or host, skip rebuilding the scope string. */
   function cacheFor(state) {
     const world = FB.world;
     if (!state || !world || !Array.isArray(world.provs)) return null;
-    const scope = FB.creationScope(state, 'weather');
     const kinds = FBDATA.weatherKinds, zones = FBDATA.climateZones;
-    if (!cache || cache.state !== state || cache.world !== world || cache.scope !== scope ||
+    const startId = state.start ? state.start.id : undefined;
+    if (cache && cache.state === state && cache.seedText === state.seed &&
+        cache.startId === startId && cache.world === world && cache.kinds === kinds &&
+        cache.zones === zones && cache.bookmark === FB.activeBookmark) return cache;
+    const scope = FB.creationScope(state, 'weather');
+    if (!cache || cache.world !== world || cache.scope !== scope ||
         cache.kinds !== kinds || cache.zones !== zones || cache.bookmark !== FB.activeBookmark) {
-      cache = { state:state, world:world, scope:scope, kinds:kinds, zones:zones,
+      cache = { world:world, scope:scope, kinds:kinds, zones:zones,
         bookmark:FB.activeBookmark, seed:FB.hashSeed(scope) | 0,
         ids:plain(kinds) ? Object.keys(kinds) : [], seasons:{} };
     }
+    cache.state = state;
+    cache.seedText = state.seed;
+    cache.startId = startId;
     return cache;
   }
 
@@ -133,9 +151,12 @@ window.FB = window.FB || {};
     const c = cacheFor(state);
     if (!c) return null;
     if (!c.seasons[t]) {
-      // Keep only the neighbouring seasons: today and the forecast.
+      /* Keep the seasons rules read: last season to three ahead of today,
+         which covers the forecast and the tournament notice window. */
+      const now = state.date ? seasonIndex(state.date.year, state.date.season) : t;
       Object.keys(c.seasons).forEach(function (key) {
-        if (Math.abs(Number(key) - t) > 1) delete c.seasons[key];
+        const k = Number(key);
+        if (k < now - 1 || k > now + 3) delete c.seasons[key];
       });
       c.seasons[t] = buildSeason(c, t);
     }
@@ -172,6 +193,45 @@ window.FB = window.FB || {};
     const year = Math.floor(t / 4), season = t - year * 4;
     const kind = FB.weatherKindAt(state, countyId, year, season);
     return kind ? { kind:kind, year:year, season:season } : null;
+  };
+
+  /* The weather kind record a county has today, or null. */
+  function todayKind(state, countyId) {
+    return state && state.date ? FB.weatherKind(FB.weatherAt(state, countyId)) : null;
+  }
+
+  /* A multiplier field of today's weather in a county (marchMult or
+     drainMult); 1 when the county has no weather or the kind leaves the
+     field out. */
+  FB.weatherFactor = function (state, countyId, field) {
+    const kind = todayKind(state, countyId);
+    const value = kind ? Number(kind[field]) : NaN;
+    return isFinite(value) && value > 0 ? value : 1;
+  };
+
+  /* The battle quality multiplier today's weather in a county gives a unit
+     class: the kind's battleFactors entry for the class id, else for the
+     class's role (data/units.js), else 1. */
+  FB.weatherBattleFactor = function (state, countyId, classId) {
+    const kind = todayKind(state, countyId);
+    const factors = kind && plain(kind.battleFactors) ? kind.battleFactors : null;
+    if (!factors) return 1;
+    let value = own(factors, classId) ? Number(factors[classId]) : NaN;
+    if (!isFinite(value)) {
+      const classes = FBDATA.unitClasses || {};
+      const def = own(classes, classId) ? classes[classId] : null;
+      const role = def && typeof def.role === 'string' ? def.role : null;
+      value = role && own(factors, role) ? Number(factors[role]) : NaN;
+    }
+    return isFinite(value) && value > 0 ? value : 1;
+  };
+
+  /* Whether a county's weather in a year and calendar season sets (true)
+     or clears (false) a season flag such as hardship or fairWeather; null
+     when the weather leaves the season kind's flag alone. */
+  FB.weatherFlagAt = function (state, countyId, year, season, property) {
+    const kind = FB.weatherKind(FB.weatherKindAt(state, countyId, year, season));
+    return kind && typeof kind[property] === 'boolean' ? kind[property] : null;
   };
 
   /* Drop the derived arrays, for a table change made in place. */

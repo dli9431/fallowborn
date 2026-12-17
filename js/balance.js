@@ -241,6 +241,19 @@ window.FB = window.FB || {};
       : [{ rule:'whole', key:key, min:range[0], max:range[1] }];
   }
 
+  /* Season hardship and weather (data/climate.js): the hardship multiplier
+     of daily supply use stacks with a weather kind's drainMult, each at
+     most 4, so a layer cannot make a hard season free or ruinous. */
+  var WEATHER_KEYS = {
+    supplyWinterDrainMult:[1, 4]
+  };
+  function weatherFaults(key, value) {
+    var range = own(WEATHER_KEYS, key) ? WEATHER_KEYS[key] : null;
+    return !range || typeof value !== 'number' || !isFinite(value) ||
+      (value >= range[0] && value <= range[1]) ? []
+      : [{ rule:'number', key:key, min:range[0], max:range[1] }];
+  }
+
   var baseProblems = L.problems, baseDescribe = L.describe;
   L.problems = function (table) {
     var out = baseProblems(table);
@@ -248,6 +261,7 @@ window.FB = window.FB || {};
     for (var key in table) if (own(table, key)) {
       out.push.apply(out, localLifeFaults(key, table[key]));
       out.push.apply(out, placeNameFaults(key, table[key]));
+      out.push.apply(out, weatherFaults(key, table[key]));
     }
     return out;
   };

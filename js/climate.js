@@ -5,7 +5,8 @@
    county plus per-county exceptions), each zone maps the four calendar
    seasons to season kinds (data/climate.js), and engine rules read a kind's
    properties (hardship, fairWeather) rather than the calendar index or a
-   kind id. Everything here is derived from data; nothing is saved. */
+   kind id. A season's weather (js/weather.js) may set or clear those
+   flags. Everything here is derived from data; nothing is saved. */
 window.FB = window.FB || {};
 
 (function () {
@@ -64,15 +65,27 @@ window.FB = window.FB || {};
     return FB.seasonKindAt(provinceId, state && state.date ? state.date.season : 0);
   };
 
-  /* Whether a county's season kind in a calendar season, or today, carries
-     a property such as hardship or fairWeather. */
+  /* Whether a county's season kind in a calendar season carries a property
+     such as hardship or fairWeather, without weather. */
   FB.seasonKindHasAt = function (provinceId, calendarSeason, property) {
     const kind = FB.seasonKind(FB.seasonKindAt(provinceId, calendarSeason));
     return !!(kind && kind[property] === true);
   };
+  /* The same in a given year and calendar season of a campaign, with that
+     season's weather (js/weather.js): a weather kind that names hardship or
+     fairWeather sets or clears the flag; otherwise the season kind's holds.
+     Supply loss reads it for today and scheduled games for their date. */
+  FB.seasonHasOn = function (state, provinceId, year, calendarSeason, property) {
+    if (own(KIND_FLAGS, property) && state && FB.weatherFlagAt) {
+      const weather = FB.weatherFlagAt(state, provinceId, year, calendarSeason, property);
+      if (weather !== null) return weather;
+    }
+    return FB.seasonKindHasAt(provinceId, calendarSeason, property);
+  };
+  /* Whether a county's season carries a property today. */
   FB.localSeasonHas = function (state, provinceId, property) {
-    return FB.seasonKindHasAt(provinceId,
-      state && state.date ? state.date.season : 0, property);
+    if (!state || !state.date) return FB.seasonKindHasAt(provinceId, 0, property);
+    return FB.seasonHasOn(state, provinceId, state.date.year, state.date.season, property);
   };
 
   /* Display names. A kind or zone without a record falls back to the
@@ -114,8 +127,8 @@ window.FB = window.FB || {};
   }
 
   /* The schema gate for weather kinds and the zones' weather chances
-     (data/climate.js). Effect fields are checked although no rule reads
-     them yet. Returns a list of faults; empty when valid. */
+     (data/climate.js), with the ranges of their effect fields. Returns a
+     list of faults; empty when valid. */
   FB.weatherDataFaults = function (weatherKinds, zones) {
     const errors = [];
     weatherKinds = weatherKinds === undefined ? FBDATA.weatherKinds : weatherKinds;

@@ -660,16 +660,32 @@ window.FB = window.FB || {};
     return isFinite(value) && value > 0 ? value : 1;
   }
 
+  /* Today's weather in the county multiplies each terrain factor
+     (js/weather.js, data/climate.js): marchMult the march days into it,
+     drainMult the daily supply use there and battleFactors each class's
+     battle quality. A county without weather reads 1. */
+  function weatherMarchFactor(state, pid) {
+    return state && pid && FB.weatherFactor ? FB.weatherFactor(state, pid, 'marchMult') : 1;
+  }
+  function weatherDrainFactor(state, pid) {
+    return state && pid && FB.weatherFactor ? FB.weatherFactor(state, pid, 'drainMult') : 1;
+  }
+  function weatherBattle(state, pid) {
+    return state && pid && FB.weatherBattleFactor
+      ? function (key) { return FB.weatherBattleFactor(state, pid, key); } : null;
+  }
+
   /* weighted battle quality of a composition fighting on the given terrain;
      the terrain-neutral FB.compQuality remains the fallback for callers
-     without a location */
-  FB.compTerrainQuality = function (units, men, terrain) {
+     without a location. weather, when given, maps a class id to today's
+     weather multiplier at the battle. */
+  FB.compTerrainQuality = function (units, men, terrain, weather) {
     if (!units || !men) return 1;
     if (!terrain) return FB.compQuality(units, men);
     let sum = 0;
     for (const key in units) {
       sum += Math.max(0, Number(units[key]) || 0) * unitClassQuality(key) *
-        terrainBattleFactor(terrain, key);
+        terrainBattleFactor(terrain, key) * (weather ? weather(key) : 1);
     }
     return sum / men;
   };
@@ -678,13 +694,14 @@ window.FB = window.FB || {};
      battle: 'defense' reads the classes' defense values, anything else reads
      their attack values, and both fall back to quality per class (so a class
      with attack === defense === quality reproduces the pre-split numbers
-     exactly). Terrain multiplies both roles alike. */
-  FB.compRoleQuality = function (units, men, terrain, role) {
+     exactly). Terrain and the optional weather multiply both roles alike. */
+  FB.compRoleQuality = function (units, men, terrain, role, weather) {
     if (!units || !men) return 1;
     const classPower = role === 'defense' ? unitClassDefense : unitClassAttack;
     let sum = 0;
     for (const key in units) {
-      const factor = terrain ? terrainBattleFactor(terrain, key) : 1;
+      const factor = (terrain ? terrainBattleFactor(terrain, key) : 1) *
+        (weather ? weather(key) : 1);
       sum += Math.max(0, Number(units[key]) || 0) * classPower(key) * factor;
     }
     return sum / men;
@@ -2452,6 +2469,7 @@ window.FB = window.FB || {};
      route — until future fleets need it otherwise). */
   function legQuoteMemo(state, army) {
     return {
+      state: state,
       crossings: B().armySeaCrossings || {},
       hostMen: Math.max(0, Math.round(Number(army && army.men) || 0)),
       landDays: FB.armyMarchDays(state, army.realm, army),
@@ -2474,11 +2492,12 @@ window.FB = window.FB || {};
         return land[routeKey];
       }
       if (timing) timing.count('Paths: land quotes built');
-      /* land legs pay the destination's terrain: the day-weighted route
-         search then detours around mountains and mires on its own. Sea legs
-         keep their crossing-class clock. */
+      /* land legs pay the destination's terrain and today's weather there:
+         the day-weighted route search then detours around mountains, mires
+         and mud on its own. Sea legs keep their crossing-class clock. */
       const landDays = Math.max(1, Math.round(memo.landDays *
-        terrainMarchFactor(terrainOf(toPid)) * FB.landRouteUnits(fromPid,toPid)));
+        terrainMarchFactor(terrainOf(toPid)) * weatherMarchFactor(memo.state, toPid) *
+        FB.landRouteUnits(fromPid,toPid)));
       return land[routeKey] = {
         water:false,
         crossingClass:null,
@@ -3694,12 +3713,14 @@ window.FB = window.FB || {};
     const bal = B();
     /* where the battle is joined, terrain multiplies each class
        (balance.terrainBattleFactors); callers without a location keep the
-       terrain-neutral composition average */
+       terrain-neutral composition average. Today's weather there multiplies
+       each class as well (battleFactors in data/climate.js). */
     const terrain = pid ? terrainOf(pid) : null;
+    const weather = weatherBattle(state, pid);
     const q = role
-      ? FB.compRoleQuality(army.units, army.men, terrain, role)
+      ? FB.compRoleQuality(army.units, army.men, terrain, role, weather)
       : (terrain
-        ? FB.compTerrainQuality(army.units, army.men, terrain)
+        ? FB.compTerrainQuality(army.units, army.men, terrain, weather)
         : FB.compQuality(army.units, army.men)); // 1 for hosts from before levy tiers
     if (army.realm === 'player') {
       const me = state.chars[state.player.charId];
@@ -4442,16 +4463,17 @@ window.FB = window.FB || {};
     }
     const bal = B();
     const base = bal.supplyDrainBase === undefined ? 1.2 : bal.supplyDrainBase;
-    // a season of hardship where the host stands (winter in temperate zones)
+    // a season of hardship where the host stands (winter in temperate zones,
+    // or hardship weather); the weather's drainMult multiplies the terrain
     const winter = !!state.date && FB.localSeasonHas(state, army.at, 'hardship');
     const winterMult = winter
-      ? (bal.supplyWinterDrainMult === undefined ? 1.5 : bal.supplyWinterDrainMult)
+      ? (bal.supplyWinterDrainMult === undefined ? 1.4 : bal.supplyWinterDrainMult)
       : 1;
     const depth = bal.supplyDistanceDepth === undefined
       ? 0.25 : bal.supplyDistanceDepth;
     const tech = FB.techBonus ? FB.techBonus(state, 'supply', army.realm) : 0;
     return Math.max(0, base * terrainDrainFactor(terrainOf(army.at)) *
-      winterMult * (1 + depth * supplyDistance(state, army, distCache)) *
+      weatherDrainFactor(state, army.at) * winterMult * (1 + depth * supplyDistance(state, army, distCache)) *
       (1 - tech));
   }
 

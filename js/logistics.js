@@ -524,12 +524,15 @@
   FB.armyProvisionUse = function (state, army, pid, supplyTech) {
     const pr = FB.world.byId[pid || army.at] || {};
     const terrain = FBDATA.balance.supplyDrainTerrain || {};
-    // a season of hardship in the county the host draws on (winter in temperate zones)
+    // a season of hardship in the county the host draws on (winter in temperate
+    // zones, or hardship weather such as a hard frost)
     const winter = FB.localSeasonHas(state, pid || army.at, 'hardship')
-      ? B('supplyWinterDrainMult', 1.5) : 1;
+      ? B('supplyWinterDrainMult', 1.4) : 1;
+    // today's weather there multiplies the terrain's drain (data/climate.js)
+    const weather = FB.weatherFactor ? FB.weatherFactor(state, pid || army.at, 'drainMult') : 1;
     const campaign = army.realm === 'player' && army.warId === 'holy' && FB.campaignHostModBonus
       ? Math.max(0.1, 1 + FB.campaignHostModBonus(state, 'supplyUse')) : 1;
-    const use = B('supplyDrainBase', 1.2) * (terrain[pr.terrain] || 1) * winter *
+    const use = B('supplyDrainBase', 1.2) * (terrain[pr.terrain] || 1) * weather * winter *
       Math.max(0.1, 1 - (supplyTech === undefined ? FB.techBonus(state, 'supply', army.realm) : supplyTech)) * campaign;
     return traditionUse(state, army, pid || army.at, use, compiledSupply());
   };

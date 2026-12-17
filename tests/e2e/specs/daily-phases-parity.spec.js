@@ -22,6 +22,9 @@ dependsOnFixtureGuard(__filename);
 // county opens with. House and lordship names keep their county's opening name, so a change
 // to data/place_names.js or a region file changes the hashes and bytes too, never RNG or UIDs.
 // The table covers the whole map, so only the counties this world has are reported.
+// Each county's weather (js/weather.js) multiplies march days, battle quality and the
+// supply use of hosts in the field, so a weather table change can move the hashes and,
+// through the choices of those hosts, RNG; weather itself draws nothing.
 // Since 0df5e71f every creation step draws on its own stream, which moved every
 // value below once; a step that draws more or less now moves only its own part.
 const baseline = {
@@ -30,11 +33,11 @@ const baseline = {
       refreshes:2, autosaves:0, stateBytes:1983423, sha256:'25bb40a657d002d8150b9b7264f9aca9b10919b1f62952efd757c0093f31655f',
       sortedSha256:'4be9c96a3bd095eebbb8d07336d25ea6793b9f3fb271b440c847890c1efb151d' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1754493679, uid:93,
-      refreshes:4, autosaves:1, stateBytes:2140733, sha256:'f80264ddd57e47293ed281b69e40080278eb8780fa1b752364c1946cc68cca8e',
-      sortedSha256:'f24f75b0fc3d64e5b8601de08e08f445f9e18c56c7760a8220eea77a957535d3' },
+      refreshes:4, autosaves:1, stateBytes:2140748, sha256:'05202351e5f85a947172be877d9de0f69582d01ed5bc38dc364eb19a9c4e018c',
+      sortedSha256:'e6e245f182ebd0daab5f808b3ceef1683f65b8c3ba77f17a860e7ae29518622b' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:1789631061, uid:133,
-      refreshes:8, autosaves:2, stateBytes:2567728, sha256:'20d068a2a6df651eb5b8b00d5ce8a6ca04ac372c9484b965dc7d7d4b0eb80389',
-      sortedSha256:'4718966057e17c48502109f59b070c691c08bb41c65478c6214b7f6ef5e190ab' }
+      refreshes:8, autosaves:2, stateBytes:2567729, sha256:'e9b046bad95b6e577b74ac71055bb1272fc868a8612a39266d4a3a9b7f0fae11',
+      sortedSha256:'57f8b4eeedec84e38bcbc951ea9c67c3e334a7f7f611c6eba3a0fc5844b855ec' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:755475159, uid:38,

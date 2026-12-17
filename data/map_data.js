@@ -1636,7 +1636,10 @@ FBDATA.balance = {
     farmland:1, forest:1.1, hills:1.1, mountains:1.4,
     desert:1.5, steppe:1.05, marsh:1.3, tundra:1.4
   },
-  supplyWinterDrainMult: 1.5, // winter multiplies the daily drain abroad
+  /* a season of hardship (winter, or hardship weather) multiplies the daily
+     drain abroad; the season's weather adds its own drainMult
+     (data/climate.js), so this sits below the 1.5 it was before weather */
+  supplyWinterDrainMult: 1.4,
   supplyDistanceDepth: 0.25, // the drain grows by this per county of distance from the nearest friendly land
   supplyAttritionPerDay: 0.0025, // fraction of the host lost to hunger each day at 0 supply
   supplyStarvedPowerMult: 0.75, // battle power multiplier at 0 supply

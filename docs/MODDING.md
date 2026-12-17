@@ -3024,14 +3024,17 @@ Weather varies a season from year to year. data/climate.js defines weather kinds
 
 Weather kinds:
 - name (required): the display name, shown on the county sheet.
-- hardship, fairWeather: true or false, as on season kinds.
-- harvestMult, marchMult, drainMult: multipliers above 0 and at most 4 for farming output, march days and supply loss.
-- battleFactors: battle class (levy, arch, cav, ret, mercs, as in balance.terrainBattleFactors) to a multiplier above 0 and at most 4.
-- siteCapacity: water, grazing or launching to a multiplier from 0 to 4 of site resource capacity.
-- seaRisk: 0 to 1.
+- hardship, fairWeather: true or false. true sets and false clears the season kind's flag in that county for that season (FB.seasonHasOn(state, countyId, year, season, flag); FB.localSeasonHas reads today). A missing field leaves the season kind's flag. Hardship raises supply use by balance.supplyWinterDrainMult; scheduled games need fairWeather at the venue on their start date.
+- marchMult: multiplies the terrain's march days (balance.terrainMarchMult) of a land leg into the county.
+- drainMult: multiplies the terrain's daily supply use (balance.supplyDrainTerrain) of a host in the county, on top of any hardship.
+- harvestMult: a multiplier for farming output, read by no rule yet.
+- marchMult, drainMult and harvestMult are numbers above 0 and at most 4.
+- battleFactors: a unit class id or unit role (data/units.js, for example cav or cavalry) to a multiplier above 0 and at most 4 of that class's battle quality in the county, on top of its terrain factor. A class's own id wins over its role.
+- siteCapacity: water, grazing or launching to a multiplier from 0 to 4 of site resource capacity, read by no rule yet.
+- seaRisk: 0 to 1, read by no rule yet.
 - tint: a #rrggbb map colour.
 
-Any other field is rejected. No rule reads the effect fields yet; they are validated so later rules can use them. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones, naming the shipped weather kinds; weatherKinds is not yet a top-level mod key. A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather row with today's kind and a Forecast row with next season's local season and kind.
+Any other field is rejected. March, battle and supply read today's weather in the county concerned; scheduled games read the weather of the season their start date falls in. The shipped effects: wet (march 1.35, cavalry, horse archers and missile troops 0.9), storms (march 1.15, missile troops 0.85, horse archers 0.9, clears fairWeather), drought (supply use 1.1) and hard_frost (sets hardship, clears fairWeather, supply use 1.15). balance.supplyWinterDrainMult, a number from 1 to 4, is 1.4 so that hard frosts do not count winter twice. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones, naming the shipped weather kinds; weatherKinds is not yet a top-level mod key. A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather row with today's kind and a Forecast row with next season's local season and kind.
 
 ### County resources
 
@@ -8497,7 +8500,7 @@ that terrain; sea crossings are untouched). Composition counters come from each 
 multiplier in a friendly-fort county), `supplyDevastatedRecoverFloor` (the resupply
 multiplier floor on a war-worn county), `supplyDrainBase` (daily drain on neutral or
 hostile land), `supplyDrainTerrain` (per-terrain drain multipliers),
-`supplyWinterDrainMult` (the drain multiplier in a local season of hardship, which is winter in temperate zones), `supplyDistanceDepth` (added drain per county of distance
+`supplyWinterDrainMult` (the drain multiplier in a local season of hardship, which is winter in temperate zones or hardship weather such as a hard frost; a number from 1 to 4, and the weather's own drainMult multiplies on top), `supplyDistanceDepth` (added drain per county of distance
 from friendly land), `supplyAttritionPerDay` (fraction of the host lost daily at 0
 supply), `supplyLowThreshold`, and `supplyLowPowerMult` / `supplyStarvedPowerMult`
 (battle-power penalties below the threshold and at 0). Every host carries the saved

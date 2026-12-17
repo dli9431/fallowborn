@@ -5,6 +5,8 @@ dependsOnRuntime(__filename, [
   'js/world.js', 'js/wars.js',
   'js/fortifications.js',
   'data/map_data.js',
+  'data/climate.js',
+  'js/weather.js',
   'data/counties.js',
   'data/technology.js'
 ]);
@@ -168,15 +170,23 @@ test('empty local markets expose terrain and winter consumption without a homela
       const state = FB.state, pid = state.player.provinceId;
       const host = { realm:'player', men:1000, units:{ levy:1000 }, at:pid, supply:50 };
       FB.game.auto.buySupplies = false;
+      /* without weather, so only the season's hardship differs; weather's
+         own share is proven in weather-war.spec.js */
+      const savedKinds = FBDATA.weatherKinds;
+      FBDATA.weatherKinds = {};
       state.date.season = 1;
       const summer = FB.armyProvisionUse(state, host);
       state.date.season = 3;
       const winter = FB.armyProvisionUse(state, host);
+      FBDATA.weatherKinds = savedKinds;
       const status = FB.hostSupplyStatus(state, host);
-      return { summer:summer, winter:winter, days:status.daysToAttrition };
+      return { summer:summer, winter:winter, days:status.daysToAttrition,
+        mult:FBDATA.balance.supplyWinterDrainMult };
     });
     expect(result.summer).toBeGreaterThan(0);
-    expect(result.winter / result.summer).toBeCloseTo(1.5, 8);
+    // weather now carries part of a hard season: 1.4 instead of 1.5
+    expect(result.mult).toBe(1.4);
+    expect(result.winter / result.summer).toBeCloseTo(result.mult, 8);
     expect(result.days).toBeGreaterThan(0);
   });
 

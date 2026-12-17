@@ -309,8 +309,9 @@ independent of the purchasing switch. Neutral counties permit paid trade, never
 unpaid seizure. Purchases cannot overdraw the payer or county stock.
 
 Supply is a carried reserve, not a penalty for distance from the homeland.
-Terrain, local winter (a season of hardship in the host's county, see time.md) and supply technology affect daily consumption; available local
-food covers it before reserves run out. Loading is bounded per host and county.
+Terrain, local winter (a season of hardship in the host's county, see time.md), the county's weather and supply technology affect daily consumption; available local
+food covers it before reserves run out. The weather this season (js/weather.js, data/climate.js) multiplies the terrain's drain by its `drainMult` (drought, a hard frost) and may set or clear hardship itself (a hard frost brings it to any season), read through `FB.localSeasonHas`. Because weather now carries part of a hard season, `balance.supplyWinterDrainMult` is 1.4 rather than the 1.5 it was before weather (range 1 to 4, checked in js/balance.js): averaged over a temperate winter's weather the hard season costs about what it did, a hard frost costs more and a fair winter less.
+Loading is bounded per host and county.
 Actual withdrawals are recorded where each host passes, including between season
 boundaries. Food is removed daily and is not charged again as seasonal demand or
 as the provisions component of standing host upkeep. Wages/contracts, materials,
@@ -1014,7 +1015,10 @@ compatibility surface over `FB.world.adj`; field hosts use deterministic
 province-id path. Land legs use `FB.armyMarchDays` multiplied by the destination
 county's terrain (`balance.terrainMarchMult`: mountains double the crossing, marsh and
 tundra half again, desert and forest and hills in between, open steppe slightly
-faster) — the day-weighted search therefore detours around bad going on its own.
+faster), times the destination's weather this season (`marchMult` in
+`FBDATA.weatherKinds`: wet ground 1.35, storms 1.15) — the day-weighted search
+therefore detours around bad going and mud on its own. A leg is quoted with today's
+weather, so a route planned in a wet autumn is priced by that autumn.
 Wasteland provinces are never a route leg at all: the search skips them live, so
 they are impassable scenery for armies exactly as for travel, couriers, and trade,
 while a wasteland converted to a real county during play (see
@@ -1210,7 +1214,10 @@ each class's attack or defense value is multiplied by the province's terrain
 (the class's own `terrainFactors` row in `FBDATA.unitClasses` when it has one, else
 `balance.terrainBattleFactors`, via `FB.compRoleQuality`: cavalry shines on open
 farmland and steppe and flounders in forest, mountains, and marsh; archers relish
-hills and woods; the levy mass is indifferent), and the host holding the ground —
+hills and woods; the levy mass is indifferent), times the county's weather this
+season (`battleFactors` in `FBDATA.weatherKinds`, keyed by class id or unit role:
+wet ground weakens cavalry, horse archers and missile troops, storms the missile
+troops), and the host holding the ground —
 standing, no march in progress; ties and mutual arrivals broken by the saved RNG —
 adds the terrain's home-ground bonus (`balance.terrainDefenseBonus`: hills, mountains,
 forest, marsh). A host out of supply fights at `balance.supplyStarvedPowerMult`, and
