@@ -30,6 +30,16 @@
    js/market.js), and siteCapacity scales the renewing water, grazing and
    launching capacity of site resources (js/site_resources.js).
 
+   The forecast is uncertain. FB.weatherForecast names next season's kind
+   for a county, right or wrong: the player's stores keeper (the council
+   seat with the market decision role, else the household steward) narrows
+   it by stewardship, so a skilled keeper is right more often. Whether a
+   forecast is right comes from the same seeded hash as the weather (one
+   roll per county and season that does not depend on skill, so a better
+   keeper never turns a right forecast wrong), never from a random draw,
+   and it reads and writes nothing saved. FB.weatherForecast with
+   certain:true is the weather itself, for rules and tests.
+
    AI rulers plan around it from the same factors: a campaign whose target
    has a costly forecast waits (FB.weatherForecastCost, js/wars.js), and an
    AI host's route search weighs each land leg by today's supply weight
@@ -197,14 +207,93 @@ window.FB = window.FB || {};
     return FB.weatherKindAt(state, countyId, state.date.year, state.date.season);
   };
 
-  /* Next season's weather in a county: { kind, year, season } with the
-     calendar season, or null. The forecast is certain for now. */
-  FB.weatherForecast = function (state, countyId) {
+  /* Forecast reliability: right with probability base + perSkill * the
+     keeper's stewardship, capped. A county whose zone has only one kind
+     that season is always right. */
+  const FORECAST_BASE = 0.6;
+  const FORECAST_PER_SKILL = 0.03;
+  const FORECAST_MAX = 0.95;
+  const FORECAST_SKILL = 'ste';
+
+  FB.weatherForecastAccuracy = function (skill) {
+    const value = Number(skill);
+    const points = isFinite(value) && value > 0 ? value : 0;
+    return Math.min(FORECAST_MAX, FORECAST_BASE + FORECAST_PER_SKILL * points);
+  };
+
+  function aliveChar(state, id) {
+    const c = id !== undefined && id !== null && state.chars ? state.chars[id] : null;
+    return c && !c.dead ? c : null;
+  }
+
+  /* Who keeps the player's stores: { source, charId, skill }. In a realm
+     with a formed council the seat holding the market decision role (the
+     treasurer) keeps them and the holder's stewardship counts; otherwise
+     the household steward, a paid retainer or a family member in the
+     office. source is 'council', 'household' or 'none'. Pure reads. */
+  FB.weatherKeeper = function (state) {
+    const none = { source:'none', charId:null, skill:0 };
+    if (!state || !state.player) return none;
+    let char = null, source = 'none';
+    const seat = FB.councilDecisionSeat ? FB.councilDecisionSeat(state, 'market') : null;
+    if (seat && seat.holderId && FB.realmRulerCharacterSnapshot) {
+      char = aliveChar(state, (FB.realmRulerCharacterSnapshot(state, seat.holderId) || {}).id);
+      if (char) source = 'council';
+    }
+    if (!char) {
+      const retainers = Array.isArray(state.player.retainers) ? state.player.retainers : [];
+      for (let i = 0; i < retainers.length && !char; i++) {
+        if (retainers[i] && retainers[i].office === 'steward') {
+          char = aliveChar(state, retainers[i].charId);
+        }
+      }
+      const family = state.player.familyOffices;
+      if (!char && plain(family) && own(family, 'steward')) char = aliveChar(state, family.steward);
+      if (char) source = 'household';
+    }
+    if (!char) return none;
+    const skill = FB.skillSnapshot ? FB.skillSnapshot(state, char, FORECAST_SKILL)
+      : FB.skillOf(char, FORECAST_SKILL);
+    return { source:source, charId:char.id, skill:skill };
+  };
+
+  /* Next season's forecast in a county: { kind, year, season, accuracy }
+     with the calendar season, or null. accuracy is the chance the kind is
+     right (1 when the zone has no other kind that season). options.skill
+     replaces the keeper's stewardship; options.certain returns the
+     weather itself. */
+  FB.weatherForecast = function (state, countyId, options) {
     if (!state || !state.date) return null;
     const t = seasonIndex(state.date.year, state.date.season) + 1;
     const year = Math.floor(t / 4), season = t - year * 4;
-    const kind = FB.weatherKindAt(state, countyId, year, season);
-    return kind ? { kind:kind, year:year, season:season } : null;
+    const truth = FB.weatherKindAt(state, countyId, year, season);
+    if (!truth) return null;
+    const opts = options || {};
+    const sure = { kind:truth, year:year, season:season, accuracy:1 };
+    const c = opts.certain ? null : cacheFor(state);
+    const pr = c && c.world.byId ? c.world.byId[countyId] : null;
+    if (!pr) return sure;
+    const zone = FB.climateZone(FB.climateZoneOf(countyId));
+    const chances = zone && Array.isArray(zone.weather) ? zone.weather[season] : null;
+    const others = [];
+    let total = 0;
+    for (let i = 0; plain(chances) && i < c.ids.length; i++) {
+      const w = chances[c.ids[i]];
+      if (c.ids[i] !== truth && typeof w === 'number' && w > 0) { others.push(i); total += w; }
+    }
+    if (!others.length) return sure;
+    const accuracy = FB.weatherForecastAccuracy(
+      opts.skill !== undefined ? opts.skill : FB.weatherKeeper(state).skill);
+    const out = { kind:truth, year:year, season:season, accuracy:accuracy };
+    if (hash(c.seed, pr.idx, t, 0, 4) < accuracy) return out;
+    let at = hash(c.seed, pr.idx, t, 0, 5) * total;
+    out.kind = c.ids[others[others.length - 1]];
+    for (let i = 0; i < others.length; i++) {
+      const w = chances[c.ids[others[i]]];
+      if (at < w) { out.kind = c.ids[others[i]]; break; }
+      at -= w;
+    }
+    return out;
   };
 
   /* The weather kind record a county has today, or null. */
@@ -312,6 +401,65 @@ window.FB = window.FB || {};
   FB.weatherKindName = function (state, id) {
     const def = FB.weatherKind(id);
     return def ? FB.dataText(state, null, 'weatherKind', id, def, 'name', {}) : String(id || '');
+  };
+
+  function changeText(mult) {
+    const percent = Math.round((Number(mult) - 1) * 100);
+    return (percent > 0 ? '+' : '') + percent + '%';
+  }
+  function changed(mult) {
+    return typeof mult === 'number' && isFinite(mult) && mult > 0 &&
+      Math.round((mult - 1) * 100) !== 0;
+  }
+
+  /* What a weather kind does, as short phrases in a fixed order: march
+     days, harvest, supply use, battle quality by unit class, site
+     capacity, then the hardship and tournament flags. A kind that changes
+     nothing gives an empty list. */
+  FB.weatherEffectParts = function (state, id) {
+    const kind = FB.weatherKind(id);
+    const out = [];
+    if (!kind) return out;
+    if (changed(kind.marchMult)) out.push(FB.T('march {change}', { change:changeText(kind.marchMult) }));
+    if (changed(kind.harvestMult)) out.push(FB.T('harvest {change}', { change:changeText(kind.harvestMult) }));
+    if (changed(kind.drainMult)) out.push(FB.T('supply use {change}', { change:changeText(kind.drainMult) }));
+    if (plain(kind.battleFactors)) {
+      const classes = FBDATA.unitClasses || {};
+      const factors = kind.battleFactors;
+      const groups = [], byChange = {};
+      Object.keys(classes).forEach(function (classId) {
+        const def = classes[classId];
+        let value = own(factors, classId) ? Number(factors[classId]) : NaN;
+        if (!isFinite(value) && def && typeof def.role === 'string' && own(factors, def.role)) {
+          value = Number(factors[def.role]);
+        }
+        if (!changed(value)) return;
+        const text = changeText(value);
+        if (!own(byChange, text)) { byChange[text] = { change:text, names:[] }; groups.push(byChange[text]); }
+        byChange[text].names.push(FB.dataText(state, null, 'unitClass', classId, def, 'name', {}));
+      });
+      groups.forEach(function (group) {
+        out.push(FB.T('{units} in battle {change}', { units:group.names.join(', '), change:group.change }));
+      });
+    }
+    if (plain(kind.siteCapacity)) {
+      if (changed(kind.siteCapacity.water)) {
+        out.push(FB.T('water {change}', { change:changeText(kind.siteCapacity.water) }));
+      }
+      if (changed(kind.siteCapacity.grazing)) {
+        out.push(FB.T('grazing {change}', { change:changeText(kind.siteCapacity.grazing) }));
+      }
+      if (changed(kind.siteCapacity.launching)) {
+        out.push(FB.T('launching {change}', { change:changeText(kind.siteCapacity.launching) }));
+      }
+    }
+    if (kind.hardship === true) out.push(FB.T('hard season for hosts'));
+    if (kind.fairWeather === false) out.push(FB.T('no tournaments'));
+    return out;
+  };
+  /* The same phrases on one line, for example "march +35%, harvest -15%". */
+  FB.weatherEffectsText = function (state, id) {
+    return FB.weatherEffectParts(state, id).join(', ');
   };
 
   /* The county sheet's Weather and Forecast values, or '' when the

@@ -7970,10 +7970,58 @@ window.FB = window.FB || {};
   function countyWeatherRows(s, pid) {
     const weather = FB.weatherText ? FB.weatherText(s, pid) : '';
     const forecast = FB.weatherForecastText ? FB.weatherForecastText(s, pid) : '';
-    return (weather ? landKv('Weather', '<span data-county-weather="' + esc(pid) + '">' +
-      esc(weather) + '</span>') : '') +
-      (forecast ? landKv('Forecast', '<span data-county-forecast="' + esc(pid) + '">' +
-        esc(forecast) + '</span>') : '');
+    const next = forecast && FB.weatherForecast ? FB.weatherForecast(s, pid) : null;
+    return (weather ? weatherRow('Weather', pid, 'weather',
+      '<span data-county-weather="' + esc(pid) + '">' + esc(weather) + '</span>',
+      weatherDetailsHtml(s, FB.weatherAt(s, pid), s.date.season, 'weather', pid)) : '') +
+      (forecast ? weatherRow('Forecast', pid, 'forecast',
+        '<span data-county-forecast="' + esc(pid) + '">' + esc(forecast) + '</span>' +
+        (next ? ' <span data-county-forecast-confidence="' + esc(pid) + '">' + esc(FB.T('{percent}% sure', {
+          percent:Math.round(next.accuracy * 100)
+        })) + '</span>' : ''),
+        next ? weatherDetailsHtml(s, next.kind, next.season, 'forecast', pid, next) : '') : '');
+  }
+
+  /* One weather row with its effects behind the shared Details disclosure
+     (a hover tooltip on roomy layouts, the ? toggle elsewhere). */
+  function weatherRow(label, pid, which, valueHtml, detailsHtml) {
+    const id = 'county-' + which + '-details-' + String(pid).replace(/[^A-Za-z0-9_-]/g, '_');
+    return '<div class="settcard land-weather-card" data-county-' + which + '-card="' + esc(pid) + '">' +
+      '<div class="land-weather-row">' + landKv(label, valueHtml) +
+      '<span class="settcard-actions"><button type="button" class="btn small settcard-info" ' +
+      'aria-expanded="false" aria-controls="' + esc(id) + '" title="' + esc(FB.T('Details')) +
+      '" aria-label="' + esc(FB.T('Details')) + '">?</button></span></div>' +
+      '<div class="settcard-details hidden" id="' + esc(id) + '" data-county-' + which + '-details="' +
+      esc(pid) + '">' + detailsHtml + '</div></div>';
+  }
+
+  /* What a weather kind does in a county, for example "Autumn: Wet" over
+     "march +35%, harvest -15%", and for the forecast who keeps the stores
+     and how often the forecast is right. */
+  function weatherDetailsHtml(s, kindId, season, which, pid, forecast) {
+    const effects = FB.weatherEffectsText ? FB.weatherEffectsText(s, kindId) : '';
+    const local = FB.seasonKindAt(pid, season);
+    let h = '<div><b>' + esc(FB.T('{season}: {weather}', {
+      season:local ? FB.seasonKindName(s, local) : FB.seasonName(season),
+      weather:FB.weatherKindName(s, kindId)
+    })) + '</b></div><div data-county-' + which + '-effects="' + esc(pid) + '">' +
+      esc(effects || FB.T('no effect on march, harvest or supply')) + '</div>';
+    if (forecast && forecast.accuracy >= 1) {
+      h += '<div class="hint" data-county-forecast-keeper="' + esc(pid) + '">' + esc(FB.T(
+        'Only one kind of weather is possible here that season, so the forecast is certain.')) + '</div>';
+    } else if (forecast) {
+      const keeper = FB.weatherKeeper(s);
+      h += '<div class="hint" data-county-forecast-keeper="' + esc(pid) + '">' +
+        esc(keeper.source === 'council'
+          ? FB.T('Your council’s treasurer keeps the stores, with stewardship {skill}. The forecast is right about {percent}% of the time.', {
+            skill:keeper.skill, percent:Math.round(forecast.accuracy * 100) })
+          : keeper.source === 'household'
+            ? FB.T('Your household steward keeps the stores, with stewardship {skill}. The forecast is right about {percent}% of the time.', {
+              skill:keeper.skill, percent:Math.round(forecast.accuracy * 100) })
+            : FB.T('No one keeps your stores, so the forecast is a rough guess, right about {percent}% of the time.', {
+              percent:Math.round(forecast.accuracy * 100) })) + '</div>';
+    }
+    return h;
   }
 
   /* The names a county has had, newest first. Nothing for a county that never
@@ -8208,6 +8256,26 @@ window.FB = window.FB || {};
       }) };
   }
 
+  /* The route of a host the player commands to the selected county, or to
+     the goal it already marches on: the whole march in days and the days
+     today's weather adds to it (FB.armyRoutePreview). Empty without a
+     route. */
+  function hostRouteRow(s, selA, playerControlsHost) {
+    if (!playerControlsHost || !FB.armyRoutePreview) return null;
+    const selected = FB.map && FB.map.selected;
+    const dest = selected && selected !== selA.at ? selected : selA.goal;
+    const target = dest && FB.world.byId[dest];
+    if (!target || target.wasteland) return null;
+    const plan = FB.armyRoutePreview(s, selA, dest);
+    if (!plan || !plan.ok || plan.halt || !plan.path || !plan.path.length) return null;
+    const weatherDays = Number(plan.weatherDays) || 0;
+    const text = weatherDays > 0
+      ? FB.T('{place}: about {days} days, {weather} of them added by the weather', {
+        place:target.name, days:plan.totalDays, weather:weatherDays })
+      : FB.T('{place}: about {days} days', { place:target.name, days:plan.totalDays });
+    return { dest:dest, plan:plan, weatherDays:weatherDays, text:text };
+  }
+
   function renderWarCard(s, selA, pr) {
     if (!selA) return '';
     const isPlayerHost = selA.realm === 'player';
@@ -8218,6 +8286,7 @@ window.FB = window.FB || {};
       ? FB.T('War & Host — {men}', { men: menText(s, selA.men) })
       : FB.T('{realm} Host — {men}', { realm: hostRealm, men: menText(s, selA.men) });
 
+    const route = hostRouteRow(s, selA, playerControlsHost);
     const selPr = FB.world.byId[selA.at];
     const nextPid = selA.path && selA.path.length ? selA.path[0] : null;
     const nextPr = nextPid && FB.world.byId[nextPid];
@@ -8377,6 +8446,11 @@ window.FB = window.FB || {};
       }
     }
 
+    if (route && route.weatherDays) {
+      detailsHtml += '<div class="land-section-title" style="margin-top:8px">' + esc(FB.T('Route')) + '</div>' +
+        '<div>' + esc(FB.T('The march days count today’s weather in each county on the route; a change of season on the way changes the later legs.')) + '</div>';
+    }
+
     // Assemble the card
     let cardHtml = '<section class="land-section war-card settcard" id="land-war-card">' +
       '<div class="settcard-head"><b>⚔ ' + esc(cardTitle) + '</b>' +
@@ -8385,6 +8459,9 @@ window.FB = window.FB || {};
       esc(FB.T('Details')) + '" aria-label="' + esc(FB.T('Details')) + '">?</button>' +
       '</span></div>' +
       landKv('Status', esc(hostStatusText)) +
+      (route ? landKv('Route', '<span data-host-route-preview="' + esc(route.dest) +
+        '" data-route-days="' + route.plan.totalDays + '" data-route-weather-days="' +
+        route.weatherDays + '">' + esc(route.text) + '</span>') : '') +
       landKv('Troops', esc(troopSummary), true) +
       landKv('Supply & Upkeep', esc(supplyUpkeepLine)) +
       '<div data-host-provision="' + esc(String(selA.id)) + '">' +

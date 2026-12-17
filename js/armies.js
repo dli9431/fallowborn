@@ -2558,6 +2558,23 @@ window.FB = window.FB || {};
     return quoteFromMemo(legQuoteMemo(state, army), fromPid, toPid);
   };
 
+  /* The days today's weather adds to a route, counted leg by leg against
+     the same leg without weather (the same rounding), land legs only. 0 on
+     a route through counties without weather. */
+  function routeWeatherDays(memo, fromPid, path) {
+    let extra = 0, from = fromPid;
+    for (let i = 0; i < path.length; i++) {
+      const to = path[i];
+      if (!FB.waterCrossing || !FB.waterCrossing(from, to)) {
+        const plainDays = Math.max(1, Math.round(memo.landDays *
+          terrainMarchFactor(terrainOf(to)) * FB.landRouteUnits(from, to)));
+        extra += quoteFromMemo(memo, from, to).totalDays - plainDays;
+      }
+      from = to;
+    }
+    return extra;
+  }
+
   function pathCompare(a, b) {
     const length = Math.min(a.length, b.length);
     for (let i = 0; i < length; i++) {
@@ -2995,6 +3012,7 @@ window.FB = window.FB || {};
       requested:destPid,
       stop:route.path.length ? route.path[route.path.length - 1] : army.at,
       totalDays:route.totalDays,
+      weatherDays:routeWeatherDays(memo, army.at, route.path),
       waterLegs:route.waterLegs,
       blockedByFort:route.blockedByFort || null,
       routedAroundForts:route.routedAroundForts || [],
@@ -5496,6 +5514,10 @@ window.FB = window.FB || {};
                 params);
               }
             }
+          } else if (FB.ui && orderPlan.weatherDays > 0) {
+            FB.ui.toast('🚩 The host marches to {province} — about {days} days, {weather} of them added by the weather.', {
+              province: pr.name, days: orderPlan.totalDays, weather: orderPlan.weatherDays
+            });
           } else if (FB.ui) {
             FB.ui.toast('🚩 The host marches to {province} — about {days} days.', {
               province: pr.name, days: orderPlan.totalDays
@@ -5542,6 +5564,10 @@ window.FB = window.FB || {};
     };
     return plan;
   }
+  /* The selected host's order plan to a county, cached for the day, for the
+     route preview line and the Land tab's route row (plan.totalDays is the
+     whole march and plan.weatherDays the days today's weather adds). */
+  FB.armyRoutePreview = cachedArmyPreviewPlan;
 
   let armyCrestCanvas = null, armyCrestSeed = null;
   function playerArmyCrest(state) {

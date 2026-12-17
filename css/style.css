@@ -2139,6 +2139,9 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
 .land-kv > span { color: var(--main-text-color); line-height: 1.35; }
 .land-kv > b { line-height: 1.35; text-align: right; }
 .land-kv-detail { grid-template-columns: minmax(0, 1fr); gap: 1px; padding: 5px 0; }
+/* A county weather row: the value row with its Details toggle beside it. */
+.land-weather-row { display: flex; align-items: center; gap: 8px; }
+.land-weather-row > .land-kv { flex: 1 1 auto; min-width: 0; }
 .land-kv-detail > b { text-align: left; }
 .land-kv-detail > span { color: var(--helper-text-color); font-size: var(--ui-label-size); }
 .land-section .progressnote { margin: 6px 0 0; }
