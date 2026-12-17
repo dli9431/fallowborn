@@ -25,6 +25,7 @@ dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'js/logistics.js',
   'js/weather.js',
   'data/climate.js',
+  'js/county_resources.js',
   'js/market.js',
   'js/mods.js',
   'js/day_phases.js'
@@ -375,6 +376,10 @@ test('a JSON steppe tradition lets horse archers drain less on steppe, and a JSO
       out.steppeRatio = FB.armyProvisionUse(s, riders, steppe, 0) / FB.armyProvisionUse(s, levies, steppe, 0);
       const farm = pids.filter(function (pid) { return FB.world.byId[pid].terrain === 'farmland'; })[0];
       out.farmRatio = FB.armyProvisionUse(s, riders, farm, 0) / FB.armyProvisionUse(s, levies, farm, 0);
+      /* A county's horses also ease mounted men's provisions, by their
+         share of its resources, so each ratio carries that county's relief. */
+      out.steppeRelief = FB.countyResourceRiderRelief(s, steppe);
+      out.farmRelief = FB.countyResourceRiderRelief(s, farm);
 
       /* A depot: a food store in an AI sovereign's own county, a host one
          overland step away and one far beyond the range. */
@@ -431,8 +436,11 @@ test('a JSON steppe tradition lets horse archers drain less on steppe, and a JSO
     expect(result.steppe, 'an AI-held steppe county').toBe(true);
     expect(result.traditions).toEqual(['e2e_steppe_riders', 'customary_supply']);
     expect(result.cacheHidden).toBe(true);
-    expect(result.steppeRatio).toBeCloseTo(0.9 * 0.9 * (1 - 0.8 * 0.5), 6);
-    expect(result.farmRatio).toBeCloseTo(0.9, 6);
+    /* All mounted: horses are half the mouths. */
+    expect(result.steppeRelief).toBeGreaterThanOrEqual(0);
+    expect(result.steppeRelief).toBeLessThan(1);
+    expect(result.steppeRatio).toBeCloseTo(0.9 * 0.9 * (1 - 0.8 * 0.5) * (1 - result.steppeRelief * 0.5), 6);
+    expect(result.farmRatio).toBeCloseTo(0.9 * (1 - result.farmRelief * 0.5), 6);
     expect(result.depotFound).toBe(true);
     expect(result.standing).toBe(true);
     expect(result.near, 'the near host is refilled from the depot').not.toBeNull();
