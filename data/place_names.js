@@ -155,7 +155,8 @@ FBDATA.placeNames = {
   sevilla:{ head:true, names:[
     { id:'latin', name:'Hispalis', group:'latin' },
     { id:'arabic', name:'Ishbiliya', group:'arabic' },
-    { id:'romance', name:'Sevilla', group:'iberian_romance' }
+    { id:'romance', name:'Sevilla', group:'iberian_romance' },
+    { id:'english', name:'Seville', group:'english' }
   ] },
   cordoba:{ head:true, names:[
     { id:'latin', name:'Corduba', group:'latin' },

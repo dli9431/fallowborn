@@ -10,6 +10,8 @@ dependsOnRuntime(__filename, [
   'data/cultures.js',
   'data/county_names_476.js', 'data/settlement_heads_476.js', 'js/world.js',
   'js/place_names.js',
+  'data/geographies.js',
+  'data/settlements.js',
   'js/day_phases.js',
   'js/schema.js',
   'js/mods.js'
@@ -47,6 +49,22 @@ const OPENINGS = {
   '1204':{ lisboa:['Lisboa', 'Lisboa'], valencia:['Balansiya', 'Balansiya'], coruna:['Faro', 'Faro'] },
   '1241':{ toledo:['Toledo', 'Toledo'], sevilla:['Ishbiliya', 'Ishbiliya'], mallorca:['Mayurqa', 'Mayurqa'],
     coruna:['A Coruña', 'A Coruña'] }
+};
+
+/* Names chosen for a start that win over the table, as [county name, main
+   settlement name], beside forms of the same place that the table renames. */
+const CHOSEN = {
+  // Dated names of the start stand.
+  '476':{ dyrrachion:['Dyrrachium', 'Dyrrachium'], foggia:['Arpi', 'Luceria'] },
+  '634':{ damascus:['Damascus', 'Damascus'] },
+  // Seats of the start at other places than the table's.
+  '800':{ venezia:['Malamocco', 'Malamocco'], fes:['Walila', 'Walila'], santiago:['Iria Flavia', 'Iria Flavia'],
+    roma:['Roma', 'Roma'] },
+  '867':{ trondheim:['Trondheim', 'Lade'], galway:['Gaillimh', 'Rathcroghan'], novgorod:['Novgorod', 'Gorodishche'],
+    roma:['Roma', 'Roma'], venezia:['Venezia', 'Venezia'] },
+  '1066':{ fustat:['al-Qahira', 'Fustat'] },
+  '1204':{ fustat:['al-Qahira', 'Fustat'], aghmat:['Marrakesh', 'Marrakesh'] },
+  '1241':{ aghmat:['Marrakesh', 'Marrakesh'] }
 };
 
 /* Counties whose main settlement keeps its name in each start, because another
@@ -158,6 +176,9 @@ for (const id of Object.keys(OPENINGS)) {
     Object.keys(OPENINGS[id]).forEach(function (county) {
       expect(result.shown[county], county).toEqual(OPENINGS[id][county]);
     });
+    Object.keys(CHOSEN[id] || {}).forEach(function (county) {
+      expect(result.shown[county], county).toEqual(CHOSEN[id][county]);
+    });
     // Only listed counties change, and no shared definition does.
     expect({ strangers:result.strangers, repeated:result.repeated, shared:result.shared })
       .toEqual({ strangers:[], repeated:[], shared:true });
@@ -166,7 +187,9 @@ for (const id of Object.keys(OPENINGS)) {
        because another settlement there already has the new one. */
     expect(result.clashes.map(function (row) { return row[0]; }).sort(), 'clashes').toEqual((CLASHES[id] || []).slice().sort());
     result.clashes.forEach(function (row) {
-      expect(result.shown[row[0]], row[0]).toEqual([row[1], row[2]]);
+      // A county whose own name the start chose keeps it beside its kept main settlement.
+      const chosen = CHOSEN[id] && CHOSEN[id][row[0]];
+      expect(result.shown[row[0]], row[0]).toEqual(chosen || [row[1], row[2]]);
     });
   });
 }
@@ -296,8 +319,9 @@ test('a main settlement keeps its name when another settlement of the county alr
       settlements:[{ site:'probe_a', name:'Old head' }, { site:'probe_b', name:'Hispalis' }] };
     const before = JSON.stringify(row);
     const clash = FB.placeNames.opening(row, 476);
+    // The table renames a main settlement that carries another form of the place's name.
     const free = FB.placeNames.opening(Object.assign({}, row, {
-      settlements:[{ site:'probe_a', name:'Old head' }, { site:'probe_b', name:'Italica' }] }), 476);
+      settlements:[{ site:'probe_a', name:'Sevilla' }, { site:'probe_b', name:'Italica' }] }), 476);
     return { clash:clash, free:free, pure:before === JSON.stringify(row) };
   });
   expect(result).toEqual({
@@ -305,6 +329,76 @@ test('a main settlement keeps its name when another settlement of the county alr
     free:{ name:'Hispalis', settlements:[{ site:'probe_a', name:'Hispalis' }, { site:'probe_b', name:'Italica' }] },
     pure:true
   });
+});
+
+test('a name chosen for the start, by a mod or a bookmark edit wins over the table', async function ({ page }, info) {
+  await openGame(page, info);
+  const result = await page.evaluate(function () {
+    const open = FB.placeNames.opening, rng = FB.getRngState(), table = JSON.stringify(FBDATA.placeNames);
+    function venice(extra, head) {
+      return Object.assign({ id:'venezia', culture:'italian', name:'Venezia',
+        settlements:[Object.assign({ site:'venezia', name:'Venice', kind:'city' }, head)] }, extra);
+    }
+    const rows = {
+      // Another language's form of the same place: the table renames the main settlement.
+      form:[venice({}), 1204],
+      // A start's own name with its seat at the same place stands, county and main settlement.
+      seat:[venice({ name:'Malamocco' }, { name:'Malamocco', kind:'town' }), 800],
+      // A plain name alone does not: the county takes the table's name.
+      plain:[venice({ name:'Malamocco' }), 800],
+      // The table's name for a seat at another site than the base's usual one stands.
+      elsewhere:[{ id:'santiago', culture:'iberian', name:'Iria Flavia',
+        settlements:[{ site:'santiago_476', name:'Iria Flavia', kind:'town' }] }, 800],
+      // A name the start dates for its year stands; a dated generic description does not.
+      dated:[venice({ culture:'roman', name:'Venetia', names:[{ from:400, to:600, name:'Venetia' }] },
+        { name:'Venetia', kind:'town' }), 476],
+      described:[venice({ culture:'roman', name:'Lagoon communities', names:[{ to:600, name:'Lagoon communities' }] },
+        { name:'Lagoon communities', kind:'village' }), 476],
+      // A mod or a bookmark edit marks its own county name.
+      marked:[venice({ name:'Probe Lagoon', ownName:true }), 1204],
+      // A main settlement at its own site under its own name stands, as a mod's does.
+      modSeat:[{ id:'london', culture:'english', name:'London',
+        settlements:[{ site:'e2e_testton', name:'Testton', kind:'town' }] }, 867],
+      otherSite:[{ id:'trondheim', culture:'norse', name:'Trondheim',
+        settlements:[{ site:'trondheim', name:'Lade', kind:'village' }] }, 867],
+      ownSeat:[venice({}, { name:'Venice', ownName:true }), 1204],
+      // An authored repeat stays for validation to report.
+      repeat:[venice({}, null), 1204]
+    };
+    rows.repeat[0].settlements.push({ site:'altinum_476', name:'Venice', kind:'village' });
+    const out = {}, before = JSON.stringify(rows);
+    Object.keys(rows).forEach(function (key) { out[key] = open(rows[key][0], rows[key][1]); });
+    /* A base edit's dated name stands too (geography-base.spec.js covers a
+       whole world); a row without names of its own reads its bases', undated
+       as a mod's base edit or windowed. */
+    FBDATA.geographies.e2e_probe_names = { names:{ provinces:{ venezia:[{ name:'Probe Base Venice' }] } } };
+    try { out.base = open(venice({ name:'Probe Base Venice' }), 1204); }
+    finally { delete FBDATA.geographies.e2e_probe_names; }
+    FBDATA.geographies.e2e_probe_names = { names:{ provinces:{ venezia:[{ from:1100, name:'Probe Base Venice' }] } } };
+    try { out.windowed = open(venice({ name:'Probe Base Venice' }), 1204); }
+    finally { delete FBDATA.geographies.e2e_probe_names; }
+    const base = FB.bookmark('867');
+    const repeated = Object.assign({}, base, { provinces:base.provinces.map(function (row) {
+      return row.id === 'venezia' ? Object.assign({}, row, { settlements:[{ site:'venezia', name:'Venice', kind:'city' },
+        { site:'altinum_476', name:'Venice', kind:'village' }] }) : row;
+    }) });
+    return { out:out, faults:FB.validateBookmark(repeated).join('\n'),
+      fustat:FB.placeNames.starting('fustat', 'arabic', 1204),
+      pure:before === JSON.stringify(rows) && table === JSON.stringify(FBDATA.placeNames) && rng === FB.getRngState() };
+  });
+  expect(result.out).toEqual({
+    form:{ settlements:[{ site:'venezia', name:'Venezia', kind:'city' }] },
+    seat:null,
+    plain:{ name:'Venezia', settlements:[{ site:'venezia', name:'Venezia', kind:'city' }] },
+    elsewhere:null,
+    dated:null,
+    described:{ name:'Altinum', settlements:[{ site:'venezia', name:'Altinum', kind:'village' }] },
+    marked:null, modSeat:null, otherSite:null, ownSeat:null, repeat:null, base:null, windowed:null
+  });
+  expect(result.faults).toContain('province venezia repeats settlement name Venice.');
+  // Fustat stays the main settlement under al-Qahira.
+  expect(result.fustat).toEqual({ name:'al-Qahira', head:'Fustat' });
+  expect(result.pure).toBe(true);
 });
 
 test('the shipped tables are valid and cultures find their group through ancestors', async function ({ page }, info) {

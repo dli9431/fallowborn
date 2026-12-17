@@ -12,6 +12,7 @@ dependsOnRuntime(__filename, [
   'js/siteart.js',
   'js/world.js',
   'js/mods.js', 'js/title_ids.js', 'data/geographies.js',
+  'js/place_names.js', 'data/place_names_italy.js', 'data/place_names_england_wales.js',
   'js/lordships.js',
   'css/style.css',
   'data/settlements.js'
@@ -426,8 +427,9 @@ test('authored and generated settlement data is deterministic and read-only',
       };
     });
 
+    // The place name table renames the English Rome to the county culture's Roma.
     expect(result.roma[0]).toMatchObject({
-      site:'roma', name:'Rome', kind:'town', authored:true
+      site:'roma', name:'Roma', kind:'town', authored:true
     });
     expect(typeof result.roma[0].x).toBe('number');
     expect(typeof result.roma[0].y).toBe('number');
@@ -486,7 +488,7 @@ test('bookmark switching restores exact compiled sites and clears stale markers'
     expect(second.roma.x).toBe(first.x);
     expect(second.roma.y).toBe(first.y);
     expect(second.roma.site).toBe('roma');
-    expect(second.roma.name).toBe('Rome');
+    expect(second.roma.name).toBe('Roma');
     expect(second.roma.kind).toBe('city'); // 1066 baseline is a city
 
     const third = await page.evaluate(function () {
@@ -1499,7 +1501,7 @@ test('Venice sits on its lagoon island while its county keeps the mainland',
       };
     });
 
-    expect(result.headName).toBe('Venice');
+    expect(result.headName).toBe('Venezia');
     expect(result.headInCounty).toBe(true);
     expect(result.island).toBe(true);
     expect(result.mainlandNames.length).toBeGreaterThan(0);

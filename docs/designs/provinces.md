@@ -821,21 +821,44 @@ These reads are pure, draw no random numbers and write nothing. Mods extend the 
 fields and the file format for one region are in `docs/MODDING.md` (Place names by ruling
 culture).
 
-Every world opens with these names. After `resolveGeography` in `js/world.js` has chosen a
-county's dated name, `FB.placeNames.opening` replaces it with the name the county's main
-culture used in the start year, and gives the entry's head name to the first settlement
-unless that row has `ownName`. When another settlement of the county already has the head
-name, the first settlement keeps its own name and only the county's name changes, so no
-county opens with two settlements of one name. Generated settlements, which most counties have in 800, keep
-their generated names. The main culture decides, not the ruler: Hispano-Roman
+Every world opens with these names, except where a start, a mod or a bookmark edit chose a
+name of its own. After `resolveGeography` in `js/world.js` has chosen a county's dated name,
+`FB.placeNames.opening` decides with the data alone:
+
+- **A name chosen for the start wins, with its main settlement's.** The county and its first
+  settlement keep their names when the row has `ownName: true` (a mod or bookmark edit), when a
+  dated name gives the county's name for the start year (the row's own `names`, or, for a row
+  without them, a geography base's `names.provinces`, as a mod's base edit sets it), or when a
+  row without dated names has a name that is no base seed's and whose curated (not `fill`)
+  first settlement has the same name, either a name the table does not list for the county or
+  the table's name for a seat at another site than the base's default layout puts first. So
+  476 keeps Dyrrachium and Arpi, 634 Damascus, 800 its seats Malamocco, Walila and Iria Flavia,
+  and 1204 Marrakesh.
+- **A generic description never counts as chosen.** A name with an English geographic word
+  (communities, coast, district, valley, uplands, Upper, Middle, oases and the like, listed in
+  `js/place_names.js`) gives way to the table even when it is dated, as "Asturian uplands" does
+  in 451 and "Kath district" in 1096.
+- **Otherwise the table renames the county**, as it renames the base names of 867 and the
+  undated rows of 711 (Tisfun, Walili, Spalato).
+- **The main settlement takes the table's head name** only when its name is a generic
+  description, the county's opening name or another form of the place (a name the table gives
+  the county, English exonyms such as Rome and Venice included, or a base seed's name), and
+  only when it has no `ownName`, no dated site name for the year, no other settlement already has
+  the head name, and no other settlement repeats its own name. A seat at its own place under its
+  own name stays (Lade, Gorodishche and Rathcroghan in 867, Lepcis Magna before 600, Shali in
+  1204, a mod's own site), and validation still reports an authored repeat, because the
+  settlements it reads keep their authored names. Generated settlements, which most counties
+  have in 800, keep their generated names. The main culture decides, not the ruler: Hispano-Roman
 counties keep Latin names in 711, and Andalusi ones have Arabic names in 867. A county the
 table does not cover, one whose culture has no entry, and one moved off the base's seed all
 keep their names. `openBefore:{ year, entry }` names the entry such a county opens with
 before a year, as Álava and Pamplona do while Basque names are unrecorded.
 `FB.placeNames.starting(county, culture, year)` gives the same answer for any county. Both
 follow parents in the raw `FBDATA.cultures`, because a world is prepared before its cultures
-are compiled. House names that follow a county's name follow its opening name. The names
-each start changed are in `docs/research/place-names-starts.md`.
+are compiled. House names that follow a county's name follow its opening name, and story and
+agenda text names a county as the map shows it: an agenda row that forwards a story's choice
+shows that story's own label (`js/story_ruler_agenda.js`). The names each start changed are
+in `docs/research/place-names-starts.md`.
 
 #### Names during play
 

@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/place_names_near_east.js', 'data/place_names_africa.js',
   'data/place_names.js', 'js/place_names.js',
   'data/story_household_effects_711_800_1204.js', 'js/story_household_observer.js',
   'data/government_rollout.js','js/government_administration.js','js/government_recognition.js',
@@ -166,7 +167,8 @@ test('711 activation owns a full map, mixed communities and a separate hierarchy
     expect(result).toMatchObject({ faults:[], diagnostics:[], attached:CAMPAIGNS,
       era:'early_medieval', geography:'europe_regional_2', owners:true, hierarchy:true,
       periodNames:true, shares:true, sites:true, forms:true,
-      names:['Asturia','Iria Flavia',"Al-Mada'in",'Brahmanabad','Volubilis'] });
+      // 711 rows carry no dated names, so the table's forms of the same places stand.
+      names:['Asturia','Iria Flavia','Tisfun','Brahmanabad','Walili'] });
     expect(result.gothic).toEqual([
       { culture:'hispano_roman', religion:'catholic', populationShare0:8500 },
       { culture:'gothic', religion:'catholic', paired:true, populationShare0:1000 },

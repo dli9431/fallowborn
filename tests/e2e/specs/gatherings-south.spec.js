@@ -5,6 +5,7 @@ const {
   DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
 } = require('../support/data-system-defaults');
 dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
+  'js/place_names.js',
   'index.html',
   'data/gatherings_south.js',
   'data/tournaments.js',

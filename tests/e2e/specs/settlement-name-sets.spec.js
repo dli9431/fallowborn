@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/place_names_italy.js', 'data/place_names_byzantium.js', 'data/place_names_africa.js',
   'data/place_names.js', 'js/place_names.js',
   'js/world.js',
   'data/cultures.js',
@@ -224,12 +225,18 @@ test('476 counties, realms, settlements and institutions have names instead of d
     /* The dated tables and the names by ruling culture agree on these counties. */
     expect(await page.evaluate(function () {
       const heads = FBDATA.settlementLayouts['476_wider_v2'];
-      const rows = FB.bookmark('476', 'wider_v2').provinces, apart = [];
+      const world = FB.bookmark('476', 'wider_v2'), rows = world.provinces, apart = [];
+      /* A row keeps the seed's modern name (Palermo); activation gives it the
+         base's dated name for 476 (Panormus), as world.js resolveGeography does. */
+      const geography = FBDATA.geographies[world.geography] || FBDATA.geographies[FBDATA.defaultGeography] || {};
+      const datedNames = geography.names && geography.names.provinces || {};
       rows.forEach(function (row) {
         if (row.wasteland || !FBDATA.placeNames[row.id]) return;
+        const dated = FB.datedPlaceName(row.names !== undefined ? row.names
+          : Object.prototype.hasOwnProperty.call(datedNames, row.id) ? datedNames[row.id] : null, 476, row.culture) || row.name;
         const shown = [FB.world.byId[row.id].name, FB.world.sitesByProv[row.id].list[0].name];
-        if (row.name !== shown[0] || heads[row.id][0].name !== shown[1])
-          apart.push([row.id, row.name, shown[0], heads[row.id][0].name, shown[1]]);
+        if (dated !== shown[0] || heads[row.id][0].name !== shown[1])
+          apart.push([row.id, dated, shown[0], heads[row.id][0].name, shown[1]]);
       });
       return { apart:apart, avila:[FB.world.byId.avila.name, FB.world.sitesByProv.avila.list[0].name] };
     })).toEqual({ apart:[['mallorca', 'Balearic Islands', 'Maiorica', 'Palma', 'Palma']], avila:['Obila', 'Obila'] });

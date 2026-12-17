@@ -43,12 +43,12 @@ The same 19 counties changed in each of these starts, with the same names.
 
 ## 476
 
-Two counties changed. The start already used period names for the rest. Ávila's spelling was
-corrected in the start's own name tables as well.
+One county changed. The start already used period names for the rest. Ávila's spelling is
+corrected in the start's own name tables (`data/county_names_476.js`), so Ávila opens as Obila
+with or without the place name table.
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `avila` | Avila | Obila | Avila | Obila |
 | `mallorca` | Balearic Islands | Maiorica | Palma | Palma |
 
 ## 634
@@ -132,13 +132,13 @@ Forty-five counties changed, all to Latin names.
 
 ## 800
 
-Thirty-one counties changed. Only Santiago, Sevilla, Córdoba, Toledo and Zaragoza have an
-authored main settlement among them.
+Thirty counties changed. Only Sevilla, Córdoba, Toledo and Zaragoza have an authored main
+settlement among them. Santiago keeps the start's own Iria Flavia (see "Names chosen for the
+start" below).
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
 | `coruna` | A Coruña | Faro | Fuenmolinos | Fuenmolinos |
-| `santiago` | Iria Flavia | Santiago | Iria Flavia | Santiago de Compostela |
 | `burgos` | Arlanzón valley | Burgos | Torresecas | Torresecas |
 | `sevilla` | Sevilla | Ishbiliya | Seville | Ishbiliya |
 | `cordoba` | Córdoba | Qurtuba | Córdoba | Qurtuba |
@@ -310,7 +310,8 @@ name, rule 4 of the region records).
 
 A main settlement keeps its own name when another settlement of the same county already has the
 table's head name; the county's name still changes (`FB.placeNames.opening`). These are all the
-cases in the twelve starts:
+cases in the twelve starts. Aghmat in 1204 and 1241 is no longer one: the county keeps the
+start's own name Marrakesh as well (see "Names chosen for the start").
 
 | Start | County | County now | Main settlement kept | Head name held by another settlement |
 |---|---|---|---|---|
@@ -325,58 +326,14 @@ cases in the twelve starts:
 | 1096 | `philippopolis` | Plovdiv | Philippopolis | Plovdiv |
 | 1204 | `osijek` | Osijek | Mursa | Osijek |
 | 1204 | `philippopolis` | Plovdiv | Philippopolis | Plovdiv |
-| 1204 | `aghmat` | Aghmat | Marrakesh | Aghmat |
 | 1241 | `szekesfehervar` | Székesfehérvár | Óbuda | Székesfehérvár |
 | 1241 | `rostov` | Rostov | Pereslavl-Zalessky | Rostov |
 | 1241 | `suzdal` | Suzdal | Vladimir | Suzdal |
 | 1241 | `ravenna` | Ravenna | Faenza-area encampment | Ravenna |
 | 1241 | `osijek` | Osijek | Mursa | Osijek |
 | 1241 | `philippopolis` | Plovdiv | Philippopolis | Plovdiv |
-| 1241 | `aghmat` | Aghmat | Marrakesh | Aghmat |
 
 ### Changes by start
-
-#### 451, 476, 493, 568, 634, 867, 1066, 1096, 1204, 1241
-
-| County | County before | County now | Main settlement before | Main settlement now |
-|---|---|---|---|---|
-| `amida` | Amida | Amid | Amida | Amid |
-
-#### 451, 476, 493, 568, 634
-
-| County | County before | County now | Main settlement before | Main settlement now |
-|---|---|---|---|---|
-| `adrianople` | Hadrianopolis | Adrianople | Hadrianopolis | Adrianople |
-| `amorion` | Amorium | Amorion | Amorium | Amorion |
-| `antioch` | Antioch | Antiocheia | Antioch | Antiocheia |
-| `aswan` | Syene | Souan | Syene | Souan |
-| `asyut` | Lycopolis | Siout | Lycopolis | Siout |
-| `attaleia` | Attalea | Attaleia | Attalea | Attaleia |
-| `axum` | Aksum | Axum | Aksum | Axum |
-| `clermont` | Arverni | Arverni | Arverni | Augustonemetum |
-| `constantine` | Numidia and the Aures | Constantina | Cirta | Constantina |
-| `damascus` | Damascus | Darmsuq | Damascus | Darmsuq |
-| `dorylaion` | Dorylaeum | Dorylaion | Dorylaeum | Dorylaion |
-| `dyrrachion` | Dyrrachium | Dyrrachion | Dyrrachium | Dyrrachion |
-| `edessa` | Edessa | Urhay | Edessa | Urhay |
-| `ephesos` | Ephesus | Ephesos | Ephesus | Ephesos |
-| `fayyum` | Arsinoe | Phiom | Arsinoe | Phiom |
-| `fustat` | Babylon of Egypt | Babylon | Babylon of Egypt | Babylon |
-| `gorgan` | Gurgan | Gorgan | Gurgan | Gorgan |
-| `ikonion` | Iconium | Ikonion | Iconium | Ikonion |
-| `jerusalem` | Jerusalem | Hierosolyma | Jerusalem | Hierosolyma |
-| `manbij` | Hierapolis | Mabbog | Hierapolis | Mabbog |
-| `merv` | Marw | Merv | Marw | Merv |
-| `nantes` | Condevincum | Naoned | Condevincum | Naoned |
-| `nicosia` | Tamassos | Leucosia | Tamassos | Leucosia |
-| `ohrid` | Lychnidus | Lychnidos | Lychnidus | Lychnidos |
-| `palmyra_district` | Palmyra | Tadmor | Palmyra | Tadmor |
-| `rennes` | Condate | Roazhon | Condate | Roazhon |
-| `sebasteia` | Sebastea | Sebasteia | Sebastea | Sebasteia |
-| `serres` | Serrhae | Serres | Serrhae | Serres |
-| `tarsos` | Tarsus | Tarsos | Tarsus | Tarsos |
-| `trebizond` | Trapezus | Trebizond | Trapezus | Trebizond |
-| `vannes` | Darioritum | Gwened | Darioritum | Gwened |
 
 #### 451, 493, 568, 634, 711
 
@@ -398,7 +355,6 @@ cases in the twelve starts:
 | `bukhara` | Bukhara oasis | Bukhara | Bukhara oasis | Bukhara |
 | `caen` | Lower Orna | Viducasses | Lower Orna | Aregenua |
 | `chach` | Chach oasis | Chach | Chach oasis | Chach |
-| `derbent` | Caspian Gates | Darband | Caspian Gates | Darband |
 | `dundee` | Tay estuary | Dundee | Tay estuary | Dundee |
 | `erfurt` | Thuringian basin | Thuringi | Thuringian basin | Bicurgium |
 | `gdansk` | Vistula mouth | Vidivarii | Vistula mouth | Gothiscandza |
@@ -430,7 +386,7 @@ cases in the twelve starts:
 | `sarakhs_oasis` | Sarakhs district | Sarakhs | Sarakhs district | Sarakhs |
 | `scone` | Tay valley | Venicones | Tay valley | Orrea |
 | `shibam` | Hadramawt settlements | Shibam | Hadramawt settlements | Shibam |
-| `sirte` | Tripolitanian coast | Macomades | Lepcis Magna | Macomades |
+| `sirte` | Tripolitanian coast | Macomades | Lepcis Magna | Lepcis Magna |
 | `sohar` | Sohar district | Sohar | Sohar district | Sohar |
 | `st_brieuc` | Northern Armorican coast | Sant-Brieg | Northern Armorican coast | Sant-Brieg |
 | `tahert` | Mauretanian highlands | Bavares | Mauretanian highlands | Columnata |
@@ -445,7 +401,6 @@ cases in the twelve starts:
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
 | `aghmat` | High Atlas foothills | Atlas | High Atlas foothills | Aghmat |
-| `foggia` | Luceria | Arpi | Luceria | Luceria |
 | `muscat` | Omani coastal settlements | Cryptus Portus | Omani coastal settlements | Cryptus |
 | `plzen` | Western Bohemian basin | Marcomanni | Western Bohemian basin | Marobudum |
 | `sale` | Sala district | Sala | Sala district | Sala |
@@ -457,27 +412,6 @@ cases in the twelve starts:
 |---|---|---|---|---|
 | `central_iran_oases` | Central Iranian oases | Kashan | Central Iranian oases | Kashan |
 | `eastern_iran_oases` | Eastern Iranian oases | Tabas | Eastern Iranian oases | Tabas |
-
-#### 451, 476
-
-| County | County before | County now | Main settlement before | Main settlement now |
-|---|---|---|---|---|
-| `amol` | Tabaristan | Amol | Tabaristan | Amol |
-| `baghdad` | Ctesiphon | Qtespon | Ctesiphon | Qtespon |
-| `bath` | Aquae Sulis | Caer Faddon | Aquae Sulis | Caer Faddon |
-| `carlisle` | Luguvalium | Caer Ligualid | Luguvalium | Caer Ligualid |
-| `carmarthen` | Moridunum | Caer Myrdin | Moridunum | Caer Myrdin |
-| `chester` | Deva | Caer Legion | Deva | Caer Legion |
-| `gloucester` | Glevum | Caer Loyw | Glevum | Caer Loyw |
-| `hama` | Epiphaneia | Hamat | Epiphaneia | Hamat |
-| `hamadan` | Ecbatana | Hamadan | Ecbatana | Hamadan |
-| `kerman` | Kirman | Kirman | Kirman | Veh Ardashir |
-| `kutaisi` | Kutais | Kutaisi | Kutais | Kutaisi |
-| `leicester` | Ratae | Caer Lerion | Ratae | Caer Lerion |
-| `tabriz` | Atropatene | Tabriz | Atropatene | Tabriz |
-| `winchester` | Venta Belgarum | Caer Wynt | Venta Belgarum | Caer Wynt |
-| `york` | Eboracum | Caer Efrawc | Eboracum | Caer Efrawc |
-| `zaranj` | Drangiana | Zaranj | Drangiana | Zaranj |
 
 #### 451, 493
 
@@ -509,7 +443,6 @@ cases in the twelve starts:
 | `ardabil` | Atropatene uplands | Ardabil | Atropatene uplands | Ardabil |
 | `bam` | Kirman oasis | Bam | Kirman oasis | Bam |
 | `bamberg` | Regnitz district | Armalausi | Regnitz district | Regnitz district |
-| `basra` | Mesene | Charax | Charax district | Charax |
 | `bedford` | Middle Ouse | Catuvellauni | Middle Ouse | Magiovinium |
 | `bratislava` | Danubian confluence | Gerulata | Danubian confluence | Gerulata |
 | `braunschweig` | Oker communities | Dulgubnii | Oker communities | Tulisurgium |
@@ -523,7 +456,6 @@ cases in the twelve starts:
 | `cashel` | Cashel district | Caiseal | Cashel district | Caiseal |
 | `cluj` | Napoca district | Napoca | Napoca district | Napoca |
 | `cork` | Southern Irish coast | Corcaigh | Southern Irish coast | Corcaigh |
-| `cornwall` | Dumnonian west | Kernow | Dumnonian west | Kernow |
 | `dongola` | Middle Nile communities | Makouria | Middle Nile communities | Tungul |
 | `dublin` | Lower Liffey | Baile Átha Cliath | Lower Liffey | Baile Átha Cliath |
 | `durham` | Wear communities | Vedra | Wear communities | Longovicium |
@@ -554,7 +486,6 @@ cases in the twelve starts:
 | `lewis` | Outer island households | Dumna | Outer island households | Outer island households |
 | `limerick` | Shannon estuary | Luimneach | Shannon estuary | Luimneach |
 | `lubeck` | Trave district | Reudigni | Trave district | Marionis |
-| `man` | Island of Man | Manavia | Island of Man | Island of Man |
 | `mecklenburg` | Western Baltic coast | Varini | Western Baltic coast | Laciburgium |
 | `meissen` | Upper Elbe valley | Sudeta | Upper Elbe valley | Lupfurdum |
 | `nishapur` | Nishapur district | Abarshahr | Nishapur district | Nev-Shapur |
@@ -597,64 +528,6 @@ cases in the twelve starts:
 | `wurzburg` | Middle Main | Moenus | Middle Main | Uburzis |
 | `zeila` | Gulf of Aden coast | Avalites | Gulf of Aden coast | Avalites |
 
-#### 476
-
-| County | County before | County now | Main settlement before | Main settlement now |
-|---|---|---|---|---|
-| `bamburgh` | Votadini | Din Guaire | Din Guaire | Din Guaire |
-| `bamiyan` | Bamikan | Bamiyan | Bamikan | Bamikan |
-| `basra` | Mesene | Charax | Charax | Charax |
-| `bust` | Erymandros | Bust | Bust | Bust |
-| `cambridge` | Duroliponte | Caer Grant | Duroliponte | Duroliponte |
-| `cardiff` | Tamium | Caerdyf | Tamium | Tamium |
-| `cardigan` | Demetae | Ceredigion | Bremia | Bremia |
-| `cashel` | Caisel | Caiseal | Caisel | Caisel |
-| `cork` | Iverni | Corcaigh | Garranes | Garranes |
-| `cornwall` | Dumnonii | Kernow | Durocornavis | Durocornavis |
-| `derbent` | Tzur | Darband | Darband | Darband |
-| `dublin` | Eblani | Baile Átha Cliath | Eblana | Eblana |
-| `dundee` | Tava | Dundee | Tameia | Tameia |
-| `eastern_iran_oases` | Tabikene | Tabas | Tabas | Tabas |
-| `elgin` | Loxa | Vacomagi | Tuesis | Tuesis |
-| `galway` | Auteini | Gaillimh | Rathgurreen | Rathgurreen |
-| `ghazni` | Gazaca | Ghazni | Gazaca | Gazaca |
-| `ghor` | Parautoi | Ghor | Ahangaran | Ahangaran |
-| `glasgow` | Clota | Glasgu | Coria | Coria |
-| `gwynedd` | Venedotia | Gwynedd | Seguntium | Seguntium |
-| `hame` | Finni | Häme | Rapola | Rapola |
-| `hormuz` | Harmozia | Hormuz | Harmozeia | Harmozeia |
-| `iona` | Malaios | Hii | Hii | Hii |
-| `jersika` | Turuntus | Jersika | Asote | Asote |
-| `kandahar` | Arachosia | Kandahar | Arachotos | Arachotos |
-| `kexholm` | Careotae | Käkisalmi | Nukuttalahti | Nukuttalahti |
-| `kilkenny` | Osraige | Cill Chainnigh | Dunum | Dunum |
-| `limerick` | Luimnech | Luimneach | Macolicum | Macolicum |
-| `luxor` | Thebae | Pape | Diospolis Magna | Diospolis Magna |
-| `mecca` | Macoraba | Makka | Makka | Makka |
-| `muscat` | Mazun | Cryptus Portus | Cryptus | Cryptus |
-| `nishapur` | Nev-Shapur | Abarshahr | Nev-Shapur | Nev-Shapur |
-| `nizwa` | Omana | Nizwa | Izki | Izki |
-| `quimper` | Osismii | Kemper | Aquilonia | Aquilonia |
-| `riga` | Chesinos | Riga | Ķentes | Ķentes |
-| `roscommon` | Cruachain | Ros Comáin | Cruachain | Cruachain |
-| `samogitia` | Chronos | Žemaitija | Plinkaigalis | Plinkaigalis |
-| `savo` | Saimaa | Savo | Saimaa | Saimaa |
-| `shibam` | Hadramawt | Shibam | Shibam | Shibam |
-| `st_brieuc` | Coriosolites | Sant-Brieg | Reginca | Reginca |
-| `stirling` | Bodotria | Iudeu | Iudeu | Iudeu |
-| `sukhumi` | Sebastopolis | Tskhumi | Sebastopolis | Sebastopolis |
-| `tallinn` | Carbones | Tallinn | Proosa | Proosa |
-| `tara` | Temair | Teamhair | Temair | Temair |
-| `tartu` | Thiudos | Tartu | Tarbatu | Tarbatu |
-| `tir_eoghain` | Ailech | Tír Eoghain | Clochar | Clochar |
-| `tuam` | Connachta | Tuaim | Regia | Regia |
-| `turku` | Aeningia | Turku | Spurila | Spurila |
-| `usrushana` | Ustrushana | Usrushana | Bunjikat | Bunjikat |
-| `van` | Tosp | Van | Tosp | Tosp |
-| `vilnius` | Rudon | Vilnius | Kernavė | Kernavė |
-| `wexford` | Laigin | Loch Garman | Manapia | Manapia |
-| `worcester` | Dobunni | Caer Wrangon | Vertis | Vertis |
-
 #### 493, 568, 634, 711
 
 | County | County before | County now | Main settlement before | Main settlement now |
@@ -666,43 +539,44 @@ cases in the twelve starts:
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `aberdeen` | Dee and Don communities | Taexali | Dee and Don communities | Devana |
 | `amol` | Southern Caspian foothills | Amol | Southern Caspian foothills | Amol |
+| `bath` | Aquae Sulis district | Caer Faddon | Aquae Sulis district | Caer Faddon |
+| `carlisle` | Luguvalium district | Caer Ligualid | Luguvalium district | Caer Ligualid |
+| `carmarthen` | Moridunum district | Caer Myrdin | Moridunum district | Caer Myrdin |
+| `chester` | Deva district | Caer Legion | Deva district | Caer Legion |
+| `gloucester` | Glevum district | Caer Loyw | Glevum district | Caer Loyw |
+| `kutaisi` | Lazic interior | Kutaisi | Lazic interior | Kutaisi |
+| `tabriz` | Atropatene uplands | Tabriz | Atropatene uplands | Tabriz |
+| `winchester` | Venta district | Caer Wynt | Venta district | Caer Wynt |
+| `york` | Eboracum district | Caer Efrawc | Eboracum district | Caer Efrawc |
+| `zaranj` | Sistan settlements | Zaranj | Sistan settlements | Zaranj |
+| `magdeburg` | Middle Elbe district | Albis | Middle Elbe district | Mesuium |
+| `aberdeen` | Dee and Don communities | Taexali | Dee and Don communities | Devana |
 | `amsterdam` | Amstel marsh communities | Flevum | Amstel marsh communities | Flevum |
 | `ardabil` | Eastern Atropatene | Ardabil | Eastern Atropatene | Ardabil |
-| `baghdad` | Ctesiphon | Tisfun | Ctesiphon | Tisfun |
 | `bam` | Eastern Carmanian settlements | Bam | Eastern Carmanian settlements | Bam |
 | `bamberg` | Regnitz valley | Armalausi | Regnitz valley | Regnitz valley |
 | `basra` | Lower Tigris settlements | Vahishtabad Ardashir | Lower Tigris settlements | Vahishtabad Ardashir |
-| `bath` | Aquae Sulis district | Caer Faddon | Aquae Sulis district | Caer Faddon |
 | `bratislava` | Danubian crossing district | Gerulata | Danubian crossing district | Gerulata |
 | `braunschweig` | Oker valley | Dulgubnii | Oker valley | Tulisurgium |
 | `bremen` | Lower Weser communities | Angrivarii | Lower Weser communities | Fabiranum |
 | `bust` | Helmand settlements | Bust | Helmand settlements | Bust |
 | `cardiff` | Lower Taff district | Caerdyf | Lower Taff district | Caerdyf |
 | `cardigan` | Western coastal communities | Ceredigion | Western coastal communities | Aberteifi |
-| `carlisle` | Luguvalium district | Caer Ligualid | Luguvalium district | Caer Ligualid |
-| `carmarthen` | Moridunum district | Caer Myrdin | Moridunum district | Caer Myrdin |
 | `cashel` | Southern inland communities | Caiseal | Southern inland communities | Caiseal |
-| `chester` | Deva district | Caer Legion | Deva district | Caer Legion |
 | `cork` | Lee valley | Corcaigh | Lee valley | Corcaigh |
 | `cornwall` | Western peninsula communities | Kernow | Western peninsula communities | Kernow |
 | `dongola` | Middle Nile settlements | Makouria | Middle Nile settlements | Tungul |
-| `dorset` | Durnovaria district | Durnovaria | Durnovaria district | Durnovaria |
 | `dublin` | Liffey estuary | Baile Átha Cliath | Liffey estuary | Baile Átha Cliath |
 | `durham` | Wear valley | Vedra | Wear valley | Longovicium |
-| `edinburgh` | Forth hill communities | Din Eidyn | Forth hill communities | Din Eidyn |
 | `elgin` | Moray coastal communities | Vacomagi | Moray coastal communities | Tuesis |
-| `exeter` | Isca district | Isca Dumnoniorum | Isca district | Isca Dumnoniorum |
 | `frankfurt` | Lower Main district | Bucinobantes | Lower Main district | Nida |
 | `freiburg` | Upper Rhine foothills | Brisigavi | Upper Rhine foothills | Tarodunum |
 | `galway` | Western bay communities | Gaillimh | Western bay communities | Gaillimh |
 | `ghor` | Central highland valleys | Ghor | Central highland valleys | Central highland valleys |
 | `glasgow` | Clyde valley | Glasgu | Clyde valley | Glasgu |
-| `gloucester` | Glevum district | Caer Loyw | Glevum district | Caer Loyw |
 | `gniezno` | Eastern Warta settlements | Helvecones | Eastern Warta settlements | Setidava |
 | `groningen` | Northern coastal mounds | Frisii | Northern coastal mounds | Ezinge |
-| `hama` | Epiphania | Hamat | Epiphania | Hamat |
 | `hamburg` | Lower Elbe settlements | Saxones | Lower Elbe settlements | Treva |
 | `hame` | Inland lake communities | Häme | Inland lake communities | Inland lake communities |
 | `hannover` | Leine valley | Cherusci | Leine valley | Tulifurdum |
@@ -710,42 +584,33 @@ cases in the twelve starts:
 | `inverness` | Great Glen communities | Decantae | Great Glen communities | Great Glen communities |
 | `jersika` | Middle Daugava settlements | Jersika | Middle Daugava settlements | Jersika |
 | `kandahar` | Arachosian settlements | Kandahar | Arachosian settlements | Kandahar |
-| `kath_district` | Lower Amu Darya settlements | Kath | Lower Amu Darya settlements | Kath |
-| `kerman` | Carmania | Kirman | Carmania | Veh Ardashir |
 | `kexholm` | Vuoksi communities | Käkisalmi | Vuoksi communities | Käkisalmi |
 | `krakow` | Upper Vistula settlements | Carrodunum | Upper Vistula settlements | Carrodunum |
 | `kufa` | Hira district | Hirta | Hira district | Aqola |
-| `kutaisi` | Lazic interior | Kutaisi | Lazic interior | Kutaisi |
 | `lancaster` | Lune valley | Setantii | Lune valley | Calunium |
 | `leipzig` | White Elster communities | Salas | White Elster communities | Aregelia |
 | `lewis` | Outer Hebridean households | Dumna | Outer Hebridean households | Outer Hebridean households |
 | `limerick` | Lower Shannon district | Luimneach | Lower Shannon district | Luimneach |
 | `lubeck` | Trave estuary | Reudigni | Trave estuary | Marionis |
-| `magdeburg` | Middle Elbe district | Albis | Middle Elbe district | Mesuium |
 | `man` | Irish Sea island households | Manavia | Irish Sea island households | Irish Sea island households |
 | `mecklenburg` | Western Baltic shore | Varini | Western Baltic shore | Laciburgium |
 | `meissen` | Upper Elbe communities | Sudeta | Upper Elbe communities | Lupfurdum |
 | `nishapur` | Abarshahr | Abarshahr | Abarshahr | Nev-Shapur |
-| `powys` | Upper Severn communities | Powys | Upper Severn communities | Powys |
 | `poznan` | Middle Warta settlements | Lugii | Middle Warta settlements | Middle Warta settlements |
 | `qom` | Central Iranian settlements | Goyman | Central Iranian settlements | Goyman |
 | `riga` | Daugava mouth | Riga | Daugava mouth | Riga |
 | `roscommon` | Middle Shannon district | Ros Comáin | Middle Shannon district | Ros Comáin |
-| `salisbury` | Sorbiodunum district | Sorviodunum | Sorbiodunum district | Sorviodunum |
 | `samarra` | Middle Tigris settlements | Charcha | Middle Tigris settlements | Charcha |
 | `samogitia` | Western Nemunas settlements | Žemaitija | Western Nemunas settlements | Western Nemunas settlements |
 | `savo` | Saimaa lake communities | Savo | Saimaa lake communities | Saimaa lake communities |
 | `scarborough` | Eastern coastal settlements | Gabrantovices | Eastern coastal settlements | Delgovicia |
 | `shiraz` | Fars basin | Pars | Fars basin | Seraz |
-| `shrewsbury` | Viroconium district | Viroconium | Viroconium district | Viroconium |
 | `soba` | Blue and White Nile communities | Alodia | Blue and White Nile communities | Alwa |
 | `stirling` | Forth crossing district | Iudeu | Forth crossing district | Iudeu |
 | `sukhumi` | Abkhazian coast | Tskhumi | Abkhazian coast | Tskhumi |
 | `szczecin` | Lower Oder settlements | Viadua | Lower Oder settlements | Viritium |
-| `tabriz` | Atropatene uplands | Tabriz | Atropatene uplands | Tabriz |
 | `tallinn` | Northern Estonian coast | Tallinn | Northern Estonian coast | Tallinn |
 | `tara` | Brega communities | Teamhair | Brega communities | Teamhair |
-| `termez` | Oxus crossing settlements | Termez | Oxus crossing settlements | Termez |
 | `tir_eoghain` | Northwestern Irish communities | Tír Eoghain | Northwestern Irish communities | Northwestern Irish communities |
 | `tmutarakan` | Bosporan coastal settlements | Hermonassa | Bosporan coastal settlements | Hermonassa |
 | `tuam` | Western inland communities | Tuaim | Western inland communities | Tuaim |
@@ -757,40 +622,45 @@ cases in the twelve starts:
 | `wasit` | Lower Mesopotamian waterways | Kashkar | Lower Mesopotamian waterways | Kashkar |
 | `wexford` | Southeastern coastal communities | Loch Garman | Southeastern coastal communities | Loch Garman |
 | `whithorn` | Southern peninsula communities | Novantae | Southern peninsula communities | Lucopibia |
-| `winchester` | Venta district | Caer Wynt | Venta district | Caer Wynt |
 | `worcester` | Middle Severn district | Caer Wrangon | Middle Severn district | Caer Wrangon |
 | `wroclaw` | Upper Oder settlements | Silingae | Upper Oder settlements | Budorigum |
 | `wurzburg` | Main valley communities | Moenus | Main valley communities | Uburzis |
-| `york` | Eboracum district | Caer Efrawc | Eboracum district | Caer Efrawc |
-| `zaranj` | Sistan settlements | Zaranj | Sistan settlements | Zaranj |
 | `zeila` | Western Gulf coastal communities | Avalites | Western Gulf coastal communities | Avalites |
+| `dorset` | Durnovaria district | Durnovaria | Durnovaria district | Durnovaria |
+| `edinburgh` | Forth hill communities | Din Eidyn | Forth hill communities | Din Eidyn |
+| `exeter` | Isca district | Isca Dumnoniorum | Isca district | Isca Dumnoniorum |
+| `kath_district` | Lower Amu Darya settlements | Kath | Lower Amu Darya settlements | Kath |
+| `powys` | Upper Severn communities | Powys | Upper Severn communities | Powys |
+| `salisbury` | Sorbiodunum district | Sorviodunum | Sorbiodunum district | Sorviodunum |
+| `shrewsbury` | Viroconium district | Viroconium | Viroconium district | Viroconium |
+| `termez` | Oxus crossing settlements | Termez | Oxus crossing settlements | Termez |
 
 #### 493, 568
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
+| `leicester` | Ratae district | Ratae | Ratae district | Ratae |
 | `bedford` | Middle Ouse district | Catuvellauni | Middle Ouse district | Magiovinium |
 | `brno` | Svratka valley | Eburodunum | Svratka valley | Eburodunum |
 | `budejovice` | Upper Vltava communities | Campi | Upper Vltava communities | Meliodunum |
 | `cambridge` | Cam valley | Duroliponte | Cam valley | Duroliponte |
+| `ipswich` | Gipping estuary | Combretovium | Gipping estuary | Combretovium |
+| `lewes` | Ouse estuary communities | Anderida | Ouse estuary communities | Mutuantonis |
+| `northampton` | Nene valley | Bannaventa | Nene valley | Bannaventa |
+| `nottingham` | Trent crossing district | Margidunum | Trent crossing district | Margidunum |
+| `olomouc` | Upper Morava communities | Quadi | Upper Morava communities | Eburum |
+| `praha` | Vltava basin | Boihaemum | Vltava basin | Casurgis |
+| `stamford` | Welland valley | Corieltauvi | Welland valley | Durobrivae |
+| `tamworth` | Tame valley | Letocetum | Tame valley | Letocetum |
+| `veligrad` | Middle Morava communities | Marus | Middle Morava communities | Felicia |
 | `canterbury` | Durovernum district | Durovernum | Durovernum district | Durovernum |
 | `chichester` | Regnum district | Noviomagus Regnorum | Regnum district | Noviomagus Regnorum |
 | `colchester` | Camulodunum district | Camulodunum | Camulodunum district | Camulodunum |
 | `derby` | Derwent valley | Derventio | Derwent valley | Derventio |
-| `ipswich` | Gipping estuary | Combretovium | Gipping estuary | Combretovium |
-| `leicester` | Ratae district | Ratae | Ratae district | Ratae |
-| `lewes` | Ouse estuary communities | Anderida | Ouse estuary communities | Mutuantonis |
 | `lincoln` | Lindum district | Lindum | Lindum district | Lindum |
 | `london` | Thames crossing district | Londinium | Thames crossing district | Londinium |
-| `northampton` | Nene valley | Bannaventa | Nene valley | Bannaventa |
 | `norwich` | Wensum valley | Venta Icenorum | Wensum valley | Venta Icenorum |
-| `nottingham` | Trent crossing district | Margidunum | Trent crossing district | Margidunum |
-| `olomouc` | Upper Morava communities | Quadi | Upper Morava communities | Eburum |
-| `praha` | Vltava basin | Boihaemum | Vltava basin | Casurgis |
 | `rochester` | Medway communities | Durobrivae | Medway communities | Durobrivae |
-| `stamford` | Welland valley | Corieltauvi | Welland valley | Durobrivae |
-| `tamworth` | Tame valley | Letocetum | Tame valley | Letocetum |
-| `veligrad` | Middle Morava communities | Marus | Middle Morava communities | Felicia |
 
 #### 493
 
@@ -798,16 +668,15 @@ cases in the twelve starts:
 |---|---|---|---|---|
 | `gyula` | Cris river district | Apulum | Cris river district | Apulum |
 | `iona` | Inner Hebridean households | Hii | Inner Hebridean households | Hii |
-| `mosul` | Adiabene | Budh-Ardashir | Adiabene | Budh-Ardashir |
 
 #### 568, 634
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `gurganj_district` | Lower Amu Darya district households | Gurganj | Lower Amu Darya district households | Gurganj |
+| `tbilisi` | Mtskheta district | Tbilisi | Mtskheta district | Tbilisi |
 | `gyula` | Upper Mures district | Apulum | Upper Mures district | Apulum |
 | `iona` | Inner Hebridean households | Í Cholaim Chille | Inner Hebridean households | Í Cholaim Chille |
-| `tbilisi` | Mtskheta district | Tbilisi | Mtskheta district | Tbilisi |
+| `gurganj_district` | Lower Amu Darya district households | Gurganj | Lower Amu Darya district households | Gurganj |
 
 #### 634, 711
 
@@ -819,75 +688,79 @@ cases in the twelve starts:
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
+| `clermont` | Arverni | Arverni | Arverni | Augustonemetum |
+| `constantine` | Numidia and the Aures | Constantina | Cirta | Cirta |
+| `nantes` | Condevincum | Naoned | Condevincum | Naoned |
+| `rennes` | Condate | Roazhon | Condate | Roazhon |
+| `vannes` | Darioritum | Gwened | Darioritum | Gwened |
 | `aghmat` | High Atlas foothills | Aghmat | High Atlas foothills | Aghmat |
+| `foggia` | Foggia | Arpi | Luceria | Luceria |
+| `muscat` | Omani coastal settlements | Masqat | Omani coastal settlements | Masqat |
+| `plzen` | Western Bohemian basin | Plzeň | Western Bohemian basin | Plzeň |
+| `sale` | Sala district | Salé | Sala district | Salé |
+| `leicester` | Ratae district | Leicester | Ratae district | Leicester |
+| `awjila_oasis` | Awjila oasis | Awjila | Awjila oasis | Awjila |
+| `draa_oases` | Draa oases | Wadi Dara | Draa oases | Draa oases |
+| `ghadames_oasis` | Ghadames oasis | Ghadamis | Ghadames oasis | Ghadamis |
+| `siwa_oasis` | Siwa oasis | Siwa | Siwa oasis | Siwa |
+| `bedford` | Middle Ouse district | Bedford | Middle Ouse district | Bedford |
+| `brno` | Svratka valley | Brno | Svratka valley | Brno |
+| `budejovice` | Upper Vltava communities | České Budějovice | Upper Vltava communities | České Budějovice |
+| `cambridge` | Cam valley | Cambridge | Cam valley | Cambridge |
+| `ipswich` | Gipping estuary | Ipswich | Gipping estuary | Ipswich |
+| `lewes` | Ouse estuary communities | Lewes | Ouse estuary communities | Lewes |
+| `northampton` | Nene valley | Northampton | Nene valley | Northampton |
+| `nottingham` | Trent crossing district | Nottingham | Trent crossing district | Nottingham |
+| `olomouc` | Upper Morava communities | Olomouc | Upper Morava communities | Olomouc |
+| `praha` | Vltava basin | Praha | Vltava basin | Praha |
+| `stamford` | Welland valley | Stamford | Welland valley | Stamford |
+| `tamworth` | Tame valley | Tamworth | Tame valley | Tamworth |
+| `veligrad` | Middle Morava communities | Veligrad | Middle Morava communities | Veligrad |
+| `canterbury` | Durovernum district | Canterbury | Durovernum district | Canterbury |
+| `chichester` | Regnum district | Chichester | Regnum district | Chichester |
+| `colchester` | Camulodunum district | Colchester | Camulodunum district | Colchester |
+| `derby` | Derwent valley | Derby | Derwent valley | Derby |
+| `lincoln` | Lindum district | Lincoln | Lindum district | Lincoln |
+| `london` | Thames crossing district | London | Thames crossing district | London |
+| `norwich` | Wensum valley | Norwich | Wensum valley | Norwich |
+| `rochester` | Medway communities | Rochester | Medway communities | Rochester |
 | `ajaccio` | Ajaccio | Corsica | Aleria | Aleria |
 | `aosta` | Aosta | Augusta Praetoria | Augusta Praetoria | Augusta Praetoria |
 | `augsburg` | Augsburg | Augusta Vindelicum | Augusta Vindelicum | Augusta Vindelicum |
-| `awjila_oasis` | Awjila oasis | Awjila | Awjila oasis | Awjila |
 | `bari` | Bari | Barium | Barium | Barium |
-| `bedford` | Middle Ouse district | Bedford | Middle Ouse district | Bedford |
 | `benevento` | Benevento | Beneventum | Beneventum | Beneventum |
 | `bologna` | Bologna | Bononia | Bononia | Bononia |
 | `brescia` | Brescia | Brixia | Brixia | Brixia |
 | `brindisi` | Brindisi | Brundisium | Brundisium | Brundisium |
-| `brno` | Svratka valley | Brno | Svratka valley | Brno |
-| `budejovice` | Upper Vltava communities | České Budějovice | Upper Vltava communities | České Budějovice |
 | `cagliari` | Cagliari | Carales | Carales | Carales |
-| `cambridge` | Cam valley | Cambridge | Cam valley | Cambridge |
-| `canterbury` | Durovernum district | Canterbury | Durovernum district | Canterbury |
-| `chichester` | Regnum district | Chichester | Regnum district | Chichester |
-| `colchester` | Camulodunum district | Colchester | Camulodunum district | Colchester |
 | `cosenza` | Cosenza | Consentia | Consentia | Consentia |
-| `derby` | Derwent valley | Derby | Derwent valley | Derby |
-| `draa_oases` | Draa oases | Wadi Dara | Draa oases | Draa oases |
 | `firenze` | Firenze | Florentia | Florentia | Florentia |
-| `foggia` | Foggia | Arpi | Luceria | Luceria |
 | `friuli` | Friuli | Forum Iulii | Forum Iulii | Forum Iulii |
-| `garama` | Garama | Jarma | Garama | Jarma |
 | `genoa` | Genova | Genua | Genua | Genua |
-| `ghadames_oasis` | Ghadames oasis | Ghadamis | Ghadames oasis | Ghadamis |
 | `graz` | Graz | Flavia Solva | Flavia Solva | Flavia Solva |
-| `ipswich` | Gipping estuary | Ipswich | Gipping estuary | Ipswich |
 | `klagenfurt` | Klagenfurt | Virunum | Virunum | Virunum |
 | `konstanz` | Konstanz | Constantia | Constantia | Constantia |
-| `leicester` | Ratae district | Leicester | Ratae district | Leicester |
-| `lewes` | Ouse estuary communities | Lewes | Ouse estuary communities | Lewes |
-| `lincoln` | Lindum district | Lincoln | Lindum district | Lincoln |
 | `linz` | Linz | Lentia | Lentia | Lentia |
-| `london` | Thames crossing district | London | Thames crossing district | London |
 | `lucca` | Lucca | Luca | Luca | Luca |
 | `messina` | Messina | Messana | Messana | Messana |
 | `milano` | Milano | Mediolanum | Mediolanum | Mediolanum |
 | `modena` | Modena | Mutina | Mutina | Mutina |
-| `muscat` | Omani coastal settlements | Masqat | Omani coastal settlements | Masqat |
-| `northampton` | Nene valley | Northampton | Nene valley | Northampton |
-| `norwich` | Wensum valley | Norwich | Wensum valley | Norwich |
-| `nottingham` | Trent crossing district | Nottingham | Trent crossing district | Nottingham |
-| `olomouc` | Upper Morava communities | Olomouc | Upper Morava communities | Olomouc |
 | `padova` | Padova | Patavium | Patavium | Patavium |
 | `palermo` | Palermo | Panormus | Panormus | Panormus |
 | `pavia` | Pavia | Papia | Ticinum | Papia |
 | `perugia` | Perugia | Perusia | Perusia | Perusia |
 | `pisa` | Pisa | Pisae | Pisae | Pisae |
-| `plzen` | Western Bohemian basin | Plzeň | Western Bohemian basin | Plzeň |
-| `praha` | Vltava basin | Praha | Vltava basin | Praha |
 | `reggio` | Reggio | Rhegium | Rhegium | Rhegium |
-| `rochester` | Medway communities | Rochester | Medway communities | Rochester |
-| `sale` | Sala district | Salé | Sala district | Salé |
 | `salerno` | Salerno | Salernum | Salernum | Salernum |
 | `salzburg` | Salzburg | Iuvavum | Iuvavum | Iuvavum |
 | `sassari` | Sassari | Turris Libisonis | Turris Libisonis | Turris Libisonis |
 | `siena` | Siena | Saena Iulia | Saena Iulia | Saena Iulia |
 | `siracusa` | Siracusa | Syracusae | Syracusae | Syracusae |
-| `siwa_oasis` | Siwa oasis | Siwa | Siwa oasis | Siwa |
 | `spoleto` | Spoleto | Spoletium | Spoletium | Spoletium |
-| `stamford` | Welland valley | Stamford | Welland valley | Stamford |
-| `tamworth` | Tame valley | Tamworth | Tame valley | Tamworth |
 | `tangier` | Septem district | Tingis | Tingis | Tingis |
 | `taranto` | Taranto | Tarentum | Tarentum | Tarentum |
 | `torino` | Torino | Augusta Taurinorum | Augusta Taurinorum | Augusta Taurinorum |
 | `trento` | Trento | Tridentum | Tridentum | Tridentum |
-| `veligrad` | Middle Morava communities | Veligrad | Middle Morava communities | Veligrad |
 | `venezia` | Venezia | Altinum | Altinum | Altinum |
 | `viterbo` | Viterbo | Volsinii | Volsinii | Volsinii |
 | `wien` | Wien | Vindobona | Vindobona | Vindobona |
@@ -904,42 +777,42 @@ cases in the twelve starts:
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `aberdeen` | Aberdeen | Obar Dheathain | Aberdeen | Obar Dheathain |
-| `acre` | Acre | Akka | Acre | Akka |
-| `aleppo` | Aleppo | Halab | Aleppo | Halab |
 | `antioch` | Antioch | Antakiya | Antioch | Antakiya |
-| `cardiff` | Cardiff | Caerdyf | Cardiff | Caerdyf |
-| `cardigan` | Cardigan | Ceredigion | Cardigan | Aberteifi |
-| `carmarthen` | Carmarthen | Caer Myrdin | Carmarthen | Caer Myrdin |
-| `cashel` | Cashel | Caiseal | Cashel | Caiseal |
 | `constantine` | Constantine | Qusantina | Constantine | Qusantina |
-| `cork` | Cork | Corcaigh | Cork | Corcaigh |
-| `dundee` | Dundee | Dùn Dè | Dundee | Dùn Dè |
-| `elgin` | Elgin | Eilginn | Elgin | Eilginn |
-| `homs` | Homs | Hims | Homs | Hims |
-| `inverness` | Inverness | Inbhir Nis | Inverness | Inbhir Nis |
-| `iona` | Iona | Í Cholaim Chille | Iona | Í Cholaim Chille |
 | `jerusalem` | Jerusalem | Bayt al-Maqdis | Jerusalem | Bayt al-Maqdis |
-| `kilkenny` | Kilkenny | Cill Chainnigh | Kilkenny | Cill Chainnigh |
-| `limerick` | Limerick | Luimneach | Limerick | Luimneach |
-| `mecca` | Mecca | Makka | Mecca | Makka |
-| `muscat` | Muscat | Masqat | Muscat | Masqat |
 | `nicosia` | Nicosia | Leucosia | Nicosia | Leucosia |
+| `vannes` | Vannes | Gwened | Vannes | Gwened |
+| `dundee` | Dundee | Dùn Dè | Dundee | Dùn Dè |
+| `kilkenny` | Kilkenny | Cill Chainnigh | Kilkenny | Cill Chainnigh |
+| `mecca` | Mecca | Makka | Mecca | Makka |
 | `quimper` | Quimper | Kemper | Quimper | Kemper |
-| `rayy` | Rayy | Ray | Rayy | Ray |
-| `roscommon` | Roscommon | Ros Comáin | Roscommon | Ros Comáin |
-| `samogitia` | Samogitia | Žemaitija | Samogitia | Samogitia |
 | `scone` | Scone | Sgàin | Scone | Sgàin |
-| `silistra` | Silistra | Drastar | Silistra | Drastar |
 | `sirte` | Sirte | Surt | Sirte | Surt |
 | `st_brieuc` | Saint-Brieuc | Sant-Brieg | Saint-Brieuc | Sant-Brieg |
-| `tangier` | Tangier | Tanja | Tangier | Tanja |
+| `muscat` | Muscat | Masqat | Muscat | Masqat |
+| `carmarthen` | Carmarthen | Caer Myrdin | Carmarthen | Caer Myrdin |
+| `aberdeen` | Aberdeen | Obar Dheathain | Aberdeen | Obar Dheathain |
+| `cardiff` | Cardiff | Caerdyf | Cardiff | Caerdyf |
+| `cardigan` | Cardigan | Ceredigion | Cardigan | Aberteifi |
+| `cashel` | Cashel | Caiseal | Cashel | Caiseal |
+| `cork` | Cork | Corcaigh | Cork | Corcaigh |
+| `elgin` | Elgin | Eilginn | Elgin | Eilginn |
+| `inverness` | Inverness | Inbhir Nis | Inverness | Inbhir Nis |
+| `iona` | Iona | Í Cholaim Chille | Iona | Í Cholaim Chille |
+| `limerick` | Limerick | Luimneach | Limerick | Luimneach |
+| `roscommon` | Roscommon | Ros Comáin | Roscommon | Ros Comáin |
+| `samogitia` | Samogitia | Žemaitija | Samogitia | Samogitia |
 | `tara` | Tara | Teamhair | Tara | Teamhair |
-| `tripoli` | Tripoli | Tarabulus al-Gharb | Tripoli | Tarabulus al-Gharb |
 | `tuam` | Tuam | Tuaim | Tuam | Tuaim |
 | `usrushana` | Usrushana | Usrushana | Usrushana | Bunjikat |
-| `vannes` | Vannes | Gwened | Vannes | Gwened |
 | `wexford` | Wexford | Loch Garman | Wexford | Loch Garman |
+| `tangier` | Tangier | Tanja | Tangier | Tanja |
+| `acre` | Acre | Akka | Acre | Akka |
+| `aleppo` | Aleppo | Halab | Aleppo | Halab |
+| `homs` | Homs | Hims | Homs | Hims |
+| `rayy` | Rayy | Ray | Rayy | Ray |
+| `silistra` | Silistra | Drastar | Silistra | Drastar |
+| `tripoli` | Tripoli | Tarabulus al-Gharb | Tripoli | Tarabulus al-Gharb |
 
 #### 711, 1066, 1096, 1204, 1241
 
@@ -951,8 +824,8 @@ cases in the twelve starts:
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `dumbarton` | Dumbarton | Alt Clut | Dumbarton | Alt Clut |
 | `glasgow` | Glasgow | Glasgu | Glasgow | Glasgu |
+| `dumbarton` | Dumbarton | Alt Clut | Dumbarton | Alt Clut |
 
 #### 711, 867, 1096, 1241
 
@@ -970,77 +843,133 @@ cases in the twelve starts:
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `adana` | Adana | Atana | Adana | Atana |
 | `tarsos` | Tarsos | Tarson | Tarsos | Tarson |
-
-#### 711, 800
-
-| County | County before | County now | Main settlement before | Main settlement now |
-|---|---|---|---|---|
-| `qasr_ibrim` | Ibrim | Silmi | Ibrim | Silmi |
+| `adana` | Adana | Atana | Adana | Atana |
 
 #### 711, 867
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `cornwall` | Cornwall | Kernow | Cornwall | Kernow |
-| `ioannina` | Ioannina | Epirus | Ioannina | Dodona |
 | `nantes` | Nantes | Naoned | Nantes | Naoned |
-
-#### 711, 1096
-
-| County | County before | County now | Main settlement before | Main settlement now |
-|---|---|---|---|---|
-| `ghadames_oasis` | Ghadames | Ghadamis | Ghadames | Ghadamis |
+| `ioannina` | Ioannina | Epirus | Ioannina | Dodona |
+| `cornwall` | Cornwall | Kernow | Cornwall | Kernow |
 
 #### 711
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
+| `aswan` | Aswan | Souan | Aswan | Souan |
+| `asyut` | Asyut | Siout | Asyut | Siout |
+| `clermont` | Clermont | Arverni | Clermont | Augustonemetum |
+| `fayyum` | Fayyum | Phiom | Fayyum | Phiom |
+| `palmyra_district` | Tadmor | Tadmur | Tadmor | Tadmur |
+| `blois` | Blois | Blesum | Blois | Blesae |
+| `bosna` | Upper Bosna | Bosna | Upper Bosna | Bosna |
+| `bruges` | Bruges | Menapii | Bruges | Portus Epatiaci |
+| `caen` | Caen | Viducasses | Caen | Aregenua |
+| `erfurt` | Erfurt | Thuringi | Erfurt | Bicurgium |
+| `ghent` | Ghent | Tornacum | Ghent | Tornacum |
+| `kars` | Upper Araxes | Kars | Upper Araxes | Kars |
+| `le_puy` | Le Puy | Anicium | Le Puy | Anicium |
+| `liege` | Liège | Tungri | Liège | Atuatuca |
+| `luxembourg` | Luxemburg | Andethanna | Luxemburg | Andethanna |
+| `luxor` | Luxor | Pape | Luxor | Pape |
+| `moson` | Moson | Ad Flexum | Moson | Ad Flexum |
+| `munich` | Isar valley | Isara | Isar valley | Bratananium |
+| `nancy` | Nancy | Leuci | Nancy | Tullum |
+| `ras` | Rascia | Raška | Rascia | Raška |
+| `rosetta` | Rosetta | Bolbitine | Rosetta | Bolbitine |
+| `tahert` | Central Maghreb uplands | Tingartia | Central Maghreb uplands | Tingartia |
+| `ulm` | Ulm | Piniana | Ulm | Guntia |
+| `eastern_iran_oases` | Tabas oasis | Tabas | Tabas | Tabas |
+| `baghdad` | Al-Mada'in | Tisfun | Al-Mada'in | Tisfun |
+| `ghadames_oasis` | Ghadames | Ghadamis | Ghadames | Ghadamis |
+| `amsterdam` | Amstel marshes | Flevum | Amstel marshes | Flevum |
+| `bamberg` | Bamberg | Armalausi | Bamberg | Bamberg |
+| `braunschweig` | Middle Oker | Dulgubnii | Middle Oker | Tulisurgium |
+| `bremen` | Bremen | Angrivarii | Bremen | Fabiranum |
+| `budejovice` | Southern Bohemian basin | České Budějovice | Southern Bohemian basin | České Budějovice |
+| `frankfurt` | Frankfurt | Bucinobantes | Frankfurt | Nida |
+| `freiburg` | Freiburg | Brisigavi | Freiburg | Tarodunum |
+| `galway` | Galway | Gaillimh | Galway | Gaillimh |
+| `groningen` | Groningen | Frisii | Groningen | Ezinge |
+| `gyula` | Mures valley | Apulum | Mures valley | Apulum |
+| `hamburg` | Hamburg | Saxones | Hamburg | Treva |
+| `hannover` | Hannover | Cherusci | Hannover | Tulifurdum |
+| `kexholm` | Kexholm | Käkisalmi | Kexholm | Käkisalmi |
+| `leipzig` | Leipzig | Salas | Leipzig | Aregelia |
+| `lewis` | Lewis | Leòdhas | Lewis | Lewis |
+| `man` | Man | Mannin | Man | Man |
+| `mecklenburg` | Obodrite coast | Varini | Obodrite coast | Laciburgium |
+| `meissen` | Meißen | Sudeta | Meißen | Lupfurdum |
+| `nishapur` | Nishapur | Abarshahr | Nishapur | Nev-Shapur |
+| `praha` | Vltava settlements | Praha | Vltava settlements | Praha |
+| `samarra` | Samarra | Charcha | Samarra | Charcha |
+| `tmutarakan` | Tamatarkha | Tamantarkhan | Tamatarkha | Tamantarkhan |
+| `utrecht` | Utrecht | Traiectum | Utrecht | Traiectum |
+| `wurzburg` | Würzburg | Moenus | Würzburg | Uburzis |
+| `mosul` | Mosul | Budh-Ardashir | Mosul | Budh-Ardashir |
+| `ajaccio` | Ajaccio | Corsica | Ajaccio | Aleria |
+| `aosta` | Aosta | Augusta Praetoria | Aosta | Augusta Praetoria |
+| `augsburg` | Augsburg | Augusta Vindelicum | Augsburg | Augusta Vindelicum |
+| `bari` | Bari | Barium | Bari | Barium |
+| `benevento` | Benevento | Beneventum | Benevento | Beneventum |
+| `bologna` | Bologna | Bononia | Bologna | Bononia |
+| `brescia` | Brescia | Brixia | Brescia | Brixia |
+| `brindisi` | Brindisi | Brundisium | Brindisi | Brundisium |
+| `cagliari` | Cagliari | Carales | Cagliari | Carales |
+| `cosenza` | Cosenza | Consentia | Cosenza | Consentia |
+| `firenze` | Firenze | Florentia | Firenze | Florentia |
+| `friuli` | Friuli | Forum Iulii | Friuli | Forum Iulii |
+| `genoa` | Genova | Genua | Genova | Genua |
+| `graz` | Graz | Gradec | Graz | Gradec |
+| `klagenfurt` | Klagenfurt | Virunum | Klagenfurt | Virunum |
+| `konstanz` | Konstanz | Constantia | Konstanz | Constantia |
+| `linz` | Linz | Lentia | Linz | Lentia |
+| `lucca` | Lucca | Luca | Lucca | Luca |
+| `messina` | Messina | Messana | Messina | Messana |
+| `milano` | Milano | Mediolanum | Milano | Mediolanum |
+| `modena` | Modena | Mutina | Modena | Mutina |
+| `padova` | Padova | Patavium | Padova | Patavium |
+| `palermo` | Palermo | Panormus | Palermo | Panormus |
+| `pavia` | Pavia | Papia | Pavia | Papia |
+| `perugia` | Perugia | Perusia | Perugia | Perusia |
+| `pisa` | Pisa | Pisae | Pisa | Pisae |
+| `reggio` | Reggio | Rhegium | Reggio | Rhegium |
+| `salerno` | Salerno | Salernum | Salerno | Salernum |
+| `salzburg` | Salzburg | Iuvavum | Salzburg | Iuvavum |
+| `sassari` | Sassari | Turris Libisonis | Sassari | Turris Libisonis |
+| `siena` | Siena | Saena Iulia | Siena | Saena Iulia |
+| `siracusa` | Siracusa | Syracusae | Siracusa | Syracusae |
+| `spoleto` | Spoleto | Spoletium | Spoleto | Spoletium |
+| `taranto` | Taranto | Tarentum | Taranto | Tarentum |
+| `torino` | Torino | Augusta Taurinorum | Torino | Augusta Taurinorum |
+| `trento` | Trento | Tridentum | Trento | Tridentum |
+| `zurich` | Zürich | Turicum | Zürich | Turicum |
+| `qasr_ibrim` | Ibrim | Silmi | Ibrim | Silmi |
 | `aachen` | Aachen | Aquae Granni | Aachen | Aquae Granni |
 | `agen` | Agen | Aginnum | Agen | Aginnum |
-| `ajaccio` | Ajaccio | Corsica | Ajaccio | Aleria |
 | `albi` | Albi | Albiga | Albi | Albiga |
 | `alexandria` | Alexandria | Rakoti | Alexandria | Rakoti |
 | `amiens` | Amiens | Ambiani | Amiens | Ambiani |
-| `amsterdam` | Amstel marshes | Flevum | Amstel marshes | Flevum |
 | `angers` | Angers | Andecavi | Angers | Andecavi |
 | `angouleme` | Angoulême | Iculisma | Angoulême | Iculisma |
-| `aosta` | Aosta | Augusta Praetoria | Aosta | Augusta Praetoria |
 | `arles` | Arles | Arelate | Arles | Arelate |
 | `arras` | Arras | Atrebates | Arras | Atrebates |
-| `aswan` | Aswan | Souan | Aswan | Souan |
-| `asyut` | Asyut | Siout | Asyut | Siout |
 | `atil` | Lower Volga | Atil | Lower Volga | Atil |
 | `auch` | Auch | Augusta Auscorum | Auch | Augusta Auscorum |
-| `augsburg` | Augsburg | Augusta Vindelicum | Augsburg | Augusta Vindelicum |
 | `auxerre` | Auxerre | Autessiodurum | Auxerre | Autessiodurum |
 | `avignon` | Avignon | Avennio | Avignon | Avennio |
-| `baghdad` | Al-Mada'in | Tisfun | Al-Mada'in | Tisfun |
-| `bamberg` | Bamberg | Armalausi | Bamberg | Bamberg |
-| `bari` | Bari | Barium | Bari | Barium |
 | `basel` | Basel | Basilia | Basel | Basilia |
 | `bayeux` | Bayeux | Augustodurum | Bayeux | Augustodurum |
 | `bayonne` | Bayonne | Lapurdum | Bayonne | Lapurdum |
-| `benevento` | Benevento | Beneventum | Benevento | Beneventum |
 | `besancon` | Besançon | Vesontio | Besançon | Vesontio |
 | `beziers` | Béziers | Baeterrae | Béziers | Baeterrae |
 | `bilyar` | Trans-Kama settlements | Bilyar | Trans-Kama settlements | Bilyar |
-| `blois` | Blois | Blesum | Blois | Blesae |
 | `bolghar` | Middle Volga | Bolghar | Middle Volga | Bolghar |
-| `bologna` | Bologna | Bononia | Bologna | Bononia |
 | `bordeaux` | Bordeaux | Burdigala | Bordeaux | Burdigala |
-| `bosna` | Upper Bosna | Bosna | Upper Bosna | Bosna |
 | `boulogne` | Boulogne | Gesoriacum | Boulogne | Gesoriacum |
 | `bourges` | Bourges | Bituriges | Bourges | Bituriges |
-| `braunschweig` | Middle Oker | Dulgubnii | Middle Oker | Tulisurgium |
-| `bremen` | Bremen | Angrivarii | Bremen | Fabiranum |
-| `brescia` | Brescia | Brixia | Brescia | Brixia |
-| `brindisi` | Brindisi | Brundisium | Brindisi | Brundisium |
-| `bruges` | Bruges | Menapii | Bruges | Portus Epatiaci |
-| `budejovice` | Southern Bohemian basin | České Budějovice | Southern Bohemian basin | České Budějovice |
-| `caen` | Caen | Viducasses | Caen | Aregenua |
-| `cagliari` | Cagliari | Carales | Cagliari | Carales |
 | `cahors` | Cahors | Divona | Cahors | Divona |
 | `candia` | Candia | Gortyna | Candia | Gortyna |
 | `carcassonne` | Carcassonne | Carcaso | Carcassonne | Carcaso |
@@ -1048,242 +977,173 @@ cases in the twelve starts:
 | `chambery` | Chambéry | Lemincum | Chambéry | Lemincum |
 | `chartres` | Chartres | Carnutes | Chartres | Carnutes |
 | `chernigov` | Desna settlements | Chernigov | Desna settlements | Chernigov |
-| `clermont` | Clermont | Arverni | Clermont | Augustonemetum |
 | `cologne` | Köln | Colonia Agrippina | Köln | Colonia Agrippina |
-| `cosenza` | Cosenza | Consentia | Cosenza | Consentia |
 | `dijon` | Dijon | Divio | Dijon | Divio |
-| `eastern_iran_oases` | Tabas oasis | Tabas | Tabas | Tabas |
-| `erfurt` | Erfurt | Thuringi | Erfurt | Bicurgium |
 | `evreux` | Évreux | Mediolanum Aulercorum | Évreux | Mediolanum Aulercorum |
-| `fayyum` | Fayyum | Phiom | Fayyum | Phiom |
 | `fes` | Volubilis | Walili | Volubilis | Walili |
-| `firenze` | Firenze | Florentia | Firenze | Florentia |
-| `frankfurt` | Frankfurt | Bucinobantes | Frankfurt | Nida |
-| `freiburg` | Freiburg | Brisigavi | Freiburg | Tarodunum |
-| `friuli` | Friuli | Forum Iulii | Friuli | Forum Iulii |
-| `galway` | Galway | Gaillimh | Galway | Gaillimh |
 | `geneva` | Genève | Genava | Genève | Genava |
-| `genoa` | Genova | Genua | Genova | Genua |
-| `ghent` | Ghent | Tornacum | Ghent | Tornacum |
-| `graz` | Graz | Gradec | Graz | Gradec |
 | `grenoble` | Grenoble | Gratianopolis | Grenoble | Gratianopolis |
-| `groningen` | Groningen | Frisii | Groningen | Ezinge |
-| `gyula` | Mures valley | Apulum | Mures valley | Apulum |
-| `hamburg` | Hamburg | Saxones | Hamburg | Treva |
-| `hannover` | Hannover | Cherusci | Hannover | Tulifurdum |
-| `kars` | Upper Araxes | Kars | Upper Araxes | Kars |
-| `kexholm` | Kexholm | Käkisalmi | Kexholm | Käkisalmi |
 | `kiev` | Middle Dnieper | Kiev | Middle Dnieper | Kiev |
-| `klagenfurt` | Klagenfurt | Virunum | Klagenfurt | Virunum |
 | `koblenz` | Koblenz | Confluentes | Koblenz | Confluentes |
-| `konstanz` | Konstanz | Constantia | Konstanz | Constantia |
 | `kursk` | Upper Seim | Kursk | Upper Seim | Kursk |
 | `laon` | Laon | Augusta Suessionum | Laon | Augusta Suessionum |
 | `le_mans` | Le Mans | Cenomani | Le Mans | Cenomani |
-| `le_puy` | Le Puy | Anicium | Le Puy | Anicium |
-| `leipzig` | Leipzig | Salas | Leipzig | Aregelia |
-| `lewis` | Lewis | Leòdhas | Lewis | Lewis |
-| `liege` | Liège | Tungri | Liège | Atuatuca |
 | `limoges` | Limoges | Augustoritum | Limoges | Augustoritum |
-| `linz` | Linz | Lentia | Linz | Lentia |
-| `lucca` | Lucca | Luca | Lucca | Luca |
 | `lutsk` | Styr settlements | Lutsk | Styr settlements | Lutsk |
-| `luxembourg` | Luxemburg | Andethanna | Luxemburg | Andethanna |
-| `luxor` | Luxor | Pape | Luxor | Pape |
 | `lyon` | Lyon | Lugdunum | Lyon | Lugdunum |
 | `macon` | Mâcon | Matisco | Mâcon | Matisco |
 | `mainz` | Mainz | Mogontiacum | Mainz | Mogontiacum |
-| `man` | Man | Mannin | Man | Man |
 | `marseille` | Marseille | Massilia | Marseille | Massilia |
-| `mecklenburg` | Obodrite coast | Varini | Obodrite coast | Laciburgium |
-| `meissen` | Meißen | Sudeta | Meißen | Lupfurdum |
-| `messina` | Messina | Messana | Messina | Messana |
 | `metz` | Metz | Divodurum | Metz | Divodurum |
-| `milano` | Milano | Mediolanum | Milano | Mediolanum |
 | `minsk` | Upper Svislach | Menesk | Upper Svislach | Menesk |
-| `modena` | Modena | Mutina | Modena | Mutina |
-| `moson` | Moson | Ad Flexum | Moson | Ad Flexum |
-| `mosul` | Mosul | Budh-Ardashir | Mosul | Budh-Ardashir |
-| `munich` | Isar valley | Isara | Isar valley | Bratananium |
-| `nancy` | Nancy | Leuci | Nancy | Tullum |
 | `narbonne` | Narbonne | Narbo | Narbonne | Narbo |
 | `nice` | Nice | Cemenelum | Nice | Cemenelum |
-| `nishapur` | Nishapur | Abarshahr | Nishapur | Nev-Shapur |
 | `oran` | Western Maghreb coast | Oran | Western Maghreb coast | Oran |
 | `orleans` | Orléans | Aurelianum | Orléans | Aurelianum |
-| `padova` | Padova | Patavium | Padova | Patavium |
-| `palermo` | Palermo | Panormus | Palermo | Panormus |
-| `palmyra_district` | Tadmor | Tadmur | Tadmor | Tadmur |
 | `paris` | Paris | Parisii | Paris | Parisii |
 | `passau` | Passau | Batavis | Passau | Batavis |
-| `pavia` | Pavia | Papia | Pavia | Papia |
 | `pereyaslavl` | Trubezh valley | Pereyaslavl | Trubezh valley | Pereyaslavl |
 | `perigueux` | Périgueux | Vesunna | Périgueux | Vesunna |
-| `perugia` | Perugia | Perusia | Perugia | Perusia |
-| `pisa` | Pisa | Pisae | Pisa | Pisae |
 | `pliska` | Pliska district | Pliska | Pliska district | Pliska |
 | `poitiers` | Poitiers | Pictavi | Poitiers | Pictavi |
 | `polotsk` | Western Dvina settlements | Polotsk | Western Dvina settlements | Polotsk |
-| `praha` | Vltava settlements | Praha | Vltava settlements | Praha |
-| `ras` | Rascia | Raška | Rascia | Raška |
 | `regensburg` | Regensburg | Castra Regina | Regensburg | Castra Regina |
-| `reggio` | Reggio | Rhegium | Reggio | Rhegium |
 | `reims` | Reims | Durocortorum | Reims | Durocortorum |
 | `rodez` | Rodez | Segodunum | Rodez | Segodunum |
-| `rosetta` | Rosetta | Bolbitine | Rosetta | Bolbitine |
 | `rouen` | Rouen | Rotomagus | Rouen | Rotomagus |
-| `salerno` | Salerno | Salernum | Salerno | Salernum |
-| `salzburg` | Salzburg | Iuvavum | Salzburg | Iuvavum |
-| `samarra` | Samarra | Charcha | Samarra | Charcha |
 | `sarkel` | Lower Don | Sarkel | Lower Don | Sarkel |
-| `sassari` | Sassari | Turris Libisonis | Sassari | Turris Libisonis |
 | `sens` | Sens | Senones | Sens | Senones |
-| `siena` | Siena | Saena Iulia | Siena | Saena Iulia |
-| `siracusa` | Siracusa | Syracusae | Siracusa | Syracusae |
 | `smolensk` | Upper Dnieper | Smolensk | Upper Dnieper | Smolensk |
 | `split` | Split | Spalatum | Split | Spalatum |
-| `spoleto` | Spoleto | Spoletium | Spoleto | Spoletium |
 | `st_quentin` | Saint-Quentin | Augusta Viromanduorum | Saint-Quentin | Augusta Viromanduorum |
 | `strasbourg` | Straßburg | Argentoratum | Straßburg | Argentoratum |
-| `tahert` | Central Maghreb uplands | Tingartia | Central Maghreb uplands | Tingartia |
-| `taranto` | Taranto | Tarentum | Taranto | Tarentum |
-| `tmutarakan` | Tamatarkha | Tamantarkhan | Tamatarkha | Tamantarkhan |
-| `torino` | Torino | Augusta Taurinorum | Torino | Augusta Taurinorum |
 | `toulouse` | Toulouse | Tolosa | Toulouse | Tolosa |
 | `tours` | Tours | Turones | Tours | Turones |
-| `trento` | Trento | Tridentum | Trento | Tridentum |
 | `trier` | Trier | Augusta Treverorum | Trier | Augusta Treverorum |
 | `troyes` | Troyes | Tricasses | Troyes | Tricasses |
-| `ulm` | Ulm | Piniana | Ulm | Guntia |
-| `utrecht` | Utrecht | Traiectum | Utrecht | Traiectum |
 | `verdun` | Verdun | Virodunum | Verdun | Virodunum |
 | `vienne` | Vienne | Vienna | Vienne | Vienna |
 | `volodymyr` | Western Bug settlements | Volodymyr | Western Bug settlements | Volodymyr |
 | `worms` | Worms | Borbetomagus | Worms | Borbetomagus |
-| `wurzburg` | Würzburg | Moenus | Würzburg | Uburzis |
 | `zadar` | Zadar | Iader | Zadar | Iader |
 | `zagreb` | Sava settlements | Zagreb | Sava settlements | Zagreb |
-| `zurich` | Zürich | Turicum | Zürich | Turicum |
 
 #### 800, 867, 1066, 1096, 1204, 1241
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `alexandria` | Alexandria | al-Iskandariya | Alexandria | al-Iskandariya |
 | `milano` | Milano | Milano | Milan | Milano |
+| `alexandria` | Alexandria | al-Iskandariya | Alexandria | al-Iskandariya |
 | `roma` | Roma | Roma | Rome | Roma |
 
 #### 800
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `aberdeen` | Aberdeen | Obar Dheathain | Lismore | Lismore |
-| `acre` | Acre | Akka | Qaryat al-Nur | Qaryat al-Nur |
-| `aleppo` | Aleppo | Halab | Qalat Hamra | Qalat Hamra |
-| `algiers` | Algiers | Icosium | Tazmat | Tazmat |
 | `amida` | Amida | Amid | Mar Suryaya | Mar Suryaya |
-| `ani` | Ani | Shirak | Noroert | Noroert |
 | `antioch` | Antioch | Antakiya | Bab Karim | Bab Karim |
 | `aswan` | Aswan | Souan | Ain Bishoy | Ain Bishoy |
 | `asyut` | Asyut | Siout | Kom Bishoy | Kom Bishoy |
-| `bilyar` | Middle Volga | Bilyar | Bozbulak | Bozbulak |
-| `cagliari` | Cagliari | Cagliari | Caralis | Cagliari |
-| `candia` | Candia | Gortyna | Xeropigi | Xeropigi |
+| `constantine` | Constantine | Qusantina | Tafeft | Tafeft |
+| `edessa` | Edessa | Urhay | Rish Qardu | Rish Qardu |
+| `jerusalem` | Jerusalem | Bayt al-Maqdis | Khan Saffra | Khan Saffra |
+| `nantes` | Nantes | Naoned | Ploumeur | Ploumeur |
+| `nicosia` | Nicosia | Leucosia | Xerospili | Xerospili |
+| `ohrid` | Ohrid | Lychnidos | Stavropolis | Stavropolis |
+| `tarsos` | Tarsos | Tarsus | Dayr al-Nur | Dayr al-Nur |
+| `vannes` | Vannes | Gwened | Kermeur | Kermeur |
+| `ani` | Ani | Shirak | Noroert | Noroert |
+| `derbent` | Derbent | Bab al-Abwab | Khan Hamra | Khan Hamra |
+| `dundee` | Dundee | Dùn Dè | Ardmore | Ardmore |
+| `ioannina` | Ioannina | Epirus | Monolimani | Monolimani |
+| `kilkenny` | Kilkenny | Cill Chainnigh | Ballyshane | Ballyshane |
+| `luxor` | Luxor | Pape | Shubra Markos | Shubra Markos |
+| `mecca` | Mecca | Makka | Qaryat Salam | Qaryat Salam |
+| `quimper` | Quimper | Kemper | Roznec | Roznec |
+| `rosetta` | Rosetta | Rashid | Ras Saffra | Ras Saffra |
+| `scone` | Pictish royal lands | Sgàin | Rosree | Rosree |
+| `sirte` | Sirte | Surt | Ait ilma | Ait ilma |
+| `st_brieuc` | Saint-Brieuc | Sant-Brieg | Tregastel | Tregastel |
+| `muscat` | Muscat | Masqat | Dar Hamra | Dar Hamra |
+| `central_iran_oases` | Kashan district | Kashan | Kashan district | Kashan |
+| `carmarthen` | Carmarthen | Caer Myrdin | Plourys | Plourys |
+| `aberdeen` | Aberdeen | Obar Dheathain | Lismore | Lismore |
 | `cardiff` | Cardiff | Caerdyf | Pennrys | Pennrys |
 | `cardigan` | Cardigan | Ceredigion | Plouhir | Plouhir |
-| `carmarthen` | Carmarthen | Caer Myrdin | Plourys | Plourys |
 | `cashel` | Cashel | Caiseal | Achdearg | Achdearg |
-| `central_iran_oases` | Kashan district | Kashan | Kashan district | Kashan |
-| `constantine` | Constantine | Qusantina | Tafeft | Tafeft |
 | `cork` | Cork | Corcaigh | Kilkenny | Kilkenny |
 | `cornwall` | Cornwall | Kernow | Molgoat | Molgoat |
-| `cosenza` | Cosenza | Kosentia | Anopigi | Anopigi |
-| `debal` | Debal | Daybul | Bab Ward | Bab Ward |
-| `derbent` | Derbent | Bab al-Abwab | Khan Hamra | Khan Hamra |
-| `dublin` | Dublin | Baile Átha Cliath | Áth Cliath | Baile Átha Cliath |
-| `dumbarton` | Dumbarton | Alt Clut | Tremeur | Tremeur |
-| `dundee` | Dundee | Dùn Dè | Ardmore | Ardmore |
-| `edessa` | Edessa | Urhay | Rish Qardu | Rish Qardu |
+| `dublin` | Dublin | Baile Átha Cliath | Áth Cliath | Áth Cliath |
 | `elgin` | Elgin | Eilginn | Glenvan | Glenvan |
-| `fes` | Walila | Fes | Walila | Fes |
 | `galway` | Galway | Gaillimh | Ardkenny | Ardkenny |
 | `glasgow` | Glasgow | Glasgu | Tregastel | Tregastel |
 | `gyula` | Gyulafehérvár | Belgrad | Svetslav | Svetslav |
-| `homs` | Homs | Hims | Dar Salam | Dar Salam |
 | `inverness` | Inverness | Inbhir Nis | Ardty | Ardty |
-| `ioannina` | Ioannina | Epirus | Monolimani | Monolimani |
 | `iona` | Iona | Í Cholaim Chille | Glendearg | Glendearg |
-| `jerusalem` | Jerusalem | Bayt al-Maqdis | Khan Saffra | Khan Saffra |
 | `kexholm` | Kexholm | Käkisalmi | Metsäla | Metsäla |
-| `kilkenny` | Kilkenny | Cill Chainnigh | Ballyshane | Ballyshane |
-| `kotor` | Kotor | Cattaro | Cattaro | Cattaro |
 | `lewis` | Lewis | Leòdhas | Maghvan | Maghvan |
 | `limerick` | Limerick | Luimneach | Achdearg | Achdearg |
-| `luxor` | Luxor | Pape | Shubra Markos | Shubra Markos |
 | `man` | Man | Mannin | Maghbeg | Maghbeg |
-| `mecca` | Mecca | Makka | Qaryat Salam | Qaryat Salam |
-| `messina` | Messina | Messene | Kallivouni | Kallivouni |
-| `minsk` | Minsk | Menesk | Dobrosk | Dobrosk |
-| `muscat` | Muscat | Masqat | Dar Hamra | Dar Hamra |
-| `nantes` | Nantes | Naoned | Ploumeur | Ploumeur |
-| `nicosia` | Nicosia | Leucosia | Xerospili | Xerospili |
 | `nishapur` | Nishapur | Abarshahr | Shahrvar | Shahrvar |
-| `novgorod` | Ilmen | Novgorod | Starobrod | Starobrod |
-| `ohrid` | Ohrid | Lychnidos | Stavropolis | Stavropolis |
-| `osijek` | Mursa | Osijek | Novoslav | Novoslav |
-| `palermo` | Palermo | Panormos | Panormos | Panormos |
-| `panjgur` | Panjgur | Fannazbur | Qaryat Fajr | Qaryat Fajr |
-| `quimper` | Quimper | Kemper | Roznec | Roznec |
-| `rayy` | Rayy | Ray | Dehkuh | Dehkuh |
-| `reggio` | Reggio | Rhegion | Megalokambi | Megalokambi |
 | `roscommon` | Roscommon | Ros Comáin | Ballybeg | Ballybeg |
-| `rosetta` | Rosetta | Rashid | Ras Saffra | Ras Saffra |
 | `samogitia` | Samogitia | Žemaitija | Medava | Medava |
-| `scone` | Pictish royal lands | Sgàin | Rosree | Rosree |
-| `silistra` | Silistra | Drastar | Kamenslav | Kamenslav |
-| `siracusa` | Siracusa | Syrakousai | Monokastro | Monokastro |
-| `sirte` | Sirte | Surt | Ait ilma | Ait ilma |
-| `split` | Split | Spalato | Spalatum | Spalato |
-| `st_brieuc` | Saint-Brieuc | Sant-Brieg | Tregastel | Tregastel |
 | `stirling` | Stirling | Sruighlea | Achshane | Achshane |
-| `tangier` | Tangier | Tanja | Tammat | Tammat |
 | `tara` | Tara | Teamhair | Achnal | Achnal |
-| `tarsos` | Tarsos | Tarsus | Dayr al-Nur | Dayr al-Nur |
 | `tmutarakan` | Tmutarakan | Tamantarkhan | Ortael | Ortael |
-| `tripoli` | Tripoli | Tarabulus al-Gharb | Awrmat | Awrmat |
 | `tuam` | Tuam | Tuaim | Glencarrig | Glencarrig |
-| `vannes` | Vannes | Gwened | Kermeur | Kermeur |
-| `venezia` | Malamocco | Venezia | Malamocco | Venezia |
 | `wexford` | Wexford | Loch Garman | Glendara | Glendara |
+| `cosenza` | Cosenza | Kosentia | Anopigi | Anopigi |
+| `messina` | Messina | Messene | Kallivouni | Kallivouni |
+| `palermo` | Palermo | Panormos | Panormos | Panormos |
+| `reggio` | Reggio | Rhegion | Megalokambi | Megalokambi |
+| `siracusa` | Siracusa | Syrakousai | Monokastro | Monokastro |
+| `tangier` | Tangier | Tanja | Tammat | Tammat |
+| `acre` | Acre | Akka | Qaryat al-Nur | Qaryat al-Nur |
+| `aleppo` | Aleppo | Halab | Qalat Hamra | Qalat Hamra |
+| `homs` | Homs | Hims | Dar Salam | Dar Salam |
+| `rayy` | Rayy | Ray | Dehkuh | Dehkuh |
+| `silistra` | Silistra | Drastar | Kamenslav | Kamenslav |
+| `tripoli` | Tripoli | Tarabulus al-Gharb | Awrmat | Awrmat |
+| `dumbarton` | Dumbarton | Alt Clut | Tremeur | Tremeur |
+| `bilyar` | Middle Volga | Bilyar | Bozbulak | Bozbulak |
+| `candia` | Candia | Gortyna | Xeropigi | Xeropigi |
+| `minsk` | Minsk | Menesk | Dobrosk | Dobrosk |
+| `split` | Split | Spalato | Spalatum | Spalato |
 | `zadar` | Zadar | Zara | Castelnuovo | Castelnuovo |
+| `algiers` | Algiers | Icosium | Tazmat | Tazmat |
+| `debal` | Debal | Daybul | Bab Ward | Bab Ward |
+| `kotor` | Kotor | Cattaro | Cattaro | Cattaro |
+| `novgorod` | Ilmen | Novgorod | Starobrod | Starobrod |
+| `osijek` | Mursa | Osijek | Novoslav | Novoslav |
+| `panjgur` | Panjgur | Fannazbur | Qaryat Fajr | Qaryat Fajr |
 
 #### 867, 1066, 1096, 1204, 1241
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `candia` | Candia | Chandax | Chandax | Chandax |
-| `cosenza` | Cosenza | Kosentia | Cosenza | Kosentia |
-| `debal` | Debal | Daybul | Debal | Daybul |
+| `amida` | Amida | Amid | Amida | Amid |
 | `edessa` | Edessa | ar-Ruha | Edessa | ar-Ruha |
-| `firenze` | Firenze | Firenze | Florence | Firenze |
-| `galway` | Galway | Gaillimh | Rathcroghan | Gaillimh |
+| `luxor` | Luxor | al-Uqsur | Luxor | al-Uqsur |
+| `munich` | München | München | Munich | München |
+| `rosetta` | Rosetta | Rashid | Rosetta | Rashid |
+| `galway` | Galway | Gaillimh | Rathcroghan | Rathcroghan |
 | `kexholm` | Kexholm | Käkisalmi | Käkisalmi | Käkisalmi |
 | `lewis` | Lewis | Ljóðhús | Lewis | Lewis |
-| `luxor` | Luxor | al-Uqsur | Luxor | al-Uqsur |
-| `minsk` | Minsk | Menesk | Minsk | Menesk |
+| `praha` | Praha | Praha | Prague | Praha |
+| `stirling` | Stirling | Sruighlea | Stirling | Sruighlea |
+| `tmutarakan` | Tmutarakan | Tamantarkhan | Tmutarakan | Tamantarkhan |
 | `mosul` | Mosul | al-Mawsil | Mosul | al-Mawsil |
-| `munich` | München | München | Munich | München |
+| `cosenza` | Cosenza | Kosentia | Cosenza | Kosentia |
+| `firenze` | Firenze | Firenze | Florence | Firenze |
+| `reggio` | Reggio | Rhegion | Reggio | Rhegion |
+| `venezia` | Venezia | Venezia | Venice | Venezia |
+| `candia` | Candia | Chandax | Chandax | Chandax |
+| `minsk` | Minsk | Menesk | Minsk | Menesk |
+| `debal` | Debal | Daybul | Debal | Daybul |
 | `osijek` | Mursa | Osijek | Mursa | Mursa |
 | `panjgur` | Panjgur | Fannazbur | Panjgur | Fannazbur |
 | `philippopolis` | Philippopolis | Plovdiv | Philippopolis | Philippopolis |
-| `praha` | Praha | Praha | Prague | Praha |
-| `ras` | Raška | Raška | Ras | Raška |
-| `reggio` | Reggio | Rhegion | Reggio | Rhegion |
-| `rosetta` | Rosetta | Rashid | Rosetta | Rashid |
 | `serdica` | Serdica | Sredets | Serdica | Sredets |
-| `stirling` | Stirling | Sruighlea | Stirling | Sruighlea |
-| `tmutarakan` | Tmutarakan | Tamantarkhan | Tmutarakan | Tamantarkhan |
-| `venezia` | Venezia | Venezia | Venice | Venezia |
 
 #### 867, 1066, 1096
 
@@ -1302,33 +1162,31 @@ cases in the twelve starts:
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `algiers` | Algiers | Icosium | Algiers | Icosium |
+| `tarsos` | Tarsos | Tarsus | Tarsos | Tarsos |
 | `ani` | Ani | Shirak | Ani | Ani |
 | `dublin` | Dublin | Dyflin | Dublin | Dyflin |
 | `gyula` | Gyulafehérvár | Belgrad | Gyulafehérvár | Belgrad |
-| `kotor` | Kotor | Cattaro | Kotor | Cattaro |
-| `novgorod` | Novgorod | Novgorod | Gorodishche | Novgorod |
 | `siracusa` | Siracusa | Syrakousai | Siracusa | Syrakousai |
 | `split` | Split | Spalato | Split | Spalato |
-| `tarsos` | Tarsos | Tarsus | Tarsos | Tarsos |
-| `trondheim` | Trondheim | Trondheim | Lade | Trondheim |
 | `zadar` | Zadar | Zara | Zadar | Zara |
+| `algiers` | Algiers | Icosium | Algiers | Icosium |
+| `kotor` | Kotor | Cattaro | Kotor | Cattaro |
 
 #### 1066, 1096, 1204, 1241
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `algiers` | Algiers | Jazair Bani Mazghanna | Algiers | Jazair Bani Mazghanna |
-| `brindisi` | Brindisi | Brentesion | Brindisi | Brentesion |
 | `cluj` | Cluj | Kolozsvár | Cluj | Kolozsvár |
+| `brindisi` | Brindisi | Brentesion | Brindisi | Brentesion |
 | `taranto` | Taranto | Taras | Taranto | Taras |
+| `algiers` | Algiers | Jazair Bani Mazghanna | Algiers | Jazair Bani Mazghanna |
 | `trondheim` | Trondheim | Nidaros | Nidaros | Nidaros |
 
 #### 1066, 1096
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `fustat` | Fustat | al-Qahira | Fustat | al-Qahira |
+| `fustat` | Fustat | al-Qahira | Fustat | Fustat |
 | `sebasteia` | Sebasteia | Sebastia | Sebasteia | Sebastia |
 | `siracusa` | Siracusa | Saraqusa | Siracusa | Saraqusa |
 
@@ -1349,12 +1207,230 @@ cases in the twelve starts:
 
 | County | County before | County now | Main settlement before | Main settlement now |
 |---|---|---|---|---|
-| `aghmat` | Marrakesh | Aghmat | Marrakesh | Marrakesh |
+| `fustat` | Cairo and Fustat | al-Qahira | Fustat | Fustat |
 | `draa_oases` | Draa oases | Wadi Dara | Draa gardens | Draa gardens |
-| `dumbarton` | Dumbarton | Dùn Breatainn | Dumbarton | Dùn Breatainn |
-| `fustat` | Cairo and Fustat | al-Qahira | Fustat | al-Qahira |
 | `glasgow` | Glasgow | Glaschu | Glasgow | Glaschu |
-| `siwa_oasis` | Siwa | Siwa | Shali | Siwa |
+| `dumbarton` | Dumbarton | Dùn Breatainn | Dumbarton | Dùn Breatainn |
+
+### Names chosen for the start
+
+A name chosen for a particular start wins over the table (`docs/designs/provinces.md`, Names by
+ruling culture): the start's own dated names, a plain name whose curated main settlement has the
+same name, and a main settlement that is no generic description or other-language form of the
+table's head. These are the names the map shows again that the table had replaced, by start,
+with the table's name in brackets. "Unchanged" means that name is as the table gave it. In 1066
+and later Fustat is the table's own head name now (`data/place_names_near_east.js`); al-Qahira
+stays the county's name.
+
+#### 451, 476, 493, 568, 634
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `amida` | Amida (was Amid) | Amida (was Amid) |
+| `adrianople` | Hadrianopolis (was Adrianople) | Hadrianopolis (was Adrianople) |
+| `amorion` | Amorium (was Amorion) | Amorium (was Amorion) |
+| `antioch` | Antioch (was Antiocheia) | Antioch (was Antiocheia) |
+| `aswan` | Syene (was Souan) | Syene (was Souan) |
+| `asyut` | Lycopolis (was Siout) | Lycopolis (was Siout) |
+| `attaleia` | Attalea (was Attaleia) | Attalea (was Attaleia) |
+| `axum` | Aksum (was Axum) | Aksum (was Axum) |
+| `damascus` | Damascus (was Darmsuq) | Damascus (was Darmsuq) |
+| `dorylaion` | Dorylaeum (was Dorylaion) | Dorylaeum (was Dorylaion) |
+| `dyrrachion` | Dyrrachium (was Dyrrachion) | Dyrrachium (was Dyrrachion) |
+| `edessa` | Edessa (was Urhay) | Edessa (was Urhay) |
+| `ephesos` | Ephesus (was Ephesos) | Ephesus (was Ephesos) |
+| `fayyum` | Arsinoe (was Phiom) | Arsinoe (was Phiom) |
+| `fustat` | Babylon of Egypt (was Babylon) | Babylon of Egypt (was Babylon) |
+| `gorgan` | Gurgan (was Gorgan) | Gurgan (was Gorgan) |
+| `ikonion` | Iconium (was Ikonion) | Iconium (was Ikonion) |
+| `jerusalem` | Jerusalem (was Hierosolyma) | Jerusalem (was Hierosolyma) |
+| `manbij` | Hierapolis (was Mabbog) | Hierapolis (was Mabbog) |
+| `merv` | Marw (was Merv) | Marw (was Merv) |
+| `nicosia` | Tamassos (was Leucosia) | Tamassos (was Leucosia) |
+| `ohrid` | Lychnidus (was Lychnidos) | Lychnidus (was Lychnidos) |
+| `palmyra_district` | Palmyra (was Tadmor) | Palmyra (was Tadmor) |
+| `sebasteia` | Sebastea (was Sebasteia) | Sebastea (was Sebasteia) |
+| `serres` | Serrhae (was Serres) | Serrhae (was Serres) |
+| `tarsos` | Tarsus (was Tarsos) | Tarsus (was Tarsos) |
+| `trebizond` | Trapezus (was Trebizond) | Trapezus (was Trebizond) |
+
+#### 451, 476, 493, 568
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `clermont` | unchanged | Arverni (was Augustonemetum) |
+| `constantine` | Numidia and the Aures (was Constantina) | Cirta (was Constantina) |
+| `nantes` | Condevincum (was Naoned) | Condevincum (was Naoned) |
+| `rennes` | Condate (was Roazhon) | Condate (was Roazhon) |
+| `vannes` | Darioritum (was Gwened) | Darioritum (was Gwened) |
+
+#### 451, 493, 568, 634
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `derbent` | Caspian Gates (was Darband) | Caspian Gates (was Darband) |
+| `sirte` | unchanged | Lepcis Magna (was Macomades) |
+
+#### 451, 493, 568
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `foggia` | Luceria (was Arpi) | unchanged |
+
+#### 451, 476
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `amol` | Tabaristan (was Amol) | Tabaristan (was Amol) |
+| `baghdad` | Ctesiphon (was Qtespon) | Ctesiphon (was Qtespon) |
+| `bath` | Aquae Sulis (was Caer Faddon) | Aquae Sulis (was Caer Faddon) |
+| `carlisle` | Luguvalium (was Caer Ligualid) | Luguvalium (was Caer Ligualid) |
+| `carmarthen` | Moridunum (was Caer Myrdin) | Moridunum (was Caer Myrdin) |
+| `chester` | Deva (was Caer Legion) | Deva (was Caer Legion) |
+| `gloucester` | Glevum (was Caer Loyw) | Glevum (was Caer Loyw) |
+| `hama` | Epiphaneia (was Hamat) | Epiphaneia (was Hamat) |
+| `hamadan` | Ecbatana (was Hamadan) | Ecbatana (was Hamadan) |
+| `kerman` | unchanged | Kirman (was Veh Ardashir) |
+| `kutaisi` | Kutais (was Kutaisi) | Kutais (was Kutaisi) |
+| `leicester` | Ratae (was Caer Lerion) | Ratae (was Caer Lerion) |
+| `tabriz` | Atropatene (was Tabriz) | Atropatene (was Tabriz) |
+| `winchester` | Venta Belgarum (was Caer Wynt) | Venta Belgarum (was Caer Wynt) |
+| `york` | Eboracum (was Caer Efrawc) | Eboracum (was Caer Efrawc) |
+| `zaranj` | Drangiana (was Zaranj) | Drangiana (was Zaranj) |
+
+#### 451
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `basra` | Mesene (was Charax) | Charax district (was Charax) |
+| `cornwall` | Dumnonian west (was Kernow) | Dumnonian west (was Kernow) |
+| `man` | Island of Man (was Manavia) | unchanged |
+
+#### 476
+
+The start's own dated county names (`data/county_names_476.js`) win here; the main settlements
+already showed the start's own names.
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `bamburgh` | Votadini (was Din Guaire) | unchanged |
+| `bamiyan` | Bamikan (was Bamiyan) | unchanged |
+| `derbent` | Tzur (was Darband) | unchanged |
+| `dundee` | Tava (was Dundee) | unchanged |
+| `ghazni` | Gazaca (was Ghazni) | unchanged |
+| `gwynedd` | Venedotia (was Gwynedd) | unchanged |
+| `kilkenny` | Osraige (was Cill Chainnigh) | unchanged |
+| `luxor` | Thebae (was Pape) | unchanged |
+| `mecca` | Macoraba (was Makka) | unchanged |
+| `nizwa` | Omana (was Nizwa) | unchanged |
+| `quimper` | Osismii (was Kemper) | unchanged |
+| `shibam` | Hadramawt (was Shibam) | unchanged |
+| `st_brieuc` | Coriosolites (was Sant-Brieg) | unchanged |
+| `tartu` | Thiudos (was Tartu) | unchanged |
+| `turku` | Aeningia (was Turku) | unchanged |
+| `van` | Tosp (was Van) | unchanged |
+| `muscat` | Mazun (was Cryptus Portus) | unchanged |
+| `eastern_iran_oases` | Tabikene (was Tabas) | unchanged |
+| `basra` | Mesene (was Charax) | unchanged |
+| `bust` | Erymandros (was Bust) | unchanged |
+| `cambridge` | Duroliponte (was Caer Grant) | unchanged |
+| `cardiff` | Tamium (was Caerdyf) | unchanged |
+| `cardigan` | Demetae (was Ceredigion) | unchanged |
+| `cashel` | Caisel (was Caiseal) | unchanged |
+| `cork` | Iverni (was Corcaigh) | unchanged |
+| `cornwall` | Dumnonii (was Kernow) | unchanged |
+| `dublin` | Eblani (was Baile Átha Cliath) | unchanged |
+| `elgin` | Loxa (was Vacomagi) | unchanged |
+| `galway` | Auteini (was Gaillimh) | unchanged |
+| `ghor` | Parautoi (was Ghor) | unchanged |
+| `glasgow` | Clota (was Glasgu) | unchanged |
+| `hame` | Finni (was Häme) | unchanged |
+| `hormuz` | Harmozia (was Hormuz) | unchanged |
+| `iona` | Malaios (was Hii) | unchanged |
+| `jersika` | Turuntus (was Jersika) | unchanged |
+| `kandahar` | Arachosia (was Kandahar) | unchanged |
+| `kexholm` | Careotae (was Käkisalmi) | unchanged |
+| `limerick` | Luimnech (was Luimneach) | unchanged |
+| `nishapur` | Nev-Shapur (was Abarshahr) | unchanged |
+| `riga` | Chesinos (was Riga) | unchanged |
+| `roscommon` | Cruachain (was Ros Comáin) | unchanged |
+| `samogitia` | Chronos (was Žemaitija) | unchanged |
+| `savo` | Saimaa (was Savo) | unchanged |
+| `stirling` | Bodotria (was Iudeu) | unchanged |
+| `sukhumi` | Sebastopolis (was Tskhumi) | unchanged |
+| `tallinn` | Carbones (was Tallinn) | unchanged |
+| `tara` | Temair (was Teamhair) | unchanged |
+| `tir_eoghain` | Ailech (was Tír Eoghain) | unchanged |
+| `tuam` | Connachta (was Tuaim) | unchanged |
+| `usrushana` | Ustrushana (was Usrushana) | unchanged |
+| `vilnius` | Rudon (was Vilnius) | unchanged |
+| `wexford` | Laigin (was Loch Garman) | unchanged |
+| `worcester` | Dobunni (was Caer Wrangon) | unchanged |
+
+#### 493, 568, 634
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `baghdad` | Ctesiphon (was Tisfun) | Ctesiphon (was Tisfun) |
+| `hama` | Epiphania (was Hamat) | Epiphania (was Hamat) |
+| `kerman` | Carmania (was Kirman) | Carmania (was Veh Ardashir) |
+
+#### 493
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `mosul` | Adiabene (was Budh-Ardashir) | Adiabene (was Budh-Ardashir) |
+
+#### 634
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `constantine` | unchanged | Cirta (was Constantina) |
+| `garama` | Garama (was Jarma) | Garama (was Jarma) |
+
+#### 800
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `santiago` | Iria Flavia (was Santiago) | Iria Flavia (was Santiago de Compostela) |
+| `dublin` | unchanged | Áth Cliath (was Baile Átha Cliath) |
+| `cagliari` | unchanged | Caralis (was Cagliari) |
+| `venezia` | Malamocco (was Venezia) | Malamocco (was Venezia) |
+| `qasr_ibrim` | Ibrim (was Silmi) | Ibrim (was Silmi) |
+| `fes` | Walila (was Fes) | Walila (was Fes) |
+
+#### 867, 1066, 1096, 1204, 1241
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `ras` | unchanged | Ras (was Raška) |
+| `galway` | unchanged | Rathcroghan (was Gaillimh) |
+
+#### 867
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `novgorod` | unchanged | Gorodishche (was Novgorod) |
+| `trondheim` | unchanged | Lade (was Trondheim) |
+
+#### 1066, 1096, 1204, 1241
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `fustat` | unchanged | Fustat (was al-Qahira) |
+
+#### 1096
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `ghadames_oasis` | Ghadames (was Ghadamis) | Ghadames (was Ghadamis) |
+
+#### 1204, 1241
+
+| County | County shown | Main settlement shown |
+|---|---|---|
+| `aghmat` | Marrakesh (was Aghmat) | unchanged |
+| `siwa_oasis` | unchanged | Shali (was Siwa) |
 
 ### English descriptions still shown
 

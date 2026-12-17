@@ -4710,15 +4710,36 @@ One with no listed ancestor, or whose group is not in use yet, has no names of i
 `FBDATA.placeSiteNames` does the same for single settlements, keyed by settlement site id,
 with `names` entries that have no `head`. These are checked, but no world reads them yet.
 
-Every start names a listed county for its main culture in the start year. The table wins over
-the county's own `name` and `names` and over the geography's dated names, and the entry's
-head name goes to the county's first settlement unless that settlement has `ownName: true`
-or another settlement of the county already has that name; then only the county's name
-changes. A county whose world lists no settlements for it, as most are in 800, changes only its own
-name; its generated settlements keep theirs. A county keeps the name its world gives it when it is not listed, when its main culture has
-no entry and `openBefore` does not apply, or when it sits away from the geography's seed for
-that county. To rename a listed county, replace its `placeNames` entry rather than its
-province row.
+Every start names a listed county for its main culture in the start year, unless the start,
+a mod or a bookmark edit chose a name of its own. A county and its first settlement keep their
+names when:
+
+- the province row has `ownName: true`, the way a mod or bookmark edit keeps its own county
+  name;
+- a dated name gives the county's name for the start year: the row's own `names`, or, for a
+  row without `names`, a geography base's `names.provinces` list (so a mod's base edit keeps
+  its county name);
+- a row without `names` has a name that is no geography seed's, and its curated first
+  settlement (not `fill`) has the same name, and that name is either not in the county's
+  `placeNames` entry or is its name for a seat at another site than the geography's default
+  layout puts first.
+
+A generic description never counts as chosen: a name containing an English geographic word
+such as communities, coast, district, valley, uplands, Upper, Middle or oases (the full list is
+in `js/place_names.js`) gives way to the table even when dated. Otherwise the county takes the
+table's name. Its first settlement takes the entry's head name only when the settlement's name
+is a generic description, the county's opening name or another form of the place (any `name`
+or `head` in the county's entry, or a geography seed's name), and only when the settlement has
+no `ownName: true`, no dated site name for the year, no other settlement of the county already
+has the head name and no other settlement repeats the first one's name. A main settlement at
+its own site under its own name therefore stays, and bookmark validation still sees an authored
+repeat. To give an exonym such as Rome or Venice to the table, add it as an entry of the group
+whose language it is. A county whose world lists no settlements for it, as most are in 800,
+changes only its own name; its generated settlements keep theirs. A county keeps the name its
+world gives it when it is not listed, when its main culture has no entry and `openBefore` does
+not apply, or when it sits away from the geography's seed for that county. To rename a listed
+county everywhere, replace its `placeNames` entry; to keep one start's own name, mark the row
+`ownName: true` or give it a dated name.
 
 During play a listed county with at least two entries takes the entry of its ruling culture's
 group after years of unbroken rule. The culture is that of the county's top sovereign. A group

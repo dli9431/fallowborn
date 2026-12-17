@@ -41,7 +41,7 @@
     fustat:{ head:true, openBefore:{ year:641, entry:'greek' }, names:[
       { id:'greek', name:'Babylon', group:'greek' },
       { id:'arabic', name:'Fustat', group:'arabic', until:968, becomes:'arabic_cairo' },
-      { id:'arabic_cairo', name:'al-Qahira' }
+      { id:'arabic_cairo', name:'al-Qahira', head:'Fustat' }
     ] },
     fayyum:{ head:true, names:[
       { id:'greek', name:'Arsinoe', group:'greek' },

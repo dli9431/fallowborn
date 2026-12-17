@@ -16,7 +16,7 @@ How the table opens a world: a county opens with the name of its main culture's 
 - rosetta, arabic, Rashid, W/Rashid,_Egypt, medium, Founded about the 9th century; an Umayyad stronghold stood in 749. openBefore 800 uses Bolbitine.
 - fustat, greek, Babylon, W/Fustat, medium, The Roman fortress of Babylon beside which Fustat was founded in 641. openBefore 641 uses it.
 - fustat, arabic, Fustat, W/Fustat, high, Founded 641; until 968, then al-Qahira.
-- fustat, arabic, al-Qahira, W/Cairo, medium, Cairo was founded in 969 and replaced Fustat as the centre; it is not a rename of one place, so the county takes the new capital's name.
+- fustat, arabic, al-Qahira, W/Cairo, medium, Cairo was founded in 969 and replaced Fustat as the centre; it is not a rename of one place, so the county takes the new capital's name. Its head is Fustat: the main settlement of every start's layout is the Fustat site, and Cairo is a separate settlement of the county, so the main settlement keeps the name Fustat under al-Qahira.
 - fayyum, greek, Arsinoe, W/Faiyum, high, Renamed by Ptolemy II; Crocodilopolis before.
 - fayyum, coptic, Phiom, W/Faiyum, medium, Coptic Phiom or Peiom, from the Lake.
 - fayyum, arabic, Fayyum, W/Faiyum, high, From the Coptic; the familiar name.
