@@ -484,6 +484,8 @@ Legacy mods that set bounds, land, seas or rivers replace that geometry on the d
 
 Climate (geography.climate) gives every county of the base a climate zone, with per-county exceptions; a zone maps the global calendar season to the county's local season kind. europe_regional assigns northern_temperate everywhere, which keeps the long-standing seasons. Zones are derived, never saved. See time.md, Calendar and local seasons.
 
+County resources (geography.countyResources, bookmark.countyResources and the shipped table of data/county_resources.js) give each county a short list of resources, each at level 1 (present), 2 (notable) or 3 (rich). The list is derived from the county's terrain and live development (grain on farmland, timber on forest, wool on hills, horses and wool on steppe, fish on marsh) and then changed by the highest override layer that names the county: the bookmark, then the geography base, then the shipped table. That layer's record replaces any lower layer's record for the county and applies on top of the terrain defaults (a level sets a resource, 0 removes a derived one). Salt, iron, wine and fish come only from overrides. A bookmark's field is read from its root declaration; it is not a revision field. The field is derived and never saved, scenery counties have none, and nothing reads it for production, markets or armies yet. These are county resources, separate from the physical site resources of site-resources.md. Reader and validators: js/county_resources.js; schema in docs/MODDING.md (County resources).
+
 At minimum zoom, a mobile viewport can be larger than the permitted map span on one
 axis. `mapview.js` centers that surplus axis instead of passing reversed bounds to the
 pan clamp; dragging therefore remains stable while the other axis can still move.
@@ -956,3 +958,5 @@ Multi-rank recognition sheets itemize each crossed rank from the same price arra
 used for payment. Emperor is identified as the highest rank, including faith-specific
 titles. Court cultivation describes its fixed prestige, Standing recipient, and
 training chance. No new navigation or top-bar statistic is introduced.
+
+The Land county sheet shows a **Resources** row (`data-county-resources`) after Local season: the county's resources in table order, a notable one marked "(notable)" and a rich one "(rich)", or "None". It is a plain fact with no Details disclosure; the row reads live development, so it follows a development change without further work.
