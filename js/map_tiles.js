@@ -1,0 +1,595 @@
+/* Fallowborn — map tiles: the map backdrop painted in fixed-size tiles at a few
+   zoom levels, each tile holding two layers. The ground layer carries terrain,
+   sea, coast and rivers and does not change during a campaign; the realm layer
+   carries realm colors and county borders and is painted again after an
+   ownership change. A frame only copies finished tiles; missing ones are
+   painted in short separate tasks after the frame, and until then the simple
+   base image fills their place so the map never shows a hole.
+
+   Every retained map canvas, the tiles and the existing base, flat, highlight
+   and border canvases included, counts against one memory cap (width times
+   height times 4). When a new tile does not fit, the tiles farthest from the
+   view are dropped first. On phones tiles are painted at a pixel ratio of at
+   most 2 and the world-sized base and flat images are dropped while tiles are
+   active; a half-resolution simple base stands in for missing tiles there.
+
+   The path sits behind an internal switch (FB.mapTiles.setEnabled), off by
+   default. With it off, js/mapview.js draws exactly as before. Pure
+   presentation: no simulation, save or random draw reads or feeds it. */
+window.FB = window.FB || {};
+
+(function () {
+  'use strict';
+
+  /* Tile edge in tile pixels, and the tile pixels per world cell of each zoom
+     level. A tile at scale s covers TILE / s world cells on each side. */
+  const TILE = 256;
+  const LEVELS = [1, 2, 4, 8];
+  /* Phones paint tiles at this pixel ratio at most; the canvas keeps the
+     device ratio and stretches the tiles. */
+  const PHONE_TILE_RATIO = 2;
+  /* Memory caps in bytes, for every retained map canvas together. */
+  const CAP_BYTES = { phone:32000000, desktop:96000000 };
+  /* Time one painting task may take before it yields, in ms. */
+  const SLICE_MS = 6;
+  /* Rivers as the base image draws them; the realm layer is cut away under
+     them with the same stroke so they keep their color under a realm wash. */
+  const RIVER_STYLE = 'rgba(60,110,160,0.75)', RIVER_CUT = 'rgba(0,0,0,0.75)', RIVER_WIDTH = 1.2;
+
+  const T = {
+    enabled:false,
+    TILE:TILE, LEVELS:LEVELS, PHONE_TILE_RATIO:PHONE_TILE_RATIO, CAP_BYTES:CAP_BYTES,
+    /* counters for tests and the performance diagnostic; frame describes the
+       last drawn frame */
+    stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null }
+  };
+  FB.mapTiles = T;
+
+  let profile = null;          // { phone } fixed when the path starts over
+  let capOverride = null;      // a smaller cap set by T.configure
+  let entries = {};            // tile key -> tile record
+  let entryCount = 0, tileBytes = 0;
+  let scratch = null, scratchCtx = null, scratchImg = null;
+  let low = null, lowCtx = null;
+  let ground = null, realm = null, rivers = null;
+  let groundEpoch = 0, realmEpoch = 0;
+  let view = null, visible = {}, wanted = [], timer = null;
+  let failed = false;
+
+  function bytesOf(canvas) { return canvas ? canvas.width * canvas.height * 4 : 0; }
+  function clampInt(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function now() { return window.performance && performance.now ? performance.now() : Date.now(); }
+
+  function detectProfile() {
+    return { phone:!!(FB.isTouch || (FB.isSmallScreen && FB.isSmallScreen())) };
+  }
+  function profileOf() {
+    if (!profile) profile = detectProfile();
+    return profile;
+  }
+
+  T.active = function () {
+    return T.enabled && !failed && !!FB.world && !!(FB.map && FB.map.canvas);
+  };
+  T.isPhone = function () { return profileOf().phone; };
+  T.dropsWorldCanvases = function () { return T.active() && profileOf().phone; };
+  T.capBytes = function () {
+    return capOverride || (profileOf().phone ? CAP_BYTES.phone : CAP_BYTES.desktop);
+  };
+  /* Tile pixels per canvas pixel at the same zoom: below 1 on phones whose
+     device ratio passes PHONE_TILE_RATIO. */
+  T.density = function () {
+    const dpr = (FB.map && FB.map.dpr) || 1;
+    return profileOf().phone && dpr > PHONE_TILE_RATIO ? PHONE_TILE_RATIO / dpr : 1;
+  };
+  /* The level for a map zoom (canvas pixels per world cell): the nearest
+     power of two of the wanted tile density, within LEVELS. */
+  T.levelFor = function (z) {
+    const target = z * T.density();
+    const s = Math.pow(2, Math.round(Math.log(Math.max(target, 1e-6)) / Math.LN2));
+    return clampInt(s, LEVELS[0], LEVELS[LEVELS.length - 1]);
+  };
+  /* The flat close-zoom look (no grain, no baked borders) once the old
+     renderer's cross-fade to its flat image is complete. */
+  T.flatFor = function (z) {
+    const mid = FB.map.SITE_Z_MID;
+    return z >= mid && FB.clamp((z - mid) / 2, 0, 1) >= 1;
+  };
+
+  /* ---------- memory ---------- */
+  function freeEntry(e) {
+    tileBytes -= bytesOf(e.ground) + bytesOf(e.realm);
+    if (e.ground) { e.ground.width = 0; e.ground.height = 0; }
+    if (e.realm) { e.realm.width = 0; e.realm.height = 0; }
+    e.ground = null; e.realm = null;
+    delete entries[e.key];
+    entryCount--;
+  }
+  function clearTiles() {
+    Object.keys(entries).forEach(function (key) { freeEntry(entries[key]); });
+    entries = {}; entryCount = 0; tileBytes = 0;
+    visible = {}; wanted = []; view = null;
+    if (timer) { clearTimeout(timer); timer = null; }
+  }
+  /* Canvases outside the tiles: the visible canvas, the world images, the
+     scratch and simple base of this module, the de jure border caches, and
+     the close-zoom border cache, reserved at one screen before it exists. */
+  function fixedBytes(reserveBorders) {
+    const M = FB.map;
+    let total = bytesOf(M.canvas) + bytesOf(M.base) + bytesOf(M.baseFlat) + bytesOf(M.hilite) +
+      bytesOf(scratch) + bytesOf(low);
+    const border = M.countyBorderCache && M.countyBorderCache.canvas;
+    total += reserveBorders ? Math.max(bytesOf(border), bytesOf(M.canvas)) : bytesOf(border);
+    const dejure = M.dejureBorderCache || {};
+    Object.keys(dejure).forEach(function (mode) { if (dejure[mode]) total += bytesOf(dejure[mode].canvas); });
+    return total;
+  }
+  /* Bytes held now by every retained map canvas, tiles included. */
+  T.retainedBytes = function () {
+    if (!FB.map || !FB.map.canvas) return 0;
+    return fixedBytes(false) + tileBytes;
+  };
+  T.tileBytes = function () { return tileBytes; };
+  T.tileCount = function () { return entryCount; };
+  /* Canvases this module retains, for the performance diagnostic. */
+  T.canvases = function () {
+    const rows = [];
+    if (scratch) rows.push({ name:'mapTiles.scratch', canvas:scratch });
+    if (low) rows.push({ name:'mapTiles.simpleBase', canvas:low });
+    Object.keys(entries).sort().forEach(function (key) {
+      const e = entries[key];
+      if (e.ground) rows.push({ name:'mapTiles.' + key + '.ground', canvas:e.ground });
+      if (e.realm) rows.push({ name:'mapTiles.' + key + '.realm', canvas:e.realm });
+    });
+    return rows;
+  };
+
+  /* How far a tile is from the current view, in world cells; tiles of another
+     level or look are farther than any tile of the current one. */
+  function distanceOf(s, flat, tx, ty) {
+    if (!view) return 0;
+    const span = TILE / s;
+    const dx = (tx + 0.5) * span - view.cx, dy = (ty + 0.5) * span - view.cy;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (s !== view.s || flat !== view.flat) {
+      return 1e9 + Math.abs(Math.log(s / view.s) / Math.LN2) * 1e6 + (flat !== view.flat ? 5e5 : 0) + d;
+    }
+    return d;
+  }
+  /* Drop the farthest tiles that are neither in view nor nearer than the
+     given distance, until the extra bytes fit under the cap. */
+  function makeRoom(extra, nearer, keep, evenVisible) {
+    const cap = T.capBytes();
+    let used = fixedBytes(true) + tileBytes;
+    while (used + extra > cap) {
+      let worst = null, worstD = -1;
+      Object.keys(entries).forEach(function (key) {
+        if (key === keep || (visible[key] && !evenVisible)) return;
+        const e = entries[key], d = distanceOf(e.s, e.flat, e.tx, e.ty);
+        if (d > nearer && d > worstD) { worst = e; worstD = d; }
+      });
+      if (!worst) return false;
+      used -= bytesOf(worst.ground) + bytesOf(worst.realm);
+      freeEntry(worst);
+      T.stats.evictions++;
+    }
+    return true;
+  }
+  /* Keep the cap after it shrank or the fixed canvases grew (a resize, a
+     border cache): tiles out of view go first, then the farthest in view. */
+  function trim() {
+    makeRoom(0, -1, null, false);
+    makeRoom(0, -1, null, true);
+  }
+
+  /* ---------- world images ---------- */
+  function dropWorld() {
+    const M = FB.map;
+    M.base.width = 0; M.base.height = 0;
+    M.baseFlat.width = 0; M.baseFlat.height = 0;
+  }
+  function restoreWorld() {
+    const M = FB.map, w = FB.world;
+    M.base.width = w.W; M.base.height = w.H;
+    M.baseFlat.width = w.W; M.baseFlat.height = w.H;
+  }
+  function freeLow() {
+    if (low) { low.width = 0; low.height = 0; }
+    low = null; lowCtx = null;
+  }
+  function freeScratch() {
+    if (scratch) { scratch.width = 0; scratch.height = 0; }
+    scratch = null; scratchCtx = null; scratchImg = null;
+  }
+  function ensureScratch() {
+    if (scratch) return true;
+    scratch = document.createElement('canvas');
+    scratch.width = TILE + 2; scratch.height = TILE + 2;
+    scratchCtx = scratch.getContext('2d');
+    if (!scratchCtx) { failed = true; freeScratch(); return false; }
+    scratchImg = scratchCtx.createImageData(TILE + 2, TILE + 2);
+    return true;
+  }
+
+  /* Start over: a new world, or the switch turned. The profile is fixed here
+     so a window resize cannot flip the phone choices mid-campaign. */
+  T.reset = function () {
+    clearTiles();
+    ground = null; realm = null; rivers = null;
+    groundEpoch++; realmEpoch++;
+    failed = false;
+    profile = detectProfile();
+    if (T.dropsWorldCanvases()) dropWorld();
+  };
+
+  T.setEnabled = function (on) {
+    on = !!on;
+    if (on === T.enabled) return;
+    T.enabled = on;
+    const M = FB.map;
+    T.reset();
+    if (!M || !M.canvas || !FB.world) return;
+    if (!on) {
+      restoreWorld();
+      freeLow();
+      freeScratch();
+    }
+    M.buildBase();
+    M.request();
+  };
+
+  /* A smaller cap for tests; null restores the profile's cap. */
+  T.configure = function (options) {
+    if (options && Object.prototype.hasOwnProperty.call(options, 'capBytes')) {
+      capOverride = options.capBytes || null;
+      if (T.active()) trim();
+    }
+  };
+
+  function riverPath() {
+    const path = new Path2D();
+    for (const rv of ((FB.activeGeography && FB.activeGeography.rivers) || [])) {
+      for (let i = 0; i < rv.length; i += 2) {
+        const x = FB.lonToX(rv[i]), y = FB.latToY(rv[i + 1]);
+        if (i === 0) path.moveTo(x, y); else path.lineTo(x, y);
+      }
+    }
+    return path;
+  }
+
+  /* New owners, colors or muted counties: rebuild the realm tables and let
+     every realm layer be painted again. The ground tables are rebuilt, and
+     the ground layers repainted, only when the map look itself changed. */
+  T.ownershipChanged = function () {
+    if (!T.active()) return;
+    const M = FB.map, w = FB.world;
+    const look = FB.mapLook.current(true);
+    const keys = M.ownerHolderKeys();
+    const layers = M.countyLayers(keys[0], look);
+    const stamp = JSON.stringify(look.source);
+    if (!ground || ground.stamp !== stamp || ground.world !== w) {
+      ground = { stamp:stamp, world:w, look:look, tints:layers.tints };
+      rivers = typeof Path2D === 'function' ? riverPath() : null;
+      groundEpoch++;
+    }
+    realm = { look:look, owners:keys[0], holders:keys[1], realms:layers.realms,
+      weights:layers.weights, muted:layers.muted };
+    realmEpoch++;
+    if (T.dropsWorldCanvases()) buildLow(layers, look);
+    M.dirty = true;
+  };
+
+  /* The phone's simple base: one flat color per county at half resolution. */
+  function buildLow(layers, look) {
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid;
+    const LW = Math.ceil(W / 2), LH = Math.ceil(H / 2);
+    if (!low) {
+      low = document.createElement('canvas');
+      lowCtx = low.getContext('2d');
+    }
+    if (!lowCtx) { failed = true; return; }
+    if (low.width !== LW) low.width = LW;
+    if (low.height !== LH) low.height = LH;
+    const tone = FB.map.mutedTone, colors = [];
+    for (let i = 0; i < layers.tints.length; i++) {
+      let col = layers.realms[i]
+        ? FB.mix(layers.realms[i], layers.tints[i], 1 - layers.weights[i]) : layers.tints[i];
+      if (layers.muted[i]) col = FB.mix(col, tone.color, tone.strength);
+      colors.push(col);
+    }
+    const img = lowCtx.createImageData(LW, LH), d = img.data;
+    const top = look.seaTop, bot = look.seaBottom;
+    for (let ly = 0; ly < LH; ly++) {
+      const y = Math.min(H - 1, ly * 2), t = y / H;
+      const sr = top[0] + (bot[0] - top[0]) * t, sg = top[1] + (bot[1] - top[1]) * t;
+      const sb = top[2] + (bot[2] - top[2]) * t;
+      for (let lx = 0; lx < LW; lx++) {
+        const v = grid[y * W + Math.min(W - 1, lx * 2)], o = (ly * LW + lx) * 4;
+        if (v) { const c = colors[v - 1]; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; }
+        else { d[o] = sr; d[o + 1] = sg; d[o + 2] = sb; }
+        d[o + 3] = 255;
+      }
+    }
+    lowCtx.putImageData(img, 0, 0);
+  }
+
+  /* ---------- painting ---------- */
+  /* World cells of a tile; edge tiles are cut to the world. */
+  function geometry(s, tx, ty) {
+    const w = FB.world, span = TILE / s;
+    const x0 = tx * span, y0 = ty * span;
+    const cw = Math.min(span, w.W - x0), ch = Math.min(span, w.H - y0);
+    return { x0:x0, y0:y0, cw:cw, ch:ch, w:cw * s, h:ch * s };
+  }
+
+  /* One world cell of the ground layer, as the base image paints it without
+     the realm color: terrain tint with grain, sea with its speckle, and the
+     coast darkened where no county border runs. */
+  function groundCell(d, o, x, y, grained) {
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid, look = ground.look;
+    const k = y * W + x, v = grid[k];
+    let r, g, b;
+    if (!v) {
+      const t = y / H, top = look.seaTop, bot = look.seaBottom;
+      r = top[0] + (bot[0] - top[0]) * t; g = top[1] + (bot[1] - top[1]) * t; b = top[2] + (bot[2] - top[2]) * t;
+      if (grained) {
+        const n = FB.noise2(x >> look.seaShift, y >> look.seaShift) * look.seaGrain - look.seaGrain / 2;
+        r += n; g += n; b += n;
+      }
+    } else {
+      const c = ground.tints[v - 1];
+      r = c[0]; g = c[1]; b = c[2];
+      if (grained) {
+        const n = 1 - look.landGrain / 2 + FB.noise2(x, y) * look.landGrain;
+        r *= n; g *= n; b *= n;
+        const rv = x + 1 < W ? grid[k + 1] : v, dv = y + 1 < H ? grid[k + W] : v;
+        const border = (rv && rv !== v) || (dv && dv !== v);
+        if (!border && (!rv || !dv)) {
+          const f = look.borders.coast, ink = look.ink;
+          r = ink[0] + (r - ink[0]) * f; g = ink[1] + (g - ink[1]) * f; b = ink[2] + (b - ink[2]) * f;
+        }
+      }
+    }
+    d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
+  }
+
+  /* One world cell of the realm layer: the realm color, the birthplace
+     picker's muting and the county border, each laid over the ground in
+     turn, folded into one color and opacity so that the two layers together
+     give the base image's color. */
+  function realmCell(d, o, x, y, grained) {
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid, look = realm.look;
+    const k = y * W + x, v = grid[k];
+    if (!v) { d[o] = 0; d[o + 1] = 0; d[o + 2] = 0; d[o + 3] = 0; return; }
+    const p = v - 1;
+    const n = grained ? 1 - look.landGrain / 2 + FB.noise2(x, y) * look.landGrain : 1;
+    let cr = 0, cg = 0, cb = 0, through = 1, a;
+    const rc = realm.realms[p];
+    if (rc && realm.weights[p] > 0) {
+      a = realm.weights[p];
+      cr = cr * (1 - a) + rc[0] * n * a; cg = cg * (1 - a) + rc[1] * n * a; cb = cb * (1 - a) + rc[2] * n * a;
+      through *= 1 - a;
+    }
+    if (realm.muted[p]) {
+      const tone = FB.map.mutedTone, mc = tone.color;
+      a = tone.strength;
+      cr = cr * (1 - a) + mc[0] * n * a; cg = cg * (1 - a) + mc[1] * n * a; cb = cb * (1 - a) + mc[2] * n * a;
+      through *= 1 - a;
+    }
+    if (grained) {
+      const rv = x + 1 < W ? grid[k + 1] : v, dv = y + 1 < H ? grid[k + W] : v;
+      if ((rv && rv !== v) || (dv && dv !== v)) {
+        const oth = (rv && rv !== v) ? rv : dv;
+        const borders = look.borders, ink = look.ink;
+        const f = realm.holders[p] === realm.holders[oth - 1] ? borders.demesne
+          : realm.owners[p] === realm.owners[oth - 1] ? borders.realm : borders.sovereign;
+        a = 1 - f;
+        cr = cr * (1 - a) + ink[0] * a; cg = cg * (1 - a) + ink[1] * a; cb = cb * (1 - a) + ink[2] * a;
+        through *= 1 - a;
+      }
+    }
+    const A = 1 - through;
+    if (A <= 0) { d[o] = 0; d[o + 1] = 0; d[o + 2] = 0; d[o + 3] = 0; return; }
+    d[o] = cr / A; d[o + 1] = cg / A; d[o + 2] = cb / A; d[o + 3] = A * 255;
+  }
+
+  /* Paint one layer of a tile: its world cells, with a one-cell margin, go
+     into the scratch image, which is stretched into the tile (sharp in the
+     grained look, smoothed in the flat one, as the old renderer shows them),
+     then the rivers are stroked, or cut out of the realm layer. */
+  function paintLayer(e, layer, canvas) {
+    const w = FB.world, W = w.W, H = w.H, d = scratchImg.data, SW = TILE + 2;
+    const cols = e.cw + 2, rows = e.ch + 2, grained = !e.flat;
+    const cell = layer === 'ground' ? groundCell : realmCell;
+    for (let j = 0; j < rows; j++) {
+      const y = clampInt(e.y0 - 1 + j, 0, H - 1);
+      for (let i = 0; i < cols; i++) {
+        cell(d, (j * SW + i) * 4, clampInt(e.x0 - 1 + i, 0, W - 1), y, grained);
+      }
+    }
+    scratchCtx.putImageData(scratchImg, 0, 0, 0, 0, cols, rows);
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.width = e.w; canvas.height = e.h;
+      tileBytes += bytesOf(canvas);
+    }
+    const c = canvas.getContext('2d');
+    if (!c) { failed = true; return canvas; }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, e.w, e.h);
+    c.imageSmoothingEnabled = e.flat;
+    c.drawImage(scratch, 1, 1, e.cw, e.ch, 0, 0, e.w, e.h);
+    if (rivers) {
+      c.setTransform(e.s, 0, 0, e.s, -e.x0 * e.s, -e.y0 * e.s);
+      c.lineWidth = RIVER_WIDTH;
+      c.lineJoin = 'round';
+      if (layer === 'ground') {
+        c.strokeStyle = RIVER_STYLE;
+        c.stroke(rivers);
+      } else {
+        c.globalCompositeOperation = 'destination-out';
+        c.strokeStyle = RIVER_CUT;
+        c.stroke(rivers);
+        c.globalCompositeOperation = 'source-over';
+      }
+      c.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    return canvas;
+  }
+
+  function ready(e) {
+    return !!(e && e.ground && e.realm && e.ge === groundEpoch && e.re === realmEpoch);
+  }
+
+  /* Paint whatever a wanted tile still lacks. False when nothing was painted,
+     because it was finished or the cap could not make room for it. */
+  function paintWanted(want) {
+    let e = entries[want.key];
+    const needGround = !e || !e.ground || e.ge !== groundEpoch;
+    const needRealm = !e || !e.realm || e.re !== realmEpoch;
+    if (!needGround && !needRealm) return false;
+    if (!ensureScratch()) return false;
+    const geo = geometry(want.s, want.tx, want.ty);
+    const extra = (e && e.ground ? 0 : geo.w * geo.h * 4) + (e && e.realm ? 0 : geo.w * geo.h * 4);
+    // a tile in view may drop any tile out of view; a ring tile only farther ones
+    if (extra && !makeRoom(extra, want.visible ? -1 : want.dist, want.key)) {
+      T.stats.capBlocked++;
+      return false;
+    }
+    if (!e) {
+      e = { key:want.key, s:want.s, flat:want.flat, tx:want.tx, ty:want.ty,
+        x0:geo.x0, y0:geo.y0, cw:geo.cw, ch:geo.ch, w:geo.w, h:geo.h,
+        ground:null, realm:null, ge:-1, re:-1 };
+      entries[want.key] = e;
+      entryCount++;
+    }
+    if (needGround) {
+      e.ground = paintLayer(e, 'ground', e.ground);
+      e.ge = groundEpoch;
+      T.stats.groundPaints++;
+    }
+    if (needRealm) {
+      e.realm = paintLayer(e, 'realm', e.realm);
+      e.re = realmEpoch;
+      T.stats.realmPaints++;
+    }
+    return true;
+  }
+
+  function tileKey(s, flat, tx, ty) { return s + (flat ? 'f' : 'g') + ':' + tx + ':' + ty; }
+
+  /* Work out the tiles of a view: the visible ones, and the wanted ones
+     still to paint (visible first, then one ring around for panning),
+     nearest first. */
+  function plan(sx, sy, z, flat) {
+    const M = FB.map, w = FB.world, el = M.canvas;
+    const s = T.levelFor(z), span = TILE / s;
+    const vx1 = sx + el.width / z, vy1 = sy + el.height / z;
+    const maxTx = Math.ceil(w.W / span) - 1, maxTy = Math.ceil(w.H / span) - 1;
+    const tx0 = Math.max(0, Math.floor(sx / span)), ty0 = Math.max(0, Math.floor(sy / span));
+    const tx1 = Math.min(maxTx, Math.floor(vx1 / span)), ty1 = Math.min(maxTy, Math.floor(vy1 / span));
+    view = { s:s, flat:flat, cx:(sx + vx1) / 2, cy:(sy + vy1) / 2 };
+    visible = {};
+    wanted = [];
+    const tiles = [];
+    for (let ty = Math.max(0, ty0 - 1); ty <= Math.min(maxTy, ty1 + 1); ty++) {
+      for (let tx = Math.max(0, tx0 - 1); tx <= Math.min(maxTx, tx1 + 1); tx++) {
+        const inView = tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1;
+        const key = tileKey(s, flat, tx, ty);
+        if (inView) { visible[key] = true; tiles.push({ key:key, tx:tx, ty:ty }); }
+        if (!ready(entries[key])) {
+          const dist = distanceOf(s, flat, tx, ty);
+          wanted.push({ key:key, s:s, flat:flat, tx:tx, ty:ty, visible:inView, dist:dist,
+            d:(inView ? 0 : 1e8) + dist });
+        }
+      }
+    }
+    wanted.sort(function (a, b) { return a.d - b.d; });
+    return { s:s, span:span, tiles:tiles };
+  }
+
+  function schedule() {
+    if (timer || !wanted.length) return;
+    timer = setTimeout(slice, 0);
+  }
+  /* One painting task: wanted tiles, nearest first, until SLICE_MS passed. */
+  function slice() {
+    timer = null;
+    if (!T.active() || (FB.game && FB.game.fastForwarding)) return;
+    trim();
+    const t0 = now();
+    let i = 0, paintedVisible = false, painted = 0;
+    for (; i < wanted.length; i++) {
+      if (paintWanted(wanted[i])) {
+        painted++;
+        if (wanted[i].visible) paintedVisible = true;
+      }
+      if (painted && now() - t0 > SLICE_MS) { i++; break; }
+    }
+    wanted = wanted.slice(i);
+    if (paintedVisible) FB.map.request();
+    if (painted) schedule();
+  }
+
+  /* Paint every wanted tile of the current view now, within the cap. Tests
+     and the performance diagnostic use it to start from finished tiles. */
+  T.flush = function () {
+    if (!T.active()) return 0;
+    const M = FB.map;
+    if (!ground || !realm) T.ownershipChanged();
+    if (timer) { clearTimeout(timer); timer = null; }
+    plan(M.viewX, M.viewY, M.zoom, T.flatFor(M.zoom));
+    trim();
+    let painted = 0;
+    wanted.forEach(function (want) { if (paintWanted(want)) painted++; });
+    wanted = [];
+    return painted;
+  };
+
+  /* Forget one tile, as if it had been evicted (tests). */
+  T.drop = function (key) {
+    if (entries[key]) freeEntry(entries[key]);
+  };
+  T.visibleKeys = function () { return Object.keys(visible).sort(); };
+  T.has = function (key) { return ready(entries[key]); };
+  T.tileRect = function (key) {
+    const e = entries[key];
+    return e ? { x0:e.x0, y0:e.y0, cw:e.cw, ch:e.ch, w:e.w, h:e.h, s:e.s, flat:e.flat } : null;
+  };
+
+  /* Draw the backdrop of one frame: finished tiles are copied, both layers;
+     a missing tile shows the simple base in its place. Nothing is painted
+     here; missing tiles are queued for the next painting task. */
+  T.draw = function (ctx, sx, sy, z, flatA) {
+    const M = FB.map;
+    if (!ground || !realm) T.ownershipChanged();
+    const flat = flatA >= 1;
+    const layout = plan(sx, sy, z, flat);
+    const frame = { level:layout.s, flat:flat, visible:layout.tiles.length, drawn:0, missing:0, simple:0 };
+    const simple = M.base && M.base.width ? (flat ? M.baseFlat : M.base) : null;
+    for (const t of layout.tiles) {
+      const geo = geometry(layout.s, t.tx, t.ty);
+      const X0 = Math.round((geo.x0 - sx) * z), Y0 = Math.round((geo.y0 - sy) * z);
+      const X1 = Math.round((geo.x0 + geo.cw - sx) * z), Y1 = Math.round((geo.y0 + geo.ch - sy) * z);
+      if (X1 <= X0 || Y1 <= Y0) continue;
+      const e = entries[t.key];
+      if (ready(e)) {
+        ctx.drawImage(e.ground, 0, 0, e.w, e.h, X0, Y0, X1 - X0, Y1 - Y0);
+        ctx.drawImage(e.realm, 0, 0, e.w, e.h, X0, Y0, X1 - X0, Y1 - Y0);
+        frame.drawn++;
+        continue;
+      }
+      frame.missing++;
+      if (simple) {
+        ctx.drawImage(simple, geo.x0, geo.y0, geo.cw, geo.ch, X0, Y0, X1 - X0, Y1 - Y0);
+        frame.simple++;
+      } else if (low && low.width) {
+        ctx.drawImage(low, geo.x0 / 2, geo.y0 / 2, geo.cw / 2, geo.ch / 2, X0, Y0, X1 - X0, Y1 - Y0);
+        frame.simple++;
+      }
+    }
+    T.stats.frame = frame;
+    schedule();
+  };
+})();

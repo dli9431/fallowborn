@@ -5,7 +5,8 @@ dependsOnRuntime(__filename, [
   'js/armies.js',
   'data/map_look.js',
   'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js',
-  'js/map_labels.js'
+  'js/map_labels.js',
+  'js/map_tiles.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { startHistoricalGame } = require('../support/game/historical-start');
@@ -202,4 +203,46 @@ test.describe('map look adds no canvas and no per-frame palette work', function 
       result.sizes.forEach(function (size) { expect(size).toEqual(result.world); });
       expect(result.reusedByFrames).toBe(true);
     });
+});
+
+/* The same measurement with the map tile path (js/map_tiles.js) switched on:
+   each phase starts from finished tiles, panning copies tiles and the
+   missing ones are painted in separate tasks. The canvas rows add every
+   tile layer, and the report gives the tile counts and the memory cap. */
+Object.keys(PROFILES).forEach(function (profileKey) {
+  const profile = PROFILES[profileKey];
+  test.describe(profileKey + ' ' + profile.width + ' by ' + profile.height + ' at ratio ' + profile.ratio +
+    ', map tiles on', function () {
+    test.use({ viewport:{ width:profile.width, height:profile.height }, deviceScaleFactor:profile.ratio,
+      hasTouch:profileKey === 'phone' });
+
+    Object.keys(ZOOMS).forEach(function (zoomKey) {
+      test('records map timings and canvas bytes with map tiles at ' + zoomKey + ' zoom, CPU throttled ' +
+        CPU_THROTTLE + 'x', async function ({ page }, testInfo) {
+        await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+        const raw = await measureMap(page, zoomKey, { tiles:true });
+        const report = buildReport(raw, { project:testInfo.project.name, profile:profileKey,
+          viewport:{ width:profile.width, height:profile.height }, ratio:profile.ratio, zoomKey:zoomKey });
+        const name = 'map-performance-tiles-' + profileKey + '-' + zoomKey;
+        await testInfo.attach(name + '.json', { contentType:'application/json',
+          body:Buffer.from(JSON.stringify(report, null, 2)) });
+        const digest = { project:report.project, profile:profileKey, zoom:zoomKey, ratio:profile.ratio,
+          cpuThrottle:CPU_THROTTLE, tiles:report.tiles, retainedBytes:report.canvases.retainedBytes,
+          totalBytes:report.canvases.totalBytes, longTasks:{}, summary:{} };
+        Object.keys(report.measures).forEach(function (key) { digest.summary[key] = report.measures[key].summary; });
+        Object.keys(report.longTasks).forEach(function (key) {
+          digest.longTasks[key] = { count:report.longTasks[key].count, summary:report.longTasks[key].summary };
+        });
+        testInfo.annotations.push({ type:'map-performance-tiles', description:JSON.stringify(digest) });
+        console.log('map-performance-tiles ' + JSON.stringify(digest));
+        assertRecorded(report);
+        expect(report.tiles.enabled).toBe(true);
+        expect(report.tiles.phone).toBe(profileKey === 'phone');
+        expect(report.tiles.capBytes).toBe(profileKey === 'phone' ? 32000000 : 96000000);
+        expect(report.tiles.tileCount).toBeGreaterThan(0);
+        expect(report.tiles.retainedBytes).toBeLessThanOrEqual(report.tiles.capBytes);
+        expect(report.canvases.totalBytes).toBe(report.tiles.retainedBytes);
+      });
+    });
+  });
 });

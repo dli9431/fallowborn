@@ -209,6 +209,7 @@ window.FB = window.FB || {};
     return rank === 2 ? 12.5 : 11.5;
   }
   M.settlementLabelCssPx = settlementLabelCssPx;
+  M.SITE_Z_MID = SITE_Z_MID;
 
   M.init = function (canvas) {
     if (M.canvas) {
@@ -242,6 +243,8 @@ window.FB = window.FB || {};
     /* flat close-zoom backdrop, same 1:1 raster geometry as the base */
     M.baseFlat.width = FB.world.W; M.baseFlat.height = FB.world.H;
     M.hilite.width = FB.world.W; M.hilite.height = FB.world.H;
+    // the tile path (js/map_tiles.js) starts over; on phones it drops the base and flat images
+    if (FB.mapTiles) FB.mapTiles.reset();
     M.selected = null;
     M.playerProv = null;
     M.capitals = [];
@@ -375,36 +378,23 @@ window.FB = window.FB || {};
     }
     return [owners, holders];
   }
+  M.ownerHolderKeys = ownerHolderKeys;
+  M.mutedTone = { color:MUTED_COUNTY, strength:MUTED_STRENGTH };
 
-  M.buildBase = function () {
-    M.countyBorderCache = null;
-    if (FB.mapLabels) FB.mapLabels.invalidate();
-    const w = FB.world, W = w.W, H = w.H;
-    const img = M.baseCtx.createImageData(W, H);
-    const d = img.data;
-    /* flat sibling blitted in the close-zoom band instead: identical county
-       and sea colors with no per-pixel noise and no baked borders, so the
-       magnified backdrop reads as a clean flat wash under the crisp vector
-       border pass (drawCloseBorders), never as blurred raster blocks */
-    const flatImg = M.baseFlatCtx.createImageData(W, H);
-    const fd = flatImg.data;
-    // precompute per-province color
-    const colors = [], keys = ownerHolderKeys(), owners = keys[0], holders = keys[1];
-    /* palette from data/map_look.js, compiled once per rebuild */
-    const look = mapLook.current(true);
-    const lookTerrain = look.terrain, seaTop = look.seaTop, seaBot = look.seaBottom;
-    const seaShift = look.seaShift, seaGrain = look.seaGrain;
-    const landGrain = look.landGrain, landBase = 1 - landGrain / 2;
-    const inkR = look.ink[0], inkG = look.ink[1], inkB = look.ink[2];
-    const fDemesne = look.borders.demesne, fRealm = look.borders.realm;
-    const fSovereign = look.borders.sovereign, fCoast = look.borders.coast;
+  /* The paint of every county, split into its ground tint (terrain, with the
+     wasteland mix) and the realm color laid over it at a weight (realm
+     strength times the realm's opacity; 0 for wasteland). buildBase mixes the
+     two into one color; the tile path (js/map_tiles.js) keeps them apart. */
+  M.countyLayers = function (owners, look) {
+    const w = FB.world, lookTerrain = look.terrain;
+    const tints = [], realms = [], weights = [], muted = [];
     for (let i = 0; i < w.provs.length; i++) {
       const pr = w.provs[i];
       const tint = lookTerrain[pr.terrain] || lookTerrain.farmland;
-      let col;
       if (pr.wasteland) {
-        col = FB.mix(tint, look.wasteland, look.wastelandMix);
-        if (M.mutedOf && M.mutedOf(pr.id)) col = FB.mix(col, MUTED_COUNTY, MUTED_STRENGTH);
+        tints.push(FB.mix(tint, look.wasteland, look.wastelandMix));
+        realms.push(null);
+        weights.push(0);
       } else {
         const own = owners[i] !== '~none' ? owners[i] : null;
         const rc = M.colorOf && own ? M.colorOf(own) : '#888888';
@@ -417,9 +407,48 @@ window.FB = window.FB || {};
           const grey = realm[0] * 0.3 + realm[1] * 0.55 + realm[2] * 0.15;
           realm = FB.mix(realm, [grey, grey, grey], look.realmWash);
         }
-        col = FB.mix(realm, tint, 1 - look.realmStrength * opacity);
-        if (M.mutedOf && M.mutedOf(pr.id)) col = FB.mix(col, MUTED_COUNTY, MUTED_STRENGTH);
+        tints.push(tint);
+        realms.push(realm);
+        weights.push(look.realmStrength * opacity);
       }
+      muted.push(!!(M.mutedOf && M.mutedOf(pr.id)));
+    }
+    return { tints:tints, realms:realms, weights:weights, muted:muted };
+  };
+
+  M.buildBase = function () {
+    M.countyBorderCache = null;
+    if (FB.mapLabels) FB.mapLabels.invalidate();
+    const w = FB.world, W = w.W, H = w.H;
+    /* the tile path repaints its realm layer instead; on phones it keeps no
+       world-sized base or flat image, so nothing more is baked */
+    if (FB.mapTiles && FB.mapTiles.active()) {
+      FB.mapTiles.ownershipChanged();
+      if (FB.mapTiles.dropsWorldCanvases()) { M.dirty = true; return; }
+    }
+    const img = M.baseCtx.createImageData(W, H);
+    const d = img.data;
+    /* flat sibling blitted in the close-zoom band instead: identical county
+       and sea colors with no per-pixel noise and no baked borders, so the
+       magnified backdrop reads as a clean flat wash under the crisp vector
+       border pass (drawCloseBorders), never as blurred raster blocks */
+    const flatImg = M.baseFlatCtx.createImageData(W, H);
+    const fd = flatImg.data;
+    // precompute per-province color
+    const colors = [], keys = ownerHolderKeys(), owners = keys[0], holders = keys[1];
+    /* palette from data/map_look.js, compiled once per rebuild */
+    const look = mapLook.current(true);
+    const seaTop = look.seaTop, seaBot = look.seaBottom;
+    const seaShift = look.seaShift, seaGrain = look.seaGrain;
+    const landGrain = look.landGrain, landBase = 1 - landGrain / 2;
+    const inkR = look.ink[0], inkG = look.ink[1], inkB = look.ink[2];
+    const fDemesne = look.borders.demesne, fRealm = look.borders.realm;
+    const fSovereign = look.borders.sovereign, fCoast = look.borders.coast;
+    const layers = M.countyLayers(owners, look);
+    for (let i = 0; i < w.provs.length; i++) {
+      let col = layers.realms[i]
+        ? FB.mix(layers.realms[i], layers.tints[i], 1 - layers.weights[i]) : layers.tints[i];
+      if (layers.muted[i]) col = FB.mix(col, MUTED_COUNTY, MUTED_STRENGTH);
       colors.push(col);
     }
     for (let y = 0; y < H; y++) {
@@ -1519,20 +1548,25 @@ window.FB = window.FB || {};
     const sx = M.viewX, sy = M.viewY;
     const flatA = z >= SITE_Z_MID ? FB.clamp((z - SITE_Z_MID) / 2, 0, 1) : 0;
     ctx.imageSmoothingEnabled = flatA > 0 ? true : z < 2;
-    ctx.save();
-    ctx.scale(z, z);
-    ctx.translate(-sx, -sy);
-    if (flatA >= 1) {
-      ctx.drawImage(M.baseFlat, 0, 0);
+    if (FB.mapTiles && FB.mapTiles.active()) {
+      // tile path (internal switch, off by default): copies finished tiles only
+      FB.mapTiles.draw(ctx, sx, sy, z, flatA);
     } else {
-      ctx.drawImage(M.base, 0, 0);
-      if (flatA > 0) {
-        ctx.globalAlpha = flatA;
+      ctx.save();
+      ctx.scale(z, z);
+      ctx.translate(-sx, -sy);
+      if (flatA >= 1) {
         ctx.drawImage(M.baseFlat, 0, 0);
-        ctx.globalAlpha = 1;
+      } else {
+        ctx.drawImage(M.base, 0, 0);
+        if (flatA > 0) {
+          ctx.globalAlpha = flatA;
+          ctx.drawImage(M.baseFlat, 0, 0);
+          ctx.globalAlpha = 1;
+        }
       }
+      ctx.restore();
     }
-    ctx.restore();
     if (flatA > 0) drawCloseBorders(ctx, sx, sy, z, flatA);
     // the hilite canvas is fully transparent with nothing selected — skip
     // the world-sized blit on the common (pan/march) frames

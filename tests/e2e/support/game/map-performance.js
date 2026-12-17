@@ -111,6 +111,8 @@ async function measureInPage(input) {
     if (input.zoom === null) { M.fitView(); M.request(); }
     else M.centerOn(input.center, input.zoom, true);
     await nextFrame(); await nextFrame();
+    // the tile path starts each phase from finished tiles in view and around it
+    if (input.tiles) { FB.mapTiles.flush(); M.request(); await nextFrame(); await nextFrame(); }
   }
 
   async function framePhase(count, act) {
@@ -133,6 +135,7 @@ async function measureInPage(input) {
   try {
     if (!M.canvas || !FB.world || !s || !UI || typeof UI.mapDirty !== 'function') throw new Error('The map is not ready');
     FB.game.setPaused(true);
+    if (input.tiles) FB.mapTiles.setEnabled(true);
     const step = 0.05 * Math.min(M.canvas.width, M.canvas.height);
     out.pan = await framePhase(input.samples.pan, function (i) {
       M.panBy(Math.round(Math.cos(i * 0.5) * step), Math.round(Math.sin(i * 0.5) * step));
@@ -191,6 +194,14 @@ async function measureInPage(input) {
     Object.keys(M.dejureBorderCache || {}).forEach(function (mode) {
       if (M.dejureBorderCache[mode]) add('dejureBorderCache.' + mode + '.canvas', M.dejureBorderCache[mode].canvas);
     });
+    if (input.tiles) {
+      FB.mapTiles.canvases().forEach(function (row) { add(row.name, row.canvas); });
+      const T = FB.mapTiles;
+      out.tiles = { enabled:T.active(), phone:T.isPhone(), density:T.density(), level:T.levelFor(M.zoom),
+        tileCount:T.tileCount(), tileBytes:T.tileBytes(), retainedBytes:T.retainedBytes(), capBytes:T.capBytes(),
+        groundPaints:T.stats.groundPaints, realmPaints:T.stats.realmPaints, evictions:T.stats.evictions,
+        capBlocked:T.stats.capBlocked };
+    }
     out.canvases = rows;
 
     // Time to first map: rebind the world, rebuild the base and draw the first frame.
@@ -221,13 +232,15 @@ async function measureInPage(input) {
   return out;
 }
 
-async function measureMap(page, zoomKey) {
+/* options.tiles turns the map tile path (js/map_tiles.js) on for the whole
+   measurement; each phase then starts from finished tiles. */
+async function measureMap(page, zoomKey, options) {
   const zoom = ZOOMS[zoomKey].zoom;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate:CPU_THROTTLE });
   try {
     return await page.evaluate(measureInPage, { zoom:zoom, center:CENTER_COUNTY, samples:SAMPLES,
-      stagedCounties:STAGED_COUNTIES, cpu:CPU_THROTTLE });
+      stagedCounties:STAGED_COUNTIES, cpu:CPU_THROTTLE, tiles:!!(options && options.tiles) });
   } finally {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 });
     await cdp.detach();
@@ -368,6 +381,7 @@ function buildReport(raw, context) {
     project:context.project, profile:context.profile, viewport:context.viewport, ratio:context.ratio,
     cpuThrottle:CPU_THROTTLE, zoomBand:context.zoomKey, zoomBandNote:ZOOMS[context.zoomKey].band,
     campaign:CAMPAIGN_CODE, center:CENTER_COUNTY, view:raw.view,
+    tiles:raw.tiles || null,
     samplesRequested:SAMPLES, stagedOwnershipChange:{ counties:raw.build.countiesMoved,
       from:raw.build.from, to:raw.build.to },
     measures:{
