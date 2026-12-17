@@ -869,6 +869,34 @@ A changed county name appears on the map, in map search and on every sheet that 
 county. The map draws its labels again once for the changes of a day, and once at the end of a
 fast-forward burst (`FB.map.relabel`). The borders and land are not redrawn.
 
+A name change adds no modal, marker or top bar item. Three existing surfaces carry it:
+
+- **Chronicle.** When a county takes a new name, one line reads "{old} is now called {new}."
+  (`news.place.renamed`, parameters `oldName` and `newName`). The descriptor keeps both names, so
+  a later change never rewrites an old line. It is written only for a county in the player's
+  realm (the realm of the ruler, or of the liege of a household player) or one where the
+  household holds land, a lordship or an enterprise. It uses the realm audience for the first
+  and the household audience for the second, so the Chronicle's own filters apply, and it raises
+  no toast. A distant county changes name without a line.
+- **Land, County section.** A **Former names** row (`data-county-former-names`) lists the names
+  the county has had, newest first, as one full-width stacked row after the realm capital row.
+  The Land county sheet has no Details disclosure of its own, so the row stays on the face; it is
+  a plain fact and needs no explanation. A county that never changed, or whose earlier names all
+  read as today's name, shows no row and no label. The row reads the bound world and
+  `state.placeNames`, so it follows a save load without further work.
+- **Find location.** The map finder's county results also match a former name (an exact or leading
+  match ranks just below today's name) and show "Formerly {names}" in the result's context line.
+  The matching is built per query from the campaign, so the cached geography index never holds
+  a campaign's names. Before a campaign exists there is nothing to list.
+
+`state.placeNames[county].former` lists the entries a county had after its starting one and
+before its current one, oldest first, and is absent for the common case of one change. It holds
+entry ids only, as `entry` does. The starting entry is implied; it appears in `former` only when
+it was replaced again after another name. A name that comes round again appears once, at its
+latest place. `FB.placeNames.former(state, county)` returns the texts newest first, without
+today's name. Restoring drops an id the table no longer has. (`docs/designs/state-and-saves.md`,
+Place names, lists the other fields of the row.)
+
 Period presentation uses the existing map markers, crest canvases and purse displays. The map's fixed-size art cache includes style data; retained topbar and player-host crests include the era's emblem style. House identity, names, shape-coded settlement kinds, hit targets and keyboard/mobile flows stay the same. Purse accessible labels use the resolved localized currency label and the normal long money formatter. The title shell always retains the game's own heraldic crest.
 
 Settlement kinds add no new surface. The map draws a site of any kind with the village, town or city marker of its rank. Settlement lists keep their village, town and city icons, and an added kind shows the village icon. The development line names promotions with its existing phrases.

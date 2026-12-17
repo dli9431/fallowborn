@@ -7965,6 +7965,15 @@ window.FB = window.FB || {};
       '"><span>' + esc(FB.T(label)) + '</span><b>' + value + '</b></div>';
   }
 
+  /* The names a county has had, newest first. Nothing for a county that never
+     changed its name, so no label stands alone. */
+  function countyFormerNamesRow(s, pid) {
+    const names = FB.placeNames && FB.placeNames.former ? FB.placeNames.former(s, pid) : [];
+    if (!names.length) return '';
+    return '<div class="kv land-kv land-kv-detail" data-county-former-names="' + esc(pid) + '"><span>' +
+      esc(FB.T('Former names')) + '</span><b>' + esc(names.join(', ')) + '</b></div>';
+  }
+
   /* The family's animals, shown on the home county for a household that
      keeps herds or still owns animals. The rules for losses are written out
      with the numbers of this county. */
@@ -8594,6 +8603,7 @@ window.FB = window.FB || {};
         (capitalOfRealm ? landKv('Realm capital', esc(FB.T('★ {realm}', {
           realm: capitalOfRealm.name
         })), true) : '') +
+        countyFormerNamesRow(s, pid) +
         landKv('Culture', esc(cultureName(s, countyCulture))) +
         landKv('Faith', faithDetailsLink(s, countyReligion)) +
         landKv('Popular support', '<span data-county-popular-support="' + esc(pid) + '">' +
