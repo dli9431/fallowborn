@@ -131,6 +131,12 @@ window.FB = window.FB || {};
     return triggerIds(value, function (id) { return !!FB.riseFreedom.route(id); }, 'names an unknown freedom route: ');
   }
   function triggerFollowers(value) { return FB.riseFollowers.conditionFault(value); }
+  /* weatherKinds: weather kind ids (data/climate.js) of which the event's county
+     has one this season, so the event fires only under that weather. */
+  function triggerWeatherKinds(value, data) {
+    return triggerIds(value, function (id) { return triggerHas(data.weatherKinds, id); },
+      'names an unknown weather kind: ');
+  }
   /* government and notGovernment: { forms:[form ids], <strategy slot>:[strategy ids] } */
   function triggerGovernment(value, data) {
     if (!triggerObject(value) || !Object.keys(value).length)
@@ -166,7 +172,7 @@ window.FB = window.FB || {};
     state:triggerStateCalls, countyIds:triggerNames, tierMin:triggerAmount, tierMax:triggerAmount,
     societalRoles:triggerNames, professions:triggerNames, careerRoles:triggerNames,
     career:triggerRecord, minAge:triggerAmount, maxAge:triggerAmount, sex:triggerName,
-    seasons:triggerSeasons, seasonKinds:triggerNames, yearMin:triggerAmount, yearMax:triggerAmount,
+    seasons:triggerSeasons, seasonKinds:triggerNames, weatherKinds:triggerWeatherKinds, yearMin:triggerAmount, yearMax:triggerAmount,
     married:triggerFlag, maxSeasonsSinceMarriage:triggerAmount, hasChildren:triggerFlag,
     hasYoungChild:triggerFlag, goldMin:triggerAmount, goldMax:triggerAmount,
     healthMax:triggerAmount, prestigeMin:triggerAmount, pietyMin:triggerAmount,
@@ -5500,6 +5506,11 @@ window.FB = window.FB || {};
     if (tg.seasons && tg.seasons.indexOf(state.date.season) < 0) return false;
     if (tg.seasonKinds &&
         tg.seasonKinds.indexOf(FB.localSeason(state, provinceId)) < 0) return false;
+    /* weatherKinds lists weather kinds (data/climate.js); the weather of the
+       event's county this season must be one of them. A county whose zone has
+       no weather never passes. */
+    if (tg.weatherKinds &&
+        tg.weatherKinds.indexOf(FB.weatherAt(state, provinceId)) < 0) return false;
     if (tg.yearMin !== undefined && state.date.year < tg.yearMin) return false;
     if (tg.yearMax !== undefined && state.date.year > tg.yearMax) return false;
     if (tg.married !== undefined) {

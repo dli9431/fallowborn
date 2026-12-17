@@ -6,7 +6,11 @@
    space and season, so neighbouring counties share weather, a front lasts
    about two seasons and the field drifts east from season to season. The
    county's climate zone then turns that value into a weather kind by its
-   chances for the calendar season.
+   chances for the calendar season. A long climate episode
+   (FBDATA.climateEpisodes) adds to or takes from a zone's chances in its
+   years only, so the cold after the 536 eruptions makes hard frosts likelier
+   in the zones it names and in no other year. Event triggers name weather
+   kinds with weatherKinds (js/events.js), read at the event's county.
 
    Weather is derived and never saved. It draws nothing from any random
    stream: the seed is FB.creationScope (the world seed and bookmark, which
@@ -129,14 +133,17 @@ window.FB = window.FB || {};
     const world = FB.world;
     if (!state || !world || !Array.isArray(world.provs)) return null;
     const kinds = FBDATA.weatherKinds, zones = FBDATA.climateZones;
+    const episodes = FBDATA.climateEpisodes;
     const startId = state.start ? state.start.id : undefined;
     if (cache && cache.state === state && cache.seedText === state.seed &&
         cache.startId === startId && cache.world === world && cache.kinds === kinds &&
-        cache.zones === zones && cache.bookmark === FB.activeBookmark) return cache;
+        cache.zones === zones && cache.episodes === episodes &&
+        cache.bookmark === FB.activeBookmark) return cache;
     const scope = FB.creationScope(state, 'weather');
     if (!cache || cache.world !== world || cache.scope !== scope ||
-        cache.kinds !== kinds || cache.zones !== zones || cache.bookmark !== FB.activeBookmark) {
-      cache = { world:world, scope:scope, kinds:kinds, zones:zones,
+        cache.kinds !== kinds || cache.zones !== zones || cache.episodes !== episodes ||
+        cache.bookmark !== FB.activeBookmark) {
+      cache = { world:world, scope:scope, kinds:kinds, zones:zones, episodes:episodes,
         bookmark:FB.activeBookmark, seed:FB.hashSeed(scope) | 0,
         ids:plain(kinds) ? Object.keys(kinds) : [], seasons:{} };
     }
@@ -146,11 +153,57 @@ window.FB = window.FB || {};
     return cache;
   }
 
+  /* Long climate episodes (FBDATA.climateEpisodes): the rows whose years
+     cover a year, in table order. */
+  function episodesIn(year) {
+    const table = FBDATA.climateEpisodes, out = [];
+    if (!plain(table)) return out;
+    Object.keys(table).forEach(function (id) {
+      const row = table[id];
+      if (plain(row) && Array.isArray(row.years) && year >= row.years[0] && year <= row.years[1]) {
+        out.push({ id:id, row:row });
+      }
+    });
+    return out;
+  }
+
+  /* A zone's chances for one calendar season in a year, with the shifts of
+     the episodes that name the zone in that year added to its own. A chance
+     never falls below 0; when the shifts leave nothing above 0 the zone's own
+     chances stand. Returns the zone's own table when no episode applies. */
+  function chancesFor(ids, zone, year, calendar, episodes) {
+    const base = zone && Array.isArray(zone.weather) ? zone.weather[calendar] : null;
+    if (!plain(base)) return base || null;
+    let shifted = null;
+    episodes.forEach(function (episode) {
+      const rows = plain(episode.row.zones) ? episode.row.zones[zone.id] : null;
+      const shift = Array.isArray(rows) ? rows[calendar] : null;
+      if (!plain(shift)) return;
+      if (!shifted) shifted = {};
+      Object.keys(shift).forEach(function (kind) {
+        if (typeof shift[kind] === 'number' && isFinite(shift[kind])) {
+          shifted[kind] = (shifted[kind] || 0) + shift[kind];
+        }
+      });
+    });
+    if (!shifted) return base;
+    const out = {};
+    let total = 0;
+    ids.forEach(function (kind) {
+      const usual = typeof base[kind] === 'number' && base[kind] > 0 ? base[kind] : 0;
+      const w = Math.max(0, usual + (shifted[kind] || 0));
+      if (w > 0) { out[kind] = w; total += w; }
+    });
+    return total > 0 ? out : base;
+  }
+
   /* Build one season's byte array: 0 for no weather, else 1 + the kind's
      index in FBDATA.weatherKinds. */
   function buildSeason(c, t) {
     const provs = c.world.provs, scale = FB.proj && FB.proj.scale > 0 ? FB.proj.scale : 1;
     const calendar = ((t % 4) + 4) % 4;
+    const year = Math.floor(t / 4);
+    const episodes = episodesIn(year);
     const out = new Uint8Array(provs.length);
     const zoneCache = {};
     for (let n = 0; n < provs.length; n++) {
@@ -159,7 +212,7 @@ window.FB = window.FB || {};
       if (!zoneId) continue;
       if (!own(zoneCache, zoneId)) {
         const zone = FB.climateZone(zoneId);
-        zoneCache[zoneId] = zone && Array.isArray(zone.weather) ? zone.weather[calendar] : null;
+        zoneCache[zoneId] = zone ? chancesFor(c.ids, { id:zoneId, weather:zone.weather }, year, calendar, episodes) : null;
       }
       const chances = zoneCache[zoneId];
       if (!chances) continue;
@@ -188,6 +241,26 @@ window.FB = window.FB || {};
   FB.weatherKind = function (id) {
     const kinds = FBDATA.weatherKinds || {};
     return typeof id === 'string' && own(kinds, id) && plain(kinds[id]) ? kinds[id] : null;
+  };
+
+  /* Ids of the long climate episodes that cover a year and name a zone
+     (every episode covering the year when no zone is given). */
+  FB.climateEpisodesAt = function (year, zoneId) {
+    return episodesIn(Math.floor(Number(year))).filter(function (episode) {
+      return zoneId === undefined ||
+        (plain(episode.row.zones) && own(episode.row.zones, zoneId));
+    }).map(function (episode) { return episode.id; });
+  };
+
+  /* A zone's weather chances in a year and calendar season with the
+     episodes of that year applied (a copy; kinds with no chance are left
+     out), or null for a zone without weather. */
+  FB.weatherChancesAt = function (zoneId, year, season) {
+    const zone = FB.climateZone(zoneId), ids = plain(FBDATA.weatherKinds) ? Object.keys(FBDATA.weatherKinds) : [];
+    if (!zone || !Array.isArray(zone.weather)) return null;
+    const calendar = ((Math.floor(Number(season)) || 0) % 4 + 4) % 4, y = Math.floor(Number(year));
+    const chances = chancesFor(ids, { id:zoneId, weather:zone.weather }, y, calendar, episodesIn(y));
+    return plain(chances) ? Object.assign({}, chances) : null;
   };
 
   /* A county's weather kind in a given year and calendar season, or null

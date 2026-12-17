@@ -136,5 +136,77 @@ FBDATA.weatherKinds = {
     drainMult:1.15, siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#b8d0e0' }
 };
 
+/* Long climate episodes, keyed by id (dust_veil_cold is the cold after the
+   536 eruptions; late_antique_cold is the Late Antique Little Ice Age that
+   follows it). An episode changes the weather chances of the zones
+   it names in every year from years[0] to years[1] (inclusive) and in no other
+   year: its zones map a zone id to four objects, for calendar seasons 0
+   (Spring) to 3 (Winter), each adding a number (negative to take away) to the
+   zone's relative chance of a weather kind in that season, in the same units
+   as the zone's own chances. A chance never falls below 0, a kind the zone
+   does not list may be added, and episodes that overlap add together. A zone
+   an episode does not name, and a zone without weather, is unchanged. Weather
+   stays derived and unsaved: only the share of each kind moves.
+
+   Sources for dust_veil_cold and late_antique_cold, each opened and read:
+   - Ulf Buntgen, Vladimir Myglan, Fredrik Charpentier Ljungqvist and others,
+     "Cooling and societal change during the Late Antique Little Ice Age from
+     536 to around 660 AD", Nature Geoscience 9 (2016), 231-236,
+     doi:10.1038/ngeo2652. Tree rings from the European Alps and the Russian
+     Altai mark pronounced summer cooling after eruptions in 536, 540 and 547,
+     the Late Antique Little Ice Age, 536 to about 660; the 540s are the
+     coldest decade of the Central Asian record and the second coldest of the
+     European one. Read in the paper's abstract and the University of
+     Cambridge ("Silent witnesses") and Harvard Gazette reports of it.
+   - Michael Sigl and others, "Timing and climate forcing of volcanic eruptions
+     for the past 2,500 years", Nature 523 (2015), 543-549,
+     doi:10.1038/nature14565: ice cores date a high-latitude Northern
+     Hemisphere eruption to 536 and a tropical one to about 540. Francis
+     Ludlow, in the Yale news release of 8 July 2015, ties them to unusually
+     cold summers in the Northern Hemisphere from 536 to 550.
+   - Cassiodorus, Variae XII.25 (to Ambrosius, dated to the early autumn of
+     538 by its translator), in Thomas Hodgkin's The Letters of Cassiodorus
+     (Project Gutenberg 18590): "a winter without storms, a spring without mildness, and a summer
+     without heat", the sun bluish and shadowless, "prolonged frost and
+     unseasonable drought" ruining the corn. This is the Italian
+     (Mediterranean zone) evidence for dust_veil_cold.
+   The numbers are game scale: a few points of a zone's usual hundred, more in
+   the cold northern and steppe zones than around the Mediterranean. The
+   Buntgen reconstruction covers the Alps and the Altai, so the temperate,
+   continental and steppe zones carry the cold; no source read here covers the
+   arid or southern zones, so they are left out. */
+FBDATA.climateEpisodes = {
+  dust_veil_cold:{ years:[536, 550],
+    zones:{
+      northern_temperate:[
+        { fair:-10, hard_frost:8 },
+        { fair:-15, hard_frost:10 },
+        { fair:-10, hard_frost:6 },
+        { fair:-10, hard_frost:10 } ],
+      continental:[
+        { fair:-10, hard_frost:8 },
+        { fair:-15, hard_frost:10 },
+        { fair:-10, hard_frost:6 },
+        { fair:-10, hard_frost:10 } ],
+      steppe:[
+        { fair:-10, hard_frost:10 },
+        { fair:-15, hard_frost:10 },
+        { fair:-10, hard_frost:8 },
+        { fair:-10, hard_frost:10 } ],
+      mediterranean:[
+        { fair:-10, drought:6, hard_frost:4 },
+        { fair:-10, drought:6, hard_frost:4 },
+        { fair:-10, drought:6, hard_frost:4 },
+        { fair:-5, hard_frost:5 } ] } },
+  late_antique_cold:{ years:[551, 660],
+    zones:{
+      northern_temperate:[
+        { fair:-3, hard_frost:3 }, { fair:-3, hard_frost:3 }, { fair:-3, hard_frost:3 }, { fair:-3, hard_frost:3 } ],
+      continental:[
+        { fair:-3, hard_frost:3 }, { fair:-3, hard_frost:3 }, { fair:-3, hard_frost:3 }, { fair:-3, hard_frost:3 } ],
+      steppe:[
+        { fair:-3, hard_frost:3 }, { fair:-3, hard_frost:3 }, { fair:-3, hard_frost:3 }, { fair:-3, hard_frost:3 } ] } }
+};
+
 /* The zone of a county whose geography base assigns none. */
 FBDATA.defaultClimateZone = 'northern_temperate';

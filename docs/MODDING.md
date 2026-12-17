@@ -3036,6 +3036,34 @@ Weather kinds:
 
 Any other field is rejected. March, battle and supply read today's weather in the county concerned; scheduled games read the weather of the season their start date falls in. The shipped effects: wet (march 1.35, cavalry, horse archers and missile troops 0.9, harvest 0.85, water 1.2), storms (march 1.15, missile troops 0.85, horse archers 0.9, clears fairWeather), drought (supply use 1.1, harvest 0.75, water and grazing 0.6), fair (harvest 1.05) and hard_frost (sets hardship, clears fairWeather, supply use 1.15, harvest 0.9, water 0.7, grazing 0.5). balance.supplyWinterDrainMult, a number from 1 to 4, is 1.4 so that hard frosts do not count winter twice. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones, naming the shipped weather kinds; weatherKinds is not yet a top-level mod key. A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather row with today's kind and a Forecast row with next season's local season and kind.
 
+Long climate episodes (data/climate.js, FBDATA.climateEpisodes) change a zone's weather chances for a run of years. An episode is keyed by a snake_case id and has exactly years and zones:
+
+```json
+{
+  "climateEpisodes": {
+    "dust_veil_cold": {
+      "years": [536, 550],
+      "zones": {
+        "northern_temperate": [
+          { "fair": -10, "hard_frost": 8 },
+          { "fair": -15, "hard_frost": 10 },
+          { "fair": -10, "hard_frost": 6 },
+          { "fair": -10, "hard_frost": 10 }
+        ]
+      }
+    }
+  }
+}
+```
+
+- years: two whole years, first not after last, at most 2000 apart. The episode applies in every year from the first to the last, inclusive, and in no other year.
+- zones: a map from a known climate zone id to four objects, for calendar seasons 0 (Spring) to 3 (Winter). Each maps weather kind ids to a number from -1000000 to 1000000 that is added to the zone's own chance of that kind in that season, in the same units as the zone's chances; a kind the zone does not list may be added. A chance never falls below 0, and if nothing is left above 0 the zone's own chances stand. Overlapping episodes add together. A zone the episode does not name, and a zone without weather, is unchanged.
+- Weather stays derived and unsaved. An episode moves only the share of each kind a front value picks, through the same front values, so a year outside the episode gives the weather it gave before.
+- FB.climateEpisodesAt(year, zoneId) lists the ids of the episodes covering a year (and naming the zone, when given); FB.weatherChancesAt(zoneId, year, season) gives a zone's chances for that season with the year's episodes applied.
+- Any other field, an unknown zone or weather kind, or a season list that is not four objects is rejected with the climate tables. climateEpisodes is not yet a top-level mod key, like weatherKinds.
+
+The shipped episodes are dust_veil_cold (536 to 550) and late_antique_cold (551 to 660), for the northern_temperate, continental and steppe zones, and for dust_veil_cold the mediterranean zone as well (more drought and some frost, fewer fair seasons). They follow the cooling after the eruptions of 536, 540 and 547: Büntgen and others, "Cooling and societal change during the Late Antique Little Ice Age from 536 to around 660 AD", Nature Geoscience 9 (2016), doi:10.1038/ngeo2652 (tree rings from the Alps and the Altai; Late Antique Little Ice Age 536 to about 660); Sigl and others, Nature 523 (2015), doi:10.1038/nature14565, with Francis Ludlow's account of unusually cold summers from 536 to 550 (Yale news, 8 July 2015); and Cassiodorus, Variae XII.25, in Hodgkin's translation, for the Italian winter without storms, spring without mildness, summer without heat, and the prolonged frost and drought. The 451, 476 and 493 starts reach these years in play; the 568 and 634 starts begin inside the long episode. The numbers are game scale.
+
 ### What the player can do about the weather
 
 Four deeds answer next season's forecast (the one the stores keeper narrows, FB.weatherForecast). Each is a declarative deed in data/actions.js whose deedRoutines row runs the operation `weather_action` with a typed `weatherAction` record, so a mod changes an action by supplying a complete declarative deed with its own routine (see New declarative deeds and Routine operations). The deed is listed only while the forecast calls for it, and its Details show the exact terms.
@@ -3242,6 +3270,7 @@ before authoring content; no new effect vocabulary is introduced.
 | `career` | nested active-work career requirement `{profession?,specialization?,guildRankMin?,guildStandingMin?}`; uses the protagonist's resolved career and likewise excludes landed or unassigned/apprentice work |
 | `minAge` / `maxAge`, `sex` | `"m"`/`"f"` |
 | seasonKinds | array of season kind ids (spring summer autumn winter, plus any a mod adds); passes when the local season of the event's county (the player's county unless the event has a location) is one of them. See Climate zones and season kinds |
+| weatherKinds | array of weather kind ids (drought, fair, wet, storms, hard_frost); passes when the weather this season in the event's county (the player's county unless the event has a location) is one of them. A county whose climate zone has no weather never passes, and an unknown kind id is rejected. See Climate zones and season kinds |
 | seasons | legacy: array of calendar seasons 0 spring to 3 winter, ignoring climate. Kept for older mods; prefer seasonKinds |
 | `yearMin` / `yearMax` | calendar gate |
 | `married`, `hasChildren`, `hasYoungChild` | booleans |
