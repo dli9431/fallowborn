@@ -217,13 +217,37 @@ window.FB = window.FB || {};
   M.settlementLabelCssPx = settlementLabelCssPx;
   M.SITE_Z_MID = SITE_Z_MID;
 
+  /* The visible canvas has no alpha channel, so a blank one would show
+     black: fill it with the color behind it, as a transparent canvas showed. */
+  function fillBlank() {
+    const el = M.canvas, ctx = M.ctx;
+    if (!el || !ctx || !el.width || !el.height) return;
+    let color = '';
+    const parent = el.parentNode;
+    if (parent && window.getComputedStyle) color = window.getComputedStyle(parent).backgroundColor;
+    if (!color || color === 'transparent' || color === 'rgba(0, 0, 0, 0)') color = mapLook.current().seaVoid;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, el.width, el.height);
+    ctx.restore();
+  }
+
   M.init = function (canvas) {
     if (M.canvas) {
       M.useWorld();
       return;
     }
     M.canvas = canvas;
-    M.ctx = canvas.getContext('2d');
+    /* Every frame covers the whole canvas (the void fill and the backdrop),
+       so it is created without an alpha channel and the page composites it
+       without blending. Until the first frame, and after each resize, it is
+       filled with its container's background, which a transparent canvas
+       showed through. */
+    M.ctx = canvas.getContext('2d', { alpha:false });
+    fillBlank();
     M.base = document.createElement('canvas');
     M.baseCtx = M.base.getContext('2d');
     M.baseFlat = document.createElement('canvas');
@@ -289,6 +313,8 @@ window.FB = window.FB || {};
     M.dpr = window.devicePixelRatio || 1;
     const w = el.clientWidth, h = el.clientHeight;
     if (w && h) { el.width = Math.round(w * M.dpr); el.height = Math.round(h * M.dpr); }
+    // a resized canvas is blank until the next frame
+    fillBlank();
     /* The title shell deliberately paints before any bookmark is activated.
        A viewport change there still sizes the visible canvas, but there is no
        world raster from which to derive a minimum zoom yet. */
