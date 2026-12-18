@@ -622,6 +622,21 @@ screens); when a tile does not fit, the tiles farthest from the view are dropped
 phones tiles are painted at a pixel ratio of at most 2. On every device the world-sized base and
 flat images are dropped while tiles are active, so an ownership change or a new map rebuilds only
 the realm data and a half-resolution simple base, which stands in for missing tiles.
+
+After an ownership change the rebuild compares each county's realm paint (owner and holder,
+realm color and weight, muting) with the one the finished tiles were painted with. A tile is
+painted again only when it touches a changed county: a cell of that county inside the tile or
+one cell beyond its edge (a border looks at the cell to its right and below). Its realm layer
+is laid over the ground it already has, so no ground is painted. Every other finished tile,
+at every zoom level, keeps its image. Visible tiles are painted first, then the ring around
+the view, in the same short slices as any other tile. The simple base is rebuilt with the new
+colors in the same step, so a touched tile shows the right political colors at once and only
+its fine detail follows. A rebuild that changes nothing paints nothing. Changes that arrive
+before the painting is done are joined: a tile still waiting stays waiting, and the next
+change is compared with the colors last asked for. A change spread over more than a quarter of
+the counties, or a new map look, paints every tile again. During a fast-forward the map
+refresh is deferred as before (`UI.mapDirty` and `UI.fastForwardFinished`), so the whole
+fast-forward is one comparison afterwards, and tile painting tasks do not run until it ends.
 Labels, settlements, overlays and hit testing are unchanged.
 
 ### Settlement markers and the settlement sheet
