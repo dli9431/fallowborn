@@ -552,6 +552,8 @@ function tilePaintTimes(input) {
   const T = FB.mapTiles, M = FB.map, home = FB.world.byId[input.center];
   FB.game.setPaused(true);
   T.setEnabled(true);
+  // the main thread's own tables and whole-tile cost, as the sliced path has them
+  T.configure({ worker:false });
   // build the lookup tables again under this throttle
   T.configure({ painter:false });
   T.configure({ painter:true });
@@ -567,6 +569,7 @@ function tilePaintTimes(input) {
     }
     out.levels[s] = rows;
   });
+  T.configure({ worker:null });
   T.setEnabled(false);
   return out;
 }
@@ -640,6 +643,232 @@ Object.keys(PROFILES).forEach(function (profileKey) {
               expect(Number.isFinite(r.realmMs) && r.realmMs >= 0).toBe(true);
             });
           });
+        });
+      });
+  });
+});
+
+/* Painting off the main thread: a worker started from a Blob paints the
+   ground layers and returns raw pixels; a browser that refuses the worker
+   paints them on the main thread in bands of rows. Both give exactly the
+   pixels of a whole tile painted on the main thread, and the bands keep
+   every painting task under 50 ms with Chromium CPU throttling. */
+
+/* Runs in the page: the tile path's paint state, then, after every wanted
+   tile is painted (or limitMs passed), the frame and the counters, and the
+   ground pixels of up to input.compare visible tiles hashed next to a whole
+   tile painted on the main thread from the same request. */
+async function paintAndCompare(input) {
+  const T = FB.mapTiles, P = FB.mapPaint, M = FB.map;
+  function hash(data) {
+    let h = 2166136261;
+    for (let i = 0; i < data.length; i++) { h ^= data[i]; h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  async function idle() {
+    const t0 = performance.now();
+    M.request();
+    await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+    while (!T.idle() && performance.now() - t0 < input.limitMs) await sleep(20);
+    return T.idle();
+  }
+  FB.game.setPaused(true);
+  if (input.zoom === null) M.fitView(); else M.centerOn(input.center, input.zoom, true);
+  if (input.enable) T.setEnabled(true);
+  M.request();
+  const out = { mode:T.paintMode() };
+  if (input.firstFrame) {
+    // before any painting task: every visible tile shows the simple base
+    M.render();
+    out.firstFrame = Object.assign({}, T.stats.frame);
+  }
+  out.settled = await idle();
+  if (FB.mapLabels) FB.mapLabels.flush();
+  M.render();
+  out.frame = Object.assign({}, T.stats.frame);
+  out.stats = { workerPaints:T.stats.workerPaints, bandPaints:T.stats.bandPaints,
+    groundPaints:T.stats.groundPaints, workerFailures:T.stats.workerFailures,
+    prepareWhere:T.stats.prepareWhere };
+  out.lookup = T.lookupBytes();
+  out.cut = T.usedBytes() - T.retainedBytes();
+  const tables = T.groundTables();
+  out.lookupWithMainTables = T.lookupBytes();
+  out.rows = T.visibleKeys().slice(0, input.compare).map(function (key) {
+    const req = T.paintRequestOf(key), px = new Uint8ClampedArray(req.w * req.h * 4);
+    P.paintGround(tables, req, px, req.w);
+    return { key:key, tile:hash(T.groundPixels(key)), whole:hash(px), size:[req.w, req.h] };
+  });
+  return out;
+}
+
+test.describe('map tile painting off the main thread', function () {
+  test.use({ viewport:{ width:1280, height:800 }, deviceScaleFactor:1 });
+
+  test('a worker started from a Blob paints the ground layers with the main thread pixels',
+    async function ({ page }, testInfo) {
+      await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+      await page.evaluate(viewAt, { zoom:4, center:CENTER });
+      const result = await page.evaluate(paintAndCompare,
+        { zoom:4, center:CENTER, compare:6, limitMs:30000, firstFrame:true, enable:true });
+      const off = await page.evaluate(function () {
+        const T = FB.mapTiles;
+        T.setEnabled(false);
+        return { mode:T.paintMode(), lookup:T.lookupBytes(), canvases:T.canvases().length };
+      });
+      expect(result.mode).toBe('worker');
+      // the lookup tables are built in the worker; until they arrive the simple base fills the view
+      expect(result.firstFrame.visible).toBeGreaterThan(0);
+      expect(result.firstFrame.missing).toBe(result.firstFrame.visible);
+      expect(result.firstFrame.simple).toBe(result.firstFrame.missing);
+      expect(result.settled, 'every wanted tile painted').toBe(true);
+      expect(result.frame.missing).toBe(0);
+      expect(result.stats.prepareWhere).toBe('worker');
+      expect(result.stats.workerFailures).toBe(0);
+      expect(result.stats.workerPaints).toBeGreaterThan(0);
+      // no ground layer was painted on the main thread
+      expect(result.stats.bandPaints).toBe(0);
+      expect(result.stats.groundPaints).toBe(result.stats.workerPaints);
+      // the worker's copy of the lookup data counts against the cap, the main thread's whole tables add to it
+      expect(result.cut, 'the cap counts the lookup data').toBe(result.lookup);
+      expect(result.lookupWithMainTables).toBeGreaterThan(result.lookup);
+      expect(result.rows.length).toBe(6);
+      result.rows.forEach(function (row) {
+        expect(row.tile, row.key + ' worker pixels equal a whole main-thread tile').toBe(row.whole);
+      });
+      expect(off).toEqual({ mode:null, lookup:0, canvases:0 });
+    });
+
+  test('a browser that refuses the worker paints the ground in main-thread bands with whole-tile pixels',
+    async function ({ page }, testInfo) {
+      await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+      await page.evaluate(viewAt, { zoom:4, center:CENTER });
+      const refused = await page.evaluate(function () {
+        const T = FB.mapTiles, Original = window.Worker;
+        window.Worker = function () { throw new Error('Workers are disabled here'); };
+        try { T.setEnabled(true); }
+        finally { window.Worker = Original; }
+        return { mode:T.paintMode(), failures:T.stats.workerFailures, prepareWhere:T.stats.prepareWhere,
+          painter:T.painterActive() };
+      });
+      const levels = [];
+      for (const key of Object.keys(ZOOMS)) {
+        levels.push(Object.assign({ key:key }, await page.evaluate(paintAndCompare,
+          { zoom:ZOOMS[key], center:CENTER, compare:3, limitMs:30000, firstFrame:false })));
+      }
+      // the worker is tried again on request
+      await page.evaluate(function () { FB.mapTiles.configure({ worker:null }); });
+      const again = await page.evaluate(paintAndCompare,
+        { zoom:4, center:CENTER, compare:2, limitMs:30000, firstFrame:false });
+      await page.evaluate(function () { FB.mapTiles.setEnabled(false); });
+      expect(refused).toEqual({ mode:'sliced', failures:1, prepareWhere:'main', painter:true });
+      const levelsSeen = {};
+      levels.forEach(function (level) {
+        expect(level.mode, level.key + ' paint mode').toBe('sliced');
+        expect(level.settled, level.key + ' every wanted tile painted').toBe(true);
+        expect(level.frame.missing, level.key + ' no missing tile').toBe(0);
+        expect(level.stats.workerPaints).toBe(0);
+        expect(level.stats.bandPaints, level.key + ' ground painted in bands').toBeGreaterThan(0);
+        expect(level.rows.length).toBeGreaterThan(0);
+        level.rows.forEach(function (row) {
+          levelsSeen[row.key.split(/[gf]/)[0]] = true;
+          expect(row.tile, level.key + ' ' + row.key + ' bands equal the whole tile').toBe(row.whole);
+        });
+      });
+      // the far, middle and close zooms cover the levels with both sample steps (1 and 2 pixels)
+      expect(Object.keys(levelsSeen).length).toBe(3);
+      expect(levelsSeen['8'], 'level 8 (2-pixel sample step) compared').toBe(true);
+      expect(again.mode).toBe('worker');
+      expect(again.settled).toBe(true);
+      expect(again.stats.workerPaints).toBeGreaterThan(0);
+      again.rows.forEach(function (row) {
+        expect(row.tile, 'retried worker ' + row.key).toBe(row.whole);
+      });
+    });
+});
+
+/* Runs in the page: paint the view at one zoom in main-thread bands, with
+   the tables already built, recording every painting task's length and the
+   long tasks seen meanwhile. */
+async function slicedTasks(input) {
+  const T = FB.mapTiles, M = FB.map;
+  function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  const longTasks = [];
+  let observer = null;
+  if (window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf('longtask') >= 0) {
+    observer = new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (entry) { longTasks.push(Math.round(entry.duration * 100) / 100); });
+    });
+    observer.observe({ type:'longtask' });
+  }
+  const before = { slices:T.stats.slices, bands:T.stats.bandPaints, realms:T.stats.realmPaints };
+  T.stats.sliceMaxMs = 0;
+  if (input.zoom === null) M.fitView(); else M.centerOn(input.center, input.zoom, true);
+  // the tiles in view are painted afresh, even if an earlier task left them
+  M.render();
+  T.visibleKeys().forEach(function (key) { T.drop(key); });
+  M.request();
+  const t0 = performance.now();
+  await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+  while (!T.idle() && performance.now() - t0 < input.limitMs) await sleep(20);
+  const settled = T.idle(), wallMs = performance.now() - t0;
+  await sleep(150);
+  if (observer) { observer.takeRecords().forEach(function (entry) { longTasks.push(Math.round(entry.duration * 100) / 100); }); observer.disconnect(); }
+  M.render();
+  return { mode:T.paintMode(), settled:settled, level:T.levelFor(M.zoom), wallMs:Math.round(wallMs),
+    sliceMaxMs:Math.round(T.stats.sliceMaxMs * 100) / 100, slices:T.stats.slices - before.slices,
+    bands:T.stats.bandPaints - before.bands, realms:T.stats.realmPaints - before.realms,
+    missing:T.stats.frame.missing, longTasks:longTasks, observed:!!observer };
+}
+
+Object.keys(PROFILES).forEach(function (profileKey) {
+  const profile = PROFILES[profileKey];
+  test.describe('main-thread tile bands, ' + profileKey + ' ' + profile.width + ' by ' + profile.height +
+    ' at ratio ' + profile.ratio, function () {
+    test.use({ viewport:{ width:profile.width, height:profile.height }, deviceScaleFactor:profile.ratio,
+      hasTouch:profileKey === 'phone' });
+
+    test('keep every painting task under 50 ms at three zooms, CPU throttled ' + CPU_THROTTLE + 'x',
+      async function ({ page, browserName }, testInfo) {
+        test.skip(browserName !== 'chromium', 'CPU throttling is a Chromium feature.');
+        await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+        // the sliced path with its tables built (one task, before the measurement)
+        await page.evaluate(function (center) {
+          const T = FB.mapTiles;
+          FB.game.setPaused(true);
+          FB.map.centerOn(center, 14, true);
+          T.setEnabled(true);
+          T.configure({ worker:false });
+        }, CENTER);
+        const rows = [];
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate:CPU_THROTTLE });
+        try {
+          for (const key of ['far', 'middle', 'close']) {
+            rows.push(Object.assign({ key:key }, await page.evaluate(slicedTasks,
+              { zoom:ZOOMS[key], center:CENTER, limitMs:12000 })));
+          }
+        } finally {
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 });
+          await cdp.detach();
+        }
+        await page.evaluate(function () { FB.mapTiles.setEnabled(false); });
+        const report = { project:testInfo.project.name, profile:profileKey, cpuThrottle:CPU_THROTTLE, rows:rows };
+        await testInfo.attach('map-tile-slices-' + profileKey + '.json', { contentType:'application/json',
+          body:Buffer.from(JSON.stringify(report, null, 2)) });
+        const digest = { profile:profileKey, rows:rows.map(function (r) {
+          return { zoom:r.key, level:r.level, sliceMaxMs:r.sliceMaxMs, slices:r.slices, bands:r.bands,
+            wallMs:r.wallMs, longTasks:r.longTasks };
+        }) };
+        testInfo.annotations.push({ type:'map-tile-slices', description:JSON.stringify(digest) });
+        console.log('map-tile-slices ' + JSON.stringify(digest));
+        rows.forEach(function (row) {
+          expect(row.mode, row.key + ' paint mode').toBe('sliced');
+          expect(row.settled, row.key + ' every wanted tile painted').toBe(true);
+          expect(row.missing, row.key + ' no missing tile').toBe(0);
+          expect(row.bands, row.key + ' ground layers painted in bands').toBeGreaterThan(0);
+          expect(row.sliceMaxMs, row.key + ' longest painting task').toBeLessThan(50);
         });
       });
   });

@@ -580,7 +580,7 @@ colors, the birthplace picker's muting and the county borders, which is painted 
 the close-zoom backdrop (no grain), and the vector county borders draw over them as before.
 
 The ground layer is painted by `js/map_paint.js` (`FB.mapPaint`), which works on numbers and
-typed arrays only and touches no page element, so it can later run off the main thread. Terrain
+typed arrays only and touches no page element, so it also runs off the main thread. Terrain
 tints (`FBDATA.mapLook.terrain` with the wasteland mix) blend softly into each other over a few
 cells, with large mottled patches and a fine grain. Hills and mountains get relief shading lit
 from the upper left, mountain crests carry snow, and gentle rolling ground gives all land a faint
@@ -598,11 +598,21 @@ below. When the ground table fails its checks, the ground keeps the plain look o
 image, and the two layers together then give the base image's colors.
 
 A frame only copies finished tiles. Missing tiles, visible ones first and then one ring around
-the view, are painted after the frame in short separate tasks, and until then the simple base
-image fills their place, so the map never shows a hole. One memory cap covers every retained map
+the view, are painted after the frame, and until then the simple base image fills their place,
+so the map never shows a hole. Painting stays off the main thread or in short slices. A
+background worker, started from a Blob in the same way as the autosave codec (so it also starts
+from `file://`), builds the ground painter's lookup data and paints whole ground layers, one
+tile at a time; it returns raw pixels, which the main thread only puts into the tile. Until its
+lookup data arrives, the simple base stands in for every tile. The realm layer and the cut
+under the rivers depend on live realm data and are painted on the main thread in bands of rows.
+When the browser refuses the worker, or it reports an error or stays silent for ten seconds, the
+ground is painted on the main thread too, in bands of 16 pixel rows that give exactly the pixels
+of the whole tile, from lookup data built there in one task. Every painting task yields after
+about 6 ms, so no task paints a whole tile at once. One memory cap covers every retained map
 canvas (width times height times 4): the visible canvas, the base, flat and highlight images,
 the border caches and the tiles, together with the ground painter's lookup data and scratch
-space. It is 96 MB on desktop and 32 MB on phones (touch or small
+space on the main thread and the worker's copy of the lookup data, the world grid and its
+scratch space. It is 96 MB on desktop and 32 MB on phones (touch or small
 screens); when a tile does not fit, the tiles farthest from the view are dropped first. On
 phones tiles are painted at a pixel ratio of at most 2, and the world-sized base and flat images
 are dropped while tiles are active; a half-resolution simple base stands in for missing tiles.

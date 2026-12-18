@@ -6,9 +6,18 @@
    layer from its lookup tables, whose bytes count against the cap below,
    and the realm layer is cut away under the rivers it paints; without the
    painter the ground keeps the plain look of the base image. A frame only
-   copies finished tiles; missing ones are painted in short separate tasks
-   after the frame, and until then the simple base image fills their place
-   so the map never shows a hole.
+   copies finished tiles; missing ones are painted after the frame, and until
+   then the simple base image fills their place so the map never shows a hole.
+
+   Painting stays off the main thread or in short slices. A background worker,
+   started from a Blob as the autosave codec of js/save.js is, builds the
+   ground painter's lookup tables and paints whole ground layers; it returns
+   raw pixels, which the main thread only puts into the tile. The realm layer
+   and the river cut need the live realm data and stay on the main thread,
+   painted a band of rows at a time. When the browser refuses the worker, or
+   it fails or stays silent, the ground is painted on the main thread in bands
+   of rows too, which give exactly the pixels of the whole tile. Each task
+   yields after about SLICE_MS, so no task paints a whole tile at once.
 
    Every retained map canvas, the tiles and the existing base, flat, highlight
    and border canvases included, counts against one memory cap (width times
@@ -36,6 +45,12 @@ window.FB = window.FB || {};
   const CAP_BYTES = { phone:32000000, desktop:96000000 };
   /* Time one painting task may take before it yields, in ms. */
   const SLICE_MS = 6;
+  /* Rows of tile pixels in one band of the main-thread ground painter (a
+     multiple of every level's sample step), and rows of world cells in one
+     band of a cell layer. */
+  const BAND_ROWS = 16, CELL_ROWS = 16;
+  /* A worker silent for this long is given up for the main-thread slices. */
+  const WORKER_WAIT_MS = 10000;
   /* Rivers as the base image draws them; the realm layer is cut away under
      them with the same stroke so they keep their color under a realm wash. */
   const RIVER_STYLE = 'rgba(60,110,160,0.75)', RIVER_CUT = 'rgba(0,0,0,0.75)', RIVER_WIDTH = 1.2;
@@ -45,7 +60,9 @@ window.FB = window.FB || {};
     TILE:TILE, LEVELS:LEVELS, PHONE_TILE_RATIO:PHONE_TILE_RATIO, CAP_BYTES:CAP_BYTES,
     /* counters for tests and the performance diagnostic; frame describes the
        last drawn frame */
-    stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null, prepareMs:null }
+    stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null, prepareMs:null,
+      prepareWhere:null, workerPaints:0, workerMs:null, bandPaints:0, workerFailures:0,
+      slices:0, sliceMaxMs:0 }
   };
   FB.mapTiles = T;
 
@@ -62,6 +79,11 @@ window.FB = window.FB || {};
   /* the ground painter (js/map_paint.js) paints the ground layer unless a
      test turns it off; its RGBA buffer and the river cover of one tile */
   let usePainter = true, paintImg = null, cover = null;
+  /* the tile worker: the tables generation it holds, the bytes it holds,
+     the one ground layer it is painting, and a watchdog; tablesGen numbers
+     every new ground; job is the main-thread tile being painted in bands */
+  let useWorker = true, worker = null, workerFailed = false, workerGen = -1, workerBytes = 0;
+  let inflight = null, watchdog = null, tablesGen = 0, nextId = 0, job = null;
 
   function bytesOf(canvas) { return canvas ? canvas.width * canvas.height * 4 : 0; }
   function clampInt(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -115,7 +137,7 @@ window.FB = window.FB || {};
   function clearTiles() {
     Object.keys(entries).forEach(function (key) { freeEntry(entries[key]); });
     entries = {}; entryCount = 0; tileBytes = 0;
-    visible = {}; wanted = []; view = null;
+    visible = {}; wanted = []; view = null; job = null;
     if (timer) { clearTimeout(timer); timer = null; }
   }
   /* Canvases outside the tiles: the visible canvas, the world images, the
@@ -244,6 +266,7 @@ window.FB = window.FB || {};
     T.reset();
     if (!M || !M.canvas || !FB.world) return;
     if (!on) {
+      stopWorker();
       restoreWorld();
       freeLow();
       freeScratch();
@@ -255,22 +278,49 @@ window.FB = window.FB || {};
 
   /* A smaller cap for tests; null restores the profile's cap. painter:false
      keeps the plain ground of the base image (tests compare the layers with
-     the old renderer through it); null or true restores the ground painter. */
+     the old renderer through it); null or true restores the ground painter.
+     worker:false paints the ground in main-thread slices, as a browser
+     without the worker does; null or true tries the worker again. */
   T.configure = function (options) {
-    if (options && Object.prototype.hasOwnProperty.call(options, 'capBytes')) {
+    const has = function (key) { return !!options && Object.prototype.hasOwnProperty.call(options, key); };
+    if (has('capBytes')) {
       capOverride = options.capBytes || null;
       if (T.active()) trim();
     }
-    if (options && Object.prototype.hasOwnProperty.call(options, 'painter')) {
+    let renew = false;
+    if (has('painter')) {
       const on = options.painter !== false;
-      if (on !== usePainter) {
-        usePainter = on;
-        ground = null;
-        if (T.active()) { T.ownershipChanged(); trim(); FB.map.request(); }
+      if (on !== usePainter) { usePainter = on; renew = true; }
+    }
+    if (has('worker')) {
+      const on = options.worker !== false;
+      if (on !== useWorker || (on && workerFailed)) {
+        useWorker = on;
+        workerFailed = false;
+        stopWorker();
+        renew = true;
       }
     }
+    if (renew) {
+      ground = null;
+      if (T.active()) { T.ownershipChanged(); trim(); FB.map.request(); }
+    }
   };
-  T.painterActive = function () { return !!(ground && ground.tables); };
+  T.painterActive = function () { return !!(ground && ground.painter); };
+  /* How ground layers are painted now: 'worker', 'sliced' (main-thread
+     bands) or 'plain' (no ground painter); null while the path is off. */
+  T.paintMode = function () {
+    if (!T.active() || !ground) return null;
+    if (!ground.painter) return 'plain';
+    return workerOn() ? 'worker' : 'sliced';
+  };
+  /* Nothing left to paint for the current view: no wanted tile, no band
+     job, no worker layer and no lookup tables on their way. */
+  T.idle = function () {
+    if (!T.active()) return true;
+    scan();
+    return !wanted.length && !job && !inflight && !waitingForTables();
+  };
 
   function riverPath() {
     const path = new Path2D();
@@ -283,25 +333,196 @@ window.FB = window.FB || {};
     return path;
   }
 
-  /* The ground painter's lookup tables for this world and look (js/map_paint.js),
-     or null when the painter or its data is missing: the ground then keeps
-     the plain look of the base image. */
-  function groundTables(w, tints) {
-    const P = FB.mapPaint;
-    const look = P && P.current();
-    if (!look) return null;
-    const t0 = now();
-    const tables = P.prepare(P.worldInput(w, tints), look);
-    T.stats.prepareMs = now() - t0;
-    return tables;
+  /* The ground painter's whole lookup tables on the main thread
+     (js/map_paint.js), built now if the worker holds the only copy; null
+     without the painter. The main thread needs them only to paint ground
+     bands itself. */
+  function fullTables() {
+    if (!ground || !ground.painter) return null;
+    if (!ground.tables) {
+      const P = FB.mapPaint, t0 = now();
+      ground.tables = P.prepare(P.worldInput(ground.world, ground.tints), ground.paintLook);
+      T.stats.prepareMs = now() - t0;
+      T.stats.prepareWhere = 'main';
+      ground.light = null;
+    }
+    return ground.tables;
   }
-  /* Bytes of the painter's lookup tables, its fixed scratch space and the
-     buffers this module keeps for it; they count against the cap. */
+  /* What the river cut of a realm layer reads: the whole tables, or the
+     rivers the worker sent back with the world's own grid. */
+  function riverTables() { return ground ? ground.tables || ground.light : null; }
+  function waitingForTables() { return !!(ground && ground.painter && !riverTables()); }
+  /* Bytes of the painter's lookup tables and scratch space, on the main
+     thread and in the worker, and of the buffers this module keeps for it;
+     they count against the cap. The main thread's whole scratch is counted
+     whenever it holds the whole tables, since it may paint with them. */
   function lookupBytes() {
-    if (!ground || !ground.tables) return 0;
-    return ground.tables.bytes + FB.mapPaint.SCRATCH_BYTES + TILE * TILE * 4 + TILE * TILE;
+    if (!ground || !ground.painter) return 0;
+    const P = FB.mapPaint, t = riverTables();
+    let total = TILE * TILE * 4 + TILE * TILE;
+    if (ground.tables) total += ground.tables.bytes + P.SCRATCH_BYTES;
+    else total += (t ? t.bytes : 0) + P.RIVER_BYTES;
+    if (worker && workerGen === ground.gen) total += workerBytes;
+    return total;
   }
   T.lookupBytes = lookupBytes;
+
+  /* ---------- the tile worker ---------- */
+  /* The worker's text: the ground painter and a small message loop. Only the
+     painter's inputs enter it: the grid, county tints and relief, rivers and
+     the compiled look, never the game state. */
+  function workerSource() {
+    return ['var P = ' + FB.mapPaint.source() + ';',
+      'var tables = null, gen = -1;',
+      'function clock() { return self.performance && performance.now ? performance.now() : Date.now(); }',
+      'onmessage = function (event) {',
+      '  var m = event.data;',
+      '  try {',
+      '    if (m.type === "drop") { tables = null; gen = -1; P.release(); return; }',
+      '    if (m.type === "prepare") {',
+      '      tables = null; gen = -1;',
+      '      var t0 = clock();',
+      '      tables = P.prepare(m.input, m.look); gen = m.gen;',
+      '      var R = tables.rivers;',
+      '      postMessage({ type:"tables", gen:gen, ms:clock() - t0, W:tables.W, H:tables.H, HW:tables.HW,',
+      '        HH:tables.HH, rivers:R, riverBytes:R.pts.byteLength + R.starts.byteLength + R.boxes.byteLength,',
+      '        held:tables.bytes + m.input.grid.byteLength + P.SCRATCH_BYTES });',
+      '      return;',
+      '    }',
+      '    if (m.type === "paint") {',
+      '      if (!tables || m.gen !== gen) { postMessage({ type:"tile", gen:m.gen, id:m.id, pixels:null }); return; }',
+      '      var t1 = clock(), px = new Uint8ClampedArray(m.req.w * m.req.h * 4);',
+      '      P.paintGround(tables, m.req, px, m.req.w);',
+      '      postMessage({ type:"tile", gen:m.gen, id:m.id, pixels:px.buffer, ms:clock() - t1 }, [px.buffer]);',
+      '    }',
+      '  } catch (error) {',
+      '    postMessage({ type:"error", gen:m && m.gen, message:String(error && error.message || error) });',
+      '  }',
+      '};'].join('\n');
+  }
+  function workerOn() {
+    return !!(useWorker && !workerFailed && worker && ground && ground.painter);
+  }
+  function startWorker() {
+    if (worker) return true;
+    if (!useWorker || workerFailed || !window.Worker || !window.Blob || !window.URL || !URL.createObjectURL) {
+      return false;
+    }
+    try {
+      // Blob workers also start from file://, as the autosave codec's do.
+      const url = URL.createObjectURL(new Blob([workerSource()], { type:'text/javascript' }));
+      try { worker = new Worker(url); }
+      finally { URL.revokeObjectURL(url); }
+      worker.onmessage = workerMessage;
+      worker.onerror = function (event) {
+        if (event && event.preventDefault) event.preventDefault();
+        giveUpWorker();
+      };
+      return true;
+    } catch (error) {
+      worker = null;
+      giveUpWorker();
+      return false;
+    }
+  }
+  function clearWatch() {
+    if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+  }
+  function watch() {
+    clearWatch();
+    watchdog = setTimeout(function () { watchdog = null; giveUpWorker(); }, WORKER_WAIT_MS);
+  }
+  function stopWorker() {
+    clearWatch();
+    if (worker) worker.terminate();
+    worker = null; inflight = null; workerGen = -1; workerBytes = 0;
+  }
+  /* The browser refused the worker, or it failed or went silent: the rest
+     is painted in main-thread slices, from tables built there. */
+  function giveUpWorker() {
+    stopWorker();
+    workerFailed = true;
+    T.stats.workerFailures++;
+    // tables the worker never sent are built here, in one task
+    if (T.active() && waitingForTables()) fullTables();
+    schedule();
+  }
+  function post(message) {
+    try { worker.postMessage(message); watch(); return true; }
+    catch (error) { giveUpWorker(); return false; }
+  }
+  /* Hand the worker the inputs of a new ground; false when there is no worker. */
+  function workerPrepare() {
+    if (!startWorker()) return false;
+    workerGen = -1; workerBytes = 0;
+    const P = FB.mapPaint;
+    return post({ type:'prepare', gen:ground.gen, input:P.worldInput(ground.world, ground.tints),
+      look:ground.paintLook });
+  }
+  function workerMessage(event) {
+    const m = event.data || {};
+    clearWatch();
+    if (m.type === 'error') { giveUpWorker(); return; }
+    if (m.type === 'tables') {
+      if (!ground || m.gen !== ground.gen) { rewatch(); return; }
+      workerGen = m.gen; workerBytes = m.held;
+      if (!ground.tables) {
+        ground.light = { W:m.W, H:m.H, HW:m.HW, HH:m.HH, grid:ground.world.grid, look:ground.paintLook,
+          rivers:m.rivers, bytes:m.riverBytes };
+        T.stats.prepareMs = m.ms;
+        T.stats.prepareWhere = 'worker';
+      }
+      rewatch();
+      schedule();
+      return;
+    }
+    if (m.type !== 'tile' || !inflight || m.id !== inflight.id) { rewatch(); return; }
+    const sent = inflight;
+    inflight = null;
+    const e = sent.e;
+    if (m.pixels && ground && m.gen === ground.gen && sent.epoch === groundEpoch &&
+        entries[sent.key] === e && e.ge !== groundEpoch) {
+      putGround(e, new Uint8ClampedArray(m.pixels));
+      T.stats.workerPaints++;
+      T.stats.workerMs = m.ms;
+      if (ready(e) && visible[e.key]) FB.map.request();
+    }
+    feedWorker();
+    rewatch();
+    schedule();
+  }
+  /* Keep the watchdog on while the worker owes an answer. */
+  function rewatch() {
+    if (worker && (inflight || (ground && ground.painter && workerGen !== ground.gen))) watch();
+  }
+  /* Give the worker the nearest wanted tile whose ground it can paint. */
+  function feedWorker() {
+    if (inflight || !workerOn() || workerGen !== ground.gen) return;
+    for (let guard = 0; guard < 64; guard++) {
+      const want = scan().worker;
+      if (!want) return;
+      const e = claim(want);
+      if (!e) continue;
+      const id = ++nextId;
+      inflight = { id:id, key:want.key, e:e, epoch:groundEpoch };
+      if (!post({ type:'paint', gen:ground.gen, id:id, req:paintRequest(e) })) inflight = null;
+      return;
+    }
+  }
+  /* A whole ground layer's raw pixels (w * h RGBA) into its tile. */
+  function putGround(e, px) {
+    if (!ensureScratch()) return;
+    const img = paintImage(), d = img.data, row = e.w * 4;
+    if (e.w === TILE) d.set(px.subarray(0, e.h * row));
+    else for (let y = 0; y < e.h; y++) d.set(px.subarray(y * row, (y + 1) * row), y * TILE * 4);
+    const c = e.ground.getContext('2d');
+    if (!c) { failed = true; return; }
+    c.putImageData(img, 0, 0, 0, 0, e.w, e.h);
+    e.ge = groundEpoch;
+    T.stats.groundPaints++;
+    // a band job painting ground into the same buffer starts its tile again
+    if (job && job.layer === 'ground') job.row = 0;
+  }
   function paintImage() {
     if (!paintImg) paintImg = scratchCtx.createImageData(TILE, TILE);
     return paintImg;
@@ -322,10 +543,21 @@ window.FB = window.FB || {};
     const layers = M.countyLayers(keys[0], look);
     const stamp = JSON.stringify([look.source, usePainter ? FBDATA.mapGround || null : null]);
     if (!ground || ground.stamp !== stamp || ground.world !== w) {
-      ground = { stamp:stamp, world:w, look:look, tints:layers.tints, tables:null, ratio:1 };
-      ground.tables = usePainter ? groundTables(w, layers.tints) : null;
-      if (ground.tables) ground.ratio = ((M.dpr || 1) * T.density());
-      rivers = !ground.tables && typeof Path2D === 'function' ? riverPath() : null;
+      const paintLook = usePainter && FB.mapPaint ? FB.mapPaint.current() : null;
+      ground = { stamp:stamp, world:w, look:look, tints:layers.tints, painter:!!paintLook, paintLook:paintLook,
+        tables:null, light:null, gen:++tablesGen, ratio:1 };
+      job = null;
+      if (ground.painter) {
+        ground.ratio = (M.dpr || 1) * T.density();
+        // the worker builds the tables off the main thread; without it, now
+        T.stats.prepareMs = null;
+        if (!workerPrepare()) fullTables();
+      } else if (worker) {
+        post({ type:'drop' });
+        clearWatch();
+        workerGen = -1; workerBytes = 0;
+      }
+      rivers = !ground.painter && typeof Path2D === 'function' ? riverPath() : null;
       groundEpoch++;
     }
     realm = { look:look, owners:keys[0], holders:keys[1], realms:layers.realms,
@@ -463,22 +695,25 @@ window.FB = window.FB || {};
     tileBytes += bytesOf(canvas);
     return canvas;
   }
-  /* The ground layer from the ground painter: its pixels are put into the
-     tile as they are, with no stretching. */
-  function paintGroundLayer(e, canvas) {
+  /* Rows from..to (exclusive) of the ground painter's pixels of a tile into
+     the shared RGBA buffer. A band starting on a multiple of BAND_ROWS
+     gives exactly those rows of the whole tile (js/map_paint.js). */
+  function groundRows(e, from, to) {
     const img = paintImage();
-    FB.mapPaint.paintGround(ground.tables, paintRequest(e), img.data, TILE);
-    if (!canvas) canvas = newTileCanvas(e);
-    const c = canvas.getContext('2d');
-    if (!c) { failed = true; return canvas; }
-    c.putImageData(img, 0, 0, 0, 0, e.w, e.h);
-    return canvas;
+    FB.mapPaint.paintGround(fullTables(), { s:e.s, x0:e.x0, y0:e.y0 + from / e.s, w:e.w, h:to - from,
+      ratio:ground.ratio, flat:e.flat }, from ? img.data.subarray(from * TILE * 4) : img.data, TILE);
+  }
+  /* The finished buffer into the ground layer, with no stretching. */
+  function finishGround(e) {
+    const c = e.ground.getContext('2d');
+    if (!c) { failed = true; return; }
+    c.putImageData(paintImage(), 0, 0, 0, 0, e.w, e.h);
   }
   /* Cut the realm layer away where the painted rivers run, so they keep
      their own color under a realm wash. */
   function cutRivers(e, c) {
     const buf = coverBuffer();
-    if (!FB.mapPaint.riverCover(ground.tables, paintRequest(e), buf)) return;
+    if (!FB.mapPaint.riverCover(riverTables(), paintRequest(e), buf)) return;
     const img = c.getImageData(0, 0, e.w, e.h), d = img.data;
     for (let i = 0, n = e.w * e.h; i < n; i++) {
       if (buf[i]) d[i * 4 + 3] = Math.round(d[i * 4 + 3] * (255 - buf[i]) / 255);
@@ -486,28 +721,45 @@ window.FB = window.FB || {};
     c.putImageData(img, 0, 0);
   }
 
-  function paintLayer(e, layer, canvas) {
-    if (layer === 'ground' && ground.tables) return paintGroundLayer(e, canvas);
+  /* Rows from..to (exclusive) of a cell layer's scratch image: the tile's
+     world cells with a one-cell margin, so a layer has e.ch + 2 rows. */
+  function cellRows(e, layer, from, to) {
     const w = FB.world, W = w.W, H = w.H, d = scratchImg.data, SW = TILE + 2;
-    const cols = e.cw + 2, rows = e.ch + 2, grained = !e.flat;
+    const cols = e.cw + 2, grained = !e.flat;
     const cell = layer === 'ground' ? groundCell : realmCell;
-    for (let j = 0; j < rows; j++) {
+    for (let j = from; j < to; j++) {
       const y = clampInt(e.y0 - 1 + j, 0, H - 1);
       for (let i = 0; i < cols; i++) {
         cell(d, (j * SW + i) * 4, clampInt(e.x0 - 1 + i, 0, W - 1), y, grained);
       }
     }
+  }
+  function cellLayerRows(e) { return e.ch + 2; }
+
+  /* Paint one whole layer of a tile now (the synchronous path of flush and
+     paintTile). */
+  function paintLayer(e, layer) {
+    if (layer === 'ground' && ground.painter) {
+      groundRows(e, 0, e.h);
+      finishGround(e);
+      return;
+    }
+    cellRows(e, layer, 0, cellLayerRows(e));
+    finishCells(e, layer);
+  }
+  function finishCells(e, layer) {
+    const cols = e.cw + 2, rows = cellLayerRows(e);
     scratchCtx.putImageData(scratchImg, 0, 0, 0, 0, cols, rows);
-    if (!canvas) canvas = newTileCanvas(e);
+    const canvas = layer === 'ground' ? e.ground : e.realm;
     const c = canvas.getContext('2d');
-    if (!c) { failed = true; return canvas; }
+    if (!c) { failed = true; return; }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
     c.clearRect(0, 0, e.w, e.h);
     c.imageSmoothingEnabled = e.flat;
     c.drawImage(scratch, 1, 1, e.cw, e.ch, 0, 0, e.w, e.h);
-    if (ground.tables) {
-      cutRivers(e, c);
+    if (ground.painter) {
+      if (layer === 'realm') cutRivers(e, c);
     } else if (rivers) {
       c.setTransform(e.s, 0, 0, e.s, -e.x0 * e.s, -e.y0 * e.s);
       c.lineWidth = RIVER_WIDTH;
@@ -523,27 +775,28 @@ window.FB = window.FB || {};
       }
       c.setTransform(1, 0, 0, 1, 0, 0);
     }
-    return canvas;
   }
 
   function ready(e) {
     return !!(e && e.ground && e.realm && e.ge === groundEpoch && e.re === realmEpoch);
   }
+  function needsOf(want) {
+    const e = entries[want.key];
+    return { ground:!e || e.ge !== groundEpoch, realm:!e || e.re !== realmEpoch };
+  }
 
-  /* Paint whatever a wanted tile still lacks. False when nothing was painted,
-     because it was finished or the cap could not make room for it. */
-  function paintWanted(want) {
+  /* The tile record of a wanted tile, with both layer canvases allocated so
+     the cap counts them before they are painted. Null when the cap cannot
+     make room: a tile in view may drop any tile out of view, a ring tile
+     only farther ones. */
+  function claim(want) {
     let e = entries[want.key];
-    const needGround = !e || !e.ground || e.ge !== groundEpoch;
-    const needRealm = !e || !e.realm || e.re !== realmEpoch;
-    if (!needGround && !needRealm) return false;
-    if (!ensureScratch()) return false;
     const geo = geometry(want.s, want.tx, want.ty);
     const extra = (e && e.ground ? 0 : geo.w * geo.h * 4) + (e && e.realm ? 0 : geo.w * geo.h * 4);
-    // a tile in view may drop any tile out of view; a ring tile only farther ones
     if (extra && !makeRoom(extra, want.visible ? -1 : want.dist, want.key)) {
       T.stats.capBlocked++;
-      return false;
+      want.blocked = true;
+      return null;
     }
     if (!e) {
       e = { key:want.key, s:want.s, flat:want.flat, tx:want.tx, ty:want.ty,
@@ -552,21 +805,116 @@ window.FB = window.FB || {};
       entries[want.key] = e;
       entryCount++;
     }
-    if (needGround) {
+    if (!e.ground) e.ground = newTileCanvas(e);
+    if (!e.realm) e.realm = newTileCanvas(e);
+    return e;
+  }
+
+  /* Paint whatever a wanted tile still lacks, whole and at once (flush and
+     paintTile). False when nothing was painted, because it was finished or
+     the cap could not make room for it. */
+  function paintWanted(want) {
+    const need = needsOf(want);
+    if (!need.ground && !need.realm) return false;
+    if (!ensureScratch()) return false;
+    if (ground.painter && !fullTables()) return false;
+    // the band job's scratch rows are overwritten here
+    job = null;
+    const e = claim(want);
+    if (!e) return false;
+    if (need.ground) {
       const t0 = now();
-      e.ground = paintLayer(e, 'ground', e.ground);
+      paintLayer(e, 'ground');
       e.ge = groundEpoch;
       T.stats.groundPaints++;
       T.stats.groundMs = now() - t0;
     }
-    if (needRealm) {
+    if (need.realm) {
       const t0 = now();
-      e.realm = paintLayer(e, 'realm', e.realm);
+      paintLayer(e, 'realm');
       e.re = realmEpoch;
       T.stats.realmPaints++;
       T.stats.realmMs = now() - t0;
     }
     return true;
+  }
+
+  /* Drop finished and cap-blocked tiles from the wanted list, and find the
+     nearest tile with main-thread work (a realm layer, or a ground layer
+     when the worker is not painting) and the nearest whose ground the
+     worker can take. Nothing is found while the lookup tables are on their
+     way: the simple base stands in until then. */
+  function scan() {
+    const out = { main:null, worker:null };
+    const viaWorker = workerOn(), waiting = waitingForTables();
+    wanted = wanted.filter(function (want) {
+      if (want.blocked) return false;
+      const need = needsOf(want);
+      if (!need.ground && !need.realm) return false;
+      if (waiting) return true;
+      if (!out.main && (need.realm || (need.ground && !viaWorker))) out.main = want;
+      if (!out.worker && viaWorker && need.ground && !(inflight && inflight.key === want.key)) out.worker = want;
+      return true;
+    });
+    return out;
+  }
+  /* Start the band job of a tile: its ground first when the main thread
+     paints it, then its realm layer. */
+  function startJob(want) {
+    const need = needsOf(want);
+    const e = claim(want);
+    if (!e) return null;
+    const layer = need.ground && !workerOn() ? 'ground' : 'realm';
+    return { key:want.key, e:e, visible:want.visible, layer:layer, row:0,
+      epoch:layer === 'ground' ? groundEpoch : realmEpoch };
+  }
+  /* One band of the band job. True when the job is over: finished, or
+     no longer current (evicted, repainted elsewhere, new owners or look). */
+  function stepJob(j) {
+    const e = j.e;
+    if (entries[j.key] !== e) return true;
+    if (j.layer === 'ground') {
+      if (j.epoch !== groundEpoch || e.ge === groundEpoch) return nextLayer(j);
+      if (ground.painter) {
+        if (j.row < e.h) {
+          const to = Math.min(e.h, j.row + BAND_ROWS);
+          groundRows(e, j.row, to);
+          j.row = to;
+          return false;
+        }
+        finishGround(e);
+      } else {
+        const rows = cellLayerRows(e);
+        if (j.row < rows) {
+          const to = Math.min(rows, j.row + CELL_ROWS);
+          cellRows(e, 'ground', j.row, to);
+          j.row = to;
+          return false;
+        }
+        finishCells(e, 'ground');
+      }
+      e.ge = groundEpoch;
+      T.stats.groundPaints++;
+      T.stats.bandPaints++;
+      return nextLayer(j);
+    }
+    if (j.epoch !== realmEpoch || e.re === realmEpoch) return true;
+    const rows = cellLayerRows(e);
+    if (j.row < rows) {
+      const to = Math.min(rows, j.row + CELL_ROWS);
+      cellRows(e, 'realm', j.row, to);
+      j.row = to;
+      return false;
+    }
+    finishCells(e, 'realm');
+    e.re = realmEpoch;
+    T.stats.realmPaints++;
+    return true;
+  }
+  function nextLayer(j) {
+    if (j.e.re === realmEpoch) return true;
+    j.layer = 'realm'; j.row = 0; j.epoch = realmEpoch;
+    return false;
   }
 
   function tileKey(s, flat, tx, ty) { return s + (flat ? 'f' : 'g') + ':' + tx + ':' + ty; }
@@ -602,26 +950,38 @@ window.FB = window.FB || {};
   }
 
   function schedule() {
-    if (timer || !wanted.length) return;
+    if (timer || (!wanted.length && !job)) return;
     timer = setTimeout(slice, 0);
   }
-  /* One painting task: wanted tiles, nearest first, until SLICE_MS passed. */
+  /* One painting task: feed the worker, then band steps of the nearest
+     main-thread work until SLICE_MS passed. Its length is recorded. */
   function slice() {
     timer = null;
     if (!T.active() || (FB.game && FB.game.fastForwarding)) return;
-    trim();
     const t0 = now();
-    let i = 0, paintedVisible = false, painted = 0;
-    for (; i < wanted.length; i++) {
-      if (paintWanted(wanted[i])) {
-        painted++;
-        if (wanted[i].visible) paintedVisible = true;
+    trim();
+    feedWorker();
+    let paintedVisible = false, busy = false;
+    if (ensureScratch()) {
+      for (;;) {
+        if (!job) {
+          const want = scan().main;
+          if (want) job = startJob(want);
+          if (!job) { if (want) continue; break; }
+        }
+        if (stepJob(job)) {
+          if (job.visible && ready(job.e)) paintedVisible = true;
+          job = null;
+        }
+        if (now() - t0 > SLICE_MS) { busy = true; break; }
       }
-      if (painted && now() - t0 > SLICE_MS) { i++; break; }
     }
-    wanted = wanted.slice(i);
+    feedWorker();
+    const ms = now() - t0;
+    T.stats.slices++;
+    if (ms > T.stats.sliceMaxMs) T.stats.sliceMaxMs = ms;
     if (paintedVisible) FB.map.request();
-    if (painted) schedule();
+    if (job || busy || scan().main) schedule();
   }
 
   /* Paint every wanted tile of the current view now, within the cap. Tests
@@ -654,14 +1014,15 @@ window.FB = window.FB || {};
     const key = tileKey(s, !!flat, tx, ty);
     T.drop(key);
     if (!paintWanted({ key:key, s:s, flat:!!flat, tx:tx, ty:ty, visible:true, dist:0 })) return null;
-    return { key:key, groundMs:T.stats.groundMs, realmMs:T.stats.realmMs, painter:!!ground.tables };
+    return { key:key, groundMs:T.stats.groundMs, realmMs:T.stats.realmMs, painter:!!ground.painter };
   };
-  /* The ground painter's tables and the request a tile's ground was painted
-     with (tests). */
-  T.groundTables = function () { return ground && ground.tables ? ground.tables : null; };
+  /* The ground painter's whole tables, built on the main thread if only the
+     worker held them, and the request a tile's ground was painted with
+     (tests). */
+  T.groundTables = function () { return ground && ground.painter && T.active() ? fullTables() : null; };
   T.paintRequestOf = function (key) {
     const e = entries[key];
-    return e && ground && ground.tables ? paintRequest(e) : null;
+    return e && ground && ground.painter ? paintRequest(e) : null;
   };
   /* A finished tile's ground layer pixels (tests). */
   T.groundPixels = function (key) {
