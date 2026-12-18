@@ -1306,31 +1306,35 @@ test.describe('map tiles after a conquest', function () {
   });
 });
 
-/* Runs in the page: the county boxes the tile path holds that differ from a
-   fresh read of the grid, and how many it holds. */
-function boundsFaults() {
-  const T = FB.mapTiles, w = FB.world, n = w.provs.length;
-  const want = [];
-  for (let i = 0; i < n; i++) want.push([w.W, -1, w.H, -1]);
-  for (let y = 0; y < w.H; y++) {
-    for (let x = 0; x < w.W; x++) {
-      const v = w.grid[y * w.W + x];
-      if (!v) continue;
-      const b = want[v - 1];
-      if (x < b[0]) b[0] = x;
-      if (x > b[1]) b[1] = x;
-      if (y < b[2]) b[2] = y;
-      if (y > b[3]) b[3] = y;
+/* Runs in the page: installs window.boundsFaults, which gives the county
+   boxes the tile path holds that differ from a fresh read of the grid, and
+   how many it holds. */
+function installBoundsFaults() {
+  window.boundsFaults = function () {
+    const T = FB.mapTiles, w = FB.world, n = w.provs.length;
+    const want = [];
+    for (let i = 0; i < n; i++) want.push([w.W, -1, w.H, -1]);
+    for (let y = 0; y < w.H; y++) {
+      for (let x = 0; x < w.W; x++) {
+        const v = w.grid[y * w.W + x];
+        if (!v) continue;
+        const b = want[v - 1];
+        if (x < b[0]) b[0] = x;
+        if (x > b[1]) b[1] = x;
+        if (y < b[2]) b[2] = y;
+        if (y > b[3]) b[3] = y;
+      }
     }
-  }
-  let held = 0, faults = 0;
-  for (let i = 0; i < n; i++) {
-    const box = T.countyBox(i);
-    if (!box) continue;
-    held++;
-    if (box.join() !== want[i].join()) faults++;
-  }
-  return { held:held, counties:n, faults:faults };
+    let held = 0, faults = 0;
+    for (let i = 0; i < n; i++) {
+      const box = T.countyBox(i);
+      if (!box) continue;
+      held++;
+      if (box.join() !== want[i].join()) faults++;
+    }
+    return { held:held, counties:n, faults:faults };
+  };
+  return true;
 }
 
 test.describe('map tile county bounds', function () {
@@ -1341,8 +1345,9 @@ test.describe('map tile county bounds', function () {
       await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
       await page.evaluate(viewAt, { zoom:4, center:CENTER });
       await page.evaluate(installConquestHelpers);
+      await page.evaluate(installBoundsFaults);
       const result = await page.evaluate(async function (center) {
-        const T = FB.mapTiles, M = FB.map, w = FB.world, C = window.conquest;
+        const T = FB.mapTiles, M = FB.map, w = FB.world, C = window.conquest, boundsFaults = window.boundsFaults;
         const pick = C.pick(center, 3);
         // a conquest and its put-back, and whether either read the grid itself
         function conquer() {

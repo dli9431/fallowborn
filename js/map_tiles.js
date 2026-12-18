@@ -95,8 +95,9 @@ window.FB = window.FB || {};
   let useWorker = true, worker = null, workerFailed = false, workerGen = -1, workerBytes = 0;
   let inflight = null, watchdog = null, tablesGen = 0, nextId = 0, job = null;
   /* the county bounds: the ground generation whose worker is reading them,
-     and a main-thread read under way ({ grid, row, ms, b }) */
-  let boundsGen = -1, boundsScan = null;
+     one whose worker could not, and a main-thread read under way
+     ({ grid, row, ms, b }) */
+  let boundsGen = -1, workerBoundsFailed = -1, boundsScan = null;
 
   function bytesOf(canvas) { return canvas ? canvas.width * canvas.height * 4 : 0; }
   function clampInt(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -407,12 +408,14 @@ window.FB = window.FB || {};
       '      postMessage({ type:"tables", gen:gen, ms:clock() - t0, W:tables.W, H:tables.H, HW:tables.HW,',
       '        HH:tables.HH, rivers:R, riverBytes:R.pts.byteLength + R.starts.byteLength + R.boxes.byteLength,',
       '        held:tables.bytes + m.input.grid.byteLength + P.SCRATCH_BYTES });',
-      '      if (m.bounds) {',
-      '        var t2 = clock(), B = P.boundsOf(m.input.relief.length, m.input.W, m.input.H);',
-      '        P.boundsRows(B, m.input.grid, m.input.W, 0, m.input.H);',
-      '        postMessage({ type:"bounds", gen:gen, ms:clock() - t2, minX:B.minX, maxX:B.maxX, minY:B.minY, maxY:B.maxY },',
-      '          [B.minX.buffer, B.maxX.buffer, B.minY.buffer, B.maxY.buffer]);',
-      '      }',
+      '      return;',
+      '    }',
+      '    if (m.type === "bounds") {',
+      '      if (!tables || m.gen !== gen) { postMessage({ type:"bounds", gen:m.gen, none:true }); return; }',
+      '      var t2 = clock(), B = P.boundsOf(m.n, tables.W, tables.H);',
+      '      P.boundsRows(B, tables.grid, tables.W, 0, tables.H);',
+      '      postMessage({ type:"bounds", gen:gen, ms:clock() - t2, minX:B.minX, maxX:B.maxX, minY:B.minY, maxY:B.maxY },',
+      '        [B.minX.buffer, B.maxX.buffer, B.minY.buffer, B.maxY.buffer]);',
       '      return;',
       '    }',
       '    if (m.type === "paint") {',
@@ -481,11 +484,17 @@ window.FB = window.FB || {};
   function workerPrepare() {
     if (!startWorker()) return false;
     workerGen = -1; workerBytes = 0;
-    const P = FB.mapPaint, wantBounds = !boundsReady();
-    // the worker reads the county bounds after its tables, unless this grid's are known
-    boundsGen = wantBounds ? ground.gen : -1;
+    const P = FB.mapPaint;
+    boundsGen = -1;
     return post({ type:'prepare', gen:ground.gen, input:P.worldInput(ground.world, ground.tints),
-      look:ground.paintLook, bounds:wantBounds });
+      look:ground.paintLook });
+  }
+  /* With no ground left to paint, ask the worker for the county bounds of
+     the grid it holds, so reading them never delays a tile. */
+  function askBounds() {
+    if (!workerOn() || workerGen !== ground.gen || boundsGen === ground.gen || boundsReady()) return;
+    boundsGen = ground.gen;
+    if (!post({ type:'bounds', gen:ground.gen, n:ground.world.provs.length })) boundsGen = -1;
   }
   function workerMessage(event) {
     const m = event.data || {};
@@ -493,9 +502,12 @@ window.FB = window.FB || {};
     if (m.type === 'error') { giveUpWorker(); return; }
     if (m.type === 'bounds') {
       // a reply for an older ground or world is dropped; its grid may be gone
-      if (ground && m.gen === ground.gen && m.gen === boundsGen && ground.world === FB.world && !boundsReady()) {
+      if (!m.none && ground && m.gen === ground.gen && m.gen === boundsGen && ground.world === FB.world &&
+          !boundsReady()) {
         takeBounds(ground.world.grid, m, 'worker', m.ms);
       }
+      // the worker could not read this ground's grid: the main thread reads it in slices
+      if (ground && m.gen === ground.gen && m.gen === boundsGen && !boundsReady()) workerBoundsFailed = ground.gen;
       if (m.gen === boundsGen) boundsGen = -1;
       rewatch();
       schedule();
@@ -539,7 +551,7 @@ window.FB = window.FB || {};
     if (inflight || !workerOn() || workerGen !== ground.gen) return;
     for (let guard = 0; guard < 64; guard++) {
       const want = scan().worker;
-      if (!want) return;
+      if (!want) { askBounds(); return; }
       const e = claim(want);
       if (!e) continue;
       const id = ++nextId;
@@ -647,10 +659,11 @@ window.FB = window.FB || {};
   /* The bounding box of every county in world cells, kept for the grid it
      was read from. A whole grid is read once, before the first change of
      owner needs it: taken from the outline boxes of js/mapview.js when they
-     were read already, else by the tile worker after its lookup tables, or,
-     without the worker, in main-thread slices of BOUNDS_ROWS rows once no
-     tile is waiting to be painted. A change that comes before any of these
-     has finished reads the rest of the grid itself (stats.boundsChangeReads). */
+     were read already, else by the tile worker once it has no ground left
+     to paint, or, without the worker, in main-thread slices of BOUNDS_ROWS
+     rows once no tile is waiting to be painted. A change that comes before
+     any of these has finished reads the rest of the grid itself
+     (stats.boundsChangeReads). */
   const BOUNDS_ROWS = 32;
   function boundsReady() {
     const w = FB.world;
@@ -676,10 +689,10 @@ window.FB = window.FB || {};
     T.stats.boundsMs = ms;
   }
   /* The main thread still has to read the bounds: none for this grid yet,
-     and no worker reading them. */
+     and no worker that reads them once it has no ground to paint. */
   function boundsOwed() {
     if (!T.active() || !ground || boundsReady()) return false;
-    return !(workerOn() && boundsGen === ground.gen);
+    return !(workerOn() && workerBoundsFailed !== ground.gen);
   }
   /* Read grid rows into the bounds until the clock passes the deadline
      (none: to the end), going on from an earlier read of the same grid. */
@@ -1217,7 +1230,8 @@ window.FB = window.FB || {};
   }
 
   function schedule() {
-    if (!wanted.length && !job && !boundsOwed()) return;
+    // nothing for the main thread: an idle worker may still read the county bounds
+    if (!wanted.length && !job && !boundsOwed()) { feedWorker(); return; }
     if (timer) {
       // a task put off while the view moves runs now for a tile in view
       if (!timerLate || !wanted.some(function (want) { return want.visible; })) return;
