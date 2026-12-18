@@ -1716,9 +1716,12 @@ window.FB = window.FB || {};
         if (detail) {
           let seatDrawn = false;
           const fs = Math.round(settlementLabelCssPx(rank) * dpr);
-          ctx.font = fs + 'px Georgia';
+          const font = fs + 'px Georgia';
+          // the current name, measured through the label module's bounded width cache
           const name = FB.settlementDisplayName(FB.state, site.pid, site.index);
-          const tw = ctx.measureText(name).width;
+          let tw;
+          if (FB.mapLabels && FB.mapLabels.textWidth) tw = FB.mapLabels.textWidth(ctx, font, name);
+          else { ctx.font = font; tw = ctx.measureText(name).width; }
           const lx = scrX;
           const gap = half ? half + 5 * u : (rank === 2 ? 9.5 : 8.5) * dpr;
           for (let pos = 0; pos < 2; pos++) {
@@ -1731,6 +1734,8 @@ window.FB = window.FB || {};
             const rr = M._labelRects[M._rectCount++];
             rr[0] = rx0; rr[1] = ry0; rr[2] = rx1; rr[3] = ry1;
             indexLabelRect(rr);
+            // the font is set only for a name that is drawn, and only when the context lacks it
+            if (ctx.font !== font) ctx.font = font;
             ctx.lineWidth = 3 * dpr;
             ctx.strokeStyle = focused ? look.labelHalo : look.labelHaloDim;
             ctx.fillStyle = focused ? look.labelInk : look.labelInkDim;
