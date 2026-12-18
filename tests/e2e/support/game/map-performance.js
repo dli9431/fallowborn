@@ -167,17 +167,74 @@ async function measureInPage(input) {
       longTasks:longTasks, tileSliceMaxMs:input.tiles ? round(FB.mapTiles.stats.sliceMaxMs) : null };
   }
 
+  /* Diagnostic only, after the timed phases and outside frame timing: the
+     same pan steps rendered at once, to split a pan render into the backdrop
+     copy, label fitting, label painting (the names drawn again from the kept
+     layout on a scratch canvas) and the rest, and at settlement zooms the
+     render without the settlement layer. Nothing here feeds the timed
+     samples above. */
+  async function splitPhase(count, act) {
+    await settleAtZoom();
+    const out2 = { renderMs:[], tileDrawMs:[], labelMs:[], labelPaintMs:[], labelFitMs:[], otherMs:[],
+      noSitesRenderMs:[], reused:0 };
+    if (!labelApi || !originalLabelDraw) return out2;
+    const scratch = document.createElement('canvas');
+    scratch.width = M.canvas.width; scratch.height = M.canvas.height;
+    const sctx = scratch.getContext('2d');
+    const timedLabels = labelApi.draw;
+    let args = null;
+    labelApi.draw = function (ctx, sx, sy, z, titles) {
+      args = [sctx, sx, sy, z, titles];
+      return timedLabels.apply(this, arguments);
+    };
+    const sites = M.SITE_Z_MID !== undefined && M.zoom >= M.SITE_Z_MID && FB.world.sitesRender;
+    try {
+      for (let i = 0; i < count; i++) {
+        act(i);
+        renderLog.sum = 0; parts.tiles = 0; parts.labels = 0; args = null;
+        M.render();
+        const render = renderLog.sum, tiles = parts.tiles, labels = parts.labels;
+        out2.renderMs.push(round(render)); out2.tileDrawMs.push(round(tiles)); out2.labelMs.push(round(labels));
+        out2.otherMs.push(round(render - tiles - labels));
+        if (args) {
+          const reusedBefore = labelApi.stats.reusedFrames;
+          const t0 = performance.now();
+          originalLabelDraw.apply(labelApi, args);
+          const paint = performance.now() - t0;
+          if (labelApi.stats.reusedFrames > reusedBefore) {
+            out2.reused++;
+            out2.labelPaintMs.push(round(paint));
+            out2.labelFitMs.push(round(Math.max(0, labels - paint)));
+          }
+        }
+        if (sites) {
+          FB.world.sitesRender = null;
+          renderLog.sum = 0;
+          try { M.render(); } finally { FB.world.sitesRender = sites; }
+          out2.noSitesRenderMs.push(round(renderLog.sum));
+        }
+      }
+    } finally {
+      labelApi.draw = timedLabels;
+      scratch.width = 0; scratch.height = 0;
+    }
+    M.request(); await nextFrame();
+    return out2;
+  }
+
   try {
     if (!M.canvas || !FB.world || !s || !UI || typeof UI.mapDirty !== 'function') throw new Error('The map is not ready');
     FB.game.setPaused(true);
     if (input.tiles) FB.mapTiles.setEnabled(true);
     const step = 0.05 * Math.min(M.canvas.width, M.canvas.height);
-    out.pan = await framePhase(input.samples.pan, function (i) {
+    const panStep = function (i) {
       M.panBy(Math.round(Math.cos(i * 0.5) * step), Math.round(Math.sin(i * 0.5) * step));
-    });
+    };
+    out.pan = await framePhase(input.samples.pan, panStep);
     out.zoomFrames = await framePhase(input.samples.zoom, function (i) {
       if (i % 2 === 0) M.zoomIn(); else M.zoomOut();
     });
+    out.panSplit = await splitPhase(input.samples.pan, panStep);
 
     // Staged ownership change: move a fixed set of counties between two realms.
     await settleAtZoom();
@@ -443,7 +500,14 @@ function buildReport(raw, context) {
        view moved and the painting tasks that ran during the phase */
     frameParts:{
       pan:{ tileDrawMs:summarize(raw.pan.tileDrawMs || []), labelMs:summarize(raw.pan.labelMs || []),
+        // the frame interval beyond the render's own script time: browser raster, compositing and other tasks
+        deliveryMs:summarize(raw.pan.frameMs.map(function (f, i) { return round2(f - raw.pan.renderMs[i]); })),
         roughFrames:raw.pan.roughFrames, tileSlices:raw.pan.tileSlices },
+      // the same pan steps outside frame timing (diagnostic): see splitPhase
+      panSplit:raw.panSplit ? { renderMs:summarize(raw.panSplit.renderMs), tileDrawMs:summarize(raw.panSplit.tileDrawMs),
+        labelMs:summarize(raw.panSplit.labelMs), labelFitMs:summarize(raw.panSplit.labelFitMs),
+        labelPaintMs:summarize(raw.panSplit.labelPaintMs), otherMs:summarize(raw.panSplit.otherMs),
+        noSitesRenderMs:summarize(raw.panSplit.noSitesRenderMs), reused:raw.panSplit.reused } : null,
       zoom:{ tileDrawMs:summarize(raw.zoomFrames.tileDrawMs || []), labelMs:summarize(raw.zoomFrames.labelMs || []),
         roughFrames:raw.zoomFrames.roughFrames, tileSlices:raw.zoomFrames.tileSlices }
     },

@@ -57,6 +57,7 @@ Object.keys(PROFILES).forEach(function (profileKey) {
           Object.keys(report.longTasks).forEach(function (key) {
             digest.longTasks[key] = { count:report.longTasks[key].count, summary:report.longTasks[key].summary };
           });
+          digest.frameParts = report.frameParts;
           testInfo.annotations.push({ type:'map-performance', description:JSON.stringify(digest) });
           console.log('map-performance ' + JSON.stringify(digest));
           assertRecorded(report);
