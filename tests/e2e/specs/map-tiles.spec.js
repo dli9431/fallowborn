@@ -1626,9 +1626,16 @@ test.describe('phone far pan surface', function () {
         await G.pan(-G.step(), 0);
         const active = M.glideActive(), d0 = M.glideStats.draws;
         const pick = C.pick(center, 3);
+        // a sovereign realm of another color, so the far map's colors change
+        const s = FB.state, fromColor = s.realms[pick.from] && s.realms[pick.from].color;
+        const other = Object.keys(s.realms).sort().find(function (id) {
+          const r = s.realms[id];
+          return id !== pick.from && r.alive && !r.liege && r.color && r.color !== fromColor &&
+            FB.world.provs.some(function (p) { return s.owner[p.id] === id; });
+        }) || pick.other;
         const points = G.worldPoints(pick.moved, 40);
         const before = G.surfacePixels(points);
-        C.give(pick.moved, pick.other);
+        C.give(pick.moved, other);
         M.buildBase();
         await G.pan(G.step(), 0);
         const d1 = M.glideStats.draws;
