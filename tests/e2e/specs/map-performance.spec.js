@@ -246,6 +246,10 @@ Object.keys(PROFILES).forEach(function (profileKey) {
         expect(report.tiles.tileCount).toBeGreaterThan(0);
         expect(report.tiles.retainedBytes).toBeLessThanOrEqual(report.tiles.capBytes);
         expect(report.canvases.totalBytes).toBe(report.tiles.retainedBytes);
+        // the ground layers come from the tile worker; the main thread paints realm layers in bands
+        expect(report.tiles.paintMode).toBe('worker');
+        expect(report.tiles.workerFailures).toBe(0);
+        expect(report.tiles.workerPaints).toBeGreaterThan(0);
       });
     });
   });

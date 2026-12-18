@@ -6,10 +6,16 @@
    and rivers with a dark edge.
 
    The painter works only on numbers and typed arrays: it never touches the
-   DOM, a canvas or the game state, so the same code can run in a worker.
+   DOM, a canvas or the game state, so the same code runs in a worker.
    createGroundPainter has no outside references; FB.mapPaint.source() gives
-   its text for a worker. The adapter after it reads FB.world and the data
-   once per world and look to build the inputs.
+   its text to the tile worker of js/map_tiles.js. The adapter after it reads
+   FB.world and the data once per world and look to build the inputs.
+
+   A tile may also be painted in bands of rows: a request whose y0 moves on
+   by a whole number of sample steps (a multiple of 2 tile pixels covers
+   every level) paints exactly the matching rows of the whole tile, because
+   every position, noise sample and river distance is taken in world
+   coordinates, which stay exact in binary at these scales.
 
    Lookup data is built once per world and look and kept as single bytes:
    the sea distance at full resolution, the blended terrain tint and the
@@ -322,17 +328,27 @@ window.FB = window.FB || {};
     /* ---------- scratch space, sized once for the largest tile ---------- */
     const SAMPLES = (MAX_TILE + 3) * (MAX_TILE + 3);
     const CELLS = (MAX_TILE + 3) * (MAX_TILE + 3);
-    const SCRATCH_BYTES = SAMPLES * 4 * 6 + MAX_TILE * MAX_TILE * 4 + CELLS;
-    let scratch = null;
+    /* The river distances are kept apart: a river cover needs only them. */
+    const RIVER_BYTES = MAX_TILE * MAX_TILE * 4;
+    const SCRATCH_BYTES = SAMPLES * 4 * 6 + RIVER_BYTES + CELLS;
+    let scratch = null, riverSpace = null;
+    function riverScratch() {
+      if (!riverSpace) riverSpace = new Float32Array(MAX_TILE * MAX_TILE);
+      return riverSpace;
+    }
     function space() {
       if (!scratch) {
         scratch = {
           height:new Float32Array(SAMPLES), shade:new Float32Array(SAMPLES), snow:new Float32Array(SAMPLES),
           patch:new Float32Array(SAMPLES), depth:new Float32Array(SAMPLES), swell:new Float32Array(SAMPLES),
-          river:new Float32Array(MAX_TILE * MAX_TILE), near:new Uint8Array(CELLS)
+          near:new Uint8Array(CELLS)
         };
       }
       return scratch;
+    }
+    /* scratch bytes held now */
+    function scratchBytes() {
+      return (scratch ? SCRATCH_BYTES - RIVER_BYTES : 0) + (riverSpace ? RIVER_BYTES : 0);
     }
 
     function checkRequest(tables, req) {
@@ -348,7 +364,7 @@ window.FB = window.FB || {};
        False when no river reaches the tile. */
     function rasterRivers(tables, req, edgePx) {
       const R = tables.rivers, look = tables.look, s = req.s, w = req.w, h = req.h, ratio = req.ratio || 1;
-      const out = space().river, css = s / ratio;
+      const out = riverScratch(), css = s / ratio;
       const spread = clamp(css / 2.4, 0.8, 2.6) * look.riverWidth * ratio / 2;
       const reach = (spread + edgePx + 2) / s;
       const x0 = req.x0, y0 = req.y0, x1 = x0 + w / s, y1 = y0 + h / s;
@@ -443,7 +459,7 @@ window.FB = window.FB || {};
       const nx = Math.ceil(w / q) + 3, ny = Math.ceil(h / q) + 3;
       const X0 = Math.round(x0 * s), Y0 = Math.round(y0 * s);
       const sp = space(), height = sp.height, shade = sp.shade, snow = sp.snow;
-      const patch = sp.patch, depth = sp.depth, swell = sp.swell, river = sp.river;
+      const patch = sp.patch, depth = sp.depth, swell = sp.swell, river = riverScratch();
       const crestOct = octavesFor(7, perCell, 5), hillOct = octavesFor(4, perCell, 5);
       const patchOct = octavesFor(3.4, perCell, 4), depthOct = octavesFor(26, perCell, 3);
       const swellOct = octavesFor(3.2, perCell, 2);
@@ -608,7 +624,7 @@ window.FB = window.FB || {};
       const W = tables.W, H = tables.H, grid = tables.grid;
       const edgePx = look.riverEdgeWidth * ratio / 2;
       if (!rasterRivers(tables, req, edgePx)) return 0;
-      const river = space().river;
+      const river = riverScratch();
       let count = 0;
       for (let y = 0; y < h; y++) {
         const cy = clamp(Math.floor(req.y0 + (y + 0.5) / s), 0, H - 1);
@@ -627,10 +643,11 @@ window.FB = window.FB || {};
     }
 
     /* drop the scratch space until the next paint */
-    function release() { scratch = null; }
+    function release() { scratch = null; riverSpace = null; }
 
     return {
-      CLASS:CLASS, MAX_TILE:MAX_TILE, SCRATCH_BYTES:SCRATCH_BYTES,
+      CLASS:CLASS, MAX_TILE:MAX_TILE, SCRATCH_BYTES:SCRATCH_BYTES, RIVER_BYTES:RIVER_BYTES,
+      scratchBytes:scratchBytes,
       catalogFaults:catalogFaults, compile:compile, prepare:prepare,
       paintGround:paintGround, riverCover:riverCover, release:release
     };

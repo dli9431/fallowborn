@@ -107,16 +107,30 @@ async function measureInPage(input) {
     };
   }
 
+  /* The tile path paints in its own tasks (a worker, or main-thread slices);
+     wait until the tiles in view and around it are finished. */
+  async function tilesIdle() {
+    const T = FB.mapTiles, t0 = performance.now();
+    M.request();
+    await nextFrame();
+    while (!T.idle() && performance.now() - t0 < 30000) await sleep(20);
+    const settled = T.idle();
+    if (!settled) out.notes.push('tiles were still painting after 30 s');
+    M.request(); await nextFrame(); await nextFrame();
+    return settled;
+  }
+
   async function settleAtZoom() {
     if (input.zoom === null) { M.fitView(); M.request(); }
     else M.centerOn(input.center, input.zoom, true);
     await nextFrame(); await nextFrame();
     // the tile path starts each phase from finished tiles in view and around it
-    if (input.tiles) { FB.mapTiles.flush(); M.request(); await nextFrame(); await nextFrame(); }
+    if (input.tiles) await tilesIdle();
   }
 
   async function framePhase(count, act) {
     await settleAtZoom();
+    if (input.tiles) FB.mapTiles.stats.sliceMaxMs = 0;
     const watcher = observeLongTasks();
     const frameMs = [], renderMs = [];
     let last = await nextFrame();
@@ -128,8 +142,9 @@ async function measureInPage(input) {
       frameMs.push(round(stamp - last)); renderMs.push(round(renderLog.sum));
       last = stamp;
     }
+    const longTasks = await watcher.stop();
     return { frameMs:frameMs, renderMs:renderMs, renders:renderLog.calls - callsBefore,
-      longTasks:await watcher.stop() };
+      longTasks:longTasks, tileSliceMaxMs:input.tiles ? round(FB.mapTiles.stats.sliceMaxMs) : null };
   }
 
   try {
@@ -180,6 +195,7 @@ async function measureInPage(input) {
     out.build = { buildMs:buildMs, firstFrameMs:firstFrameMs, buildCalls:buildCalls,
       countiesMoved:moved.length, from:from, to:other, longTasks:await buildWatcher.stop() };
     UI.mapDirty(); await nextFrame(); await nextFrame();
+    if (input.tiles) await tilesIdle();
 
     // Retained map canvases at this zoom, after the phases above filled the caches.
     const seen = [], rows = [];
@@ -200,7 +216,12 @@ async function measureInPage(input) {
       out.tiles = { enabled:T.active(), phone:T.isPhone(), density:T.density(), level:T.levelFor(M.zoom),
         tileCount:T.tileCount(), tileBytes:T.tileBytes(), retainedBytes:T.retainedBytes(), capBytes:T.capBytes(),
         groundPaints:T.stats.groundPaints, realmPaints:T.stats.realmPaints, evictions:T.stats.evictions,
-        capBlocked:T.stats.capBlocked };
+        capBlocked:T.stats.capBlocked,
+        paintMode:T.paintMode(), workerPaints:T.stats.workerPaints, bandPaints:T.stats.bandPaints,
+        workerFailures:T.stats.workerFailures, slices:T.stats.slices,
+        sliceMaxMs:{ pan:out.pan.tileSliceMaxMs, zoom:out.zoomFrames.tileSliceMaxMs },
+        prepareMs:T.stats.prepareMs === null ? null : round(T.stats.prepareMs), prepareWhere:T.stats.prepareWhere,
+        lookupBytes:T.lookupBytes(), usedBytes:T.usedBytes() };
     }
     out.canvases = rows;
 
