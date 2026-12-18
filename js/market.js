@@ -2532,24 +2532,15 @@
     return [171,139,54,158];
   }
 
-  function marketOverlay(goodId) {
-    const state = FB.state;
-    const market = state && FB.ensureMarket(state);
-    if (!market || market.goods.indexOf(goodId) < 0) return null;
-    const key = String(market.lastTurn) + ':' + goodId + ':' +
+  function marketOverlayKey(state, market, goodId) {
+    return String(market.lastTurn) + ':' + goodId + ':' +
       FB.world.W + 'x' + FB.world.H + ':' + state.turn + ':' +
       (goodId === goodRoles().staple ? liveArmyPressure(state).signature + ':' +
         FB.militaryInputRevision + ':' +
         Object.keys(market.counties).map(function (pid) { return market.counties[pid][0][market.goods.indexOf(goodId)]; }).join(',') : '');
-    if (overlayWorld === FB.world && overlayState === state &&
-        overlayCache.key === key &&
-        overlayCache.canvas) return overlayCache.canvas;
-    const canvas = document.createElement('canvas');
-    canvas.width = FB.world.W;
-    canvas.height = FB.world.H;
-    const context = canvas.getContext('2d');
-    const image = context.createImageData(canvas.width, canvas.height);
-    const data = image.data;
+  }
+  /* The overlay color of every county (by province index), [r, g, b, a]. */
+  function marketCountyColors(state, market, goodId) {
     const at = market.goods.indexOf(goodId);
     const countyColors = [];
     for (let i = 0; i < FB.world.provs.length; i++) {
@@ -2561,6 +2552,41 @@
       const price = quotedMarketPrice(state, market, pr.id, at);
       countyColors.push(marketOverlayColor(price));
     }
+    return countyColors;
+  }
+  /* The same colors as CSS colors, null where a county has none, for a map
+     that fills each county along its drawn edges (js/mapview.js with map
+     tiles on). Kept while the overlay's inputs stay the same. */
+  let overlayColorCache = { key:null, world:null, state:null, colors:null };
+  FB.marketOverlayColors = function (goodId) {
+    const state = FB.state;
+    const market = state && FB.ensureMarket(state);
+    if (!market || market.goods.indexOf(goodId) < 0) return null;
+    const key = marketOverlayKey(state, market, goodId);
+    const cached = overlayColorCache;
+    if (cached.world === FB.world && cached.state === state && cached.key === key) return cached.colors;
+    const colors = marketCountyColors(state, market, goodId).map(function (c) {
+      return c[3] ? 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (c[3] / 255) + ')' : null;
+    });
+    overlayColorCache = { key:key, world:FB.world, state:state, colors:colors };
+    return colors;
+  };
+
+  function marketOverlay(goodId) {
+    const state = FB.state;
+    const market = state && FB.ensureMarket(state);
+    if (!market || market.goods.indexOf(goodId) < 0) return null;
+    const key = marketOverlayKey(state, market, goodId);
+    if (overlayWorld === FB.world && overlayState === state &&
+        overlayCache.key === key &&
+        overlayCache.canvas) return overlayCache.canvas;
+    const canvas = document.createElement('canvas');
+    canvas.width = FB.world.W;
+    canvas.height = FB.world.H;
+    const context = canvas.getContext('2d');
+    const image = context.createImageData(canvas.width, canvas.height);
+    const data = image.data;
+    const countyColors = marketCountyColors(state, market, goodId);
     for (let i = 0; i < FB.world.grid.length; i++) {
       const provinceIndex = FB.world.grid[i];
       if (!provinceIndex) continue;

@@ -9,6 +9,12 @@ window.FB = window.FB || {};
      wasteland wash, so the counties that remain in color read as the choice. */
   const MUTED_COUNTY = [56, 50, 44], MUTED_STRENGTH = 0.68;
   const FOCUS_SHADE = [18, 28, 38];
+  /* the same shade as a fill (alpha 56 of 255), and the zoom from which
+     county fills follow the drawn edges of the edge shift */
+  const FOCUS_SHADE_CSS = 'rgba(18,28,38,0.2196)';
+  const SHIFT_FILL_Z = 6;
+  /* the zoom from which markers on the grid move with the edge shift */
+  const SHIFT_MARK_Z = 1.5;
 
   /* ---------- map look (data/map_look.js) ----------
      The palette of the base image, the name labels, the county seat line and
@@ -177,7 +183,7 @@ window.FB = window.FB || {};
     warTargets: null, warSelected: null, warTargetMap: null,
     visibleSites: [], _sitePool: [], _labelRects: [], _rectCount: 0,
     pointers: {}, pinchD: 0, downX: 0, downY: 0, moved: false, dpr: 1,
-    wheelActive: false, wheelTimer: null
+    wheelActive: false, wheelTimer: null, zoomedAt: 0, viewMoved: true, markShift: false
   };
   FB.map = M;
   M.isInteracting = function () {
@@ -258,6 +264,8 @@ window.FB = window.FB || {};
     M.selectedOutline = null;
     M.groupOutlineSmooth = null;
     M.selectedOutlineSmooth = null;
+    M.selectionInfo = null;
+    M.drawnSelection = null;
     M.highlightColor = null;
     M.dejureBorderMode = null;
     M.dejureBorderCache = {};
@@ -575,6 +583,20 @@ window.FB = window.FB || {};
     if (cache.tiles[id]) return cache.tiles[id];
     const w = FB.world, keys = cache.keys;
     const path = new Path2D();
+    if (cache.shifted) {
+      // with the edge shift the lines run along the drawn county edges
+      const gx0 = tx * DEJURE_TILE_SIZE, gy0 = ty * DEJURE_TILE_SIZE;
+      const gx1 = Math.min(w.W, gx0 + DEJURE_TILE_SIZE - 1), gy1 = Math.min(w.H, gy0 + DEJURE_TILE_SIZE - 1);
+      const place = drawnPlacer(gx0, gy0, gx1, gy1);
+      drawnEdges(gx0, gy0, gx1, gy1, function (x0, y0, x1, y1, u, v) {
+        const a = keys[u] || null, b = keys[v] || null;
+        if (a === b) return;
+        const p = place(x0, y0), q = place(x1, y1);
+        path.moveTo(p[0], p[1]); path.lineTo(q[0], q[1]);
+      });
+      cache.tiles[id] = path;
+      return path;
+    }
     const points = [];
     function cross(a, b, x, y) {
       if (a !== b && (a || b)) points.push(x, y);
@@ -614,14 +636,22 @@ window.FB = window.FB || {};
   function drawDejureBorders(ctx, sx, sy, z) {
     const cache = M.dejureBorderMode && M.dejureBorderCache[M.dejureBorderMode];
     if (!cache) return;
+    const shifted = M.shifted();
+    if (!!cache.shifted !== shifted) { cache.shifted = shifted; cache.tiles = {}; cache.view = null; }
     const width = M.canvas.width, height = M.canvas.height;
     const view = cache.view;
-    if (!view || view.x !== sx || view.y !== sy || view.z !== z ||
-        view.width !== width || view.height !== height || view.dpr !== M.dpr) {
-      const canvas = cache.canvas, paint = cache.ctx;
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-      paint.clearRect(0, 0, width, height);
+    const moved = !view || view.x !== sx || view.y !== sy || view.z !== z ||
+        view.width !== width || view.height !== height || view.dpr !== M.dpr;
+    // the tile path strokes straight onto the map while the view moves
+    const direct = moved && shifted && M.viewMoved;
+    const fresh = moved || !cache.painted;
+    if (fresh) {
+      const canvas = cache.canvas, paint = direct ? ctx : cache.ctx;
+      if (!direct) {
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        paint.clearRect(0, 0, width, height);
+      }
       // Include midpoint overhang and the screen-width keyline at tile edges.
       const margin = 1 + 4 * M.dpr / z;
       const w = FB.world;
@@ -647,7 +677,9 @@ window.FB = window.FB || {};
         }
       }
       paint.restore();
-      cache.view = { x:sx, y:sy, z:z, width:width, height:height, dpr:M.dpr };
+      if (moved) cache.view = { x:sx, y:sy, z:z, width:width, height:height, dpr:M.dpr };
+      cache.painted = !direct;
+      if (direct) return;
     }
     ctx.drawImage(cache.canvas, 0, 0);
   }
@@ -712,7 +744,30 @@ window.FB = window.FB || {};
     return layout;
   }
 
+  /* With the edge shift, the county borders of one spatial tile run along
+     the drawn edges, graduated as below. */
+  function shiftedBorderTile(cache, tx, ty) {
+    const id = tx + ':' + ty;
+    if (cache.tiles[id]) return cache.tiles[id];
+    const w = FB.world, owners = cache.keys[0], holders = cache.keys[1];
+    const gx0 = Math.max(1, tx * DEJURE_TILE_SIZE), gy0 = Math.max(1, ty * DEJURE_TILE_SIZE);
+    const gx1 = Math.min(w.W - 1, (tx + 1) * DEJURE_TILE_SIZE - 1);
+    const gy1 = Math.min(w.H - 1, (ty + 1) * DEJURE_TILE_SIZE - 1);
+    const paths = [new Path2D(), new Path2D(), new Path2D()];
+    if (gx1 >= gx0 && gy1 >= gy0) {
+      const place = drawnPlacer(gx0, gy0, gx1, gy1);
+      drawnEdges(gx0, gy0, gx1, gy1, function (x0, y0, x1, y1, u, v) {
+        const cls = !u || !v ? 2 : holders[u - 1] === holders[v - 1] ? 0 : owners[u - 1] === owners[v - 1] ? 1 : 2;
+        const p = place(x0, y0), q = place(x1, y1);
+        paths[cls].moveTo(p[0], p[1]); paths[cls].lineTo(q[0], q[1]);
+      });
+    }
+    cache.tiles[id] = paths;
+    return paths;
+  }
+
   function countyBorderTile(cache, tx, ty) {
+    if (cache.shifted) return shiftedBorderTile(cache, tx, ty);
     const id = tx + ':' + ty;
     if (cache.tiles[id]) return cache.tiles[id];
     const w = FB.world, W = w.W, H = w.H, grid = w.grid;
@@ -768,44 +823,67 @@ window.FB = window.FB || {};
     return paths;
   }
 
+  /* Stroke the visible county borders at a zoom into a context already
+     scaled to the world. */
+  function strokeCloseBorders(paint, cache, sx, sy, z, width, height) {
+    const tx0 = Math.max(0, Math.floor((sx - 2) / DEJURE_TILE_SIZE));
+    const ty0 = Math.max(0, Math.floor((sy - 2) / DEJURE_TILE_SIZE));
+    const tx1 = Math.min(Math.floor((FB.world.W - 1) / DEJURE_TILE_SIZE),
+      Math.floor((sx + width / z + 2) / DEJURE_TILE_SIZE));
+    const ty1 = Math.min(Math.floor((FB.world.H - 1) / DEJURE_TILE_SIZE),
+      Math.floor((sy + height / z + 2) / DEJURE_TILE_SIZE));
+    paint.lineWidth = 1.2 / z;
+    paint.lineJoin = 'round'; paint.lineCap = 'round';
+    for (let cls = 0; cls < 3; cls++) {
+      paint.strokeStyle = BORDER_STYLE[cls];
+      for (let ty = ty0; ty <= ty1; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) {
+          paint.stroke(countyBorderTile(cache, tx, ty)[cls]);
+        }
+      }
+    }
+  }
   function drawCloseBorders(ctx, sx, sy, z, alpha) {
+    const shifted = M.shifted();
+    if (M.countyBorderCache && M.countyBorderCache.shifted !== shifted) M.countyBorderCache = null;
     if (!M.countyBorderCache) {
       const canvas = document.createElement('canvas');
       M.countyBorderCache = { keys:ownerHolderKeys(), tiles:{}, canvas:canvas,
-        ctx:canvas.getContext('2d'), view:null };
+        ctx:canvas.getContext('2d'), view:null, shifted:shifted };
     }
     const cache = M.countyBorderCache, width = M.canvas.width, height = M.canvas.height;
     const view = cache.view;
-    if (!view || view.x !== sx || view.y !== sy || view.z !== z ||
-        view.width !== width || view.height !== height) {
-      const paint = cache.ctx, canvas = cache.canvas;
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-      paint.clearRect(0, 0, width, height);
-      const tx0 = Math.max(0, Math.floor((sx - 2) / DEJURE_TILE_SIZE));
-      const ty0 = Math.max(0, Math.floor((sy - 2) / DEJURE_TILE_SIZE));
-      const tx1 = Math.min(Math.floor((FB.world.W - 1) / DEJURE_TILE_SIZE),
-        Math.floor((sx + width / z + 2) / DEJURE_TILE_SIZE));
-      const ty1 = Math.min(Math.floor((FB.world.H - 1) / DEJURE_TILE_SIZE),
-        Math.floor((sy + height / z + 2) / DEJURE_TILE_SIZE));
-      paint.save();
-      paint.scale(z, z); paint.translate(-sx, -sy);
-      paint.lineWidth = 1.2 / z;
-      paint.lineJoin = 'round'; paint.lineCap = 'round';
-      for (let cls = 0; cls < 3; cls++) {
-        paint.strokeStyle = BORDER_STYLE[cls];
-        for (let ty = ty0; ty <= ty1; ty++) {
-          for (let tx = tx0; tx <= tx1; tx++) {
-            paint.stroke(countyBorderTile(cache, tx, ty)[cls]);
-          }
-        }
+    const fresh = !view || view.x !== sx || view.y !== sy || view.z !== z ||
+        view.width !== width || view.height !== height;
+    if (fresh && shifted && M.viewMoved) {
+      /* the tile path, while the view moves: the lines go straight onto
+         the map, sparing a screen-sized clear and copy per frame; the
+         cache is filled again once the view is still */
+      ctx.save(); ctx.globalAlpha = alpha;
+      ctx.scale(z, z); ctx.translate(-sx, -sy);
+      strokeCloseBorders(ctx, cache, sx, sy, z, width, height);
+      ctx.restore();
+      cache.view = null;
+    } else {
+      if (fresh) {
+        const paint = cache.ctx, canvas = cache.canvas;
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        paint.clearRect(0, 0, width, height);
+        paint.save();
+        paint.scale(z, z); paint.translate(-sx, -sy);
+        strokeCloseBorders(paint, cache, sx, sy, z, width, height);
+        paint.restore();
+        cache.view = { x:sx, y:sy, z:z, width:width, height:height };
       }
-      paint.restore();
-      cache.view = { x:sx, y:sy, z:z, width:width, height:height };
+      ctx.save(); ctx.globalAlpha = alpha;
+      ctx.drawImage(cache.canvas, 0, 0); ctx.restore();
     }
-    ctx.save(); ctx.globalAlpha = alpha;
-    ctx.drawImage(cache.canvas, 0, 0); ctx.restore();
-    if (M.marketGood && FB.state && FB.renderMarketOverlay) {
+    if (M.marketGood && FB.state && shifted && FB.marketOverlayColors) {
+      // market prices fill each county along its drawn edges
+      const colors = FB.marketOverlayColors(M.marketGood);
+      if (colors) fillDrawnCounties(ctx, sx, sy, z, function (i) { return colors[i]; });
+    } else if (M.marketGood && FB.state && FB.renderMarketOverlay) {
       FB.renderMarketOverlay(ctx, M.marketGood, sx, sy, z);
     }
   }
@@ -1043,6 +1121,186 @@ window.FB = window.FB || {};
     ctx.stroke(path);
   }
 
+  /* ---------- the edge shift ----------
+     With map tiles on, the drawn map moves its coasts and county borders a
+     little off the world grid (js/map_paint.js): the map at a world point p
+     shows the grid at p + d(p), with the corner of a county cut where the
+     three cells around it share one other county. A tap resolves through
+     the same shift, so it picks the county drawn under it, and everything
+     placed on the grid (outlines, borders, fills, markers and routes) is
+     drawn where its grid point lies on the drawn map. With tiles off the
+     map draws the grid as it is and nothing moves. */
+  M.shifted = function () {
+    return !!(FB.mapTiles && FB.mapTiles.active() && FB.mapPaint && FB.mapPaint.drawnCell);
+  };
+  const shiftOut = [0, 0];
+  /* The county drawn at a world point, or null for sea and the void. */
+  M.countyAt = function (wx, wy) {
+    const w = FB.world;
+    if (!w || !M.shifted()) return FB.provinceAtGrid(wx, wy);
+    const v = FB.mapPaint.drawnCell(w.grid, w.W, w.H, wx, wy);
+    return v ? w.provs[v - 1] : null;
+  };
+  /* The grid point shown at a world point of the drawn map. */
+  M.gridPoint = function (wx, wy, out) {
+    out = out || [0, 0];
+    if (!M.shifted()) { out[0] = wx; out[1] = wy; return out; }
+    FB.mapPaint.shiftAt(wx, wy, shiftOut);
+    out[0] = wx + shiftOut[0]; out[1] = wy + shiftOut[1];
+    return out;
+  };
+  /* Where a grid point lies on the drawn map. */
+  M.drawnPoint = function (gx, gy, out) {
+    out = out || [0, 0];
+    if (!M.shifted()) { out[0] = gx; out[1] = gy; return out; }
+    return FB.mapPaint.drawnPoint(gx, gy, out);
+  };
+  /* Drawn positions of the points markers sit on, remembered between
+     frames: most are county centres and settlements that never move. */
+  let markMemo = new Map(), markWorld = null;
+  function drawnMark(gx, gy) {
+    if (markWorld !== FB.world || markMemo.size > 4096) { markMemo = new Map(); markWorld = FB.world; }
+    const key = gx + ':' + gy;
+    let p = markMemo.get(key);
+    if (!p) { p = FB.mapPaint.drawnPoint(gx, gy, [0, 0]); markMemo.set(key, p); }
+    return p;
+  }
+  /* Where the last frame placed a marker on the grid point (gx, gy), in
+     world units: moved with the edge shift from SHIFT_MARK_Z on. */
+  M.markPoint = function (gx, gy) {
+    return M.markShift ? drawnMark(gx, gy) : [gx, gy];
+  };
+
+  /* Visit every edge of the drawn map between two different county values
+     around the cell corners gx0..gx1, gy0..gy1 (inclusive): the cell edges,
+     with the corner of a land cell cut where its three neighbours around
+     that corner share one other county, as js/map_paint.js paints it.
+     visit(x0, y0, x1, y1, a, b) gets the edge in grid points and the
+     county values on either side (0 for sea and beyond the world), a on
+     the left going from (x0, y0) to (x1, y1). */
+  function drawnEdges(gx0, gy0, gx1, gy1, visit) {
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid;
+    function at(x, y) { return x < 0 || y < 0 || x >= W || y >= H ? 0 : grid[y * W + x]; }
+    function edge(x0, y0, x1, y1, a, b, rx, ry) {
+      if ((x1 - x0) * (ry - y0) - (y1 - y0) * (rx - x0) > 0) visit(x0, y0, x1, y1, a, b);
+      else visit(x1, y1, x0, y0, a, b);
+    }
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const a = at(gx - 1, gy - 1), b = at(gx, gy - 1), c = at(gx - 1, gy), d = at(gx, gy);
+        if (a === b && b === c && c === d) continue;
+        if (a && b && c && d) {
+          // one odd county among four land cells: its corner is cut
+          if (b === c && c === d) { edge(gx, gy - 0.5, gx - 0.5, gy, a, b, gx - 0.5, gy - 0.5); continue; }
+          if (a === c && c === d) { edge(gx, gy - 0.5, gx + 0.5, gy, b, a, gx + 0.5, gy - 0.5); continue; }
+          if (a === b && b === d) { edge(gx - 0.5, gy, gx, gy + 0.5, c, a, gx - 0.5, gy + 0.5); continue; }
+          if (a === b && b === c) { edge(gx + 0.5, gy, gx, gy + 0.5, d, a, gx + 0.5, gy + 0.5); continue; }
+        }
+        if (a !== b) edge(gx, gy, gx, gy - 0.5, a, b, gx - 0.5, gy - 0.5);
+        if (c !== d) edge(gx, gy, gx, gy + 0.5, c, d, gx - 0.5, gy + 0.5);
+        if (a !== c) edge(gx, gy, gx - 0.5, gy, a, c, gx - 0.5, gy - 0.5);
+        if (b !== d) edge(gx, gy, gx + 0.5, gy, b, d, gx + 0.5, gy - 0.5);
+      }
+    }
+  }
+  /* Drawn positions of the grid points of one trace, each worked out once. */
+  function drawnPlacer(gx0, gy0, gx1, gy1) {
+    const block = FB.mapPaint.shiftBlock(gx0 - 2, gy0 - 2, gx1 - gx0 + 5, gy1 - gy0 + 5);
+    const memo = new Map(), out = [0, 0];
+    return function (x, y) {
+      const key = (x * 2 + 8) * 65536 + (y * 2 + 8);
+      let p = memo.get(key);
+      if (!p) { block.point(x, y, out); p = [out[0], out[1]]; memo.set(key, p); }
+      return p;
+    };
+  }
+  /* The drawn edges between members and the rest, around the cells
+     bx0..bx1, by0..by1, as one stroke path. */
+  function drawnOutline(member, bx0, by0, bx1, by1) {
+    const place = drawnPlacer(bx0, by0, bx1 + 1, by1 + 1), path = new Path2D();
+    drawnEdges(bx0, by0, bx1 + 1, by1 + 1, function (x0, y0, x1, y1, a, b) {
+      if (!member(a) === !member(b)) return;
+      const p = place(x0, y0), q = place(x1, y1);
+      path.moveTo(p[0], p[1]); path.lineTo(q[0], q[1]);
+    });
+    return path;
+  }
+  /* The drawn area of the members within the cells bx0..bx1, by0..by1, as
+     closed loops for a nonzero fill: every edge runs with the members on
+     its left and the edges are chained end to start. */
+  function drawnShape(member, bx0, by0, bx1, by1) {
+    const segs = [];
+    drawnEdges(bx0, by0, bx1 + 1, by1 + 1, function (x0, y0, x1, y1, a, b) {
+      const ia = !!member(a), ib = !!member(b);
+      if (ia === ib) return;
+      if (ia) segs.push(x0, y0, x1, y1); else segs.push(x1, y1, x0, y0);
+    });
+    const n = segs.length / 4, used = new Uint8Array(n), starts = new Map();
+    function key(x, y) { return (x * 2 + 8) * 65536 + (y * 2 + 8); }
+    for (let i = 0; i < n; i++) {
+      const k = key(segs[i * 4], segs[i * 4 + 1]);
+      const list = starts.get(k);
+      if (list) list.push(i); else starts.set(k, [i]);
+    }
+    const place = drawnPlacer(bx0, by0, bx1 + 1, by1 + 1), path = new Path2D();
+    for (let i = 0; i < n; i++) {
+      if (used[i]) continue;
+      let cur = i, p = place(segs[i * 4], segs[i * 4 + 1]);
+      path.moveTo(p[0], p[1]);
+      for (let guard = 0; guard <= n; guard++) {
+        used[cur] = 1;
+        const ex = segs[cur * 4 + 2], ey = segs[cur * 4 + 3];
+        p = place(ex, ey);
+        path.lineTo(p[0], p[1]);
+        const list = starts.get(key(ex, ey));
+        let next = -1;
+        if (list) for (let k = 0; k < list.length; k++) if (!used[list[k]]) { next = list[k]; break; }
+        if (next < 0) break;
+        cur = next;
+      }
+      path.closePath();
+    }
+    return path;
+  }
+  /* A county's drawn outline (stroke) and area (fill), kept on the county. */
+  function provinceDrawn(pr, kind) {
+    const cacheKey = kind === 'shape' ? '_drawnShape' : '_drawnOutline';
+    if (pr[cacheKey]) return pr[cacheKey];
+    const bounds = FB.provinceBounds(pr.id);
+    if (!bounds) return null;
+    const index = pr.idx + 1;
+    const member = function (v) { return v === index; };
+    pr[cacheKey] = (kind === 'shape' ? drawnShape : drawnOutline)(member,
+      bounds.minX - 1, bounds.minY - 1, bounds.maxX + 1, bounds.maxY + 1);
+    return pr[cacheKey];
+  }
+  FB.provinceShape = function (pid) {
+    const w = FB.world, pr = w && w.byId && w.byId[pid];
+    return pr && M.shifted() ? provinceDrawn(pr, 'shape') : null;
+  };
+  /* Fill the drawn area of every county in view that has a color, at a
+     zoom where the shift is wider than a pixel or two; colorOf(index)
+     gives a CSS color or null. */
+  function fillDrawnCounties(ctx, sx, sy, z, colorOf) {
+    const w = FB.world, x1 = sx + M.canvas.width / z, y1 = sy + M.canvas.height / z;
+    ensureProvinceBounds(w);
+    ctx.save();
+    ctx.scale(z, z);
+    ctx.translate(-sx, -sy);
+    for (let i = 0; i < w.provs.length; i++) {
+      const pr = w.provs[i], b = pr._bounds;
+      if (!b || b.minX > b.maxX || b.maxX + 2 < sx || b.minX - 2 > x1 || b.maxY + 2 < sy || b.minY - 2 > y1) continue;
+      const color = colorOf(i);
+      if (!color) continue;
+      const shape = provinceDrawn(pr, 'shape');
+      if (!shape) continue;
+      ctx.fillStyle = color;
+      ctx.fill(shape);
+    }
+    ctx.restore();
+  }
+  M.fillDrawnCounties = fillDrawnCounties;
+
   /* Smooth variant of the selection outlines for the close-zoom band: the
      same marching-squares midpoint contour the vector border pass draws
      (drawCloseBorders), so the two-tone highlight lies exactly on the crisp
@@ -1128,9 +1386,14 @@ window.FB = window.FB || {};
     if (!w || !w.byId || !w.grid) return null;
     const pr = w.byId[pid];
     if (!pr) return null;
+    // with the edge shift the outline follows the drawn county
+    if (M.shifted()) return provinceDrawn(pr, 'outline');
+    return provinceSmoothOutline(pr);
+  };
+  function provinceSmoothOutline(pr) {
     if (pr._outline) return pr._outline;
     const pidx = pr.idx;
-    const bounds = FB.provinceBounds(pid);
+    const bounds = FB.provinceBounds(pr.id);
     if (!bounds) return null;
     pr._outline = traceSmoothOutline(
       function (v) { return v === pidx + 1; },
@@ -1138,7 +1401,7 @@ window.FB = window.FB || {};
       bounds.maxX + 1, bounds.maxY + 1
     );
     return pr._outline;
-  };
+  }
 
   /* A county-only selection does not need the realm focus raster. Cache the
      crisp path inside the county bounds so travel list taps avoid allocating
@@ -1189,9 +1452,26 @@ window.FB = window.FB || {};
     M.groupOutline = null;
     M.groupOutlineSmooth = null;
     M.selectedOutline = provId ? provincePixelOutline(provId) : null;
-    M.selectedOutlineSmooth = provId ? FB.provinceOutline(provId) : null;
+    const pr = provId && FB.world.byId[provId];
+    M.selectionInfo = pr ? { index:pr.idx + 1, inRealm:null, box:FB.provinceBounds(provId), groupBox:null } : null;
+    M.drawnSelection = null;
+    M.selectedOutlineSmooth = pr ? provinceSmoothOutline(pr) : null;
     M.request();
   };
+
+  /* The selection outlines along the drawn edges, built when a shifted
+     frame first needs them. */
+  function drawnSelection() {
+    const info = M.selectionInfo;
+    if (!info || !info.box) return null;
+    if (M.drawnSelection && M.drawnSelection.info === info) return M.drawnSelection;
+    const b = info.box, g = info.groupBox, inRealm = info.inRealm;
+    M.drawnSelection = { info:info,
+      selected:drawnOutline(function (v) { return v === info.index; }, b.minX - 1, b.minY - 1, b.maxX + 1, b.maxY + 1),
+      group:M.focusGroupActive && g && inRealm ? drawnOutline(function (v) { return !!(v && inRealm[v - 1]); },
+        g.minX - 1, g.minY - 1, g.maxX + 1, g.maxY + 1) : null };
+    return M.drawnSelection;
+  }
 
   M.select = function (provId, groupOf, highlightColor) {
     M.selected = provId;
@@ -1206,6 +1486,8 @@ window.FB = window.FB || {};
     M.selectedOutline = null;
     M.groupOutlineSmooth = null;
     M.selectedOutlineSmooth = null;
+    M.selectionInfo = null;
+    M.drawnSelection = null;
     if (provId) {
       const w = FB.world, pr = w.byId[provId];
       if (pr) {
@@ -1293,6 +1575,10 @@ window.FB = window.FB || {};
           ? traceSmoothOutline(function (v) { return !!(v && inRealm[v - 1]); },
               grpMinX, grpMinY, grpMaxX, grpMaxY)
           : null;
+        // what the drawn-edge outlines are built from when tiles are on
+        M.selectionInfo = { index:selectedIndex, inRealm:inRealm,
+          box:selMaxX >= 0 ? { minX:selMinX, minY:selMinY, maxX:selMaxX, maxY:selMaxY } : null,
+          groupBox:grpMaxX >= 0 ? { minX:grpMinX, minY:grpMinY, maxX:grpMaxX, maxY:grpMaxY } : null };
       }
     }
     M.request();
@@ -1365,7 +1651,9 @@ window.FB = window.FB || {};
     }
     for (let sweep = 2; sweep >= 0; sweep--) {
       for (const site of settlementDrawBuckets[sweep]) {
-        const scrX = (site.x - M.viewX) * z, scrY = (site.y - M.viewY) * z;
+        // with the edge shift a settlement stands where the drawn map shows its point
+        const at = M.markPoint(site.x, site.y);
+        const scrX = (at[0] - M.viewX) * z, scrY = (at[1] - M.viewY) * z;
         const rank = sweep;
         const focused = !M.focusGroupActive ||
           (M.focusMembers && M.focusMembers[site.pidx]);
@@ -1507,8 +1795,13 @@ window.FB = window.FB || {};
         M._fastForwardRenderPending = true;
         return;
       }
-      if (FB.loadTiming) FB.loadTiming.measure('Render map',M.render,M);
-      else M.render();
+      /* an animation frame: the tile path may draw a moving view in its
+         cheaper way (a direct call to render always draws in full) */
+      M.inFrame = true;
+      try {
+        if (FB.loadTiming) FB.loadTiming.measure('Render map',M.render,M);
+        else M.render();
+      } finally { M.inFrame = false; }
     });
   };
   M.flushFastForwardRender = function () {
@@ -1537,8 +1830,12 @@ window.FB = window.FB || {};
   M.render = function () {
     const ctx = M.ctx, el = M.canvas;
     if (!el || !FB.world || !el.width) return;
-    ctx.fillStyle = mapLook.current().seaVoid;
-    ctx.fillRect(0, 0, el.width, el.height);
+    const tiled = !!(FB.mapTiles && FB.mapTiles.active());
+    // the tile path paints only the void beyond the world; its tiles cover the rest
+    if (!tiled) {
+      ctx.fillStyle = mapLook.current().seaVoid;
+      ctx.fillRect(0, 0, el.width, el.height);
+    }
     /* close zoom cross-fades the noisy base raster into its flat sibling —
        one solid tone per county with no baked borders — so emblems and
        labels sit on a clean wash, and the crisp county structure comes from
@@ -1548,7 +1845,14 @@ window.FB = window.FB || {};
     const sx = M.viewX, sy = M.viewY;
     const flatA = z >= SITE_Z_MID ? FB.clamp((z - SITE_Z_MID) / 2, 0, 1) : 0;
     ctx.imageSmoothingEnabled = flatA > 0 ? true : z < 2;
-    if (FB.mapTiles && FB.mapTiles.active()) {
+    /* a frame whose view differs from the last one strokes its border
+       lines straight onto the map instead of caching them for still frames */
+    const last = M._lastFrameView;
+    M.viewMoved = !!M.inFrame && (!last || last.x !== sx || last.y !== sy || last.z !== z ||
+      last.width !== el.width || last.height !== el.height);
+    M._lastFrameView = { x:sx, y:sy, z:z, width:el.width, height:el.height };
+    const shifted = tiled && M.shifted();
+    if (tiled) {
       // tile path (internal switch, off by default): copies finished tiles only
       FB.mapTiles.draw(ctx, sx, sy, z, flatA);
     } else {
@@ -1571,28 +1875,45 @@ window.FB = window.FB || {};
     // the hilite canvas is fully transparent with nothing selected — skip
     // the world-sized blit on the common (pan/march) frames
     if (M.selected) {
+      /* with the edge shift, counties outside the focus group are shaded
+         along their drawn edges where the shift spans more than a pixel or
+         two; at lower zooms the shade raster sits within the outline */
+      const drawnShade = shifted && M.focusGroupActive && z >= SHIFT_FILL_Z && M.focusMembers;
+      if (drawnShade) {
+        const members = M.focusMembers;
+        fillDrawnCounties(ctx, sx, sy, z, function (i) { return members[i] ? null : FOCUS_SHADE_CSS; });
+      }
       ctx.save();
       ctx.scale(M.zoom, M.zoom);
       ctx.translate(-sx, -sy);
-      if (M.focusGroupActive) ctx.drawImage(M.hilite, 0, 0);
+      if (M.focusGroupActive && !drawnShade) ctx.drawImage(M.hilite, 0, 0);
       const focusColor = M.focusColor();
       /* close zoom strokes the smoothed contours so the highlight lies
          exactly on the vector border lines; lower zooms keep the crisp
-         pixel-edge outlines that match the unsmoothed raster */
+         pixel-edge outlines that match the unsmoothed raster; with the
+         edge shift both follow the drawn edges */
       const smooth = flatA > 0;
+      const drawn = shifted ? drawnSelection() : null;
       strokeFocusPath(ctx,
-        smooth ? (M.groupOutlineSmooth || M.groupOutline) : M.groupOutline,
+        drawn ? drawn.group : smooth ? (M.groupOutlineSmooth || M.groupOutline) : M.groupOutline,
         focusColor, 1.35, M.zoom);
       strokeFocusPath(ctx,
-        smooth ? (M.selectedOutlineSmooth || M.selectedOutline) : M.selectedOutline,
+        drawn ? drawn.selected : smooth ? (M.selectedOutlineSmooth || M.selectedOutline) : M.selectedOutline,
         lighterFocusColor(focusColor), 2, M.zoom);
       ctx.restore();
     }
 
     drawDejureBorders(ctx, sx, sy, z);
 
-    // labels & markers in screen space
-    function toScreen(wx, wy) { return [(wx - sx) * z, (wy - sy) * z]; }
+    /* labels & markers in screen space; with the edge shift a grid point
+       goes where the drawn map shows it (below SHIFT_MARK_Z the shift is
+       under a pixel and markers stay put) */
+    const markShift = shifted && z >= SHIFT_MARK_Z;
+    function toScreen(wx, wy) {
+      if (markShift) { const p = drawnMark(wx, wy); wx = p[0]; wy = p[1]; }
+      return [(wx - sx) * z, (wy - sy) * z];
+    }
+    M.markShift = markShift;
 
     // settlement markers & labels run ahead of county labels so a
     // detailed-zoom county label yields to a placed settlement label
@@ -1762,9 +2083,12 @@ window.FB = window.FB || {};
         }
       }
       const wx = M.viewX + p[0] / M.zoom, wy = M.viewY + p[1] / M.zoom;
-      const pr = FB.provinceAtGrid(wx, wy);
+      // the county drawn under the tap, through the edge shift when tiles are on
+      const pr = M.countyAt(wx, wy);
       const site = hitSite(p[0], p[1], e.pointerType);
-      if (M.onTap) M.onTap(pr, wx, wy, site);
+      // markers on the grid are placed through the same shift
+      const g = M.markShift ? M.gridPoint(wx, wy) : [wx, wy];
+      if (M.onTap) M.onTap(pr, g[0], g[1], site);
     }
   }
   function onWheel(e) {
@@ -1781,6 +2105,8 @@ window.FB = window.FB || {};
   }
   function zoomAt(px, py, factor) {
     const wx = M.viewX + px / M.zoom, wy = M.viewY + py / M.zoom;
+    // the tile path stretches the tiles it has until the zoom is still
+    M.zoomedAt = window.performance && performance.now ? performance.now() : Date.now();
     M.zoom = FB.clamp(M.zoom * factor, M.minZoom, M.maxZoom);
     M.viewX = wx - px / M.zoom;
     M.viewY = wy - py / M.zoom;

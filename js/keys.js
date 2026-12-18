@@ -112,7 +112,8 @@ window.FB = window.FB || {};
     if (!M || !M.canvas || !FB.world) return null;
     const wx = M.viewX + M.canvas.width / 2 / M.zoom;
     const wy = M.viewY + M.canvas.height / 2 / M.zoom;
-    return FB.provinceAtGrid(wx, wy);
+    // the county drawn at the centre, through the map's edge shift
+    return M.countyAt ? M.countyAt(wx, wy) : FB.provinceAtGrid(wx, wy);
   }
 
   function currentPid() {
