@@ -548,7 +548,8 @@ window.FB = window.FB || {};
   }
   /* Give the worker the nearest wanted tile whose ground it can paint. */
   function feedWorker() {
-    if (inflight || !workerOn() || workerGen !== ground.gen) return;
+    if (inflight || !ground || !T.active() || !workerOn() || workerGen !== ground.gen) return;
+    if (FB.game && FB.game.fastForwarding) return;
     for (let guard = 0; guard < 64; guard++) {
       const want = scan().worker;
       if (!want) { askBounds(); return; }
