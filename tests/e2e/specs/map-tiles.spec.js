@@ -1456,15 +1456,21 @@ function installGlideProbe() {
     const out = { active:M.glideActive(), bytes:M.glideBytes(), used:T.usedBytes(), cap:T.capBytes(),
       mapBytes:M.canvas.width * M.canvas.height * 4 };
     const mapRect = M.canvas.getBoundingClientRect();
-    const midX = mapRect.left + mapRect.width / 2, midY = mapRect.top + mapRect.height / 2;
-    out.tapReachesMap = document.elementFromPoint(midX, midY) === M.canvas;
-    const hud = document.getElementById('btn-zoomin');
-    if (hud) {
-      const r = hud.getBoundingClientRect();
-      out.hudOnTop = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === hud;
-    }
     if (!V || !c) return out;
     out.layerShown = V.clip.style.display === 'block';
+    // no pointer lands on the layer: taps go to whatever is under it
+    let caught = 0;
+    for (let j = 1; j < 8; j++) {
+      for (let i = 1; i < 4; i++) {
+        const hit = document.elementFromPoint(mapRect.left + mapRect.width * i / 4, mapRect.top + mapRect.height * j / 8);
+        if (hit && V.clip.contains(hit)) caught++;
+      }
+    }
+    out.passesPointers = caught === 0;
+    // right after the map canvas, so the positioned controls that follow paint over it
+    const hud = document.getElementById('maphud');
+    out.belowControls = V.clip.previousElementSibling === M.canvas &&
+      (!hud || !!(V.clip.compareDocumentPosition(hud) & Node.DOCUMENT_POSITION_FOLLOWING));
     const gr = c.getBoundingClientRect();
     let err = 0;
     [[0.25, 0.3], [0.5, 0.5], [0.75, 0.7]].forEach(function (f) {
@@ -1585,10 +1591,10 @@ test.describe('phone far pan surface', function () {
       expect(pan.across.mapDraws, 'only frames after the view stopped draw the map canvas').toBe(30 - pan.moved);
       pan.frames.forEach(function (f, i) {
         const label = 'pan frame ' + i;
-        expect(f.tapReachesMap, label + ' taps reach the map canvas').toBe(true);
-        if (f.hudOnTop !== undefined) expect(f.hudOnTop, label + ' controls above the surface').toBe(true);
         if (!f.active) return;
         expect(f.layerShown, label + ' layer shown').toBe(true);
+        expect(f.passesPointers, label + ' pointers pass through the layer').toBe(true);
+        expect(f.belowControls, label + ' layer below the map controls').toBe(true);
         expect(f.ariaHidden, label + ' layer hidden from assistive technology').toBe(true);
         expect(f.alignErr, label + ' surface aligned with the view').toBeLessThan(0.75);
         expect(f.clipOnMap, label + ' layer over the map canvas').toBe(true);
@@ -1645,9 +1651,9 @@ test.describe('phone far pan surface', function () {
       // a tap while the surface is shown picks the county drawn under it on the map canvas
       const tap = await page.evaluate(function () {
         const M = FB.map, w = FB.world, P = FB.mapPaint, rect = M.canvas.getBoundingClientRect(), z = M.zoom;
-        for (let j = 4; j < 16; j++) {
-          for (let i = 4; i < 16; i++) {
-            const X = Math.round(M.canvas.width * i / 20), Y = Math.round(M.canvas.height * j / 20);
+        for (let j = 1; j < 40; j++) {
+          for (let i = 2; i < 19; i++) {
+            const X = Math.round(M.canvas.width * i / 20), Y = Math.round(M.canvas.height * j / 40);
             const wx = M.viewX + X / z, wy = M.viewY + Y / z, v = P.drawnCell(w.grid, w.W, w.H, wx, wy);
             if (!v) continue;
             let same = true;
@@ -1656,6 +1662,8 @@ test.describe('phone far pan surface', function () {
               if (P.drawnCell(w.grid, w.W, w.H, wx + 6 / z * Math.cos(a), wy + 6 / z * Math.sin(a)) !== v) same = false;
             }
             if (!same) continue;
+            // a point no other page element covers; the surface shown over it lets the pointer through
+            if (document.elementFromPoint(rect.left + X / M.dpr, rect.top + Y / M.dpr) !== M.canvas) continue;
             window.glideTaps = [];
             window.glideTapRestore = (function (original) {
               M.onTap = function (pr) { window.glideTaps.push({ id:pr ? pr.id : null, active:M.glideActive() }); };
