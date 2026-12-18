@@ -834,6 +834,31 @@ window.FB = window.FB || {};
       return count;
     }
 
+    /* The bounding box of every county in world cells, for n counties of a
+       W by H grid: empty boxes from boundsOf, filled by boundsRows from grid
+       rows from..to. The tile path reads a whole world once, here in the
+       worker or in short main-thread slices, before a change of owner asks
+       which tiles it touches. */
+    function boundsOf(n, W, H) {
+      const b = { minX:new Int32Array(n), maxX:new Int32Array(n), minY:new Int32Array(n), maxY:new Int32Array(n) };
+      for (let i = 0; i < n; i++) { b.minX[i] = W; b.maxX[i] = -1; b.minY[i] = H; b.maxY[i] = -1; }
+      return b;
+    }
+    function boundsRows(b, grid, W, from, to) {
+      const minX = b.minX, maxX = b.maxX, minY = b.minY, maxY = b.maxY;
+      for (let y = from; y < to; y++) {
+        for (let x = 0, k = y * W; x < W; x++, k++) {
+          const v = grid[k];
+          if (!v) continue;
+          const i = v - 1;
+          if (x < minX[i]) minX[i] = x;
+          if (x > maxX[i]) maxX[i] = x;
+          if (y < minY[i]) minY[i] = y;
+          if (y > maxY[i]) maxY[i] = y;
+        }
+      }
+    }
+
     /* drop the scratch space until the next paint */
     function release() { scratch = null; riverSpace = null; }
 
@@ -843,7 +868,7 @@ window.FB = window.FB || {};
       SHIFT_MAX:SHIFT_WAVE + SHIFT_JITTER,
       shiftAt:shiftAt, shiftRows:shiftRows, shiftBlock:shiftBlock, drawnAt:drawnAt, drawnCell:drawnCell, drawnPoint:drawnPoint,
       catalogFaults:catalogFaults, compile:compile, prepare:prepare,
-      paintGround:paintGround, riverCover:riverCover, release:release
+      paintGround:paintGround, riverCover:riverCover, boundsOf:boundsOf, boundsRows:boundsRows, release:release
     };
   }
 

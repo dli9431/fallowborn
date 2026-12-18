@@ -329,6 +329,12 @@ async function conquestInPage(input) {
     const held = {};
     moved.forEach(function (id) { held[id] = s.holder ? s.holder[id] : undefined; });
     out.tileCount = T.tileCount();
+    /* the county bounds are read before the first change, so no sample reads
+       the grid itself (null on a revision older than that read, measured
+       through this spec in matched pairs) */
+    out.bounds = typeof T.stats.boundsChangeReads !== 'number' ? null :
+      { where:T.stats.boundsWhere, ms:T.stats.boundsMs === null ? null : round(T.stats.boundsMs),
+        readsBefore:T.stats.boundsChangeReads };
     try {
       for (let i = 0; i < input.samples; i++) {
         const target = i % 2 === 0 ? other : from;
@@ -361,6 +367,7 @@ async function conquestInPage(input) {
     } finally {
       moved.forEach(function (id) { s.owner[id] = from; if (s.holder) s.holder[id] = held[id]; });
     }
+    if (out.bounds) out.bounds.changeReads = T.stats.boundsChangeReads - out.bounds.readsBefore;
     // putting the counties back is one more ownership change; it is followed and reported, not sampled
     const cleanupStart = performance.now();
     UI.mapDirty(); await frame(); await frame();
@@ -435,13 +442,14 @@ Object.keys(PROFILES).forEach(function (profileKey) {
             .filter(function (value) { return value !== null; })),
           idleMs:summarize(raw.samples.map(function (sample) { return sample.idleMs; })
             .filter(function (value) { return value !== null; })),
-          longTasks:longTasks, longTaskEntries:raw.longTaskEntries, cleanup:raw.cleanup, samples:raw.samples };
+          longTasks:longTasks, longTaskEntries:raw.longTaskEntries, cleanup:raw.cleanup, bounds:raw.bounds,
+          samples:raw.samples };
         await testInfo.attach('map-conquest-tiles-' + profileKey + '.json', { contentType:'application/json',
           body:Buffer.from(JSON.stringify(report, null, 2)) });
         const digest = { profile:profileKey, tileCount:raw.tileCount, counties:raw.countiesMoved,
           buildMs:report.buildMs, sliceMaxMs:report.sliceMaxMs, renderMaxMs:report.renderMaxMs,
           visibleMs:report.visibleMs, idleMs:report.idleMs, longTasks:longTasks,
-          longTaskEntries:raw.longTaskEntries, cleanup:raw.cleanup,
+          longTaskEntries:raw.longTaskEntries, cleanup:raw.cleanup, bounds:raw.bounds,
           builds:raw.samples.map(function (sample) { return [sample.buildAt, sample.buildMs]; }),
           touched:raw.samples.map(function (sample) { return sample.change && sample.change.stale; }),
           kept:raw.samples.map(function (sample) { return sample.change && sample.change.kept; }) };
@@ -451,6 +459,10 @@ Object.keys(PROFILES).forEach(function (profileKey) {
         expect(raw.startedIdle, 'tiles finished before the change').toBe(true);
         expect(raw.tileCount).toBeGreaterThan(0);
         expect(raw.samples.length).toBe(CONQUEST_SAMPLES);
+        if (raw.bounds) {
+          expect(raw.bounds.where, 'county bounds read before the first change').not.toBeNull();
+          expect(raw.bounds.changeReads, 'no conquest reads the grid for county bounds').toBe(0);
+        }
         raw.samples.forEach(function (sample, i) {
           expect(sample.buildMs, 'sample ' + i + ' rebuilt the map').toBeGreaterThanOrEqual(0);
           expect(sample.idleMs, 'sample ' + i + ' finished painting').not.toBeNull();

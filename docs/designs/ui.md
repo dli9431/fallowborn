@@ -635,7 +635,12 @@ colors in the same step, so a touched tile shows the right political colors at o
 its fine detail follows. A rebuild that changes nothing paints nothing. Changes that arrive
 before the painting is done are joined: a tile still waiting stays waiting, and the next
 change is compared with the colors last asked for. A change spread over more than a quarter of
-the counties, or a new map look, paints every tile again. During a fast-forward the map
+the counties, or a new map look, paints every tile again. Which tiles a change touches is found
+through each county's bounding box in world cells, read from the whole grid once per world
+before any change needs it: taken from the boxes the county outlines already read, else read by
+the worker after its lookup data, or without the worker by the main thread in the same short
+slices once no tile is waiting, never while the view moves. A change that arrives before that
+read has finished completes it in its own task. During a fast-forward the map
 refresh is deferred as before (`UI.mapDirty` and `UI.fastForwardFinished`), so the whole
 fast-forward is one comparison afterwards, and tile painting tasks do not run until it ends.
 
