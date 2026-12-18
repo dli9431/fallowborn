@@ -112,7 +112,8 @@ jobs:
           BASELINE_SHA: ${{ needs.revisions.outputs.baseline }}
           CANDIDATE_SHA: ${{ needs.revisions.outputs.candidate }}
         run: |
-          set -uo pipefail
+          # every pair runs even when a run fails; the step fails at the end
+          set +e -uo pipefail
           root="$GITHUB_WORKSPACE"
           for dir in tooling baseline candidate; do git config --global --add safe.directory "$root/$dir"; done
           echo "map-pair-machine {\"cores\":$(nproc),\"cpu\":\"$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)\",\"runner\":\"${RUNNER_NAME:-}\"}"
