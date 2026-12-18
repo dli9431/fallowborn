@@ -597,6 +597,11 @@ world cell with the rivers. The lookup data and the painter's fixed scratch spac
 below. When the ground table fails its checks, the ground keeps the plain look of the base
 image, and the two layers together then give the base image's colors.
 
+The realm layer is painted in one shared canvas and laid over the ground into the tile's view,
+so each tile keeps two canvases (its ground and its view) and a frame copies one opaque image per
+tile instead of two layers with transparency. A tile's realm layer is painted only once its
+ground is finished, and a new ground lays the view again.
+
 A frame only copies finished tiles. Missing tiles, visible ones first and then one ring around
 the view, are painted after the frame, and until then the simple base image fills their place,
 so the map never shows a hole. Painting stays off the main thread or in short slices. A
@@ -614,8 +619,9 @@ the border caches and the tiles, together with the ground painter's lookup data 
 space on the main thread and the worker's copy of the lookup data, the world grid and its
 scratch space. It is 96 MB on desktop and 32 MB on phones (touch or small
 screens); when a tile does not fit, the tiles farthest from the view are dropped first. On
-phones tiles are painted at a pixel ratio of at most 2, and the world-sized base and flat images
-are dropped while tiles are active; a half-resolution simple base stands in for missing tiles.
+phones tiles are painted at a pixel ratio of at most 2. On every device the world-sized base and
+flat images are dropped while tiles are active, so an ownership change or a new map rebuilds only
+the realm data and a half-resolution simple base, which stands in for missing tiles.
 Labels, settlements, overlays and hit testing are unchanged.
 
 ### Settlement markers and the settlement sheet

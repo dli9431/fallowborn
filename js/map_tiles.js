@@ -5,9 +5,12 @@
    ownership change. The ground painter (js/map_paint.js) paints the ground
    layer from its lookup tables, whose bytes count against the cap below,
    and the realm layer is cut away under the rivers it paints; without the
-   painter the ground keeps the plain look of the base image. A frame only
-   copies finished tiles; missing ones are painted after the frame, and until
-   then the simple base image fills their place so the map never shows a hole.
+   painter the ground keeps the plain look of the base image. The realm layer
+   is painted in one shared canvas and laid over the ground into the tile's
+   view, so a tile keeps two canvases (its ground and its view) and a frame
+   copies one opaque image per tile. A frame only copies finished tiles;
+   missing ones are painted after the frame, and until then the simple base
+   image fills their place so the map never shows a hole.
 
    Painting stays off the main thread or in short slices. A background worker,
    started from a Blob as the autosave codec of js/save.js is, builds the
@@ -23,8 +26,10 @@
    and border canvases included, counts against one memory cap (width times
    height times 4). When a new tile does not fit, the tiles farthest from the
    view are dropped first. On phones tiles are painted at a pixel ratio of at
-   most 2 and the world-sized base and flat images are dropped while tiles are
-   active; a half-resolution simple base stands in for missing tiles there.
+   most 2. On every device the world-sized base and flat images are dropped
+   while tiles are active, so an ownership change or a new map never bakes a
+   whole world image; a half-resolution simple base stands in for missing
+   tiles.
 
    The path sits behind an internal switch (FB.mapTiles.setEnabled), off by
    default. With it off, js/mapview.js draws exactly as before. Pure
@@ -70,7 +75,7 @@ window.FB = window.FB || {};
   let capOverride = null;      // a smaller cap set by T.configure
   let entries = {};            // tile key -> tile record
   let entryCount = 0, tileBytes = 0;
-  let scratch = null, scratchCtx = null, scratchImg = null;
+  let scratch = null, scratchCtx = null, scratchImg = null, realmTile = null, realmCtx = null;
   let low = null, lowCtx = null;
   let ground = null, realm = null, rivers = null;
   let groundEpoch = 0, realmEpoch = 0;
@@ -101,7 +106,10 @@ window.FB = window.FB || {};
     return T.enabled && !failed && !!FB.world && !!(FB.map && FB.map.canvas);
   };
   T.isPhone = function () { return profileOf().phone; };
-  T.dropsWorldCanvases = function () { return T.active() && profileOf().phone; };
+  /* While tiles are active no device keeps the world-sized base and flat
+     images: an ownership change then rebuilds only the realm tables and the
+     half-resolution simple base, never a whole world image. */
+  T.dropsWorldCanvases = function () { return T.active(); };
   T.capBytes = function () {
     return capOverride || (profileOf().phone ? CAP_BYTES.phone : CAP_BYTES.desktop);
   };
@@ -127,10 +135,10 @@ window.FB = window.FB || {};
 
   /* ---------- memory ---------- */
   function freeEntry(e) {
-    tileBytes -= bytesOf(e.ground) + bytesOf(e.realm);
+    tileBytes -= bytesOf(e.ground) + bytesOf(e.view);
     if (e.ground) { e.ground.width = 0; e.ground.height = 0; }
-    if (e.realm) { e.realm.width = 0; e.realm.height = 0; }
-    e.ground = null; e.realm = null;
+    if (e.view) { e.view.width = 0; e.view.height = 0; }
+    e.ground = null; e.view = null;
     delete entries[e.key];
     entryCount--;
   }
@@ -147,7 +155,7 @@ window.FB = window.FB || {};
   function fixedBytes(reserveBorders) {
     const M = FB.map;
     let total = bytesOf(M.canvas) + bytesOf(M.base) + bytesOf(M.baseFlat) + bytesOf(M.hilite) +
-      bytesOf(scratch) + bytesOf(low);
+      bytesOf(scratch) + bytesOf(realmTile) + bytesOf(low);
     const border = M.countyBorderCache && M.countyBorderCache.canvas;
     total += reserveBorders ? Math.max(bytesOf(border), bytesOf(M.canvas)) : bytesOf(border);
     const dejure = M.dejureBorderCache || {};
@@ -170,11 +178,12 @@ window.FB = window.FB || {};
   T.canvases = function () {
     const rows = [];
     if (scratch) rows.push({ name:'mapTiles.scratch', canvas:scratch });
+    if (realmTile) rows.push({ name:'mapTiles.realmLayer', canvas:realmTile });
     if (low) rows.push({ name:'mapTiles.simpleBase', canvas:low });
     Object.keys(entries).sort().forEach(function (key) {
       const e = entries[key];
       if (e.ground) rows.push({ name:'mapTiles.' + key + '.ground', canvas:e.ground });
-      if (e.realm) rows.push({ name:'mapTiles.' + key + '.realm', canvas:e.realm });
+      if (e.view) rows.push({ name:'mapTiles.' + key + '.view', canvas:e.view });
     });
     return rows;
   };
@@ -204,7 +213,7 @@ window.FB = window.FB || {};
         if (d > nearer && d > worstD) { worst = e; worstD = d; }
       });
       if (!worst) return false;
-      used -= bytesOf(worst.ground) + bytesOf(worst.realm);
+      used -= bytesOf(worst.ground) + bytesOf(worst.view);
       freeEntry(worst);
       T.stats.evictions++;
     }
@@ -234,7 +243,8 @@ window.FB = window.FB || {};
   }
   function freeScratch() {
     if (scratch) { scratch.width = 0; scratch.height = 0; }
-    scratch = null; scratchCtx = null; scratchImg = null;
+    if (realmTile) { realmTile.width = 0; realmTile.height = 0; }
+    scratch = null; scratchCtx = null; scratchImg = null; realmTile = null; realmCtx = null;
     paintImg = null; cover = null;
   }
   function ensureScratch() {
@@ -518,7 +528,7 @@ window.FB = window.FB || {};
     const c = e.ground.getContext('2d');
     if (!c) { failed = true; return; }
     c.putImageData(img, 0, 0, 0, 0, e.w, e.h);
-    e.ge = groundEpoch;
+    groundDone(e);
     T.stats.groundPaints++;
     // a band job painting ground into the same buffer starts its tile again
     if (job && job.layer === 'ground') job.row = 0;
@@ -750,8 +760,8 @@ window.FB = window.FB || {};
   function finishCells(e, layer) {
     const cols = e.cw + 2, rows = cellLayerRows(e);
     scratchCtx.putImageData(scratchImg, 0, 0, 0, 0, cols, rows);
-    const canvas = layer === 'ground' ? e.ground : e.realm;
-    const c = canvas.getContext('2d');
+    // the realm layer is painted into a shared tile canvas, then laid over the ground into the view
+    const c = layer === 'ground' ? e.ground.getContext('2d') : realmContext();
     if (!c) { failed = true; return; }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
@@ -775,10 +785,41 @@ window.FB = window.FB || {};
       }
       c.setTransform(1, 0, 0, 1, 0, 0);
     }
+    if (layer === 'realm') compose(e);
+  }
+  /* The shared canvas the realm layer of one tile is painted in. It is read
+     back for the river cut, so the browser may keep it in memory rather than
+     on the GPU; the view canvases a frame copies are only ever drawn into. */
+  function realmContext() {
+    if (!realmTile) {
+      realmTile = document.createElement('canvas');
+      realmTile.width = TILE; realmTile.height = TILE;
+      try { realmCtx = realmTile.getContext('2d', { willReadFrequently:true }); }
+      catch (error) { realmCtx = null; }
+      if (!realmCtx) realmCtx = realmTile.getContext('2d');
+    }
+    return realmCtx;
+  }
+  /* The view of a tile, the one image a frame copies: the opaque ground with
+     the realm layer laid over it. */
+  function compose(e) {
+    const c = e.view.getContext('2d');
+    if (!c) { failed = true; return; }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.imageSmoothingEnabled = false;
+    c.drawImage(e.ground, 0, 0);
+    c.drawImage(realmTile, 0, 0, e.w, e.h, 0, 0, e.w, e.h);
   }
 
+  /* A new ground leaves the view to be laid again, so the realm layer is
+     painted again over it. */
+  function groundDone(e) {
+    e.ge = groundEpoch;
+    e.re = -1;
+  }
   function ready(e) {
-    return !!(e && e.ground && e.realm && e.ge === groundEpoch && e.re === realmEpoch);
+    return !!(e && e.ground && e.view && e.ge === groundEpoch && e.re === realmEpoch);
   }
   function needsOf(want) {
     const e = entries[want.key];
@@ -792,7 +833,7 @@ window.FB = window.FB || {};
   function claim(want) {
     let e = entries[want.key];
     const geo = geometry(want.s, want.tx, want.ty);
-    const extra = (e && e.ground ? 0 : geo.w * geo.h * 4) + (e && e.realm ? 0 : geo.w * geo.h * 4);
+    const extra = (e && e.ground ? 0 : geo.w * geo.h * 4) + (e && e.view ? 0 : geo.w * geo.h * 4);
     if (extra && !makeRoom(extra, want.visible ? -1 : want.dist, want.key)) {
       T.stats.capBlocked++;
       want.blocked = true;
@@ -801,12 +842,12 @@ window.FB = window.FB || {};
     if (!e) {
       e = { key:want.key, s:want.s, flat:want.flat, tx:want.tx, ty:want.ty,
         x0:geo.x0, y0:geo.y0, cw:geo.cw, ch:geo.ch, w:geo.w, h:geo.h,
-        ground:null, realm:null, ge:-1, re:-1 };
+        ground:null, view:null, ge:-1, re:-1 };
       entries[want.key] = e;
       entryCount++;
     }
     if (!e.ground) e.ground = newTileCanvas(e);
-    if (!e.realm) e.realm = newTileCanvas(e);
+    if (!e.view) e.view = newTileCanvas(e);
     return e;
   }
 
@@ -825,11 +866,11 @@ window.FB = window.FB || {};
     if (need.ground) {
       const t0 = now();
       paintLayer(e, 'ground');
-      e.ge = groundEpoch;
+      groundDone(e);
       T.stats.groundPaints++;
       T.stats.groundMs = now() - t0;
     }
-    if (need.realm) {
+    if (e.re !== realmEpoch) {
       const t0 = now();
       paintLayer(e, 'realm');
       e.re = realmEpoch;
@@ -852,7 +893,8 @@ window.FB = window.FB || {};
       const need = needsOf(want);
       if (!need.ground && !need.realm) return false;
       if (waiting) return true;
-      if (!out.main && (need.realm || (need.ground && !viaWorker))) out.main = want;
+      // the realm layer is laid over a finished ground, so it waits for the ground
+      if (!out.main && (need.ground ? !viaWorker : need.realm)) out.main = want;
       if (!out.worker && viaWorker && need.ground && !(inflight && inflight.key === want.key)) out.worker = want;
       return true;
     });
@@ -893,12 +935,12 @@ window.FB = window.FB || {};
         }
         finishCells(e, 'ground');
       }
-      e.ge = groundEpoch;
+      groundDone(e);
       T.stats.groundPaints++;
       T.stats.bandPaints++;
       return nextLayer(j);
     }
-    if (j.epoch !== realmEpoch || e.re === realmEpoch) return true;
+    if (j.epoch !== realmEpoch || e.re === realmEpoch || e.ge !== groundEpoch) return true;
     const rows = cellLayerRows(e);
     if (j.row < rows) {
       const to = Math.min(rows, j.row + CELL_ROWS);
@@ -1054,8 +1096,7 @@ window.FB = window.FB || {};
       if (X1 <= X0 || Y1 <= Y0) continue;
       const e = entries[t.key];
       if (ready(e)) {
-        ctx.drawImage(e.ground, 0, 0, e.w, e.h, X0, Y0, X1 - X0, Y1 - Y0);
-        ctx.drawImage(e.realm, 0, 0, e.w, e.h, X0, Y0, X1 - X0, Y1 - Y0);
+        ctx.drawImage(e.view, 0, 0, e.w, e.h, X0, Y0, X1 - X0, Y1 - Y0);
         frame.drawn++;
         continue;
       }
