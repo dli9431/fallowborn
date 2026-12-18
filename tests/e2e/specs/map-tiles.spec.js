@@ -117,6 +117,55 @@ test.describe('map tiles on desktop', function () {
     expect(levels[1]).toBeLessThan(levels[2]);
   });
 
+  test('a pan inside the same tile bounds reuses the tile plan and still finds a missing tile', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(viewAt, { zoom:4, center:CENTER });
+    const result = await page.evaluate(function () {
+      const T = FB.mapTiles, M = FB.map;
+      T.setEnabled(true);
+      T.flush();
+      M.render();
+      const span = T.TILE / T.levelFor(M.zoom);
+      // move to just inside the top left of a tile, so a small pan keeps the tile bounds
+      M.viewX = Math.floor(M.viewX / span) * span + 1;
+      M.viewY = Math.floor(M.viewY / span) * span + 1;
+      M.render();
+      const keys = T.visibleKeys();
+      const layouts = T.stats.planLayouts, reuses = T.stats.planReuses;
+      M.viewX += 0.5; M.viewY += 0.5;
+      M.render();
+      const same = { layouts:T.stats.planLayouts - layouts, reuses:T.stats.planReuses - reuses,
+        keys:T.visibleKeys(), frame:Object.assign({}, T.stats.frame) };
+      // readiness is checked on every frame: a dropped tile shows as missing on a reused plan
+      T.drop(keys[0]);
+      M.viewX += 0.5;
+      M.render();
+      const dropped = { frame:Object.assign({}, T.stats.frame), reuses:T.stats.planReuses - reuses,
+        has:T.has(keys[0]) };
+      T.flush();
+      M.render();
+      const refilled = Object.assign({}, T.stats.frame);
+      // a pan across a tile edge lays the tiles out again
+      const before = T.stats.planLayouts;
+      M.viewX += span;
+      M.render();
+      const crossed = { layouts:T.stats.planLayouts - before, keys:T.visibleKeys() };
+      T.setEnabled(false);
+      return { keys:keys, same:same, dropped:dropped, refilled:refilled, crossed:crossed };
+    });
+    expect(result.same.layouts).toBe(0);
+    expect(result.same.reuses).toBe(1);
+    expect(result.same.keys).toEqual(result.keys);
+    expect(result.same.frame.missing).toBe(0);
+    expect(result.same.frame.drawn).toBe(result.same.frame.visible);
+    expect(result.dropped.reuses).toBe(2);
+    expect(result.dropped.has).toBe(false);
+    expect(result.dropped.frame.missing, 'the dropped tile is missing on a reused plan').toBe(1);
+    expect(result.refilled.missing).toBe(0);
+    expect(result.crossed.layouts).toBe(1);
+    expect(result.crossed.keys).not.toEqual(result.keys);
+  });
+
   test('eviction holds the memory cap while panning', async function ({ page }, testInfo) {
     await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
     await page.evaluate(viewAt, { zoom:4, center:CENTER });

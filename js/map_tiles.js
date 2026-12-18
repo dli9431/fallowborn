@@ -69,7 +69,7 @@ window.FB = window.FB || {};
        last drawn frame */
     stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null, prepareMs:null,
       prepareWhere:null, workerPaints:0, workerMs:null, bandPaints:0, workerFailures:0,
-      slices:0, sliceMaxMs:0, change:null }
+      slices:0, sliceMaxMs:0, change:null, planLayouts:0, planReuses:0 }
   };
   FB.mapTiles = T;
 
@@ -82,6 +82,8 @@ window.FB = window.FB || {};
   let ground = null, realm = null, rivers = null, bounds = null;
   let groundEpoch = 0, realmEpoch = 0;
   let view = null, visible = {}, wanted = [], timer = null, timerLate = false;
+  // the tiles of the last plan, kept while a pan stays inside their bounds (layTiles)
+  let laid = null;
   let failed = false;
   /* the ground painter (js/map_paint.js) paints the ground layer unless a
      test turns it off; its RGBA buffer and the river cover of one tile */
@@ -147,7 +149,7 @@ window.FB = window.FB || {};
   function clearTiles() {
     Object.keys(entries).forEach(function (key) { freeEntry(entries[key]); });
     entries = {}; entryCount = 0; tileBytes = 0;
-    visible = {}; wanted = []; view = null; job = null;
+    visible = {}; wanted = []; view = null; job = null; laid = null;
     if (timer) { clearTimeout(timer); timer = null; }
   }
   /* Canvases outside the tiles: the visible canvas, the world images, the
@@ -1095,6 +1097,32 @@ window.FB = window.FB || {};
 
   function tileKey(s, flat, tx, ty) { return s + (flat ? 'f' : 'g') + ':' + tx + ':' + ty; }
 
+  /* The tiles of the last plan: the visible ones and the ring around them,
+     with their keys and world cells. A pan inside the same tile bounds
+     keeps them; another level, look, bounds or world lays them out again.
+     They hold no canvas: whether a tile is finished, how far it is from the
+     view and the painting order are worked out on every plan. */
+  function layTiles(w, s, flat, tx0, ty0, tx1, ty1, maxTx, maxTy) {
+    if (laid && laid.world === w && laid.W === w.W && laid.H === w.H && laid.s === s && laid.flat === flat &&
+        laid.tx0 === tx0 && laid.ty0 === ty0 && laid.tx1 === tx1 && laid.ty1 === ty1) {
+      T.stats.planReuses++;
+      return laid;
+    }
+    const ring = [], tiles = [], seen = {};
+    for (let ty = Math.max(0, ty0 - 1); ty <= Math.min(maxTy, ty1 + 1); ty++) {
+      for (let tx = Math.max(0, tx0 - 1); tx <= Math.min(maxTx, tx1 + 1); tx++) {
+        const inView = tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1;
+        const t = { key:tileKey(s, flat, tx, ty), tx:tx, ty:ty, inView:inView, geo:geometry(s, tx, ty) };
+        ring.push(t);
+        if (inView) { seen[t.key] = true; tiles.push(t); }
+      }
+    }
+    T.stats.planLayouts++;
+    laid = { world:w, W:w.W, H:w.H, s:s, flat:flat, tx0:tx0, ty0:ty0, tx1:tx1, ty1:ty1,
+      ring:ring, tiles:tiles, visible:seen };
+    return laid;
+  }
+
   /* Work out the tiles of a view: the visible ones, and the wanted ones
      still to paint (visible first, then one ring around for panning),
      nearest first; at the zoom's own level unless a level is given. */
@@ -1106,23 +1134,17 @@ window.FB = window.FB || {};
     const tx0 = Math.max(0, Math.floor(sx / span)), ty0 = Math.max(0, Math.floor(sy / span));
     const tx1 = Math.min(maxTx, Math.floor(vx1 / span)), ty1 = Math.min(maxTy, Math.floor(vy1 / span));
     view = { s:s, flat:flat, cx:(sx + vx1) / 2, cy:(sy + vy1) / 2 };
-    visible = {};
+    const layout = layTiles(w, s, flat, tx0, ty0, tx1, ty1, maxTx, maxTy);
+    visible = layout.visible;
     wanted = [];
-    const tiles = [];
-    for (let ty = Math.max(0, ty0 - 1); ty <= Math.min(maxTy, ty1 + 1); ty++) {
-      for (let tx = Math.max(0, tx0 - 1); tx <= Math.min(maxTx, tx1 + 1); tx++) {
-        const inView = tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1;
-        const key = tileKey(s, flat, tx, ty);
-        if (inView) { visible[key] = true; tiles.push({ key:key, tx:tx, ty:ty }); }
-        if (!ready(entries[key])) {
-          const dist = distanceOf(s, flat, tx, ty);
-          wanted.push({ key:key, s:s, flat:flat, tx:tx, ty:ty, visible:inView, dist:dist,
-            d:(inView ? 0 : 1e8) + dist });
-        }
-      }
+    for (const t of layout.ring) {
+      if (ready(entries[t.key])) continue;
+      const dist = distanceOf(s, flat, t.tx, t.ty);
+      wanted.push({ key:t.key, s:s, flat:flat, tx:t.tx, ty:t.ty, visible:t.inView, dist:dist,
+        d:(t.inView ? 0 : 1e8) + dist });
     }
     wanted.sort(function (a, b) { return a.d - b.d; });
-    return { s:s, span:span, tiles:tiles };
+    return { s:s, span:span, tiles:layout.tiles };
   }
 
   function schedule() {
@@ -1339,7 +1361,7 @@ window.FB = window.FB || {};
     fillVoid(ctx, sx, sy, z);
     if (rough) ctx.imageSmoothingEnabled = false;
     for (const t of layout.tiles) {
-      const geo = geometry(layout.s, t.tx, t.ty);
+      const geo = t.geo;
       const X0 = Math.round((geo.x0 - sx) * z), Y0 = Math.round((geo.y0 - sy) * z);
       const X1 = Math.round((geo.x0 + geo.cw - sx) * z), Y1 = Math.round((geo.y0 + geo.ch - sy) * z);
       if (X1 <= X0 || Y1 <= Y0) continue;
