@@ -2,9 +2,13 @@
    zoom levels, each tile holding two layers. The ground layer carries terrain,
    sea, coast and rivers and does not change during a campaign; the realm layer
    carries realm colors and county borders and is painted again after an
-   ownership change. A frame only copies finished tiles; missing ones are
-   painted in short separate tasks after the frame, and until then the simple
-   base image fills their place so the map never shows a hole.
+   ownership change. The ground painter (js/map_paint.js) paints the ground
+   layer from its lookup tables, whose bytes count against the cap below,
+   and the realm layer is cut away under the rivers it paints; without the
+   painter the ground keeps the plain look of the base image. A frame only
+   copies finished tiles; missing ones are painted in short separate tasks
+   after the frame, and until then the simple base image fills their place
+   so the map never shows a hole.
 
    Every retained map canvas, the tiles and the existing base, flat, highlight
    and border canvases included, counts against one memory cap (width times
@@ -41,7 +45,7 @@ window.FB = window.FB || {};
     TILE:TILE, LEVELS:LEVELS, PHONE_TILE_RATIO:PHONE_TILE_RATIO, CAP_BYTES:CAP_BYTES,
     /* counters for tests and the performance diagnostic; frame describes the
        last drawn frame */
-    stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null }
+    stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null, prepareMs:null }
   };
   FB.mapTiles = T;
 
@@ -55,6 +59,9 @@ window.FB = window.FB || {};
   let groundEpoch = 0, realmEpoch = 0;
   let view = null, visible = {}, wanted = [], timer = null;
   let failed = false;
+  /* the ground painter (js/map_paint.js) paints the ground layer unless a
+     test turns it off; its RGBA buffer and the river cover of one tile */
+  let usePainter = true, paintImg = null, cover = null;
 
   function bytesOf(canvas) { return canvas ? canvas.width * canvas.height * 4 : 0; }
   function clampInt(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -113,7 +120,8 @@ window.FB = window.FB || {};
   }
   /* Canvases outside the tiles: the visible canvas, the world images, the
      scratch and simple base of this module, the de jure border caches, and
-     the close-zoom border cache, reserved at one screen before it exists. */
+     the close-zoom border cache, reserved at one screen before it exists,
+     and the ground painter's lookup data. */
   function fixedBytes(reserveBorders) {
     const M = FB.map;
     let total = bytesOf(M.canvas) + bytesOf(M.base) + bytesOf(M.baseFlat) + bytesOf(M.hilite) +
@@ -122,10 +130,15 @@ window.FB = window.FB || {};
     total += reserveBorders ? Math.max(bytesOf(border), bytesOf(M.canvas)) : bytesOf(border);
     const dejure = M.dejureBorderCache || {};
     Object.keys(dejure).forEach(function (mode) { if (dejure[mode]) total += bytesOf(dejure[mode].canvas); });
-    return total;
+    return total + lookupBytes();
   }
   /* Bytes held now by every retained map canvas, tiles included. */
   T.retainedBytes = function () {
+    if (!FB.map || !FB.map.canvas) return 0;
+    return fixedBytes(false) + tileBytes - lookupBytes();
+  };
+  /* What the cap counts: the retained canvases and the painter's lookup data. */
+  T.usedBytes = function () {
     if (!FB.map || !FB.map.canvas) return 0;
     return fixedBytes(false) + tileBytes;
   };
@@ -200,6 +213,7 @@ window.FB = window.FB || {};
   function freeScratch() {
     if (scratch) { scratch.width = 0; scratch.height = 0; }
     scratch = null; scratchCtx = null; scratchImg = null;
+    paintImg = null; cover = null;
   }
   function ensureScratch() {
     if (scratch) return true;
@@ -233,18 +247,30 @@ window.FB = window.FB || {};
       restoreWorld();
       freeLow();
       freeScratch();
+      if (FB.mapPaint) FB.mapPaint.release();
     }
     M.buildBase();
     M.request();
   };
 
-  /* A smaller cap for tests; null restores the profile's cap. */
+  /* A smaller cap for tests; null restores the profile's cap. painter:false
+     keeps the plain ground of the base image (tests compare the layers with
+     the old renderer through it); null or true restores the ground painter. */
   T.configure = function (options) {
     if (options && Object.prototype.hasOwnProperty.call(options, 'capBytes')) {
       capOverride = options.capBytes || null;
       if (T.active()) trim();
     }
+    if (options && Object.prototype.hasOwnProperty.call(options, 'painter')) {
+      const on = options.painter !== false;
+      if (on !== usePainter) {
+        usePainter = on;
+        ground = null;
+        if (T.active()) { T.ownershipChanged(); trim(); FB.map.request(); }
+      }
+    }
   };
+  T.painterActive = function () { return !!(ground && ground.tables); };
 
   function riverPath() {
     const path = new Path2D();
@@ -257,6 +283,34 @@ window.FB = window.FB || {};
     return path;
   }
 
+  /* The ground painter's lookup tables for this world and look (js/map_paint.js),
+     or null when the painter or its data is missing: the ground then keeps
+     the plain look of the base image. */
+  function groundTables(w, tints) {
+    const P = FB.mapPaint;
+    const look = P && P.current();
+    if (!look) return null;
+    const t0 = now();
+    const tables = P.prepare(P.worldInput(w, tints), look);
+    T.stats.prepareMs = now() - t0;
+    return tables;
+  }
+  /* Bytes of the painter's lookup tables, its fixed scratch space and the
+     buffers this module keeps for it; they count against the cap. */
+  function lookupBytes() {
+    if (!ground || !ground.tables) return 0;
+    return ground.tables.bytes + FB.mapPaint.SCRATCH_BYTES + TILE * TILE * 4 + TILE * TILE;
+  }
+  T.lookupBytes = lookupBytes;
+  function paintImage() {
+    if (!paintImg) paintImg = scratchCtx.createImageData(TILE, TILE);
+    return paintImg;
+  }
+  function coverBuffer() {
+    if (!cover) cover = new Uint8Array(TILE * TILE);
+    return cover;
+  }
+
   /* New owners, colors or muted counties: rebuild the realm tables and let
      every realm layer be painted again. The ground tables are rebuilt, and
      the ground layers repainted, only when the map look itself changed. */
@@ -266,10 +320,12 @@ window.FB = window.FB || {};
     const look = FB.mapLook.current(true);
     const keys = M.ownerHolderKeys();
     const layers = M.countyLayers(keys[0], look);
-    const stamp = JSON.stringify(look.source);
+    const stamp = JSON.stringify([look.source, usePainter ? FBDATA.mapGround || null : null]);
     if (!ground || ground.stamp !== stamp || ground.world !== w) {
-      ground = { stamp:stamp, world:w, look:look, tints:layers.tints };
-      rivers = typeof Path2D === 'function' ? riverPath() : null;
+      ground = { stamp:stamp, world:w, look:look, tints:layers.tints, tables:null, ratio:1 };
+      ground.tables = usePainter ? groundTables(w, layers.tints) : null;
+      if (ground.tables) ground.ratio = ((M.dpr || 1) * T.density());
+      rivers = !ground.tables && typeof Path2D === 'function' ? riverPath() : null;
       groundEpoch++;
     }
     realm = { look:look, owners:keys[0], holders:keys[1], realms:layers.realms,
@@ -397,7 +453,41 @@ window.FB = window.FB || {};
      into the scratch image, which is stretched into the tile (sharp in the
      grained look, smoothed in the flat one, as the old renderer shows them),
      then the rivers are stroked, or cut out of the realm layer. */
+  /* The painter's request for a tile (js/map_paint.js). */
+  function paintRequest(e) {
+    return { s:e.s, x0:e.x0, y0:e.y0, w:e.w, h:e.h, ratio:ground.ratio, flat:e.flat };
+  }
+  function newTileCanvas(e) {
+    const canvas = document.createElement('canvas');
+    canvas.width = e.w; canvas.height = e.h;
+    tileBytes += bytesOf(canvas);
+    return canvas;
+  }
+  /* The ground layer from the ground painter: its pixels are put into the
+     tile as they are, with no stretching. */
+  function paintGroundLayer(e, canvas) {
+    const img = paintImage();
+    FB.mapPaint.paintGround(ground.tables, paintRequest(e), img.data, TILE);
+    if (!canvas) canvas = newTileCanvas(e);
+    const c = canvas.getContext('2d');
+    if (!c) { failed = true; return canvas; }
+    c.putImageData(img, 0, 0, 0, 0, e.w, e.h);
+    return canvas;
+  }
+  /* Cut the realm layer away where the painted rivers run, so they keep
+     their own color under a realm wash. */
+  function cutRivers(e, c) {
+    const buf = coverBuffer();
+    if (!FB.mapPaint.riverCover(ground.tables, paintRequest(e), buf)) return;
+    const img = c.getImageData(0, 0, e.w, e.h), d = img.data;
+    for (let i = 0, n = e.w * e.h; i < n; i++) {
+      if (buf[i]) d[i * 4 + 3] = Math.round(d[i * 4 + 3] * (255 - buf[i]) / 255);
+    }
+    c.putImageData(img, 0, 0);
+  }
+
   function paintLayer(e, layer, canvas) {
+    if (layer === 'ground' && ground.tables) return paintGroundLayer(e, canvas);
     const w = FB.world, W = w.W, H = w.H, d = scratchImg.data, SW = TILE + 2;
     const cols = e.cw + 2, rows = e.ch + 2, grained = !e.flat;
     const cell = layer === 'ground' ? groundCell : realmCell;
@@ -408,11 +498,7 @@ window.FB = window.FB || {};
       }
     }
     scratchCtx.putImageData(scratchImg, 0, 0, 0, 0, cols, rows);
-    if (!canvas) {
-      canvas = document.createElement('canvas');
-      canvas.width = e.w; canvas.height = e.h;
-      tileBytes += bytesOf(canvas);
-    }
+    if (!canvas) canvas = newTileCanvas(e);
     const c = canvas.getContext('2d');
     if (!c) { failed = true; return canvas; }
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -420,7 +506,9 @@ window.FB = window.FB || {};
     c.clearRect(0, 0, e.w, e.h);
     c.imageSmoothingEnabled = e.flat;
     c.drawImage(scratch, 1, 1, e.cw, e.ch, 0, 0, e.w, e.h);
-    if (rivers) {
+    if (ground.tables) {
+      cutRivers(e, c);
+    } else if (rivers) {
       c.setTransform(e.s, 0, 0, e.s, -e.x0 * e.s, -e.y0 * e.s);
       c.lineWidth = RIVER_WIDTH;
       c.lineJoin = 'round';
@@ -465,14 +553,18 @@ window.FB = window.FB || {};
       entryCount++;
     }
     if (needGround) {
+      const t0 = now();
       e.ground = paintLayer(e, 'ground', e.ground);
       e.ge = groundEpoch;
       T.stats.groundPaints++;
+      T.stats.groundMs = now() - t0;
     }
     if (needRealm) {
+      const t0 = now();
       e.realm = paintLayer(e, 'realm', e.realm);
       e.re = realmEpoch;
       T.stats.realmPaints++;
+      T.stats.realmMs = now() - t0;
     }
     return true;
   }
@@ -550,6 +642,32 @@ window.FB = window.FB || {};
   /* Forget one tile, as if it had been evicted (tests). */
   T.drop = function (key) {
     if (entries[key]) freeEntry(entries[key]);
+  };
+  /* Paint one tile now, both layers, replacing a finished one, and give
+     the time each layer took in ms (tests and the performance diagnostic).
+     Null when the tile is outside the world or the cap has no room. */
+  T.paintTile = function (s, flat, tx, ty) {
+    if (!T.active() || LEVELS.indexOf(s) < 0) return null;
+    if (!ground || !realm) T.ownershipChanged();
+    const span = TILE / s, w = FB.world;
+    if (tx < 0 || ty < 0 || tx * span >= w.W || ty * span >= w.H) return null;
+    const key = tileKey(s, !!flat, tx, ty);
+    T.drop(key);
+    if (!paintWanted({ key:key, s:s, flat:!!flat, tx:tx, ty:ty, visible:true, dist:0 })) return null;
+    return { key:key, groundMs:T.stats.groundMs, realmMs:T.stats.realmMs, painter:!!ground.tables };
+  };
+  /* The ground painter's tables and the request a tile's ground was painted
+     with (tests). */
+  T.groundTables = function () { return ground && ground.tables ? ground.tables : null; };
+  T.paintRequestOf = function (key) {
+    const e = entries[key];
+    return e && ground && ground.tables ? paintRequest(e) : null;
+  };
+  /* A finished tile's ground layer pixels (tests). */
+  T.groundPixels = function (key) {
+    const e = entries[key];
+    if (!ready(e)) return null;
+    return e.ground.getContext('2d').getImageData(0, 0, e.w, e.h).data;
   };
   T.visibleKeys = function () { return Object.keys(visible).sort(); };
   T.has = function (key) { return ready(entries[key]); };

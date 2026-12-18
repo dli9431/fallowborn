@@ -2643,6 +2643,14 @@ reads against water. The player's own realm color and opacity from Settings are 
 exactly as chosen. The palette is read once per base rebuild, so it adds no canvas and no
 per-frame work.
 
+The same file also holds `FBDATA.mapGround`, the ground of the tiled map that is still behind
+an internal switch (see "Map tiles" in `docs/designs/ui.md`): the `sea` depth colors and bands,
+the `shore` lines, the `coast` ink line, the `land` blend, patches and grain, the `relief`
+heights, light, shadow and snow, and the `rivers`. `FB.mapPaint.catalogFaults` checks it. The
+tiled ground takes its terrain tints, wasteland mix and ink from `mapLook`, so a `mapLook` mod
+recolors it too. `mapGround` is not a mod key yet: a mod that names it is rejected as an
+unsupported top-level key.
+
 ### Adding a realm
 
 ```json

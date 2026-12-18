@@ -1,0 +1,673 @@
+/* Fallowborn — map ground painter: the pixels of the ground layer of a map
+   tile (js/map_tiles.js). It paints the terrain tint with soft transitions
+   between terrains, relief shading on hills and mountains with snow on the
+   high ranges, sea depth in shallow, open and deep bands with a slow swell,
+   engraved shore lines, a dark coast line on the land side of every coast,
+   and rivers with a dark edge.
+
+   The painter works only on numbers and typed arrays: it never touches the
+   DOM, a canvas or the game state, so the same code can run in a worker.
+   createGroundPainter has no outside references; FB.mapPaint.source() gives
+   its text for a worker. The adapter after it reads FB.world and the data
+   once per world and look to build the inputs.
+
+   Lookup data is built once per world and look and kept as single bytes:
+   the sea distance at full resolution, the blended terrain tint and the
+   mountain and hill shares at half resolution. Its size, and the painter's
+   fixed scratch space, count against the map memory cap. The coast follows
+   the world grid exactly, so the land side of the painted coast is the land
+   of the county shapes. Colors, depth bands, relief and river settings come
+   from FBDATA.mapGround and FBDATA.mapLook (data/map_look.js). Pure
+   presentation: no simulation, save or random draw reads or feeds it. */
+window.FB = window.FB || {};
+
+(function () {
+  'use strict';
+
+  function createGroundPainter() {
+    'use strict';
+    /* pixel classes reported to tests through req.classes */
+    const CLASS = { sea:0, land:1, coast:2, shore:3, river:4 };
+    /* largest tile edge the scratch space is sized for */
+    const MAX_TILE = 256;
+
+    function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+    function ease(a, b, v) {
+      const t = clamp((v - a) / (b - a), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+    function hex(value) {
+      const n = parseInt(value.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    function isHex(value) { return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value); }
+    function isObject(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+
+    /* ---------- noise, all in world cell coordinates ---------- */
+    function hash(x, y) {
+      let h = (x * 374761393 + y * 668265263) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    }
+    function smoothNoise(x, y) {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      let fx = x - ix, fy = y - iy;
+      fx = fx * fx * (3 - 2 * fx);
+      fy = fy * fy * (3 - 2 * fy);
+      const n00 = hash(ix, iy), n10 = hash(ix + 1, iy), n01 = hash(ix, iy + 1), n11 = hash(ix + 1, iy + 1);
+      const top = n00 + (n10 - n00) * fx, bottom = n01 + (n11 - n01) * fx;
+      return top + (bottom - top) * fy;
+    }
+    /* octaves of smoothNoise, 0 to 1 */
+    function octaves(x, y, count) {
+      let sum = 0, weight = 0.5, total = 0;
+      for (let i = 0; i < count; i++) {
+        sum += weight * smoothNoise(x, y);
+        total += weight;
+        weight *= 0.5;
+        x = x * 2.03 + 17.1;
+        y = y * 2.03 + 9.7;
+      }
+      return sum / total;
+    }
+    const DIR_X = new Float64Array(16), DIR_Y = new Float64Array(16);
+    for (let i = 0; i < 16; i++) {
+      DIR_X[i] = Math.cos(i * Math.PI / 8 + 0.2);
+      DIR_Y[i] = Math.sin(i * Math.PI / 8 + 0.2);
+    }
+    /* gradient noise, roughly -0.7 to 0.7 */
+    function slopeNoise(x, y) {
+      const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+      const g00 = (hash(ix, iy) * 16) | 0, g10 = (hash(ix + 1, iy) * 16) | 0;
+      const g01 = (hash(ix, iy + 1) * 16) | 0, g11 = (hash(ix + 1, iy + 1) * 16) | 0;
+      const a = DIR_X[g00] * fx + DIR_Y[g00] * fy;
+      const b = DIR_X[g10] * (fx - 1) + DIR_Y[g10] * fy;
+      const c = DIR_X[g01] * fx + DIR_Y[g01] * (fy - 1);
+      const d = DIR_X[g11] * (fx - 1) + DIR_Y[g11] * (fy - 1);
+      const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+      const top = a + (b - a) * u, bottom = c + (d - c) * u;
+      return top + (bottom - top) * v;
+    }
+    /* mountain crests: folded gradient noise on a warped, turning lattice,
+       each finer octave kept mainly where the coarser one is high */
+    function crests(x, y, count) {
+      const wx = x + slopeNoise(x * 0.7 + 8, y * 0.7) * 0.9;
+      const wy = y + slopeNoise(x * 0.7, y * 0.7 + 19) * 0.9;
+      x = wx * 0.8 - wy * 0.6;
+      y = wx * 0.6 + wy * 0.8;
+      let sum = 0, weight = 0.5, total = 0, carry = 1;
+      for (let i = 0; i < count; i++) {
+        const ridge = clamp(1 - Math.abs(slopeNoise(x, y)) * 2.1, 0, 1);
+        sum += weight * ridge * carry;
+        total += weight;
+        carry = clamp(ridge * 1.5, 0.15, 1);
+        weight *= 0.52;
+        const nx = (x * 0.8 - y * 0.6) * 2.07 + 5.3;
+        y = (x * 0.6 + y * 0.8) * 2.07 + 31.7;
+        x = nx;
+      }
+      return sum / total;
+    }
+    /* Octaves worth painting for a feature of this period (world cells) at
+       this many samples per cell: finer ones would fall below a sample. */
+    function octavesFor(period, perCell, most) {
+      let n = 1, p = period * perCell / 2.05;
+      while (n < most && p >= 2.5) { n++; p /= 2.05; }
+      return n;
+    }
+
+    /* ---------- data ---------- */
+    /* COLOR marks a #rrggbb entry; every other entry is a [lowest, highest] range */
+    const COLOR = 1;
+    const SPEC = {
+      sea:{ shallow:COLOR, open:COLOR, deep:COLOR, shallowReach:[1, 20], deepFrom:[0, 40], deepTo:[5, 60],
+        depthNoise:[0, 30], swell:[0, 20] },
+      shore:{ color:COLOR, lines:[0, 5], first:[1, 20], gap:[1, 20], bend:[0, 4], width:[0.3, 3],
+        strength:[0, 1], fade:[0, 0.3] },
+      coast:{ width:[0.5, 4], strength:[0, 1] },
+      land:{ soften:[0, 4], patch:[0, 60], grain:[0, 12] },
+      relief:{ mountains:[0, 5], hills:[0, 5], rolling:[0, 2], gain:[0, 1.5], farGain:[0, 1.5],
+        light:COLOR, lift:[0, 1], shadow:COLOR, shade:[0, 1], snow:COLOR, snowFrom:[0, 5], snowTo:[0, 6],
+        snowStrength:[0, 1] },
+      rivers:{ color:COLOR, edge:COLOR, edgeAlpha:[0, 1], edgeWidth:[0, 3], width:[0.2, 4], meander:[0, 4] }
+    };
+
+    /* Faults of a ground table; empty when it can be painted. */
+    function catalogFaults(table) {
+      const out = [];
+      if (!isObject(table)) return ['mapGround: must be an object.'];
+      Object.keys(table).forEach(function (key) {
+        if (key !== 'schema' && !Object.prototype.hasOwnProperty.call(SPEC, key)) {
+          out.push('mapGround.' + key + ': is not recognized.');
+        }
+      });
+      if (table.schema !== 1) out.push('mapGround.schema: must be 1.');
+      Object.keys(SPEC).forEach(function (section) {
+        const spec = SPEC[section], row = table[section];
+        if (!isObject(row)) { out.push('mapGround.' + section + ': must be an object.'); return; }
+        Object.keys(row).forEach(function (key) {
+          if (!Object.prototype.hasOwnProperty.call(spec, key)) out.push('mapGround.' + section + '.' + key + ': is not recognized.');
+        });
+        Object.keys(spec).forEach(function (key) {
+          const rule = spec[key], value = row[key];
+          const ok = rule === COLOR ? isHex(value)
+            : typeof value === 'number' && isFinite(value) && value >= rule[0] && value <= rule[1];
+          if (!ok) out.push('mapGround.' + section + '.' + key + ': is missing, out of range or not a valid value.');
+        });
+      });
+      if (out.length) return out;
+      if (table.sea.deepTo <= table.sea.deepFrom) out.push('mapGround.sea: deepTo must lie beyond deepFrom.');
+      if (table.relief.snowTo <= table.relief.snowFrom) out.push('mapGround.relief: snowTo must lie above snowFrom.');
+      if (Math.round(table.shore.lines) !== table.shore.lines) out.push('mapGround.shore.lines: must be a whole number.');
+      return out;
+    }
+
+    /* The table as numbers. ink is the coast line color (#rrggbb). */
+    function compile(table, ink) {
+      const sea = table.sea, shore = table.shore, relief = table.relief, rivers = table.rivers;
+      return {
+        shallow:hex(sea.shallow), open:hex(sea.open), deep:hex(sea.deep), shallowReach:sea.shallowReach,
+        deepFrom:sea.deepFrom, deepTo:sea.deepTo, depthNoise:sea.depthNoise, swell:sea.swell,
+        shoreColor:hex(shore.color), shoreLines:shore.lines, shoreFirst:shore.first, shoreGap:shore.gap,
+        shoreBend:shore.bend, shoreWidth:shore.width, shoreStrength:shore.strength, shoreFade:shore.fade,
+        ink:hex(ink), coastWidth:table.coast.width, coastStrength:table.coast.strength,
+        soften:Math.round(table.land.soften), patch:table.land.patch, grain:table.land.grain,
+        mountains:relief.mountains, hills:relief.hills, rolling:relief.rolling, gain:relief.gain,
+        farGain:relief.farGain, light:hex(relief.light), lift:relief.lift, shadow:hex(relief.shadow),
+        shade:relief.shade, snow:hex(relief.snow), snowFrom:relief.snowFrom, snowTo:relief.snowTo,
+        snowStrength:relief.snowStrength,
+        river:hex(rivers.color), riverEdge:hex(rivers.edge), riverEdgeAlpha:rivers.edgeAlpha,
+        riverEdgeWidth:rivers.edgeWidth, riverWidth:rivers.width, meander:rivers.meander
+      };
+    }
+
+    /* ---------- lookup tables ---------- */
+    /* box blur in place, radius r, edges clamped */
+    function blur(a, w, h, r, tmp) {
+      if (r < 1) return;
+      const n = 2 * r + 1;
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        let s = 0;
+        for (let x = -r; x <= r; x++) s += a[row + clamp(x, 0, w - 1)];
+        for (let x = 0; x < w; x++) {
+          tmp[row + x] = s / n;
+          s += a[row + Math.min(w - 1, x + r + 1)] - a[row + Math.max(0, x - r)];
+        }
+      }
+      for (let x = 0; x < w; x++) {
+        let s = 0;
+        for (let y = -r; y <= r; y++) s += tmp[clamp(y, 0, h - 1) * w + x];
+        for (let y = 0; y < h; y++) {
+          a[y * w + x] = s / n;
+          s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+        }
+      }
+    }
+
+    /* Sea distance from every sea cell's centre to the nearest land cell's
+       centre, in quarter cells (1 to 255); 0 on land. A 3-4 chamfer pass. */
+    function seaDistance(grid, W, H) {
+      const N = W * H, d = new Uint16Array(N);
+      for (let k = 0; k < N; k++) d[k] = grid[k] ? 0 : 65535;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const k = y * W + x;
+          let v = d[k];
+          if (!v) continue;
+          if (x > 0) v = Math.min(v, d[k - 1] + 3);
+          if (y > 0) {
+            v = Math.min(v, d[k - W] + 3);
+            if (x > 0) v = Math.min(v, d[k - W - 1] + 4);
+            if (x < W - 1) v = Math.min(v, d[k - W + 1] + 4);
+          }
+          d[k] = v;
+        }
+      }
+      for (let y = H - 1; y >= 0; y--) {
+        for (let x = W - 1; x >= 0; x--) {
+          const k = y * W + x;
+          let v = d[k];
+          if (!v) continue;
+          if (x < W - 1) v = Math.min(v, d[k + 1] + 3);
+          if (y < H - 1) {
+            v = Math.min(v, d[k + W] + 3);
+            if (x < W - 1) v = Math.min(v, d[k + W + 1] + 4);
+            if (x > 0) v = Math.min(v, d[k + W - 1] + 4);
+          }
+          d[k] = v;
+        }
+      }
+      const out = new Uint8Array(N);
+      for (let k = 0; k < N; k++) if (d[k]) out[k] = Math.max(1, Math.min(255, Math.round(d[k] * 4 / 3)));
+      return out;
+    }
+
+    /* Rivers split into short steps with a slow meander, as x, y and the
+       share of the river's length already run (its width grows downstream). */
+    function riverTable(lines, look) {
+      const pts = [], starts = [], boxes = [];
+      const reach = look.meander * 2;
+      lines.forEach(function (line) {
+        if (!line || line.length < 4) return;
+        const raw = [];
+        for (let i = 0; i + 3 < line.length; i += 2) {
+          const ax = line[i], ay = line[i + 1], bx = line[i + 2], by = line[i + 3];
+          const steps = Math.max(1, Math.ceil(Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / 0.7));
+          for (let s = 0; s < steps; s++) raw.push(ax + (bx - ax) * s / steps, ay + (by - ay) * s / steps);
+        }
+        raw.push(line[line.length - 2], line[line.length - 1]);
+        const count = raw.length / 2;
+        starts.push(pts.length / 3);
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let i = 0; i < count; i++) {
+          const x = raw[i * 2], y = raw[i * 2 + 1];
+          const px = x + (octaves(x / 5, y / 5, 3) - 0.5) * reach;
+          const py = y + (octaves(x / 5 + 60, y / 5, 3) - 0.5) * reach;
+          pts.push(px, py, count > 1 ? i / (count - 1) : 1);
+          if (px < x0) x0 = px; if (py < y0) y0 = py;
+          if (px > x1) x1 = px; if (py > y1) y1 = py;
+        }
+        boxes.push(x0, y0, x1, y1);
+      });
+      starts.push(pts.length / 3);
+      return { pts:new Float32Array(pts), starts:new Int32Array(starts), boxes:new Float32Array(boxes) };
+    }
+
+    /* Build the lookup tables of one world and look.
+       input: W, H, grid (0 sea, else county index + 1), tints (r, g, b per
+       county), relief (per county: 2 mountains, 1 hills, 0 none), rivers
+       (polylines in world cells), fallback tint. look: compile() output. */
+    function prepare(input, look) {
+      const W = input.W, H = input.H, grid = input.grid, tints = input.tints, relief = input.relief;
+      const HW = (W + 1) >> 1, HH = (H + 1) >> 1, HN = HW * HH;
+      const land = new Float32Array(HN), red = new Float32Array(HN), green = new Float32Array(HN);
+      const blue = new Float32Array(HN), mount = new Float32Array(HN), hill = new Float32Array(HN);
+      for (let y = 0; y < H; y++) {
+        const hrow = (y >> 1) * HW;
+        for (let x = 0; x < W; x++) {
+          const v = grid[y * W + x];
+          if (!v) continue;
+          const h = hrow + (x >> 1), p = v - 1;
+          land[h] += 1;
+          red[h] += tints[p * 3]; green[h] += tints[p * 3 + 1]; blue[h] += tints[p * 3 + 2];
+          if (relief[p] === 2) mount[h] += 1;
+          else if (relief[p] === 1) hill[h] += 1;
+        }
+      }
+      const tmp = new Float32Array(HN), r = look.soften;
+      [land, red, green, blue, mount, hill].forEach(function (a) { blur(a, HW, HH, r, tmp); blur(a, HW, HH, Math.max(0, r - 1), tmp); });
+      const tint = new Uint8Array(HN * 3), mountains = new Uint8Array(HN), hills = new Uint8Array(HN);
+      const fb = input.fallback;
+      for (let h = 0; h < HN; h++) {
+        const L = land[h];
+        if (L > 1e-4) {
+          tint[h * 3] = Math.round(clamp(red[h] / L, 0, 255));
+          tint[h * 3 + 1] = Math.round(clamp(green[h] / L, 0, 255));
+          tint[h * 3 + 2] = Math.round(clamp(blue[h] / L, 0, 255));
+          mountains[h] = Math.round(clamp(mount[h] / L, 0, 1) * 255);
+          hills[h] = Math.round(clamp(hill[h] / L, 0, 1) * 255);
+        } else {
+          tint[h * 3] = fb[0]; tint[h * 3 + 1] = fb[1]; tint[h * 3 + 2] = fb[2];
+        }
+      }
+      const sea = seaDistance(grid, W, H);
+      const rivers = riverTable(input.rivers || [], look);
+      const bytes = tint.length + mountains.length + hills.length + sea.length +
+        rivers.pts.byteLength + rivers.starts.byteLength + rivers.boxes.byteLength;
+      return { W:W, H:H, HW:HW, HH:HH, grid:grid, look:look, tint:tint, mountains:mountains, hills:hills,
+        sea:sea, rivers:rivers, bytes:bytes };
+    }
+
+    /* ---------- scratch space, sized once for the largest tile ---------- */
+    const SAMPLES = (MAX_TILE + 3) * (MAX_TILE + 3);
+    const CELLS = (MAX_TILE + 3) * (MAX_TILE + 3);
+    const SCRATCH_BYTES = SAMPLES * 4 * 6 + MAX_TILE * MAX_TILE * 4 + CELLS;
+    let scratch = null;
+    function space() {
+      if (!scratch) {
+        scratch = {
+          height:new Float32Array(SAMPLES), shade:new Float32Array(SAMPLES), snow:new Float32Array(SAMPLES),
+          patch:new Float32Array(SAMPLES), depth:new Float32Array(SAMPLES), swell:new Float32Array(SAMPLES),
+          river:new Float32Array(MAX_TILE * MAX_TILE), near:new Uint8Array(CELLS)
+        };
+      }
+      return scratch;
+    }
+
+    function checkRequest(tables, req) {
+      if (!tables || !req) throw new Error('mapPaint: tables and a request are required.');
+      if (!(req.w > 0 && req.h > 0 && req.w <= MAX_TILE && req.h <= MAX_TILE)) {
+        throw new Error('mapPaint: a tile is 1 to ' + MAX_TILE + ' pixels on each side.');
+      }
+      if (!(req.s >= 1 && req.s <= 64)) throw new Error('mapPaint: s must lie between 1 and 64.');
+    }
+
+    /* Rasterise the rivers of a tile into the river scratch: per pixel, the
+       distance in tile pixels from the river's edge (negative inside).
+       False when no river reaches the tile. */
+    function rasterRivers(tables, req, edgePx) {
+      const R = tables.rivers, look = tables.look, s = req.s, w = req.w, h = req.h, ratio = req.ratio || 1;
+      const out = space().river, css = s / ratio;
+      const spread = clamp(css / 2.4, 0.8, 2.6) * look.riverWidth * ratio / 2;
+      const reach = (spread + edgePx + 2) / s;
+      const x0 = req.x0, y0 = req.y0, x1 = x0 + w / s, y1 = y0 + h / s;
+      let any = false;
+      for (let r = 0; r + 1 < R.starts.length; r++) {
+        if (R.boxes[r * 4] > x1 + reach || R.boxes[r * 4 + 2] < x0 - reach ||
+            R.boxes[r * 4 + 1] > y1 + reach || R.boxes[r * 4 + 3] < y0 - reach) continue;
+        for (let i = R.starts[r]; i + 1 < R.starts[r + 1]; i++) {
+          const ax = R.pts[i * 3], ay = R.pts[i * 3 + 1], bx = R.pts[i * 3 + 3], by = R.pts[i * 3 + 4];
+          if (Math.max(ax, bx) < x0 - reach || Math.min(ax, bx) > x1 + reach ||
+              Math.max(ay, by) < y0 - reach || Math.min(ay, by) > y1 + reach) continue;
+          if (!any) { out.fill(1e9, 0, w * h); any = true; }
+          const half = (0.35 + 0.65 * (R.pts[i * 3 + 2] + R.pts[i * 3 + 5]) / 2) * spread;
+          const pax = (ax - x0) * s, pay = (ay - y0) * s, pbx = (bx - x0) * s, pby = (by - y0) * s;
+          const pad = half + edgePx + 1.5;
+          const i0 = Math.max(0, Math.floor(Math.min(pax, pbx) - pad));
+          const i1 = Math.min(w - 1, Math.ceil(Math.max(pax, pbx) + pad));
+          const j0 = Math.max(0, Math.floor(Math.min(pay, pby) - pad));
+          const j1 = Math.min(h - 1, Math.ceil(Math.max(pay, pby) + pad));
+          const dx = pbx - pax, dy = pby - pay, len = dx * dx + dy * dy;
+          for (let j = j0; j <= j1; j++) {
+            const py = j + 0.5;
+            for (let k = i0; k <= i1; k++) {
+              const px = k + 0.5;
+              let t = len > 0 ? ((px - pax) * dx + (py - pay) * dy) / len : 0;
+              t = t < 0 ? 0 : t > 1 ? 1 : t;
+              const ex = px - pax - dx * t, ey = py - pay - dy * t;
+              const e = Math.sqrt(ex * ex + ey * ey) - half, o = j * w + k;
+              if (e < out[o]) out[o] = e;
+            }
+          }
+        }
+      }
+      return any;
+    }
+
+    /* For every cell of a tile and a one-cell margin, which of its eight
+       neighbours is sea, as bits: 1 up-left, 2 up, 4 up-right, 8 left,
+       16 right, 32 down-left, 64 down, 128 down-right. Cells beyond the
+       world count as not sea, so no coast is drawn along the world's edge. */
+    function markSeaNeighbours(tables, cx0, cy0, cols, rows) {
+      const W = tables.W, H = tables.H, grid = tables.grid, near = space().near;
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const cx = cx0 + i, cy = cy0 + j;
+          let bits = 0, bit = 1;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              const x = cx + dx, y = cy + dy;
+              if (x >= 0 && y >= 0 && x < W && y < H && grid[y * W + x] === 0) bits |= bit;
+              bit <<= 1;
+            }
+          }
+          near[j * cols + i] = bits;
+        }
+      }
+      return near;
+    }
+    /* distance from a point inside a land cell (fx, fy from its top left)
+       to the nearest edge or corner it shares with a sea cell, in cells */
+    function coastDistance(bits, fx, fy) {
+      let d = 9;
+      if (bits & 8) d = fx;
+      if ((bits & 16) && 1 - fx < d) d = 1 - fx;
+      if ((bits & 2) && fy < d) d = fy;
+      if ((bits & 64) && 1 - fy < d) d = 1 - fy;
+      if (bits & 165) {
+        const gx = 1 - fx, gy = 1 - fy;
+        if (bits & 1) d = Math.min(d, Math.sqrt(fx * fx + fy * fy));
+        if (bits & 4) d = Math.min(d, Math.sqrt(gx * gx + fy * fy));
+        if (bits & 32) d = Math.min(d, Math.sqrt(fx * fx + gy * gy));
+        if (bits & 128) d = Math.min(d, Math.sqrt(gx * gx + gy * gy));
+      }
+      return d;
+    }
+
+    /* Paint the ground of one tile.
+       req: s (tile pixels per world cell), x0 and y0 (the tile's first world
+       cell), w and h (tile pixels), ratio (tile pixels per CSS pixel), flat
+       (no grain), and optionally classes, a Uint8Array of w * h that gets a
+       CLASS value per pixel. out receives RGBA rows of stride pixels. */
+    function paintGround(tables, req, out, stride) {
+      checkRequest(tables, req);
+      const look = tables.look, W = tables.W, H = tables.H, grid = tables.grid;
+      const HW = tables.HW, HH = tables.HH, tint = tables.tint, seaD = tables.sea;
+      const mountains = tables.mountains, hills = tables.hills;
+      const s = req.s, w = req.w, h = req.h, x0 = req.x0, y0 = req.y0, ratio = req.ratio || 1;
+      const classes = req.classes || null, grainAmp = req.flat ? 0 : look.grain;
+      stride = stride || w;
+      const css = s / ratio, q = Math.max(1, s >> 2), perCell = s / q;
+      const nx = Math.ceil(w / q) + 3, ny = Math.ceil(h / q) + 3;
+      const X0 = Math.round(x0 * s), Y0 = Math.round(y0 * s);
+      const sp = space(), height = sp.height, shade = sp.shade, snow = sp.snow;
+      const patch = sp.patch, depth = sp.depth, swell = sp.swell, river = sp.river;
+      const crestOct = octavesFor(7, perCell, 5), hillOct = octavesFor(4, perCell, 5);
+      const patchOct = octavesFor(3.4, perCell, 4), depthOct = octavesFor(26, perCell, 3);
+      const swellOct = octavesFor(3.2, perCell, 2);
+
+      const cx0 = Math.floor(x0) - 1, cy0 = Math.floor(y0) - 1;
+      const cols = Math.ceil(w / s) + 3, rows = Math.ceil(h / s) + 3;
+      const near = markSeaNeighbours(tables, cx0, cy0, cols, rows);
+      function seaBits(cx, cy) {
+        const i = cx - cx0, j = cy - cy0;
+        return i < 0 || j < 0 || i >= cols || j >= rows ? 0 : near[j * cols + i];
+      }
+
+      /* samples every q tile pixels, with one more beyond each edge: relief
+         height, land patches, snow, sea depth offset and swell */
+      for (let j = 0; j < ny; j++) {
+        const wy = (Y0 + (j - 1) * q + 0.5) / s, cy = clamp(Math.floor(wy), 0, H - 1);
+        const hv = clamp(wy * 0.5 - 0.5, 0, HH - 1), hy0 = Math.floor(hv), hy1 = Math.min(HH - 1, hy0 + 1);
+        const fv = hv - hy0;
+        for (let i = 0; i < nx; i++) {
+          const o = j * nx + i, wx = (X0 + (i - 1) * q + 0.5) / s, cx = clamp(Math.floor(wx), 0, W - 1);
+          const v = grid[cy * W + cx], bits = seaBits(cx, cy);
+          let mshare = 0;
+          if (v !== 0 || bits !== 255) {
+            const hu = clamp(wx * 0.5 - 0.5, 0, HW - 1), hx0 = Math.floor(hu), hx1 = Math.min(HW - 1, hx0 + 1);
+            const fu = hu - hx0;
+            const a = hy0 * HW + hx0, b = hy0 * HW + hx1, c = hy1 * HW + hx0, d = hy1 * HW + hx1;
+            mshare = ((mountains[a] * (1 - fu) + mountains[b] * fu) * (1 - fv) +
+              (mountains[c] * (1 - fu) + mountains[d] * fu) * fv) / 255;
+            const hshare = ((hills[a] * (1 - fu) + hills[b] * fu) * (1 - fv) +
+              (hills[c] * (1 - fu) + hills[d] * fu) * fv) / 255;
+            let hgt = octaves(wx / 6, wy / 6, 2) * look.rolling;
+            if (mshare > 0.004) hgt += mshare * crests(wx / 7, wy / 7, crestOct) * look.mountains;
+            if (hshare > 0.004) hgt += hshare * octaves(wx / 4, wy / 4, hillOct) * look.hills;
+            height[o] = hgt;
+            patch[o] = (octaves(wx / 3.4 + 90, wy / 3.4, patchOct) - 0.5) * look.patch;
+          } else {
+            height[o] = 0;
+            patch[o] = 0;
+          }
+          snow[o] = mshare > 0.5 ? ease(look.snowFrom, look.snowTo, height[o]) * look.snowStrength : 0;
+          if (v === 0 || bits !== 0) {
+            depth[o] = (octaves(wx / 26, wy / 26, depthOct) - 0.5) * look.depthNoise;
+            swell[o] = (octaves(wx / 9 + 5, wy / 3.2, swellOct) - 0.5) * look.swell;
+          } else {
+            depth[o] = 0;
+            swell[o] = 0;
+          }
+        }
+      }
+      /* light from the upper left: the height slope per world cell */
+      const gain = (css < 1.6 ? look.farGain : look.gain) * perCell / 2;
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          const o = j * nx + i;
+          if (i === 0 || j === 0 || i === nx - 1 || j === ny - 1) { shade[o] = 0; continue; }
+          shade[o] = clamp(((height[o + 1] - height[o - 1]) + (height[o + nx] - height[o - nx]) * 1.15) * gain, -1, 1);
+        }
+      }
+
+      const shoreAt = [], shoreCover = [];
+      for (let i = 0; i < look.shoreLines; i++) {
+        shoreAt.push((look.shoreFirst + i * look.shoreGap + i * i * look.shoreBend) / Math.max(css, 1.2));
+        shoreCover.push(Math.max(0, look.shoreStrength - i * look.shoreFade));
+      }
+      const shoreHalf = look.shoreWidth * ratio / 2, coastPx = look.coastWidth * ratio;
+      const edgePx = look.riverEdgeWidth * ratio / 2;
+      const hasRivers = rasterRivers(tables, req, edgePx);
+      const shallow = look.shallow, open = look.open, deep = look.deep, shoreColor = look.shoreColor;
+      const light = look.light, dark = look.shadow, snowColor = look.snow, ink = look.ink;
+      const riverColor = look.river, riverEdge = look.riverEdge;
+
+      for (let y = 0; y < h; y++) {
+        const wy = y0 + (y + 0.5) / s, cy = clamp(Math.floor(wy), 0, H - 1), fy = wy - cy;
+        const sj = ((y / q) | 0) + 1, gv = (y - (sj - 1) * q) / q;
+        const hv = clamp(wy * 0.5 - 0.5, 0, HH - 1), hy0 = Math.floor(hv), hy1 = Math.min(HH - 1, hy0 + 1);
+        const fv = hv - hy0;
+        const sv = clamp(wy - 0.5, 0, H - 1), sy0 = Math.floor(sv), sy1 = Math.min(H - 1, sy0 + 1);
+        const ev = sv - sy0;
+        for (let x = 0; x < w; x++) {
+          const wx = x0 + (x + 0.5) / s, cx = clamp(Math.floor(wx), 0, W - 1), fx = wx - cx;
+          const si = ((x / q) | 0) + 1, gu = (x - (si - 1) * q) / q, so = sj * nx + si;
+          const k00 = (1 - gu) * (1 - gv), k10 = gu * (1 - gv), k01 = (1 - gu) * gv, k11 = gu * gv;
+          const po = y * w + x, o4 = (y * stride + x) * 4;
+          let r, g, b, cls;
+          if (grid[cy * W + cx] !== 0) {
+            const hu = clamp(wx * 0.5 - 0.5, 0, HW - 1), hx0 = Math.floor(hu), hx1 = Math.min(HW - 1, hx0 + 1);
+            const fu = hu - hx0;
+            const a = (hy0 * HW + hx0) * 3, b3 = (hy0 * HW + hx1) * 3, c = (hy1 * HW + hx0) * 3, d = (hy1 * HW + hx1) * 3;
+            const wa = (1 - fu) * (1 - fv), wb = fu * (1 - fv), wc = (1 - fu) * fv, wd = fu * fv;
+            r = tint[a] * wa + tint[b3] * wb + tint[c] * wc + tint[d] * wd;
+            g = tint[a + 1] * wa + tint[b3 + 1] * wb + tint[c + 1] * wc + tint[d + 1] * wd;
+            b = tint[a + 2] * wa + tint[b3 + 2] * wb + tint[c + 2] * wc + tint[d + 2] * wd;
+            const pt = patch[so] * k00 + patch[so + 1] * k10 + patch[so + nx] * k01 + patch[so + nx + 1] * k11;
+            r += pt; g += pt * 0.92; b += pt * 0.75;
+            const sl = shade[so] * k00 + shade[so + 1] * k10 + shade[so + nx] * k01 + shade[so + nx + 1] * k11;
+            if (sl > 0) {
+              const t = sl * look.lift;
+              r += (light[0] - r) * t; g += (light[1] - g) * t; b += (light[2] - b) * t;
+            } else if (sl < 0) {
+              const t = -sl * look.shade;
+              r += (dark[0] - r) * t; g += (dark[1] - g) * t; b += (dark[2] - b) * t;
+            }
+            const sn = snow[so] * k00 + snow[so + 1] * k10 + snow[so + nx] * k01 + snow[so + nx + 1] * k11;
+            if (sn > 0) { r += (snowColor[0] - r) * sn; g += (snowColor[1] - g) * sn; b += (snowColor[2] - b) * sn; }
+            cls = CLASS.land;
+            const bits = seaBits(cx, cy);
+            if (bits) {
+              const cover = 1 - ease(coastPx - 0.5, coastPx + 0.5, coastDistance(bits, fx, fy) * s);
+              if (cover > 0) {
+                const t = cover * look.coastStrength;
+                r += (ink[0] - r) * t; g += (ink[1] - g) * t; b += (ink[2] - b) * t;
+                if (cover >= 0.5) cls = CLASS.coast;
+              }
+            }
+            if (hasRivers) {
+              const e = river[po];
+              if (e < edgePx + 0.5) {
+                const outer = (1 - ease(edgePx - 0.5, edgePx + 0.5, e)) * look.riverEdgeAlpha;
+                const inner = 1 - ease(-0.5, 0.5, e);
+                r += (riverEdge[0] - r) * outer; g += (riverEdge[1] - g) * outer; b += (riverEdge[2] - b) * outer;
+                r += (riverColor[0] - r) * inner; g += (riverColor[1] - g) * inner; b += (riverColor[2] - b) * inner;
+                if (inner >= 0.5) cls = CLASS.river;
+              }
+            }
+          } else {
+            const su = clamp(wx - 0.5, 0, W - 1), sx0 = Math.floor(su), sx1 = Math.min(W - 1, sx0 + 1), eu = su - sx0;
+            const sd = Math.max(0, ((seaD[sy0 * W + sx0] * (1 - eu) + seaD[sy0 * W + sx1] * eu) * (1 - ev) +
+              (seaD[sy1 * W + sx0] * (1 - eu) + seaD[sy1 * W + sx1] * eu) * ev) / 4 - 0.5);
+            const dp = depth[so] * k00 + depth[so + 1] * k10 + depth[so + nx] * k01 + depth[so + nx + 1] * k11;
+            const sw = swell[so] * k00 + swell[so + 1] * k10 + swell[so + nx] * k01 + swell[so + nx + 1] * k11;
+            const t1 = ease(0, look.shallowReach, sd), t2 = ease(look.deepFrom, look.deepTo, sd + dp);
+            r = shallow[0] + (open[0] - shallow[0]) * t1;
+            g = shallow[1] + (open[1] - shallow[1]) * t1;
+            b = shallow[2] + (open[2] - shallow[2]) * t1;
+            r += (deep[0] - r) * t2 + sw; g += (deep[1] - g) * t2 + sw; b += (deep[2] - b) * t2 + sw;
+            cls = CLASS.sea;
+            for (let i = 0; i < shoreAt.length; i++) {
+              const off = Math.abs(sd - shoreAt[i]) * s;
+              if (off > shoreHalf + 0.6) continue;
+              const t = (1 - ease(shoreHalf - 0.5, shoreHalf + 0.6, off)) * shoreCover[i];
+              r += (shoreColor[0] - r) * t; g += (shoreColor[1] - g) * t; b += (shoreColor[2] - b) * t;
+              if (t > 0.12) cls = CLASS.shore;
+            }
+          }
+          if (grainAmp) {
+            const n = (hash(X0 + x, Y0 + y) - 0.5) * grainAmp;
+            r += n; g += n; b += n;
+          }
+          out[o4] = r; out[o4 + 1] = g; out[o4 + 2] = b; out[o4 + 3] = 255;
+          if (classes) classes[po] = cls;
+        }
+      }
+      return out;
+    }
+
+    /* How much of each pixel of a tile a river covers, edge included, 0 to
+       255, on land only: the realm layer is cut away there so a river keeps
+       its own color under a realm wash. Returns the covered pixel count. */
+    function riverCover(tables, req, out) {
+      checkRequest(tables, req);
+      const look = tables.look, s = req.s, w = req.w, h = req.h, ratio = req.ratio || 1;
+      const W = tables.W, H = tables.H, grid = tables.grid;
+      const edgePx = look.riverEdgeWidth * ratio / 2;
+      if (!rasterRivers(tables, req, edgePx)) return 0;
+      const river = space().river;
+      let count = 0;
+      for (let y = 0; y < h; y++) {
+        const cy = clamp(Math.floor(req.y0 + (y + 0.5) / s), 0, H - 1);
+        for (let x = 0; x < w; x++) {
+          const cx = clamp(Math.floor(req.x0 + (x + 0.5) / s), 0, W - 1), po = y * w + x;
+          const e = river[po];
+          let cover = 0;
+          if (e < edgePx + 0.5 && grid[cy * W + cx] !== 0) {
+            cover = Math.round((1 - ease(edgePx - 0.5, edgePx + 0.5, e)) * 255);
+          }
+          out[po] = cover;
+          if (cover) count++;
+        }
+      }
+      return count;
+    }
+
+    /* drop the scratch space until the next paint */
+    function release() { scratch = null; }
+
+    return {
+      CLASS:CLASS, MAX_TILE:MAX_TILE, SCRATCH_BYTES:SCRATCH_BYTES,
+      catalogFaults:catalogFaults, compile:compile, prepare:prepare,
+      paintGround:paintGround, riverCover:riverCover, release:release
+    };
+  }
+
+  const P = createGroundPainter();
+  /* the painter's own text, for a worker started from a Blob */
+  P.source = function () { return '(' + createGroundPainter.toString() + ')()'; };
+
+  /* The ground table compiled, or null when it fails its checks (the tile
+     path then keeps the plain ground). */
+  P.current = function () {
+    const table = window.FBDATA && FBDATA.mapGround;
+    if (!table || P.catalogFaults(table).length) return null;
+    return P.compile(table, FBDATA.mapLook.ink);
+  };
+
+  /* Painter inputs from the live world: the grid, every county's ground
+     tint (rgb triples, as js/mapview.js mixes them) and relief, the rivers
+     of the active geography in world cells, and the farmland tint. */
+  P.worldInput = function (world, tints) {
+    const n = world.provs.length, t = new Uint8Array(n * 3), relief = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const c = tints[i], terrain = world.provs[i].terrain;
+      t[i * 3] = Math.round(c[0]); t[i * 3 + 1] = Math.round(c[1]); t[i * 3 + 2] = Math.round(c[2]);
+      relief[i] = terrain === 'mountains' ? 2 : terrain === 'hills' ? 1 : 0;
+    }
+    const lines = ((FB.activeGeography && FB.activeGeography.rivers) || []).map(function (rv) {
+      const out = [];
+      for (let i = 0; i + 1 < rv.length; i += 2) out.push(FB.lonToX(rv[i]), FB.latToY(rv[i + 1]));
+      return out;
+    });
+    const farm = FB.mapLook.current().terrain.farmland;
+    return { W:world.W, H:world.H, grid:world.grid, tints:t, relief:relief, rivers:lines,
+      fallback:[Math.round(farm[0]), Math.round(farm[1]), Math.round(farm[2])] };
+  };
+
+  FB.mapPaint = P;
+})();
+
