@@ -243,7 +243,7 @@ window.FB = window.FB || {};
     /* flat close-zoom backdrop, same 1:1 raster geometry as the base */
     M.baseFlat.width = FB.world.W; M.baseFlat.height = FB.world.H;
     M.hilite.width = FB.world.W; M.hilite.height = FB.world.H;
-    // the tile path (js/map_tiles.js) starts over; on phones it drops the base and flat images
+    // the tile path (js/map_tiles.js) starts over; while it is on it drops the base and flat images
     if (FB.mapTiles) FB.mapTiles.reset();
     M.selected = null;
     M.playerProv = null;
@@ -420,7 +420,7 @@ window.FB = window.FB || {};
     M.countyBorderCache = null;
     if (FB.mapLabels) FB.mapLabels.invalidate();
     const w = FB.world, W = w.W, H = w.H;
-    /* the tile path repaints its realm layer instead; on phones it keeps no
+    /* the tile path repaints its realm layer instead; it keeps no
        world-sized base or flat image, so nothing more is baked */
     if (FB.mapTiles && FB.mapTiles.active()) {
       FB.mapTiles.ownershipChanged();

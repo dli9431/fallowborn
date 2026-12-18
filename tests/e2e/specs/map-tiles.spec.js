@@ -197,21 +197,71 @@ test.describe('map tiles on desktop', function () {
       const frame = Object.assign({}, T.stats.frame);
       const missing = read(points);
       const stillMissing = !T.has(key);
+      // desktop keeps no world-sized base or flat image while tiles are on
+      const worldSizes = [M.base, M.baseFlat].map(function (c) { return [c.width, c.height]; });
       T.setEnabled(false);
       if (FB.mapLabels) FB.mapLabels.flush();
       M.render();
       const old = read(points);
-      return { key:key, frame:frame, missing:missing, old:old, stillMissing:stillMissing,
-        voidColor:FB.hexToRgb(FB.mapLook.current().seaVoid) };
+      return { key:key, frame:frame, missing:missing, old:old, stillMissing:stillMissing, worldSizes:worldSizes,
+        restored:[M.base, M.baseFlat].map(function (c) { return [c.width, c.height]; }),
+        world:[FB.world.W, FB.world.H], voidColor:FB.hexToRgb(FB.mapLook.current().seaVoid) };
     });
     expect(result.key).toBeTruthy();
     expect(result.stillMissing).toBe(true);
     expect(result.frame.missing).toBe(1);
     expect(result.frame.simple).toBe(1);
+    expect(result.worldSizes).toEqual([[0, 0], [0, 0]]);
+    expect(result.restored).toEqual([result.world, result.world]);
+    // the half-resolution simple base: each county's flat color, near the old base image
+    let close = 0;
     result.missing.forEach(function (color, i) {
       expect(sameColor(color, result.voidColor, 0), 'point ' + i + ' is not a hole').toBe(false);
-      expect(color, 'point ' + i + ' shows the base image').toEqual(result.old[i]);
+      if (sameColor(color, result.old[i], 24)) close++;
     });
+    expect(close / result.missing.length, 'share of points near the base image').toBeGreaterThanOrEqual(0.6);
+  });
+
+  test('a frame copies one image per tile, laid from the ground and the realm layer', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(viewAt, { zoom:4, center:CENTER });
+    const result = await page.evaluate(function () {
+      const T = FB.mapTiles, M = FB.map, ctx = M.ctx;
+      T.setEnabled(true);
+      T.flush();
+      M.render();
+      const visible = T.stats.frame.visible;
+      // count the images the backdrop copies onto the visible canvas (labels and markers are not drawn here)
+      let copies = 0;
+      const draw = ctx.drawImage;
+      ctx.drawImage = function () { copies++; return draw.apply(this, arguments); };
+      try { T.draw(ctx, M.viewX, M.viewY, M.zoom, 0); }
+      finally { ctx.drawImage = draw; }
+      const frame = Object.assign({}, T.stats.frame);
+      // each tile keeps its ground and its view; the realm layer canvas is shared
+      const names = T.canvases().map(function (row) { return row.name; });
+      const perTile = names.filter(function (n) { return /^mapTiles\.\d/.test(n); });
+      const shared = names.filter(function (n) { return n === 'mapTiles.realmLayer'; }).length;
+      // an ownership change lays new realm layers over the ground already painted
+      const groundsBefore = T.stats.groundPaints;
+      M.buildBase();
+      T.flush();
+      M.render();
+      const after = Object.assign({}, T.stats.frame);
+      const groundRepaints = T.stats.groundPaints - groundsBefore;
+      T.setEnabled(false);
+      return { visible:visible, copies:copies, frame:frame, shared:shared, after:after, groundRepaints:groundRepaints,
+        views:perTile.filter(function (n) { return /\.view$/.test(n); }).length,
+        grounds:perTile.filter(function (n) { return /\.ground$/.test(n); }).length };
+    });
+    expect(result.frame.missing).toBe(0);
+    expect(result.frame.drawn).toBe(result.visible);
+    expect(result.copies, 'one copy per visible tile').toBe(result.frame.drawn);
+    expect(result.views).toBe(result.grounds);
+    expect(result.views).toBeGreaterThan(0);
+    expect(result.shared).toBe(1);
+    expect(result.after.missing).toBe(0);
+    expect(result.groundRepaints, 'an ownership change paints no ground').toBe(0);
   });
 
   test('the painted ground fills the view at three zooms and frames only copy tiles', async function ({ page }, testInfo) {
