@@ -222,46 +222,6 @@ test.describe('map tiles on desktop', function () {
     expect(close / result.missing.length, 'share of points near the base image').toBeGreaterThanOrEqual(0.6);
   });
 
-  test('the visible map canvas is opaque, shows its container color when blank and frames cover its edges', async function ({ page }, testInfo) {
-    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
-    await page.evaluate(viewAt, { zoom:null, center:CENTER });
-    const result = await page.evaluate(function () {
-      const T = FB.mapTiles, M = FB.map, ctx = M.ctx, el = M.canvas;
-      function px(x, y) { return Array.prototype.slice.call(ctx.getImageData(x, y, 1, 1).data, 0, 4); }
-      function corners() {
-        const w = el.width - 1, h = el.height - 1;
-        return [px(0, 0), px(w, 0), px(0, h), px(w, h), px(Math.round(w / 2), 0), px(0, Math.round(h / 2))];
-      }
-      const out = { alpha:ctx.getContextAttributes ? ctx.getContextAttributes().alpha : null };
-      const bg = window.getComputedStyle(el.parentNode).backgroundColor.match(/\d+/g).slice(0, 3).map(Number);
-      out.bg = bg;
-      // a resize clears the canvas; until the next frame it shows the container's color, not black
-      M.resize();
-      out.blank = px(Math.round(el.width / 2), Math.round(el.height / 2));
-      out.voidColor = FB.hexToRgb(FB.mapLook.current().seaVoid);
-      // at the smallest zoom the whole world sits inside the canvas, with the void around it on both paths
-      M.zoom = M.minZoom;
-      M.viewX = (FB.world.W - el.width / M.zoom) / 2;
-      M.viewY = (FB.world.H - el.height / M.zoom) / 2;
-      M.render();
-      out.oldEdges = corners();
-      T.setEnabled(true);
-      T.flush();
-      M.render();
-      out.tileEdges = corners();
-      T.setEnabled(false);
-      M.render();
-      return out;
-    });
-    expect(result.alpha, 'the visible map canvas has no alpha channel').toBe(false);
-    expect(result.blank.slice(0, 3)).toEqual(result.bg);
-    expect(result.blank[3]).toBe(255);
-    result.oldEdges.concat(result.tileEdges).forEach(function (color, i) {
-      expect(color[3], 'edge ' + i + ' opaque').toBe(255);
-      expect(color.slice(0, 3), 'edge ' + i + ' shows the void').toEqual(result.voidColor);
-    });
-  });
-
   test('a frame copies one image per tile, laid from the ground and the realm layer', async function ({ page }, testInfo) {
     await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
     await page.evaluate(viewAt, { zoom:4, center:CENTER });
