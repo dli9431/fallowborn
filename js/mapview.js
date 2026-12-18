@@ -1860,6 +1860,8 @@ window.FB = window.FB || {};
   /* how long after the last moving frame the map canvas is drawn again, and
      how old a surface may get before a moving frame draws it again (ms) */
   M.glideTimes = { settle:150, refresh:250 };
+  // how far beyond each edge of the view the void layer reaches, as a share of the view (tests narrow it)
+  M.glidePad = GLIDE_PAD;
   M.glideBytes = function () { return glide.canvas ? glide.canvas.width * glide.canvas.height * 4 : 0; };
   M.glideActive = function () { return glide.active; };
   /* For tests: the surface canvas while it is drawn, and the view it was
@@ -1914,7 +1916,7 @@ window.FB = window.FB || {};
      its own. False when it would not fit under the memory cap. */
   function drawGlide() {
     const el = M.canvas, z = M.zoom, dpr = M.dpr || 1, w = FB.world, T = FB.mapTiles;
-    const padX = Math.round(el.width * GLIDE_PAD), padY = Math.round(el.height * GLIDE_PAD);
+    const padX = Math.round(el.width * M.glidePad), padY = Math.round(el.height * M.glidePad);
     const m = GLIDE_MARGIN_CSS * dpr;
     const rx0 = Math.max(-padX, Math.floor(-M.viewX * z - m)), ry0 = Math.max(-padY, Math.floor(-M.viewY * z - m));
     const rx1 = Math.min(el.width + padX, Math.ceil((w.W - M.viewX) * z + m));

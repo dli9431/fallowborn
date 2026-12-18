@@ -1522,9 +1522,11 @@ test.describe('phone far pan surface', function () {
       await page.evaluate(installGlideProbe);
 
       /* a circular pan, then runs to the map's left edge and across to its
-         right edge, frame by frame (at far zoom the view only moves across) */
+         right edge, frame by frame, with the layer's padding narrowed to a
+         tenth of the view so the run across passes it (at far zoom the view
+         only moves across, by less than the usual half-view padding) */
       const pan = await page.evaluate(async function () {
-        const G = window.glideProbe, step = G.step(), frames = [];
+        const G = window.glideProbe, M = FB.map, T = FB.mapTiles, step = G.step(), frames = [];
         function since(a) {
           const b = G.stats(), out = {};
           Object.keys(b).forEach(function (k) { out[k] = b[k] - a[k]; });
@@ -1536,6 +1538,9 @@ test.describe('phone far pan surface', function () {
           frames.push(G.check());
         }
         const circle = since(s);
+        M.glidePad = 0.1;
+        M.render();
+        const idle = T.idle(), zoom = M.zoom;
         s = G.stats();
         for (let i = 0; i < 6; i++) {
           await G.pan(-step * 3, 0);
@@ -1545,7 +1550,9 @@ test.describe('phone far pan surface', function () {
         s = G.stats();
         const across = [];
         let startX = null;
-        for (let i = 0; i < 18; i++) {
+        // what the surface shows stays the same, so only the padding can draw it again
+        const paintsBefore = T.stats.groundPaints + T.stats.realmPaints + T.stats.evictions;
+        for (let i = 0; i < 30; i++) {
           const x = FB.map.viewX;
           await G.pan(step, 0);
           frames.push(G.check());
@@ -1554,8 +1561,11 @@ test.describe('phone far pan surface', function () {
         }
         // how far the view went after the frame that drew the surface, in device pixels
         const travel = (FB.map.viewX - startX) * FB.map.zoom;
+        const padX = Math.round(M.canvas.width * M.glidePad);
+        M.glidePad = 0.5;
         return { frames:frames, circle:circle, left:left, across:since(s), moved:across.filter(Boolean).length,
-          travel:travel, padX:Math.round(FB.map.canvas.width * 0.5) };
+          travel:travel, padX:padX, idle:idle, zoom:zoom,
+          paints:T.stats.groundPaints + T.stats.realmPaints + T.stats.evictions - paintsBefore };
       });
       expect(pan.circle.starts, 'the circular pan starts one surface').toBe(1);
       expect(pan.circle.draws, 'and draws it once').toBe(1);
@@ -1565,11 +1575,14 @@ test.describe('phone far pan surface', function () {
       expect(pan.left.ends, 'the surface ends where the view stops').toBe(1);
       expect(pan.left.mapDraws).toBeGreaterThan(0);
       // across the map the view passes the surface's padding, so it is drawn again on the way
+      expect(pan.idle).toBe(true);
+      expect(pan.zoom).toBeLessThanOrEqual(1);
       expect(pan.travel, 'the run across passes the padding').toBeGreaterThan(pan.padX);
+      expect(pan.paints, 'no tile painted during the run across').toBe(0);
       expect(pan.across.starts).toBe(1);
       expect(pan.across.draws, 'drawn again past the padding').toBeGreaterThanOrEqual(2);
-      expect(pan.moved).toBeLessThan(18);
-      expect(pan.across.mapDraws, 'only frames after the view stopped draw the map canvas').toBe(18 - pan.moved);
+      expect(pan.moved).toBeLessThan(30);
+      expect(pan.across.mapDraws, 'only frames after the view stopped draw the map canvas').toBe(30 - pan.moved);
       pan.frames.forEach(function (f, i) {
         const label = 'pan frame ' + i;
         expect(f.tapReachesMap, label + ' taps reach the map canvas').toBe(true);
