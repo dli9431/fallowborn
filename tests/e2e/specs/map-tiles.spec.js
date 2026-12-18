@@ -242,6 +242,14 @@ test.describe('map tiles on desktop', function () {
       const names = T.canvases().map(function (row) { return row.name; });
       const perTile = names.filter(function (n) { return /^mapTiles\.\d/.test(n); });
       const shared = names.filter(function (n) { return n === 'mapTiles.realmLayer'; }).length;
+      // finished views are opaque canvases; the shared realm layer keeps its transparency
+      const alphaOf = function (row) {
+        const c = row.canvas.getContext('2d');
+        return c && c.getContextAttributes ? c.getContextAttributes().alpha : null;
+      };
+      const rows = T.canvases();
+      const viewAlpha = rows.filter(function (row) { return /\.view$/.test(row.name); }).map(alphaOf);
+      const realmAlpha = rows.filter(function (row) { return row.name === 'mapTiles.realmLayer'; }).map(alphaOf);
       // an ownership change lays new realm layers over the ground already painted
       const groundsBefore = T.stats.groundPaints;
       M.buildBase();
@@ -251,6 +259,7 @@ test.describe('map tiles on desktop', function () {
       const groundRepaints = T.stats.groundPaints - groundsBefore;
       T.setEnabled(false);
       return { visible:visible, copies:copies, frame:frame, shared:shared, after:after, groundRepaints:groundRepaints,
+        viewAlpha:viewAlpha, realmAlpha:realmAlpha,
         views:perTile.filter(function (n) { return /\.view$/.test(n); }).length,
         grounds:perTile.filter(function (n) { return /\.ground$/.test(n); }).length };
     });
@@ -260,6 +269,9 @@ test.describe('map tiles on desktop', function () {
     expect(result.views).toBe(result.grounds);
     expect(result.views).toBeGreaterThan(0);
     expect(result.shared).toBe(1);
+    expect(result.viewAlpha.length).toBe(result.views);
+    result.viewAlpha.forEach(function (alpha) { expect(alpha, 'a finished view is opaque').toBe(false); });
+    expect(result.realmAlpha).toEqual([true]);
     expect(result.after.missing).toBe(0);
     expect(result.groundRepaints, 'an ownership change paints no ground').toBe(0);
   });

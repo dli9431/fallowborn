@@ -933,9 +933,11 @@ window.FB = window.FB || {};
     return realmCtx;
   }
   /* The view of a tile, the one image a frame copies: the opaque ground with
-     the realm layer laid over it. */
+     the realm layer laid over it. The ground covers every pixel of the view,
+     so its canvas is created without an alpha channel and a frame copies it
+     without blending. This is the view's first context, so the option holds. */
   function compose(e) {
-    const c = e.view.getContext('2d');
+    const c = e.view.getContext('2d', { alpha:false });
     if (!c) { failed = true; return; }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
