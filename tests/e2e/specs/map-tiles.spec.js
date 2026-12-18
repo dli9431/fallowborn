@@ -923,3 +923,335 @@ Object.keys(PROFILES).forEach(function (profileKey) {
       });
   });
 });
+
+/* Conquest: an ownership change paints the realm layer again only for the
+   tiles that touch a changed county, laid over the ground they already have,
+   and shows the new colors at once from the simple base. The plain ground
+   (painter off) keeps every layer synchronous, so the cases compare the
+   partial repaint with a whole fresh paint of every tile. Fast-forward
+   defers the rebuild and the painting tasks until it ends. */
+
+/* Runs in the page: install the helpers the conquest cases share. */
+function installConquestHelpers() {
+  const T = FB.mapTiles, M = FB.map, w = FB.world, s = FB.state;
+  window.conquest = {
+    // a hash of the view image of every finished tile, by tile key
+    hashes:function () {
+      const out = {};
+      T.canvases().forEach(function (row) {
+        const m = /^mapTiles\.(.+)\.view$/.exec(row.name);
+        if (!m) return;
+        const c = row.canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let h = 2166136261;
+        for (let i = 0; i < d.length; i++) { h ^= d[i]; h = Math.imul(h, 16777619); }
+        out[m[1]] = h >>> 0;
+      });
+      return out;
+    },
+    // counties of the center county's realm nearest to it, and another living realm
+    pick:function (center, count) {
+      const from = s.owner[center], c = w.byId[center];
+      const moved = w.provs.filter(function (p) { return !p.wasteland && s.owner[p.id] === from; })
+        .sort(function (a, b) {
+          return Math.hypot(a.cx - c.cx, a.cy - c.cy) - Math.hypot(b.cx - c.cx, b.cy - c.cy);
+        }).slice(0, count).map(function (p) { return p.id; });
+      const other = Object.keys(s.realms).sort().find(function (id) {
+        return id !== from && s.realms[id].alive && w.provs.some(function (p) { return s.owner[p.id] === id; });
+      });
+      return { from:from, other:other, moved:moved };
+    },
+    give:function (ids, realm) {
+      ids.forEach(function (id) { s.owner[id] = realm; if (s.holder) s.holder[id] = realm; });
+    },
+    // the tiles whose cells, with one cell beyond them, hold a county of the list
+    touching:function (keys, ids) {
+      const set = {};
+      ids.forEach(function (id) { set[w.byId[id].idx + 1] = true; });
+      return keys.filter(function (key) {
+        const r = T.tileRect(key);
+        for (let y = Math.max(0, r.y0 - 1); y <= Math.min(w.H - 1, r.y0 + r.ch); y++) {
+          for (let x = Math.max(0, r.x0 - 1); x <= Math.min(w.W - 1, r.x0 + r.cw); x++) {
+            if (set[w.grid[y * w.W + x]]) return true;
+          }
+        }
+        return false;
+      });
+    },
+    // the flat color the simple base gives a county now
+    colorOf:function (id) {
+      const look = FB.mapLook.current(true), L = M.countyLayers(M.ownerHolderKeys()[0], look), i = w.byId[id].idx;
+      return L.realms[i] ? FB.mix(L.realms[i], L.tints[i], 1 - L.weights[i]) : L.tints[i];
+    },
+    // screen points inside one county, away from its borders
+    points:function (id) {
+      const idx = w.byId[id].idx + 1, b = FB.provinceBounds(id), out = [];
+      if (!b) return out;
+      for (let y = b.minY + 2; y <= b.maxY - 2; y += 3) {
+        for (let x = b.minX + 2; x <= b.maxX - 2; x += 3) {
+          let inside = true;
+          for (let dy = -2; dy <= 2 && inside; dy += 2) {
+            for (let dx = -2; dx <= 2; dx += 2) {
+              if (w.grid[(y + dy) * w.W + x + dx] !== idx) { inside = false; break; }
+            }
+          }
+          if (!inside) continue;
+          const sx = Math.floor((x + 0.5 - M.viewX) * M.zoom), sy = Math.floor((y + 0.5 - M.viewY) * M.zoom);
+          if (sx >= 0 && sy >= 0 && sx < M.canvas.width && sy < M.canvas.height) out.push([sx, sy]);
+        }
+      }
+      return out;
+    },
+    // paint every tile again from scratch and give the hashes of the whole paints
+    repaintAll:function (keys) {
+      keys.forEach(function (key) {
+        const m = /^(\d+)([gf]):(\d+):(\d+)$/.exec(key);
+        T.paintTile(+m[1], m[2] === 'f', +m[3], +m[4]);
+      });
+      return window.conquest.hashes();
+    },
+    frames:async function (count) {
+      for (let i = 0; i < count; i++) await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+    },
+    idle:async function (limitMs) {
+      const t0 = performance.now();
+      M.request();
+      await window.conquest.frames(1);
+      while (!T.idle() && performance.now() - t0 < limitMs) await new Promise(function (r) { setTimeout(r, 20); });
+      return T.idle();
+    }
+  };
+  return true;
+}
+
+function sameKeys(a, b) { return JSON.stringify(a.slice().sort()) === JSON.stringify(b.slice().sort()); }
+
+test.describe('map tiles after a conquest', function () {
+  test.use({ viewport:{ width:1280, height:800 }, deviceScaleFactor:1 });
+
+  async function startConquest(page, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(viewAt, { zoom:4, center:CENTER });
+    await page.evaluate(installConquestHelpers);
+    return page.evaluate(function (center) {
+      const T = FB.mapTiles, M = FB.map;
+      T.configure({ painter:false });
+      T.setEnabled(true);
+      const pick = window.conquest.pick(center, 3);
+      M.centerOn(pick.moved[0], 4, true);
+      T.flush();
+      return { pick:pick, tiles:Object.keys(window.conquest.hashes()).length };
+    }, CENTER);
+  }
+
+  test('an ownership change paints again only the tiles that touch changed counties', async function ({ page }, testInfo) {
+    const start = await startConquest(page, testInfo);
+    expect(start.tiles).toBeGreaterThan(8);
+    expect(start.pick.moved.length).toBe(3);
+    expect(start.pick.other).toBeTruthy();
+    const result = await page.evaluate(function (pick) {
+      const T = FB.mapTiles, M = FB.map, C = window.conquest;
+      const keys = Object.keys(C.hashes());
+      const hashesBefore = C.hashes();
+      // a rebuild that changes nothing paints nothing
+      const realmsBefore = T.stats.realmPaints;
+      M.buildBase();
+      const idleChange = Object.assign({}, T.stats.change);
+      const idleStale = keys.filter(function (k) { return !T.has(k); });
+      T.flush();
+      const idlePaints = T.stats.realmPaints - realmsBefore;
+
+      const oldColor = C.colorOf(pick.moved[0]);
+      C.give(pick.moved, pick.other);
+      const realms = T.stats.realmPaints;
+      M.buildBase();
+      const change = Object.assign({}, T.stats.change);
+      const stale = keys.filter(function (k) { return !T.has(k); });
+      const expected = C.touching(keys, pick.moved);
+      // the tiles that do not touch keep their image, untouched
+      const afterChange = C.hashes();
+      const untouchedSame = keys.every(function (k) { return stale.indexOf(k) >= 0 || afterChange[k] === hashesBefore[k]; });
+      // the new colors at once, from the simple base
+      if (FB.mapLabels) FB.mapLabels.flush();
+      M.render();
+      const frame = Object.assign({}, T.stats.frame);
+      const visibleStale = T.visibleKeys().filter(function (k) { return stale.indexOf(k) >= 0; });
+      const newColor = C.colorOf(pick.moved[0]);
+      const points = C.points(pick.moved[0]);
+      const pixels = points.map(function (p) {
+        return Array.prototype.slice.call(M.ctx.getImageData(p[0], p[1], 1, 1).data, 0, 3);
+      });
+      // then the painting tasks, nearest first, lay the realm layer again
+      const painted = T.flush();
+      const flushRealm = T.stats.realmPaints - realms;
+      const afterPaint = C.hashes();
+      const whole = C.repaintAll(keys);
+      return { keys:keys, stale:stale, expected:expected, idleChange:idleChange, idleStale:idleStale, idlePaints:idlePaints,
+        change:change, untouchedSame:untouchedSame, frame:frame, visibleStale:visibleStale,
+        oldColor:oldColor, newColor:newColor, pixels:pixels, painted:painted,
+        flushRealm:flushRealm,
+        sameAsWhole:keys.every(function (k) { return afterPaint[k] === whole[k]; }),
+        changedTiles:keys.filter(function (k) { return afterPaint[k] !== hashesBefore[k]; }) };
+    }, start.pick);
+    // no change, no painting
+    expect(result.idleChange.counties).toBe(0);
+    expect(result.idleChange.kept).toBe(result.keys.length);
+    expect(result.idleStale).toEqual([]);
+    expect(result.idlePaints).toBe(0);
+    // only the touching tiles are stale, and they are a part of the tiles
+    expect(result.change.counties).toBe(3);
+    expect(result.stale.length).toBeGreaterThan(0);
+    expect(result.stale.length).toBeLessThan(result.keys.length);
+    expect(sameKeys(result.stale, result.expected)).toBe(true);
+    expect(result.change.stale).toBe(result.stale.length);
+    expect(result.change.kept).toBe(result.keys.length - result.stale.length);
+    expect(result.untouchedSame).toBe(true);
+    // the new colors are on screen at once, from the simple base, on the touched tiles only
+    expect(result.visibleStale.length).toBeGreaterThan(0);
+    expect(result.frame.missing).toBe(result.visibleStale.length);
+    expect(result.frame.simple).toBe(result.frame.missing);
+    expect(sameColor(result.oldColor, result.newColor, 0), 'the county changed color').toBe(false);
+    expect(result.pixels.length).toBeGreaterThan(0);
+    let right = 0;
+    result.pixels.forEach(function (color) { if (sameColor(color, result.newColor, 4)) right++; });
+    expect(right / result.pixels.length, 'share of county pixels in the new color').toBeGreaterThanOrEqual(0.6);
+    // the painting tasks paint exactly the stale tiles and no ground
+    expect(result.flushRealm).toBe(result.stale.length);
+    expect(result.painted).toBe(result.stale.length);
+    // the partial repaint gives the pixels of a whole fresh paint, and some tile changed
+    expect(result.sameAsWhole).toBe(true);
+    expect(result.changedTiles.length).toBeGreaterThan(0);
+    result.changedTiles.forEach(function (key) { expect(result.stale, key + ' was repainted').toContain(key); });
+  });
+
+  test('a conquest leaves the ground alone and the frames match the old renderer', async function ({ page }, testInfo) {
+    const start = await startConquest(page, testInfo);
+    const staged = await page.evaluate(function (pick) {
+      const T = FB.mapTiles, M = FB.map, C = window.conquest;
+      const grounds = T.stats.groundPaints;
+      C.give(pick.moved, pick.other);
+      M.buildBase();
+      T.flush();
+      return { groundPaints:T.stats.groundPaints - grounds };
+    }, start.pick);
+    expect(staged.groundPaints, 'an ownership change paints no ground').toBe(0);
+    await page.evaluate(function () { if (FB.mapLabels) FB.mapLabels.flush(); });
+    const on = await page.evaluate(stillFrame);
+    await page.evaluate(function () { FB.mapTiles.setEnabled(false); });
+    const off = await page.evaluate(stillFrame);
+    let close = 0;
+    on.samples.forEach(function (color, i) {
+      expect(sameColor(color, on.voidColor, 0), 'sample ' + i + ' is not a hole').toBe(false);
+      if (sameColor(color, off.samples[i], 16)) close++;
+    });
+    expect(close / on.samples.length, 'share of samples matching the old renderer after the conquest')
+      .toBeGreaterThanOrEqual(0.85);
+    await page.evaluate(function () { FB.mapTiles.configure({ painter:null }); });
+  });
+
+  test('changes that arrive before the painting is done are joined', async function ({ page }, testInfo) {
+    const start = await startConquest(page, testInfo);
+    const result = await page.evaluate(function (pick) {
+      const T = FB.mapTiles, M = FB.map, C = window.conquest;
+      const keys = Object.keys(C.hashes());
+      const first = [pick.moved[0]], second = pick.moved.slice(1);
+      C.give(first, pick.other);
+      M.buildBase();
+      const afterFirst = keys.filter(function (k) { return !T.has(k); });
+      C.give(second, pick.other);
+      M.buildBase();
+      const afterSecond = keys.filter(function (k) { return !T.has(k); });
+      // the first county goes back before any tile was painted
+      C.give(first, pick.from);
+      M.buildBase();
+      const afterBack = keys.filter(function (k) { return !T.has(k); });
+      const painted = T.flush();
+      const settled = keys.every(function (k) { return T.has(k); });
+      const afterPaint = C.hashes();
+      const whole = C.repaintAll(keys);
+      return { keys:keys, afterFirst:afterFirst, afterSecond:afterSecond, afterBack:afterBack, painted:painted,
+        settled:settled, first:C.touching(keys, first), union:C.touching(keys, pick.moved),
+        sameAsWhole:keys.every(function (k) { return afterPaint[k] === whole[k]; }) };
+    }, start.pick);
+    expect(sameKeys(result.afterFirst, result.first)).toBe(true);
+    // a tile that waits for an earlier change keeps waiting; the new counties add theirs
+    expect(sameKeys(result.afterSecond, result.union)).toBe(true);
+    expect(sameKeys(result.afterBack, result.union)).toBe(true);
+    expect(result.painted).toBe(result.union.length);
+    expect(result.settled).toBe(true);
+    expect(result.sameAsWhole).toBe(true);
+  });
+
+  test('fast-forward defers the map rebuild and the painting until it ends', async function ({ page }, testInfo) {
+    const start = await startConquest(page, testInfo);
+    const result = await page.evaluate(async function (pick) {
+      const T = FB.mapTiles, M = FB.map, C = window.conquest;
+      const keys = Object.keys(C.hashes());
+      function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+      const out = {};
+      try {
+        // the map refresh is deferred by the game's own rule, and joins every change of the run
+        FB.game.fastForwarding = true;
+        const changeBefore = T.stats.change;
+        C.give(pick.moved.slice(0, 2), pick.other);
+        FB.ui.mapDirty();
+        C.give(pick.moved.slice(2), pick.other);
+        FB.ui.mapDirty();
+        await C.frames(3);
+        await sleep(100);
+        out.refreshed = T.stats.change !== changeBefore;
+        out.readyDuring = keys.every(function (k) { return T.has(k); });
+        FB.game.fastForwarding = false;
+        // read the tiles at the moment of the rebuild, before any painting task runs
+        const rebuild = M.buildBase;
+        M.buildBase = function () {
+          rebuild.apply(this, arguments);
+          out.afterEnd = Object.assign({}, T.stats.change);
+          out.staleAtEnd = keys.filter(function (k) { return !T.has(k); }).length;
+        };
+        try {
+          FB.ui.mapDirty();
+          await C.frames(2);
+        } finally { M.buildBase = rebuild; }
+        out.expectedAtEnd = C.touching(keys, pick.moved).length;
+        out.idle = await C.idle(20000);
+        out.settled = keys.every(function (k) { return T.has(k); });
+
+        // the painting tasks wait too: a change made during the run is painted after it
+        FB.game.fastForwarding = true;
+        const paints = T.stats.realmPaints, slices = T.stats.slices;
+        C.give(pick.moved, pick.from);
+        T.ownershipChanged();
+        M.render();
+        out.missingDuring = T.stats.frame.missing;
+        await sleep(250);
+        out.paintsDuring = T.stats.realmPaints - paints;
+        out.slicesDuring = T.stats.slices - slices;
+        out.staleDuring = keys.filter(function (k) { return !T.has(k); }).length;
+        FB.game.fastForwarding = false;
+        M.request();
+        await C.frames(2);
+        out.idleAfter = await C.idle(20000);
+        out.paintsAfter = T.stats.realmPaints - paints;
+        out.settledAfter = keys.every(function (k) { return T.has(k); });
+        out.expectedAfter = C.touching(keys, pick.moved).length;
+      } finally { FB.game.fastForwarding = false; }
+      return out;
+    }, start.pick);
+    expect(result.refreshed, 'no rebuild during the fast-forward').toBe(false);
+    expect(result.readyDuring).toBe(true);
+    // one comparison after it ends, with all three counties
+    expect(result.afterEnd.counties).toBe(3);
+    expect(result.staleAtEnd).toBeGreaterThan(0);
+    expect(result.staleAtEnd).toBe(result.expectedAtEnd);
+    expect(result.idle).toBe(true);
+    expect(result.settled).toBe(true);
+    expect(result.missingDuring).toBeGreaterThan(0);
+    expect(result.paintsDuring, 'no tile painted during the fast-forward').toBe(0);
+    expect(result.slicesDuring).toBe(0);
+    expect(result.staleDuring).toBe(result.expectedAfter);
+    expect(result.idleAfter).toBe(true);
+    expect(result.settledAfter).toBe(true);
+    expect(result.paintsAfter).toBe(result.expectedAfter);
+    await page.evaluate(function () { FB.mapTiles.configure({ painter:null }); FB.mapTiles.setEnabled(false); });
+  });
+});

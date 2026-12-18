@@ -1,8 +1,9 @@
 /* Fallowborn — map tiles: the map backdrop painted in fixed-size tiles at a few
    zoom levels, each tile holding two layers. The ground layer carries terrain,
    sea, coast and rivers and does not change during a campaign; the realm layer
-   carries realm colors and county borders and is painted again after an
-   ownership change. The ground painter (js/map_paint.js) paints the ground
+   carries realm colors and county borders; after an ownership change it is
+   painted again only for the tiles that touch a changed county, visible
+   ones first, laid over the ground they already have. The ground painter (js/map_paint.js) paints the ground
    layer from its lookup tables, whose bytes count against the cap below,
    and the realm layer is cut away under the rivers it paints; without the
    painter the ground keeps the plain look of the base image. The realm layer
@@ -67,7 +68,7 @@ window.FB = window.FB || {};
        last drawn frame */
     stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null, prepareMs:null,
       prepareWhere:null, workerPaints:0, workerMs:null, bandPaints:0, workerFailures:0,
-      slices:0, sliceMaxMs:0 }
+      slices:0, sliceMaxMs:0, change:null }
   };
   FB.mapTiles = T;
 
@@ -77,7 +78,7 @@ window.FB = window.FB || {};
   let entryCount = 0, tileBytes = 0;
   let scratch = null, scratchCtx = null, scratchImg = null, realmTile = null, realmCtx = null;
   let low = null, lowCtx = null;
-  let ground = null, realm = null, rivers = null;
+  let ground = null, realm = null, rivers = null, bounds = null;
   let groundEpoch = 0, realmEpoch = 0;
   let view = null, visible = {}, wanted = [], timer = null;
   let failed = false;
@@ -261,7 +262,7 @@ window.FB = window.FB || {};
      so a window resize cannot flip the phone choices mid-campaign. */
   T.reset = function () {
     clearTiles();
-    ground = null; realm = null; rivers = null;
+    ground = null; realm = null; rivers = null; bounds = null;
     groundEpoch++; realmEpoch++;
     failed = false;
     profile = detectProfile();
@@ -542,9 +543,14 @@ window.FB = window.FB || {};
     return cover;
   }
 
-  /* New owners, colors or muted counties: rebuild the realm tables and let
-     every realm layer be painted again. The ground tables are rebuilt, and
-     the ground layers repainted, only when the map look itself changed. */
+  /* New owners, colors or muted counties: rebuild the realm tables, then
+     find the counties that really changed. Only the tiles that touch one of
+     them get their realm layer painted again, laid over the ground they
+     already have; every other finished tile stays as it is. Until a touched
+     tile is painted, the simple base, rebuilt here with the new colors,
+     stands in for it. When nothing changed, no tile is painted again. The
+     ground tables are rebuilt, and the ground layers repainted, only when
+     the map look itself changed, and then every tile is painted again. */
   T.ownershipChanged = function () {
     if (!T.active()) return;
     const M = FB.map, w = FB.world;
@@ -552,7 +558,9 @@ window.FB = window.FB || {};
     const keys = M.ownerHolderKeys();
     const layers = M.countyLayers(keys[0], look);
     const stamp = JSON.stringify([look.source, usePainter ? FBDATA.mapGround || null : null]);
+    let rebuilt = false;
     if (!ground || ground.stamp !== stamp || ground.world !== w) {
+      rebuilt = true;
       const paintLook = usePainter && FB.mapPaint ? FB.mapPaint.current() : null;
       ground = { stamp:stamp, world:w, look:look, tints:layers.tints, painter:!!paintLook, paintLook:paintLook,
         tables:null, light:null, gen:++tablesGen, ratio:1 };
@@ -570,12 +578,110 @@ window.FB = window.FB || {};
       rivers = !ground.painter && typeof Path2D === 'function' ? riverPath() : null;
       groundEpoch++;
     }
+    const prev = realm;
     realm = { look:look, owners:keys[0], holders:keys[1], realms:layers.realms,
       weights:layers.weights, muted:layers.muted };
-    realmEpoch++;
+    const change = !prev || rebuilt ? null : changedCounties(prev, realm);
+    if (change && !change.list.length) {
+      // the same colors, borders and muting the finished tiles were painted with
+      T.stats.change = { counties:0, kept:entryCount, stale:0 };
+      if (low && low.width) { M.dirty = true; return; }
+    } else {
+      const before = realmEpoch++;
+      T.stats.change = settleTiles(change, before);
+    }
     if (T.dropsWorldCanvases()) buildLow(layers, look);
     M.dirty = true;
   };
+
+  /* ---------- conquest: which tiles a change touches ---------- */
+  function sameRealmColor(a, b) {
+    return a === b || !!(a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2]);
+  }
+  /* The counties whose realm paint differs between two realm tables: owner
+     or holder (they decide the border strength), realm color and weight, or
+     muting. Null when the two tables do not describe the same counties. */
+  function changedCounties(prev, next) {
+    const n = next.owners.length;
+    if (prev.owners.length !== n) return null;
+    const flags = new Uint8Array(n), list = [];
+    for (let i = 0; i < n; i++) {
+      if (prev.owners[i] !== next.owners[i] || prev.holders[i] !== next.holders[i] ||
+          prev.weights[i] !== next.weights[i] || prev.muted[i] !== next.muted[i] ||
+          !sameRealmColor(prev.realms[i], next.realms[i])) {
+        flags[i] = 1;
+        list.push(i);
+      }
+    }
+    return { flags:flags, list:list };
+  }
+  /* The bounding box of every county in world cells, from one pass over the
+     grid, kept for the world it was read from. */
+  function countyBounds() {
+    const w = FB.world, grid = w.grid;
+    if (bounds && bounds.grid === grid) return bounds;
+    const n = w.provs.length, W = w.W, H = w.H;
+    const minX = new Int32Array(n), maxX = new Int32Array(n), minY = new Int32Array(n), maxY = new Int32Array(n);
+    for (let i = 0; i < n; i++) { minX[i] = W; maxX[i] = -1; minY[i] = H; maxY[i] = -1; }
+    for (let y = 0; y < H; y++) {
+      for (let x = 0, k = y * W; x < W; x++, k++) {
+        const v = grid[k];
+        if (!v) continue;
+        const i = v - 1;
+        if (x < minX[i]) minX[i] = x;
+        if (x > maxX[i]) maxX[i] = x;
+        if (y < minY[i]) minY[i] = y;
+        if (y > maxY[i]) maxY[i] = y;
+      }
+    }
+    bounds = { grid:grid, minX:minX, maxX:maxX, minY:minY, maxY:maxY };
+    return bounds;
+  }
+  /* Whether a tile's realm layer reads a changed county: a county cell in
+     the tile, or one cell beyond it (the border of a tile cell looks at the
+     cell to its right and below, and a smoothed flat tile samples the
+     margin). The boxes of the changed counties rule most tiles out; the
+     others are checked cell by cell, within a work budget past which a tile
+     is simply painted again. */
+  function touchesChange(e, change, box, budget) {
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid, flags = change.flags, list = change.list;
+    const xa = Math.max(0, e.x0 - 1), xb = Math.min(W - 1, e.x0 + e.cw);
+    const ya = Math.max(0, e.y0 - 1), yb = Math.min(H - 1, e.y0 + e.ch);
+    let near = false;
+    for (let k = 0; k < list.length; k++) {
+      const i = list[k];
+      if (box.maxX[i] >= xa && box.minX[i] <= xb && box.maxY[i] >= ya && box.minY[i] <= yb) { near = true; break; }
+    }
+    if (!near) return false;
+    const area = (xb - xa + 1) * (yb - ya + 1);
+    if (area > budget.cells) return true;
+    budget.cells -= area;
+    for (let y = ya; y <= yb; y++) {
+      for (let k = y * W + xa, end = y * W + xb; k <= end; k++) {
+        const v = grid[k];
+        if (v && flags[v - 1]) return true;
+      }
+    }
+    return false;
+  }
+  /* A change among some counties: finished tiles that do not touch them take
+     the new epoch as they are; the others, and tiles already waiting for an
+     earlier change, stay to be painted. A change spread over most of the
+     world leaves every tile to be painted. */
+  function settleTiles(change, before) {
+    const out = { counties:change ? change.list.length : null, kept:0, stale:0 };
+    const usable = !!change && change.list.length * 4 <= realm.owners.length;
+    const box = usable ? countyBounds() : null, budget = { cells:3000000 };
+    Object.keys(entries).forEach(function (key) {
+      const e = entries[key];
+      if (usable && e.re === before && e.ge === groundEpoch && e.ground && e.view &&
+          !touchesChange(e, change, box, budget)) {
+        e.re = realmEpoch;
+        out.kept++;
+      } else out.stale++;
+    });
+    return out;
+  }
 
   /* The phone's simple base: one flat color per county at half resolution. */
   function buildLow(layers, look) {

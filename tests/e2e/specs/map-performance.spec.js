@@ -254,3 +254,173 @@ Object.keys(PROFILES).forEach(function (profileKey) {
     });
   });
 });
+
+/* Conquest with the map tile path on: after each staged ownership change
+   (counties of the center realm moved to another realm and back) the realm
+   layer is painted again only for the tiles that touch them, and no main
+   thread task, the rebuild, the first frames or a painting slice, passes
+   50 ms. Each change is followed until every tile in view and around it is
+   finished. The numbers are recorded and attached; the assertions pin the
+   behavior: no ground painted, only touched tiles painted, no long task. */
+const { summarize } = require('../support/game/map-performance');
+const CONQUEST_SAMPLES = 5, CONQUEST_COUNTIES = 12;
+
+/* Runs in the page. input = { zoom, center, samples, counties }. */
+async function conquestInPage(input) {
+  const T = FB.mapTiles, M = FB.map, UI = FB.ui, s = FB.state, w = FB.world;
+  function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  function frame() { return new Promise(function (resolve) { requestAnimationFrame(resolve); }); }
+  function round(value) { return Math.round(value * 100) / 100; }
+  const supported = !!(window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+    PerformanceObserver.supportedEntryTypes.indexOf('longtask') >= 0);
+  const entries = [];
+  let observer = null;
+  if (supported) {
+    observer = new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (entry) { entries.push({ at:entry.startTime, ms:entry.duration }); });
+    });
+    observer.observe({ type:'longtask' });
+  }
+  const builds = [], renders = [];
+  const originalRender = M.render, originalBuild = M.buildBase;
+  M.render = function () {
+    const t0 = performance.now();
+    try { return originalRender.apply(this, arguments); } finally { renders.push(performance.now() - t0); }
+  };
+  M.buildBase = function () {
+    const t0 = performance.now();
+    try { return originalBuild.apply(this, arguments); } finally { builds.push(performance.now() - t0); }
+  };
+  const out = { supported:supported, samples:[], notes:[] };
+  try {
+    FB.game.setPaused(true);
+    T.setEnabled(true);
+    M.centerOn(input.center, input.zoom, true);
+    M.request();
+    await frame();
+    let t0 = performance.now();
+    while (!T.idle() && performance.now() - t0 < 25000) await sleep(20);
+    out.startedIdle = T.idle();
+    M.request(); await frame(); await frame();
+
+    const from = s.owner[input.center], c = w.byId[input.center];
+    const moved = w.provs.filter(function (p) { return !p.wasteland && s.owner[p.id] === from; })
+      .sort(function (a, b) {
+        return Math.hypot(a.cx - c.cx, a.cy - c.cy) - Math.hypot(b.cx - c.cx, b.cy - c.cy);
+      }).slice(0, input.counties).map(function (p) { return p.id; });
+    const other = Object.keys(s.realms).sort().find(function (id) {
+      return id !== from && s.realms[id].alive && w.provs.some(function (p) { return s.owner[p.id] === id; });
+    });
+    if (!moved.length || !other) throw new Error('No staged ownership change is available');
+    const held = {};
+    moved.forEach(function (id) { held[id] = s.holder ? s.holder[id] : undefined; });
+    out.tileCount = T.tileCount();
+    try {
+      for (let i = 0; i < input.samples; i++) {
+        const target = i % 2 === 0 ? other : from;
+        const before = { ground:T.stats.groundPaints, realm:T.stats.realmPaints, builds:builds.length };
+        renders.length = 0;
+        T.stats.sliceMaxMs = 0;
+        moved.forEach(function (id) { s.owner[id] = target; if (s.holder) s.holder[id] = target; });
+        const start = performance.now();
+        UI.mapDirty();
+        let visibleMs = null, idleMs = null, change = null, renderMark = 0;
+        while (performance.now() - start < 25000) {
+          await frame();
+          if (builds.length === before.builds) continue;
+          if (!change) { change = Object.assign({}, T.stats.change); renderMark = renders.length; }
+          // the tiles to paint are wanted by the first frame drawn after the rebuild
+          if (renders.length <= renderMark) continue;
+          if (visibleMs === null && T.visibleKeys().every(function (key) { return T.has(key); })) {
+            visibleMs = performance.now() - start;
+          }
+          if (T.idle()) { idleMs = performance.now() - start; break; }
+        }
+        out.samples.push({ start:start, end:performance.now(), buildMs:round(builds[before.builds] === undefined ? -1 : builds[before.builds]),
+          renderMaxMs:round(renders.reduce(function (a, b) { return Math.max(a, b); }, 0)),
+          sliceMaxMs:round(T.stats.sliceMaxMs), visibleMs:visibleMs === null ? null : round(visibleMs),
+          idleMs:idleMs === null ? null : round(idleMs), change:change,
+          groundPaints:T.stats.groundPaints - before.ground, realmPaints:T.stats.realmPaints - before.realm });
+      }
+    } finally {
+      moved.forEach(function (id) { s.owner[id] = from; if (s.holder) s.holder[id] = held[id]; });
+    }
+    UI.mapDirty(); await frame(); await frame();
+    t0 = performance.now();
+    while (!T.idle() && performance.now() - t0 < 25000) await sleep(20);
+    // long task entries are delivered after the task ends
+    await sleep(200);
+    if (observer) { observer.takeRecords().forEach(function (entry) { entries.push({ at:entry.startTime, ms:entry.duration }); }); observer.disconnect(); }
+    out.samples.forEach(function (sample) {
+      sample.longTasks = entries.filter(function (e) { return e.at >= sample.start && e.at <= sample.end + 50; })
+        .map(function (e) { return round(e.ms); });
+    });
+    out.countiesMoved = moved.length;
+    out.view = { dpr:M.dpr, canvasWidth:M.canvas.width, canvasHeight:M.canvas.height, zoom:round(M.zoom),
+      level:T.levelFor(M.zoom) };
+  } finally {
+    M.render = originalRender; M.buildBase = originalBuild;
+  }
+  return out;
+}
+
+Object.keys(PROFILES).forEach(function (profileKey) {
+  const profile = PROFILES[profileKey];
+  test.describe(profileKey + ' ' + profile.width + ' by ' + profile.height + ' at ratio ' + profile.ratio +
+    ', map tiles on, conquest', function () {
+    test.use({ viewport:{ width:profile.width, height:profile.height }, deviceScaleFactor:profile.ratio,
+      hasTouch:profileKey === 'phone' });
+
+    test('a conquest repaints only the touched tiles with no long task, CPU throttled ' + CPU_THROTTLE + 'x',
+      async function ({ page }, testInfo) {
+        await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate:CPU_THROTTLE });
+        let raw;
+        try {
+          raw = await page.evaluate(conquestInPage, { zoom:ZOOMS.middle.zoom, center:CENTER_COUNTY_ID,
+            samples:CONQUEST_SAMPLES, counties:CONQUEST_COUNTIES });
+        } finally {
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 });
+          await cdp.detach();
+        }
+        const longTasks = [];
+        raw.samples.forEach(function (sample) { sample.longTasks.forEach(function (ms) { longTasks.push(ms); }); });
+        const report = { project:testInfo.project.name, profile:profileKey, cpuThrottle:CPU_THROTTLE,
+          counties:raw.countiesMoved, tileCount:raw.tileCount, view:raw.view, longTaskObserver:raw.supported,
+          buildMs:summarize(raw.samples.map(function (sample) { return sample.buildMs; })),
+          renderMaxMs:summarize(raw.samples.map(function (sample) { return sample.renderMaxMs; })),
+          sliceMaxMs:summarize(raw.samples.map(function (sample) { return sample.sliceMaxMs; })),
+          visibleMs:summarize(raw.samples.map(function (sample) { return sample.visibleMs; })
+            .filter(function (value) { return value !== null; })),
+          idleMs:summarize(raw.samples.map(function (sample) { return sample.idleMs; })
+            .filter(function (value) { return value !== null; })),
+          longTasks:longTasks, samples:raw.samples };
+        await testInfo.attach('map-conquest-tiles-' + profileKey + '.json', { contentType:'application/json',
+          body:Buffer.from(JSON.stringify(report, null, 2)) });
+        const digest = { profile:profileKey, tileCount:raw.tileCount, counties:raw.countiesMoved,
+          buildMs:report.buildMs, sliceMaxMs:report.sliceMaxMs, renderMaxMs:report.renderMaxMs,
+          visibleMs:report.visibleMs, idleMs:report.idleMs, longTasks:longTasks,
+          touched:raw.samples.map(function (sample) { return sample.change && sample.change.stale; }),
+          kept:raw.samples.map(function (sample) { return sample.change && sample.change.kept; }) };
+        testInfo.annotations.push({ type:'map-conquest-tiles', description:JSON.stringify(digest) });
+        console.log('map-conquest-tiles ' + JSON.stringify(digest));
+
+        expect(raw.startedIdle, 'tiles finished before the change').toBe(true);
+        expect(raw.tileCount).toBeGreaterThan(0);
+        expect(raw.samples.length).toBe(CONQUEST_SAMPLES);
+        raw.samples.forEach(function (sample, i) {
+          expect(sample.buildMs, 'sample ' + i + ' rebuilt the map').toBeGreaterThanOrEqual(0);
+          expect(sample.idleMs, 'sample ' + i + ' finished painting').not.toBeNull();
+          expect(sample.change.counties, 'sample ' + i + ' changed counties').toBe(raw.countiesMoved);
+          expect(sample.change.stale, 'sample ' + i + ' touched tiles').toBeGreaterThan(0);
+          expect(sample.change.kept + sample.change.stale, 'sample ' + i + ' every tile accounted').toBe(raw.tileCount);
+          expect(sample.groundPaints, 'sample ' + i + ' paints no ground').toBe(0);
+          expect(sample.realmPaints, 'sample ' + i + ' paints only touched tiles').toBeLessThanOrEqual(sample.change.stale);
+          expect(sample.realmPaints, 'sample ' + i + ' paints the touched tiles in view').toBeGreaterThan(0);
+          expect(sample.sliceMaxMs, 'sample ' + i + ' longest painting task').toBeLessThan(50);
+        });
+        if (raw.supported) expect(longTasks, 'main thread tasks over 50 ms after a conquest').toEqual([]);
+      });
+  });
+});
