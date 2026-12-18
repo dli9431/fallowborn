@@ -2,7 +2,8 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'js/map_tiles.js', 'js/mapview.js', 'js/map_labels.js', 'js/ui_misc.js', 'js/util.js',
-  'data/map_look.js', 'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js'
+  'data/map_look.js', 'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js',
+  'js/map_paint.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { startHistoricalGame } = require('../support/game/historical-start');
@@ -66,6 +67,8 @@ test.describe('map tiles on desktop', function () {
       const off = await page.evaluate(stillFrame);
       const result = await page.evaluate(function () {
         const T = FB.mapTiles, M = FB.map;
+        // the plain ground: the two layers together must give the old renderer's colors
+        T.configure({ painter:false });
         T.setEnabled(true);
         const painted = T.flush();
         const before = T.stats.groundPaints + T.stats.realmPaints;
@@ -108,6 +111,7 @@ test.describe('map tiles on desktop', function () {
       });
       expect(close / on.samples.length, key + ' share of samples matching the old renderer').toBeGreaterThanOrEqual(0.85);
       await page.evaluate(function () { FB.mapTiles.setEnabled(false); });
+      await page.evaluate(function () { FB.mapTiles.configure({ painter:null }); });
     }
     expect(levels[0]).toBeLessThan(levels[1]);
     expect(levels[1]).toBeLessThan(levels[2]);
@@ -122,7 +126,8 @@ test.describe('map tiles on desktop', function () {
       T.flush();
       M.render();
       const tileOf = 256 * 256 * 4 * 2;
-      const fixed = T.retainedBytes() - T.tileBytes();
+      // the cap counts the ground painter's lookup data with the canvases
+      const fixed = T.usedBytes() - T.tileBytes();
       const screen = M.canvas.width * M.canvas.height * 4;
       const span = 256 / T.levelFor(M.zoom);
       const mostVisible = (Math.ceil(M.canvas.width / M.zoom / span) + 1) *
@@ -136,14 +141,14 @@ test.describe('map tiles on desktop', function () {
         M.panBy(Math.round(M.canvas.width * (i < 6 ? 0.7 : -0.7)), Math.round(M.canvas.height * (i % 2 ? -0.4 : 0.4)));
         T.flush();
         M.render();
-        steps.push({ retained:T.retainedBytes(), missing:T.stats.frame.missing, tiles:T.tileCount() });
+        steps.push({ retained:T.usedBytes(), missing:T.stats.frame.missing, tiles:T.tileCount() });
       }
       const evictions = T.stats.evictions - evictionsBefore;
       // a cap that cannot hold the view: the tiles that do not fit show the simple base
       T.configure({ capBytes:fixed + screen + 4 * tileOf });
       T.flush();
       M.render();
-      const tight = { retained:T.retainedBytes(), cap:T.capBytes(), frame:Object.assign({}, T.stats.frame),
+      const tight = { retained:T.usedBytes(), cap:T.capBytes(), frame:Object.assign({}, T.stats.frame),
         blocked:T.stats.capBlocked };
       T.configure({ capBytes:null });
       return { cap:cap, steps:steps, evictions:evictions, tight:tight, restoredCap:T.capBytes() };
@@ -206,6 +211,228 @@ test.describe('map tiles on desktop', function () {
     result.missing.forEach(function (color, i) {
       expect(sameColor(color, result.voidColor, 0), 'point ' + i + ' is not a hole').toBe(false);
       expect(color, 'point ' + i + ' shows the base image').toEqual(result.old[i]);
+    });
+  });
+
+  test('the painted ground fills the view at three zooms and frames only copy tiles', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    for (const key of Object.keys(ZOOMS)) {
+      await page.evaluate(viewAt, { zoom:ZOOMS[key], center:CENTER });
+      const result = await page.evaluate(function () {
+        const T = FB.mapTiles, M = FB.map;
+        T.setEnabled(true);
+        const painted = T.flush();
+        const before = T.stats.groundPaints + T.stats.realmPaints;
+        M.render();
+        M.panBy(Math.round(M.canvas.width / 10), Math.round(M.canvas.height / 10));
+        M.render();
+        const frame = Object.assign({}, T.stats.frame);
+        M.panBy(-Math.round(M.canvas.width / 10), -Math.round(M.canvas.height / 10));
+        return { painted:painted, painter:T.painterActive(), frame:frame,
+          paintsInFrames:T.stats.groundPaints + T.stats.realmPaints - before,
+          used:T.usedBytes(), cap:T.capBytes() };
+      });
+      const on = await page.evaluate(stillFrame);
+      await page.evaluate(function () { FB.mapTiles.setEnabled(false); });
+      expect(result.painter, key + ' ground painter active').toBe(true);
+      expect(result.painted, key + ' tiles painted').toBeGreaterThan(0);
+      expect(result.frame.missing, key + ' no missing tile after a small pan').toBe(0);
+      expect(result.paintsInFrames, key + ' frames paint nothing').toBe(0);
+      expect(result.used, key + ' within the desktop cap').toBeLessThanOrEqual(result.cap);
+      on.samples.forEach(function (color, i) {
+        expect(sameColor(color, on.voidColor, 0), key + ' sample ' + i + ' is not a hole').toBe(false);
+      });
+    }
+  });
+
+  test('the ground painter gives the same pixels for the same tile twice and changes no world data',
+    async function ({ page }, testInfo) {
+      await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+      await page.evaluate(viewAt, { zoom:4, center:CENTER });
+      const rows = await page.evaluate(function (center) {
+        const T = FB.mapTiles, P = FB.mapPaint, w = FB.world, home = w.byId[center];
+        function hash(data) {
+          let h = 2166136261;
+          for (let i = 0; i < data.length; i++) { h ^= data[i]; h = Math.imul(h, 16777619); }
+          return h >>> 0;
+        }
+        const gridBefore = hash(new Uint8Array(w.grid.buffer, w.grid.byteOffset, w.grid.byteLength));
+        const rngBefore = JSON.stringify(FB.getRngState()), uidBefore = FB.getUidCounter();
+        T.setEnabled(true);
+        T.flush();
+        const tables = T.groundTables();
+        const out = [];
+        T.LEVELS.forEach(function (s) {
+          const span = 256 / s, tx = Math.floor(home.cx / span), ty = Math.floor(home.cy / span);
+          const first = T.paintTile(s, false, tx, ty);
+          const tileA = hash(T.groundPixels(first.key));
+          // another tile in between reuses the painter's scratch space
+          T.paintTile(s, false, tx + 1, ty);
+          const second = T.paintTile(s, false, tx, ty);
+          const tileB = hash(T.groundPixels(second.key));
+          const req = T.paintRequestOf(first.key);
+          const a = new Uint8ClampedArray(req.w * req.h * 4), b = new Uint8ClampedArray(req.w * req.h * 4);
+          P.paintGround(tables, req, a, req.w);
+          P.paintGround(tables, { s:s, x0:req.x0, y0:req.y0 + span, w:req.w, h:req.h, ratio:req.ratio }, b, req.w);
+          P.paintGround(tables, req, b, req.w);
+          const colors = {};
+          for (let i = 0; i < a.length; i += 4) colors[a[i] + ',' + a[i + 1] + ',' + a[i + 2]] = true;
+          out.push({ s:s, key:first.key, painter:first.painter, tileA:tileA, tileB:tileB, directA:hash(a),
+            directB:hash(b), colors:Object.keys(colors).length, size:[req.w, req.h] });
+        });
+        T.setEnabled(false);
+        return { rows:out, gridSame:hash(new Uint8Array(w.grid.buffer, w.grid.byteOffset, w.grid.byteLength)) === gridBefore,
+          rngSame:JSON.stringify(FB.getRngState()) === rngBefore, uidSame:FB.getUidCounter() === uidBefore };
+      }, CENTER);
+      expect(rows.rows.length).toBe(4);
+      rows.rows.forEach(function (row) {
+        expect(row.painter, row.key + ' painted by the ground painter').toBe(true);
+        expect(row.tileB, row.key + ' tile painted twice').toBe(row.tileA);
+        expect(row.directB, row.key + ' painter called twice').toBe(row.directA);
+        expect(row.directA, row.key + ' tile holds the painter pixels').toBe(row.tileA);
+        expect(row.colors, row.key + ' a painted tile is not flat').toBeGreaterThan(50);
+      });
+      expect(rows.gridSame, 'world grid unchanged').toBe(true);
+      expect(rows.rngSame, 'random state unchanged').toBe(true);
+      expect(rows.uidSame, 'uid counter unchanged').toBe(true);
+    });
+
+  test('the ground lookup data is single bytes or half resolution and counts against the cap',
+    async function ({ page }, testInfo) {
+      await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+      await page.evaluate(viewAt, { zoom:4, center:CENTER });
+      const result = await page.evaluate(function () {
+        const T = FB.mapTiles, P = FB.mapPaint, w = FB.world;
+        const dataBefore = JSON.stringify(FBDATA.mapGround);
+        T.setEnabled(true);
+        T.flush();
+        const t = T.groundTables();
+        const arrays = { tint:t.tint, mountains:t.mountains, hills:t.hills, sea:t.sea };
+        const kinds = {}, lengths = {};
+        Object.keys(arrays).forEach(function (k) {
+          kinds[k] = Object.prototype.toString.call(arrays[k]);
+          lengths[k] = arrays[k].length;
+        });
+        const sum = t.tint.byteLength + t.mountains.byteLength + t.hills.byteLength + t.sea.byteLength +
+          t.rivers.pts.byteLength + t.rivers.starts.byteLength + t.rivers.boxes.byteLength;
+        const out = { W:w.W, H:w.H, kinds:kinds, lengths:lengths, bytes:t.bytes, sum:sum,
+          lookup:T.lookupBytes(), scratch:P.SCRATCH_BYTES, used:T.usedBytes(), retained:T.retainedBytes(),
+          cap:T.capBytes(), faults:P.catalogFaults(FBDATA.mapGround) };
+        // a broken table is rejected and the tile path keeps the plain ground
+        const broken = JSON.parse(dataBefore);
+        broken.sea.deepTo = 1;
+        broken.relief.light = 'white';
+        broken.extra = {};
+        out.brokenFaults = P.catalogFaults(broken);
+        const kept = FBDATA.mapGround;
+        FBDATA.mapGround = broken;
+        T.configure({ painter:false });
+        T.configure({ painter:true });
+        out.brokenPainter = T.painterActive();
+        out.brokenLookup = T.lookupBytes();
+        FBDATA.mapGround = kept;
+        T.configure({ painter:false });
+        T.configure({ painter:null });
+        out.restoredPainter = T.painterActive();
+        T.setEnabled(false);
+        out.offLookup = T.lookupBytes();
+        out.dataSame = JSON.stringify(FBDATA.mapGround) === dataBefore;
+        return out;
+      });
+      const half = Math.ceil(result.W / 2) * Math.ceil(result.H / 2);
+      Object.keys(result.kinds).forEach(function (k) {
+        expect(result.kinds[k], k + ' is single bytes').toBe('[object Uint8Array]');
+      });
+      expect(result.lengths.sea, 'sea distance at full resolution').toBe(result.W * result.H);
+      expect(result.lengths.tint, 'terrain tint at half resolution').toBe(half * 3);
+      expect(result.lengths.mountains, 'mountain share at half resolution').toBe(half);
+      expect(result.lengths.hills, 'hill share at half resolution').toBe(half);
+      expect(result.bytes).toBe(result.sum);
+      // under 3 bytes per world cell, against 36 for nine decimal fields
+      expect(result.bytes).toBeLessThan(result.W * result.H * 3);
+      expect(result.lookup).toBeGreaterThanOrEqual(result.bytes + result.scratch);
+      expect(result.used - result.retained, 'the cap counts the lookup data').toBe(result.lookup);
+      expect(result.used).toBeLessThanOrEqual(result.cap);
+      expect(result.faults).toEqual([]);
+      expect(result.brokenFaults.length).toBeGreaterThanOrEqual(3);
+      expect(result.brokenPainter).toBe(false);
+      expect(result.brokenLookup).toBe(0);
+      expect(result.restoredPainter).toBe(true);
+      expect(result.offLookup).toBe(0);
+      expect(result.dataSame).toBe(true);
+    });
+
+  test('coast pixels fall on the land side of the land mask', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(viewAt, { zoom:4, center:CENTER });
+    const rows = await page.evaluate(function (center) {
+      const T = FB.mapTiles, P = FB.mapPaint, w = FB.world, W = w.W, grid = w.grid, home = w.byId[center];
+      const C = P.CLASS;
+      T.setEnabled(true);
+      T.flush();
+      const tables = T.groundTables(), out = [];
+      T.LEVELS.forEach(function (s) {
+        const span = 256 / s, row = { s:s, pixels:0, coast:0, coastOnSea:0, seaOnLand:0, landOnSea:0,
+          edges:0, edgesWithoutCoast:0, coastLight:0, landLight:0, landCount:0 };
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const tx = Math.floor(home.cx / span) + dx, ty = Math.floor(home.cy / span) + dy;
+            const painted = T.paintTile(s, false, tx, ty);
+            if (!painted) continue;
+            const req = T.paintRequestOf(painted.key), n = req.w * req.h;
+            const classes = new Uint8Array(n), px = new Uint8ClampedArray(n * 4);
+            P.paintGround(tables, Object.assign({ classes:classes }, req), px, req.w);
+            const land = new Uint8Array(n);
+            for (let y = 0; y < req.h; y++) {
+              const cy = Math.floor(req.y0 + (y + 0.5) / s);
+              for (let x = 0; x < req.w; x++) {
+                const cx = Math.floor(req.x0 + (x + 0.5) / s), i = y * req.w + x, c = classes[i];
+                const isLand = grid[cy * W + cx] !== 0;
+                land[i] = isLand ? 1 : 0;
+                row.pixels++;
+                if (c === C.coast) {
+                  row.coast++;
+                  if (!isLand) row.coastOnSea++;
+                  row.coastLight += px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2];
+                }
+                if ((c === C.sea || c === C.shore) && isLand) row.seaOnLand++;
+                if ((c === C.land || c === C.river) && !isLand) row.landOnSea++;
+                if (c === C.land) { row.landLight += px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]; row.landCount++; }
+              }
+            }
+            // every land pixel that touches a sea pixel across a cell edge is coast
+            for (let y = 0; y < req.h; y++) {
+              for (let x = 0; x < req.w; x++) {
+                const i = y * req.w + x;
+                [[1, 0], [0, 1]].forEach(function (d) {
+                  const nx = x + d[0], ny = y + d[1];
+                  if (nx >= req.w || ny >= req.h) return;
+                  const j = ny * req.w + nx;
+                  if (land[i] === land[j]) return;
+                  row.edges++;
+                  const k = land[i] ? i : j;
+                  if (classes[k] !== C.coast && classes[k] !== C.river) row.edgesWithoutCoast++;
+                });
+              }
+            }
+          }
+        }
+        out.push(row);
+      });
+      T.setEnabled(false);
+      return out;
+    }, CENTER);
+    expect(rows.length).toBe(4);
+    rows.forEach(function (row) {
+      const label = 'level ' + row.s;
+      expect(row.edges, label + ' tiles hold a coast').toBeGreaterThan(0);
+      expect(row.coast, label + ' coast pixels painted').toBeGreaterThan(0);
+      expect(row.coastOnSea, label + ' coast pixels on sea cells').toBe(0);
+      expect(row.seaOnLand, label + ' sea pixels on land cells').toBe(0);
+      expect(row.landOnSea, label + ' land pixels on sea cells').toBe(0);
+      expect(row.edgesWithoutCoast, label + ' land pixels at the shore without the coast line').toBe(0);
+      expect(row.coastLight / row.coast, label + ' the coast line is darker than open land')
+        .toBeLessThan(row.landLight / row.landCount);
     });
   });
 
@@ -277,6 +504,9 @@ test.describe('map tiles on a phone', function () {
         T.drop(k);
         M.render();
         out.dropped = Object.assign({}, T.stats.frame);
+        out.painter = T.painterActive();
+        out.lookup = T.lookupBytes();
+        out.used = T.usedBytes();
         T.setEnabled(false);
         out.restored = [M.base, M.baseFlat].map(function (c) { return [c.width, c.height]; });
         out.world = [FB.world.W, FB.world.H];
@@ -300,7 +530,117 @@ test.describe('map tiles on a phone', function () {
       });
       expect(row.dropped.missing).toBe(1);
       expect(row.dropped.simple).toBe(1);
+      // the ground painter's lookup data counts against the phone cap too
+      expect(row.painter, row.key + ' ground painter active').toBe(true);
+      expect(row.lookup).toBeGreaterThan(0);
+      expect(row.used, row.key + ' canvases and lookup data within the phone cap').toBeLessThanOrEqual(row.cap);
       expect(row.restored).toEqual([row.world, row.world]);
     });
+  });
+});
+
+/* Tile paint time with the ground painter (js/map_paint.js), at the sizes
+   of the map performance diagnostic: the 3 by 3 tiles around Ravenna at
+   each tile level (1, 2, 4 and 8 tile pixels per world cell), both layers
+   timed apart, and the time to build the ground lookup tables, without
+   throttling and with Chromium CPU throttling. Recorded and attached as
+   JSON; no assertion is about speed. */
+const { PROFILES, CPU_THROTTLE, summarize } = require('../support/game/map-performance');
+
+/* Runs in the page. */
+function tilePaintTimes(input) {
+  const T = FB.mapTiles, M = FB.map, home = FB.world.byId[input.center];
+  FB.game.setPaused(true);
+  T.setEnabled(true);
+  // build the lookup tables again under this throttle
+  T.configure({ painter:false });
+  T.configure({ painter:true });
+  const out = { prepareMs:T.stats.prepareMs, painter:T.painterActive(), phone:T.isPhone(),
+    ratio:M.dpr * T.density(), lookupBytes:T.lookupBytes(), levels:{} };
+  T.LEVELS.forEach(function (s) {
+    const span = 256 / s, cx = Math.floor(home.cx / span), cy = Math.floor(home.cy / span), rows = [];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const r = T.paintTile(s, false, cx + dx, cy + dy);
+        if (r) rows.push({ key:r.key, groundMs:r.groundMs, realmMs:r.realmMs, painter:r.painter });
+      }
+    }
+    out.levels[s] = rows;
+  });
+  T.setEnabled(false);
+  return out;
+}
+
+Object.keys(PROFILES).forEach(function (profileKey) {
+  const profile = PROFILES[profileKey];
+  test.describe('ground tile paint time, ' + profileKey + ' ' + profile.width + ' by ' + profile.height +
+    ' at ratio ' + profile.ratio, function () {
+    test.use({ viewport:{ width:profile.width, height:profile.height }, deviceScaleFactor:profile.ratio,
+      hasTouch:profileKey === 'phone' });
+
+    test('records the time to paint one tile at each level, unthrottled and CPU throttled ' + CPU_THROTTLE + 'x',
+      async function ({ page, browserName }, testInfo) {
+        test.skip(browserName !== 'chromium', 'CPU throttling is a Chromium feature.');
+        await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+        const runs = {};
+        for (const rate of [1, CPU_THROTTLE]) {
+          const cdp = await page.context().newCDPSession(page);
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate:rate });
+          try {
+            runs[rate] = await page.evaluate(tilePaintTimes, { center:CENTER });
+          } finally {
+            await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 });
+            await cdp.detach();
+          }
+        }
+        const report = { project:testInfo.project.name, profile:profileKey,
+          viewport:{ width:profile.width, height:profile.height }, ratio:profile.ratio, campaign:CAMPAIGN_CODE,
+          center:CENTER, runs:{} };
+        Object.keys(runs).forEach(function (rate) {
+          const run = runs[rate], levels = {};
+          Object.keys(run.levels).forEach(function (s) {
+            const rows = run.levels[s];
+            levels[s] = {
+              ground:summarize(rows.map(function (r) { return r.groundMs; })),
+              realm:summarize(rows.map(function (r) { return r.realmMs; })),
+              both:summarize(rows.map(function (r) { return r.groundMs + r.realmMs; })),
+              samples:rows
+            };
+          });
+          report.runs[rate] = { cpuThrottle:Number(rate), prepareMs:run.prepareMs, painter:run.painter,
+            phone:run.phone, tileRatio:run.ratio, lookupBytes:run.lookupBytes, levels:levels };
+        });
+        await testInfo.attach('map-tile-paint-' + profileKey + '.json', { contentType:'application/json',
+          body:Buffer.from(JSON.stringify(report, null, 2)) });
+        const digest = { project:report.project, profile:profileKey, runs:{} };
+        Object.keys(report.runs).forEach(function (rate) {
+          const run = report.runs[rate];
+          const row = { prepareMs:run.prepareMs, lookupBytes:run.lookupBytes, ground:{}, realm:{} };
+          Object.keys(run.levels).forEach(function (s) {
+            row.ground[s] = { median:run.levels[s].ground.median, p95:run.levels[s].ground.p95 };
+            row.realm[s] = { median:run.levels[s].realm.median, p95:run.levels[s].realm.p95 };
+          });
+          digest.runs[rate] = row;
+        });
+        testInfo.annotations.push({ type:'map-tile-paint', description:JSON.stringify(digest) });
+        console.log('map-tile-paint ' + JSON.stringify(digest));
+        [1, CPU_THROTTLE].forEach(function (rate) {
+          const run = report.runs[rate];
+          expect(run, 'run at throttle ' + rate).toBeTruthy();
+          expect(run.painter).toBe(true);
+          expect(run.phone).toBe(profileKey === 'phone');
+          expect(Number.isFinite(run.prepareMs)).toBe(true);
+          expect(run.lookupBytes).toBeGreaterThan(0);
+          [1, 2, 4, 8].forEach(function (s) {
+            const level = run.levels[s];
+            expect(level && level.samples.length, 'tiles painted at level ' + s).toBeGreaterThan(0);
+            level.samples.forEach(function (r) {
+              expect(r.painter).toBe(true);
+              expect(Number.isFinite(r.groundMs) && r.groundMs >= 0).toBe(true);
+              expect(Number.isFinite(r.realmMs) && r.realmMs >= 0).toBe(true);
+            });
+          });
+        });
+      });
   });
 });

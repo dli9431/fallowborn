@@ -6,9 +6,13 @@ dependsOnRuntime(__filename, [
   'data/map_look.js',
   'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js',
   'js/map_labels.js',
-  'js/map_tiles.js'
+  'js/map_tiles.js',
+  'js/map_paint.js'
 ]);
 const { test, expect } = require('../support/fixture');
+/* Every case opens its own fresh campaign, so the cases may run in separate
+   shards; CI runs one worker per shard, so no two measurements share a CPU. */
+test.describe.configure({ mode:'parallel' });
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, measureMap, buildReport, assertRecorded } =
   require('../support/game/map-performance');

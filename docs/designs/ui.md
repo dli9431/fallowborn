@@ -573,18 +573,36 @@ below the centre that the earlier glyph held. Hit targets and keyboard behavior 
 internal switch, `FB.mapTiles.setEnabled`, which is off by default; players have no setting for
 it yet, and with it off the map draws exactly as described above. With it on, the backdrop is
 painted in 256-pixel tiles at four zoom levels (1, 2, 4 and 8 tile pixels per world cell, the
-nearest to the current zoom). Each tile has two layers: a ground layer with the terrain tint and
-grain, the sea and its speckle, the coast and the rivers, which changes only with the map look;
-and a realm layer with the realm colors, the birthplace picker's muting and the county borders,
-which is painted again after `FB.map.buildBase` (an ownership or color change). The two layers
-together give the colors of the base image. From zoom 8 the tiles use the flat look of the
-close-zoom backdrop, and the vector county borders draw over them as before.
+nearest to the current zoom). Each tile has two layers: a ground layer with the terrain, the sea,
+the coast and the rivers, which changes only with the map look; and a realm layer with the realm
+colors, the birthplace picker's muting and the county borders, which is painted again after
+`FB.map.buildBase` (an ownership or color change). From zoom 8 the tiles use the flat look of
+the close-zoom backdrop (no grain), and the vector county borders draw over them as before.
+
+The ground layer is painted by `js/map_paint.js` (`FB.mapPaint`), which works on numbers and
+typed arrays only and touches no page element, so it can later run off the main thread. Terrain
+tints (`FBDATA.mapLook.terrain` with the wasteland mix) blend softly into each other over a few
+cells, with large mottled patches and a fine grain. Hills and mountains get relief shading lit
+from the upper left, mountain crests carry snow, and gentle rolling ground gives all land a faint
+shade. The sea runs from a pale shallow band along the coast through open water to deep water
+farther out, with a slow swell and pale shore lines (three by default) parallel to the coast, placed at
+fixed screen distances. A dark ink line runs along the land side of every coast; it follows the
+county grid exactly, so the realm layer, selection and hit testing keep the same coastline.
+Rivers wind gently, grow wider downstream, have a dark edge and show only on land; the realm
+layer is cut away under them so they keep their color under a realm's wash. Colors, depth bands,
+relief, shore lines and rivers come from `FBDATA.mapGround` in `data/map_look.js`. The painter
+keeps its lookup data as single bytes: the distance from the coast at full resolution and the
+blended terrain tint and the mountain and hill shares at half resolution, about 2.3 bytes per
+world cell with the rivers. The lookup data and the painter's fixed scratch space count against the memory cap
+below. When the ground table fails its checks, the ground keeps the plain look of the base
+image, and the two layers together then give the base image's colors.
 
 A frame only copies finished tiles. Missing tiles, visible ones first and then one ring around
 the view, are painted after the frame in short separate tasks, and until then the simple base
 image fills their place, so the map never shows a hole. One memory cap covers every retained map
 canvas (width times height times 4): the visible canvas, the base, flat and highlight images,
-the border caches and the tiles. It is 96 MB on desktop and 32 MB on phones (touch or small
+the border caches and the tiles, together with the ground painter's lookup data and scratch
+space. It is 96 MB on desktop and 32 MB on phones (touch or small
 screens); when a tile does not fit, the tiles farthest from the view are dropped first. On
 phones tiles are painted at a pixel ratio of at most 2, and the world-sized base and flat images
 are dropped while tiles are active; a half-resolution simple base stands in for missing tiles.
