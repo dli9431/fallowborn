@@ -171,6 +171,16 @@ function installCompositeHelpers() {
       let worstCol = 0, worstRow = 0;
       for (let x = x0; x < x1; x++) worstCol = Math.max(worstCol, cols[x] / Math.max(1, y1 - y0));
       for (let y = y0; y < y1; y++) worstRow = Math.max(worstRow, rows[y] / Math.max(1, x1 - x0));
+      // a seam: a column or row beside a tile edge differing over more than a quarter of the world
+      const seams = [];
+      for (let x = x0; x < x1; x++) {
+        const share = cols[x] / Math.max(1, y1 - y0);
+        if (edgeCol[x] && share > 0.25) seams.push({ col:x, share:share });
+      }
+      for (let y = y0; y < y1; y++) {
+        const share = rows[y] / Math.max(1, x1 - x0);
+        if (edgeRow[y] && share > 0.25) seams.push({ row:y, share:share });
+      }
       const top = function (counts, from, to, length, start, edges) {
         const list = [];
         for (let i = from; i < to; i++) if (counts[i]) list.push(i);
@@ -183,8 +193,47 @@ function installCompositeHelpers() {
       };
       return { differ:differ, share:differ / (W * H), holes:holes, worstCol:worstCol, worstRow:worstRow,
         world:[x0, y0, x1, y1], shift:[dx, dy], missing:missing, displaced:displaced, wrong:wrong, onEdge:onEdge,
+        seams:seams,
         wrongAt:wrongAt, cols:top(cols, x0, x1, y1 - y0, x0, e.cols), rows:top(rows, y0, y1, x1 - x0, y0, e.rows),
         edges:e };
+    },
+    /* The composite frame's differences from the tile copies at its screen
+       place (on against plain), pixel by pixel against those of the control,
+       the ordinary tile copies with the composite's pixel geometry (local,
+       moved by dx, dy whole pixels) against the same tile copies: a pixel
+       differs in both with the same color (matched), only in the composite
+       frame, only in the control, in both with another color, or in the
+       composite frame where the control has no pixel (outside). */
+    explain:function (on, plain, local, dx, dy) {
+      const el = M.canvas, W = el.width, H = el.height;
+      const differs = function (a, o, b, q) {
+        return a[o] !== b[q] || a[o + 1] !== b[q + 1] || a[o + 2] !== b[q + 2] || a[o + 3] !== b[q + 3];
+      };
+      let matched = 0, onlyComposite = 0, onlyControl = 0, otherColor = 0, outside = 0;
+      const at = [];
+      const note = function (kind, x, y, o, q) {
+        if (at.length >= 12) return;
+        at.push({ kind:kind, x:x, y:y, on:[on[o], on[o + 1], on[o + 2], on[o + 3]],
+          plain:[plain[o], plain[o + 1], plain[o + 2], plain[o + 3]],
+          control:q === null ? null : [local[q], local[q + 1], local[q + 2], local[q + 3]] });
+      };
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const o = (y * W + x) * 4, bx = x - dx, by = y - dy;
+          const dOn = differs(on, o, plain, o);
+          if (bx < 0 || bx >= W || by < 0 || by >= H) {
+            if (dOn) { outside++; note('outside', x, y, o, null); }
+            continue;
+          }
+          const q = (by * W + bx) * 4, dControl = differs(local, q, plain, o);
+          if (dOn && dControl) {
+            if (differs(on, o, local, q)) { otherColor++; note('otherColor', x, y, o, q); } else matched++;
+          } else if (dOn) { onlyComposite++; note('onlyComposite', x, y, o, q); }
+          else if (dControl) { onlyControl++; note('onlyControl', x, y, o, q); }
+        }
+      }
+      return { matched:matched, onlyComposite:onlyComposite, onlyControl:onlyControl, otherColor:otherColor,
+        outside:outside, at:at };
     },
     // undrawn pixels only
     holes:function (a) {
@@ -232,6 +281,7 @@ function installCompositeHelpers() {
         out.local = local.frame;
         out.cmp = C.compare(on.data, local.data, sx, sy, shift[0], shift[1]);
         out.control = C.compare(plain.data, local.data, sx, sy, shift[0], shift[1]);
+        out.explained = C.explain(on.data, plain.data, local.data, shift[0], shift[1]);
       }
       return out;
     },
@@ -261,19 +311,26 @@ function expectSameBackdrop(cmp, label) {
 }
 
 /* Against the tile copies at the frame's own screen place: no undrawn pixel,
-   no color that is not a neighbouring sample of the tile copies, and no
-   difference beside a tile edge. */
-function expectNoSeamOrColor(screen, label) {
+   and every differing pixel is one where the ordinary tile copies moved by
+   the same whole pixels differ too, with the composite frame showing exactly
+   their color; no other pixel differs, in or out of the control's reach.
+   Beside that, no line of differences along a tile edge (a seam). */
+function expectScreenExplained(result, label) {
+  const screen = result.screen, x = result.explained;
   expect(screen.holes, label + ': no undrawn pixel').toBe(0);
   expect(screen.missing, label + ': no undrawn pixel inside the world').toBe(0);
-  expect(screen.wrong, label + ': pixels that are no neighbouring sample of the tile copies').toBe(0);
-  expect(screen.onEdge, label + ': differing pixels beside a tile edge (a seam)').toBe(0);
+  expect(x.onlyComposite, label + ': pixels differing on the composite frame only, not on the moved tile copies').toBe(0);
+  expect(x.onlyControl, label + ': pixels differing on the moved tile copies only, not on the composite frame').toBe(0);
+  expect(x.otherColor, label + ': differing pixels in another color than the moved tile copies').toBe(0);
+  expect(x.outside, label + ': differing pixels beyond the moved tile copies').toBe(0);
+  expect(x.matched, label + ': every screen difference matched').toBe(screen.differ);
+  expect(screen.seams, label + ': a line of differences along a tile edge (a seam)').toEqual([]);
 }
 
 function expectComposite(result, label) {
   expect(result.on.composite, label + ': the composite was copied').toBe(true);
   expectSameBackdrop(result.cmp, label);
-  expectNoSeamOrColor(result.screen, label);
+  expectScreenExplained(result, label);
 }
 
 async function attach(testInfo, name, body) {
