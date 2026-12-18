@@ -71,7 +71,7 @@ window.FB = window.FB || {};
       prepareWhere:null, workerPaints:0, workerMs:null, bandPaints:0, workerFailures:0,
       slices:0, sliceMaxMs:0, change:null, planLayouts:0, planReuses:0,
       boundsWhere:null, boundsMs:null, boundsChangeReads:0,
-      composite:{ builds:0, draws:0, misfits:0, releases:0, buildMs:null, bytes:0 } }
+      composite:{ builds:0, draws:0, misfits:0, releases:0, buildMs:null, bytes:0, ox:null, oy:null } }
   };
   FB.mapTiles = T;
 
@@ -1529,6 +1529,9 @@ window.FB = window.FB || {};
     ctx.drawImage(composite, Math.round((ox - sx) * z), Math.round((oy - sy) * z));
     ctx.imageSmoothingEnabled = smooth;
     T.stats.composite.draws++;
+    // the world point at the composite's top left corner
+    T.stats.composite.ox = ox;
+    T.stats.composite.oy = oy;
     frame.composite = true;
     frame.drawn = layout.tiles.length;
     return true;
