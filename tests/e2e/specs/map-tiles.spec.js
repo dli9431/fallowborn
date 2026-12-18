@@ -1766,24 +1766,46 @@ test.describe('phone far pan surface', function () {
         out.e2 = exact(out.points);
         // realm names searched again after a frame: the finished search draws the surface again
         const L = FB.mapLabels;
+        /* every step of this stage records the surface's own decisions (start,
+           redraw with its cause, end with its cause) and the inputs around it */
+        out.namesTrace = [];
+        function note(step) {
+          out.namesTrace.push({ step:step, log:M.glideLog.splice(0), active:M.glideActive(),
+            draws:M.glideStats.draws, starts:M.glideStats.starts, ends:M.glideStats.ends,
+            labelRevision:L.revision, placements:L.stats.placements, deferred:L.stats.deferred,
+            groundPaints:T.stats.groundPaints, realmPaints:T.stats.realmPaints, evictions:T.stats.evictions,
+            used:T.usedBytes(), cap:T.capBytes(), idle:T.idle(), viewX:M.viewX });
+        }
+        M.glideLog.length = 0;
         out.active3 = await start();
+        note('start');
         L.invalidate();
+        note('invalidate');
         let d = M.glideStats.draws;
         await G.pan(G.step(), 0);
         out.namesStale = M.glideStats.draws - d;
+        note('stale pan');
         /* the search waits for a task after the frame; run it now, between
            two pan frames (waiting for it would let its own still frame end
            the surface) */
         const placed = L.stats.placements;
         out.namesPending = L.flush();
         out.namesPlaced = L.stats.placements - placed;
+        note('flush');
         d = M.glideStats.draws;
         await G.pan(-G.step(), 0);
         out.namesRedraw = M.glideStats.draws - d;
+        note('placed pan');
         d = M.glideStats.draws;
         await G.pan(G.step(), 0);
         out.namesAfter = M.glideStats.draws - d;
         out.active4 = M.glideActive();
+        note('after pan');
+        // three more pans, recorded only, to show whether redraws keep coming
+        for (let i = 0; i < 3; i++) {
+          await G.pan(i % 2 ? G.step() : -G.step(), 0);
+          note('later pan ' + i);
+        }
         return out;
       }, CENTER);
       const show = function (list) { return JSON.stringify((list || []).slice(0, 12)); };
@@ -1842,15 +1864,53 @@ test.describe('phone far pan surface', function () {
       soft(r.namesPending, 'the name search waits after the frame').toBe(true);
       soft(r.namesPlaced, 'the name search placed the names').toBeGreaterThan(0);
       soft(r.namesRedraw, 'the placed names draw the surface again').toBe(1);
-      soft(r.namesAfter, 'then the surface only moves').toBe(0);
+      soft(r.namesAfter, 'then the surface only moves: ' + JSON.stringify(r.namesTrace)).toBe(0);
       // every sample in the report, with the share the realm names cover
       testInfo.annotations.push({ type:'glide-conquest', description:JSON.stringify({
         labelled:share(r.e1.full, r.e1.plain, 8, false), roughVsFull:share(r.e2.rough, r.e2.full, 16, false),
         samples:r }) });
     });
 
+  /* The tap reaches the map canvas through the shown surface. Every pointer,
+     touch and click event of the tap is recorded with its target, the
+     element at its point, and the map's pointer state before and after the
+     canvas handlers, with the toasts on screen and the elements around the
+     point just before the tap, so a lost tap shows where it went. A second
+     tap, recorded only, goes to a point with no other element within 8 css
+     pixels. */
   test('a tap while the phone pan surface is shown picks the county drawn under it', async function ({ page }, testInfo) {
       await startPhoneGlide(page, testInfo);
+      await page.evaluate(function () {
+        const M = FB.map, rec = window.glideTapRecord = { events:[], taps:[] };
+        function name(el) {
+          if (!el || !el.tagName) return null;
+          const owner = el.closest && el.closest('[id]');
+          return el.tagName + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ?
+            '.' + el.className.slice(0, 40) : '') + (owner && owner !== el ? ' in #' + owner.id : '');
+        }
+        rec.name = name;
+        ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'gotpointercapture', 'lostpointercapture',
+          'touchstart', 'touchend', 'touchcancel', 'click'].forEach(function (type) {
+          window.addEventListener(type, function (e) {
+            const t = e.touches || e.changedTouches ? (e.changedTouches || e.touches)[0] : e;
+            rec.events.push({ type:type, phase:'capture', target:name(e.target), pointerType:e.pointerType || null,
+              pointerId:e.pointerId === undefined ? null : e.pointerId, x:t ? t.clientX : null, y:t ? t.clientY : null,
+              width:e.width || (t && t.radiusX ? t.radiusX * 2 : null),
+              under:t ? name(document.elementFromPoint(t.clientX, t.clientY)) : null,
+              pointers:Object.keys(M.pointers), moved:M.moved, glide:M.glideActive(), at:Math.round(performance.now()) });
+          }, true);
+          window.addEventListener(type, function (e) {
+            rec.events.push({ type:type, phase:'bubble', pointers:Object.keys(M.pointers), moved:M.moved,
+              glide:M.glideActive(), prevented:e.defaultPrevented });
+          }, false);
+        });
+        const original = M.onTap;
+        M.onTap = function (pr, gx, gy, site) {
+          rec.taps.push({ id:pr ? pr.id : null, active:M.glideActive(), site:!!site, log:M.glideLog.slice(-3) });
+        };
+        rec.restore = function () { M.onTap = original; };
+        return true;
+      });
       const tap = await page.evaluate(async function () {
         const G = window.glideProbe;
         await G.pan(G.step(), 0);
@@ -1858,8 +1918,7 @@ test.describe('phone far pan surface', function () {
         const M = FB.map, w = FB.world, P = FB.mapPaint, rect = M.canvas.getBoundingClientRect(), z = M.zoom;
         // what the pointer reaches at the map's center, recorded
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        window.glideCenterHit = hit ? hit.tagName + '#' + (hit.id || '') + '.' + String(hit.className || '').slice(0, 60) +
-          (hit.closest && hit.closest('[id]') ? ' in #' + hit.closest('[id]').id : '') : null;
+        window.glideCenterHit = window.glideTapRecord.name(hit);
         for (let j = 1; j < 40; j++) {
           for (let i = 2; i < 19; i++) {
             const X = Math.round(M.canvas.width * i / 20), Y = Math.round(M.canvas.height * j / 40);
@@ -1873,11 +1932,6 @@ test.describe('phone far pan surface', function () {
             if (!same) continue;
             // a point no other page element covers; the surface shown over it lets the pointer through
             if (document.elementFromPoint(rect.left + X / M.dpr, rect.top + Y / M.dpr) !== M.canvas) continue;
-            window.glideTaps = [];
-            window.glideTapRestore = (function (original) {
-              M.onTap = function (pr) { window.glideTaps.push({ id:pr ? pr.id : null, active:M.glideActive() }); };
-              return function () { M.onTap = original; };
-            })(M.onTap);
             return { active:M.glideActive(), cx:rect.left + X / M.dpr, cy:rect.top + Y / M.dpr, id:w.provs[v - 1].id };
           }
         }
@@ -1885,14 +1939,64 @@ test.describe('phone far pan surface', function () {
       });
       expect(tap.active).toBe(true);
       expect(tap.cx).not.toBeNull();
+      // the page around the point just before the tap
+      function around(point) {
+        const rec = window.glideTapRecord, out = { at:{}, toasts:[] };
+        [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-3, 0], [3, 0], [0, -3], [0, 3], [-8, 0], [8, 0], [0, -8], [0, 8]]
+          .forEach(function (d) { out.at[d.join()] = rec.name(document.elementFromPoint(point.x + d[0], point.y + d[1])); });
+        document.querySelectorAll('#toasts .toast').forEach(function (el) {
+          const r = el.getBoundingClientRect();
+          out.toasts.push({ left:r.left, top:r.top, right:r.right, bottom:r.bottom, text:el.textContent.slice(0, 40) });
+        });
+        out.glide = FB.map.glideActive();
+        rec.events.length = 0; rec.taps.length = 0; FB.map.glideLog.length = 0;
+        return out;
+      }
+      function result() {
+        const rec = window.glideTapRecord, M = FB.map;
+        return { events:rec.events.slice(), taps:rec.taps.slice(), log:M.glideLog.slice(), active:M.glideActive(),
+          bytes:M.glideBytes(), shown:document.querySelector('#map + div').style.display, centerHit:window.glideCenterHit,
+          pointers:Object.keys(M.pointers) };
+      }
+      const before = await page.evaluate(around, { x:tap.cx, y:tap.cy });
       await page.touchscreen.tap(tap.cx, tap.cy);
-      const tapped = await page.evaluate(function () {
-        window.glideTapRestore();
-        return { taps:window.glideTaps, active:FB.map.glideActive(), bytes:FB.map.glideBytes(),
-          shown:document.querySelector('#map + div').style.display, centerHit:window.glideCenterHit };
+      const tapped = await page.evaluate(result);
+      /* a second tap, recorded only: the surface shown again, then a point
+         of one county with only the map canvas within 8 css pixels */
+      const clear = await page.evaluate(async function () {
+        const G = window.glideProbe, M = FB.map, w = FB.world, P = FB.mapPaint, z = M.zoom;
+        await G.pan(G.step(), 0);
+        await G.pan(-G.step(), 0);
+        const rect = M.canvas.getBoundingClientRect();
+        for (let j = 2; j < 39; j++) {
+          for (let i = 2; i < 19; i++) {
+            const X = Math.round(M.canvas.width * i / 20), Y = Math.round(M.canvas.height * j / 40);
+            const v = P.drawnCell(w.grid, w.W, w.H, M.viewX + X / z, M.viewY + Y / z);
+            if (!v) continue;
+            const cx = rect.left + X / M.dpr, cy = rect.top + Y / M.dpr;
+            let ok = true;
+            for (let dy = -8; dy <= 8 && ok; dy += 4) {
+              for (let dx = -8; dx <= 8 && ok; dx += 4) {
+                if (document.elementFromPoint(cx + dx, cy + dy) !== M.canvas) ok = false;
+                else if (P.drawnCell(w.grid, w.W, w.H, M.viewX + (X + dx * M.dpr) / z, M.viewY + (Y + dy * M.dpr) / z) !== v) ok = false;
+              }
+            }
+            if (ok) return { active:M.glideActive(), cx:cx, cy:cy, id:w.provs[v - 1].id };
+          }
+        }
+        return { active:M.glideActive(), cx:null };
       });
-      testInfo.annotations.push({ type:'glide-tap', description:JSON.stringify({ tap:tap, centerHit:tapped.centerHit }) });
-      expect(tapped.taps.length, 'one tap').toBe(1);
+      let second = null;
+      if (clear.cx !== null) {
+        const beforeClear = await page.evaluate(around, { x:clear.cx, y:clear.cy });
+        await page.touchscreen.tap(clear.cx, clear.cy);
+        second = { tap:clear, before:beforeClear, after:await page.evaluate(result) };
+      }
+      await page.evaluate(function () { window.glideTapRecord.restore(); });
+      testInfo.annotations.push({ type:'glide-tap', description:JSON.stringify({ tap:tap, before:before, tapped:tapped,
+        second:second }) });
+      expect(tapped.taps.length, 'one tap: ' + JSON.stringify({ before:before, events:tapped.events, log:tapped.log,
+        second:second && { tap:second.tap, taps:second.after.taps, events:second.after.events.length } })).toBe(1);
       expect(tapped.taps[0].id, 'the tap picks the county drawn under it').toBe(tap.id);
       expect(tapped.taps[0].active, 'the map canvas is drawn before the tap is read').toBe(false);
       expect(tapped.active).toBe(false);

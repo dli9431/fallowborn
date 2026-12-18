@@ -251,6 +251,7 @@ window.FB = window.FB || {};
     M.hilite.width = FB.world.W; M.hilite.height = FB.world.H;
     // the tile path (js/map_tiles.js) starts over; while it is on it drops the base and flat images
     if (FB.mapTiles) FB.mapTiles.reset();
+    if (glide.active) glideNote({ why:'end', cause:'new world' });
     endGlide();
     M.selected = null;
     M.playerProv = null;
@@ -1871,6 +1872,20 @@ window.FB = window.FB || {};
     return glide.active ? { x:glide.vx, y:glide.vy, z:glide.z, rx0:glide.rx0, ry0:glide.ry0,
       padX:glide.padX, padY:glide.padY, clip:glide.clip, box:glide.box } : null;
   };
+  /* For tests and diagnostics: the last decisions of the surface, newest
+     last (at most GLIDE_LOG): a start, a redraw with what caused it (the
+     padding, the refresh age or the named signature entries that changed)
+     and an end with its cause. */
+  const GLIDE_LOG = 64;
+  const GLIDE_SIG_NAMES = ['groundPaints', 'realmPaints', 'evictions', 'tileChange', 'selected', 'focusGroup',
+    'dejureMode', 'marketGood', 'eventsOverlay', 'highlight', 'warTargets', 'warSelected', 'playerProv',
+    'colorOf', 'year', 'season', 'day', 'labelRevision', 'labelPlacements', 'locale'];
+  M.glideLog = [];
+  function glideNote(entry) {
+    entry.at = Math.round(glideNow());
+    M.glideLog.push(entry);
+    if (M.glideLog.length > GLIDE_LOG) M.glideLog.shift();
+  }
   function glideNow() { return window.performance && performance.now ? performance.now() : Date.now(); }
   function glideEligible() {
     const T = FB.mapTiles;
@@ -1974,19 +1989,30 @@ window.FB = window.FB || {};
      done (the layer moved or the surface drawn again), false when the map
      canvas is to be drawn. */
   function glideFrame() {
-    if (!M.inFrame || !glideEligible()) { endGlide(); return false; }
+    if (!M.inFrame || !glideEligible()) {
+      if (glide.active) glideNote({ why:'end', cause:M.inFrame ? 'ineligible' : 'direct render' });
+      endGlide();
+      return false;
+    }
     const el = M.canvas, z = M.zoom;
     if (glide.active) {
       if (glide.z !== z || glide.w !== el.width || glide.h !== el.height ||
           (M.viewX === glide.lastX && M.viewY === glide.lastY)) {
+        glideNote({ why:'end', cause:glide.z !== z ? 'zoom' : glide.w !== el.width || glide.h !== el.height ? 'size' : 'still' });
         endGlide();
         return false;
       }
       glide.lastX = M.viewX; glide.lastY = M.viewY;
       const dx = (M.viewX - glide.vx) * z, dy = (M.viewY - glide.vy) * z;
-      if (Math.abs(dx) > glide.padX || Math.abs(dy) > glide.padY || !sameSignature(glide.sig, glideSignature()) ||
-          glideNow() - glide.at > M.glideTimes.refresh) {
-        if (!drawGlide()) { endGlide(); return false; }
+      const pad = Math.abs(dx) > glide.padX || Math.abs(dy) > glide.padY;
+      const sig = glideSignature(), changed = [];
+      for (let i = 0; i < sig.length; i++) {
+        if (!glide.sig || glide.sig[i] !== sig[i]) changed.push(GLIDE_SIG_NAMES[i] || String(i));
+      }
+      const old = glideNow() - glide.at > M.glideTimes.refresh;
+      if (pad || changed.length || old) {
+        glideNote({ why:'redraw', pad:pad, refresh:old, changed:changed });
+        if (!drawGlide()) { glideNote({ why:'end', cause:'redraw failed' }); endGlide(); return false; }
       } else {
         placeGlide();
         M.glideStats.moves++;
@@ -1998,11 +2024,12 @@ window.FB = window.FB || {};
     const last = M._lastFrameView;
     if (!last || last.z !== z || last.width !== el.width || last.height !== el.height ||
         (last.x === M.viewX && last.y === M.viewY)) return false;
-    if (!drawGlide()) return false;
+    if (!drawGlide()) { glideNote({ why:'no start' }); return false; }
     glide.active = true;
     glide.lastX = M.viewX; glide.lastY = M.viewY;
     glide.clip.style.display = 'block';
     M.glideStats.starts++;
+    glideNote({ why:'start' });
     glideSettle();
     return true;
   }
