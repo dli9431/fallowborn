@@ -72,6 +72,13 @@ async function panFrames(input) {
     try { return original.apply(this, arguments); } finally { sum += performance.now() - t0; }
   };
   const frameMs = [], renderMs = [];
+  // frames drawn from the phone far composite and frames that drew it again (absent before it)
+  const T = FB.mapTiles, composite = { frames:[], built:[], buildMs:[] };
+  const tileWork = function () {
+    return T && T.active() ? { groundPaints:T.stats.groundPaints, realmPaints:T.stats.realmPaints,
+      evictions:T.stats.evictions } : null;
+  };
+  const before = tileWork();
   try {
     let last = await frame();
     for (let i = 0; i < input.count; i++) {
@@ -79,10 +86,17 @@ async function panFrames(input) {
       M.panBy(Math.round(Math.cos((input.from + i) * 0.5) * step), Math.round(Math.sin((input.from + i) * 0.5) * step));
       const stamp = await frame();
       frameMs.push(stamp - last); renderMs.push(sum);
+      const f = T && T.active() ? T.stats.frame : null;
+      if (f && f.composite) composite.frames.push(i);
+      if (f && f.built) { composite.built.push(i); composite.buildMs.push(T.stats.composite.buildMs); }
       last = stamp;
     }
   } finally { M.render = original; }
-  return { frameMs:frameMs, renderMs:renderMs };
+  const after = tileWork();
+  return { frameMs:frameMs, renderMs:renderMs,
+    composite:T && T.stats.composite ? Object.assign(composite, { bytes:T.stats.composite.bytes }) : null,
+    tileWork:before && after ? { groundPaints:after.groundPaints - before.groundPaints,
+      realmPaints:after.realmPaints - before.realmPaints, evictions:after.evictions - before.evictions } : null };
 }
 
 /* Runs in the page: the pan steps rendered at once, the canvas flushed
@@ -233,7 +247,8 @@ Object.keys(PROFILES).forEach(function (profileKey) {
             const frames = await page.evaluate(panFrames, { count:FRAMES, from:0 });
             report.frames = {
               frameMs:rounded(summarize(frames.frameMs)), renderMs:rounded(summarize(frames.renderMs)),
-              deliveryMs:rounded(summarize(frames.frameMs.map(function (f, i) { return f - frames.renderMs[i]; })))
+              deliveryMs:rounded(summarize(frames.frameMs.map(function (f, i) { return f - frames.renderMs[i]; }))),
+              composite:frames.composite, tileWork:frames.tileWork
             };
             const events = [];
             cdp.on('Tracing.dataCollected', function (data) { data.value.forEach(function (e) { events.push(e); }); });
@@ -243,7 +258,8 @@ Object.keys(PROFILES).forEach(function (profileKey) {
             const traced = await page.evaluate(panFrames, { count:FRAMES, from:FRAMES });
             await cdp.send('Tracing.end');
             await complete;
-            report.tracedFrames = { frameMs:rounded(summarize(traced.frameMs)), renderMs:rounded(summarize(traced.renderMs)) };
+            report.tracedFrames = { frameMs:rounded(summarize(traced.frameMs)), renderMs:rounded(summarize(traced.renderMs)),
+              composite:traced.composite, tileWork:traced.tileWork };
             report.trace = summarizeTrace(events);
             const file = testInfo.outputPath('map-trace-' + profileKey + '-' + zoomKey + '-' + (tiles ? 'on' : 'off') + '.json');
             fs.writeFileSync(file, JSON.stringify({ traceEvents:events }));

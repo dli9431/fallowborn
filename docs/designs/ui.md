@@ -603,6 +603,18 @@ so each tile keeps two canvases (its ground and its view) and a frame copies one
 tile instead of two layers with transparency. A tile's realm layer is painted only once its
 ground is finished, and a new ground lays the view again.
 
+On a phone at the far level (one tile pixel per world cell), a frame while the map moves copies
+one image instead of one per tile: the finished tiles of the view drawn once, at the frame's
+zoom, into a composite canvas anchored to the world, then copied at its place over the void. A
+pan inside the same tile bounds only copies it again. It is drawn again when the tile bounds,
+the zoom, the ground or realm epoch, or any tile view changes (a view laid again, a tile
+dropped), and it is used only while every tile in view is finished, so a tile still painting or
+touched by an ownership change sends the frame back to the tiles and the simple base. Still
+frames keep copying the tiles with smoothing, and zooming frames, closer levels and desktops
+are unchanged. The composite counts against the memory cap: it is made only when it fits with
+the border reserve and no tile dropped, and it is freed before any tile must make room, at a
+closer level, on a new map and when tiles are switched off.
+
 A frame only copies finished tiles. Missing tiles, visible ones first and then one ring around
 the view, are painted after the frame, and until then the simple base image fills their place,
 so the map never shows a hole. Painting stays off the main thread or in short slices. A
@@ -616,8 +628,8 @@ ground is painted on the main thread too, in bands of 16 pixel rows that give ex
 of the whole tile, from lookup data built there in one task. Every painting task yields after
 about 6 ms, so no task paints a whole tile at once. One memory cap covers every retained map
 canvas (width times height times 4): the visible canvas, the base, flat and highlight images,
-the border caches and the tiles, together with the ground painter's lookup data and scratch
-space on the main thread and the worker's copy of the lookup data, the world grid and its
+the border caches, the phone far composite and the tiles, together with the ground painter's
+lookup data and scratch space on the main thread and the worker's copy of the lookup data, the world grid and its
 scratch space. It is 96 MB on desktop and 32 MB on phones (touch or small
 screens); when a tile does not fit, the tiles farthest from the view are dropped first. On
 phones tiles are painted at a pixel ratio of at most 2. On every device the world-sized base and

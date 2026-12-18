@@ -639,6 +639,591 @@ test.describe('map tiles on a phone', function () {
   });
 });
 
+/* Runs in the page: helpers for the phone far composite. backdrop draws one
+   moving frame's backdrop as an animation frame draws it (the view a step
+   away first, then the view itself inside an animation frame) into a
+   scratch canvas, so the tile path alone is compared, without names, the
+   home flag or markers. compare counts differing pixels of two backdrops,
+   undrawn pixels of the first, and the worst share of differing pixels in
+   one column or row inside the world (a seam). aligned moves a view so the
+   composite's offset is a whole number of pixels, where the composite and
+   the tile copies place every tile alike. */
+function installCompositeHelpers() {
+  const T = FB.mapTiles, M = FB.map;
+  window.composite = {
+    backdrop:function (sx, sy) {
+      const el = M.canvas, c = document.createElement('canvas');
+      c.width = el.width; c.height = el.height;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      T.draw(ctx, sx + 7 / M.zoom, sy, M.zoom, 0);
+      ctx.imageSmoothingEnabled = true;
+      const inFrame = M.inFrame;
+      M.inFrame = true;
+      try { T.draw(ctx, sx, sy, M.zoom, 0); } finally { M.inFrame = inFrame; }
+      const frame = Object.assign({}, T.stats.frame);
+      const data = ctx.getImageData(0, 0, c.width, c.height).data;
+      c.width = 0; c.height = 0;
+      return { frame:frame, data:data };
+    },
+    compare:function (a, b, sx, sy) {
+      const el = M.canvas, w = FB.world, z = M.zoom, W = el.width, H = el.height;
+      const x0 = Math.max(0, Math.round((0 - sx) * z)), x1 = Math.min(W, Math.round((w.W - sx) * z));
+      const y0 = Math.max(0, Math.round((0 - sy) * z)), y1 = Math.min(H, Math.round((w.H - sy) * z));
+      const cols = new Uint32Array(W), rows = new Uint32Array(H);
+      let differ = 0, holes = 0;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const o = (y * W + x) * 4;
+          if (a[o + 3] !== 255) holes++;
+          if (a[o] !== b[o] || a[o + 1] !== b[o + 1] || a[o + 2] !== b[o + 2] || a[o + 3] !== b[o + 3]) {
+            differ++;
+            if (x >= x0 && x < x1 && y >= y0 && y < y1) { cols[x]++; rows[y]++; }
+          }
+        }
+      }
+      let worstCol = 0, worstRow = 0;
+      for (let x = x0; x < x1; x++) worstCol = Math.max(worstCol, cols[x] / Math.max(1, y1 - y0));
+      for (let y = y0; y < y1; y++) worstRow = Math.max(worstRow, rows[y] / Math.max(1, x1 - x0));
+      return { differ:differ, share:differ / (W * H), holes:holes, worstCol:worstCol, worstRow:worstRow,
+        world:[x0, y0, x1, y1] };
+    },
+    // undrawn pixels only
+    holes:function (a) {
+      let holes = 0;
+      for (let o = 3; o < a.length; o += 4) if (a[o] !== 255) holes++;
+      return holes;
+    },
+    aligned:function (sx, sy) {
+      const z = M.zoom, span = T.TILE / T.levelFor(z);
+      const ox = Math.max(0, Math.floor(sx / span)) * span, oy = Math.max(0, Math.floor(sy / span)) * span;
+      return [ox - Math.round((ox - sx) * z) / z, oy - Math.round((oy - sy) * z) / z];
+    },
+    // start without a composite (an animation frame between two steps of a test may have made one)
+    fresh:function () {
+      T.configure({ composite:false });
+      T.configure({ composite:true });
+    },
+    /* the composite and the tile copies of one moving frame at a view,
+       compared; the reference frame is drawn as a zooming frame, which copies
+       the tiles in the same way and leaves the composite as it is */
+    against:function (sx, sy) {
+      const zoomedAt = M.zoomedAt;
+      M.zoomedAt = performance.now();
+      let plain = null;
+      try { plain = window.composite.backdrop(sx, sy); } finally { M.zoomedAt = zoomedAt; }
+      const builds = T.stats.composite.builds;
+      const on = window.composite.backdrop(sx, sy);
+      return { plain:plain.frame, on:on.frame, built:T.stats.composite.builds - builds,
+        cmp:window.composite.compare(on.data, plain.data, sx, sy) };
+    },
+    counters:function () {
+      const s = T.stats;
+      return { groundPaints:s.groundPaints, realmPaints:s.realmPaints, evictions:s.evictions, capBlocked:s.capBlocked,
+        builds:s.composite.builds, draws:s.composite.draws, misfits:s.composite.misfits,
+        releases:s.composite.releases, bytes:s.composite.bytes, used:T.usedBytes(), retained:T.retainedBytes(),
+        cap:T.capBytes(), listed:T.canvases().some(function (row) { return row.name === 'mapTiles.composite'; }) };
+    },
+    // one real animation frame after a pan
+    pan:async function (dx, dy) {
+      M.panBy(dx, dy);
+      await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+      return Object.assign({}, T.stats.frame);
+    }
+  };
+  return true;
+}
+
+/* A seam or a misplaced map edge shows as a column or row of differing
+   pixels; a few scattered pixels may differ in raster. */
+function expectSameBackdrop(cmp, label) {
+  expect(cmp.holes, label + ': no undrawn pixel').toBe(0);
+  expect(cmp.share, label + ': share of pixels differing from the tile copies').toBeLessThanOrEqual(0.002);
+  expect(cmp.worstCol, label + ': worst column inside the world (a seam)').toBeLessThanOrEqual(0.25);
+  expect(cmp.worstRow, label + ': worst row inside the world (a seam)').toBeLessThanOrEqual(0.25);
+}
+
+test.describe('map tiles phone far composite', function () {
+  test.use({ viewport:{ width:390, height:844 }, deviceScaleFactor:3, hasTouch:true });
+
+  /* worker: tiles on and painted as in play, by the worker and the painting
+     slices, so the main thread holds no whole lookup tables and the memory
+     is what the phone cap meets in play (T.flush and T.paintTile build those
+     tables on the main thread). off: tiles left off for the test. */
+  async function startComposite(page, testInfo, mode) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(viewAt, { zoom:null, center:CENTER });
+    await page.evaluate(installCompositeHelpers);
+    await page.evaluate(installConquestHelpers);
+    if (mode === 'worker') {
+      const idle = await page.evaluate(async function () {
+        FB.mapTiles.setEnabled(true);
+        return window.conquest.idle(30000);
+      });
+      expect(idle, 'tiles finished by the worker and the painting slices').toBe(true);
+    }
+    return page.evaluate(function () {
+      const T = FB.mapTiles, M = FB.map;
+      return { zoom:M.zoom, level:T.levelFor(M.zoom), phone:T.isPhone(), canvas:[M.canvas.width, M.canvas.height],
+        world:[FB.world.W, FB.world.H], visible:T.visibleKeys().length, paintMode:T.paintMode() };
+    });
+  }
+
+  test('a moving frame copies one composite, reused inside the tile bounds, with the pixels of the tile copies',
+    async function ({ page }, testInfo) {
+      const start = await startComposite(page, testInfo, 'worker');
+      expect(start.phone).toBe(true);
+      expect(start.paintMode).toBe('worker');
+      expect(start.level, 'the fitted phone zoom is the far level').toBe(1);
+      const r = await page.evaluate(function () {
+        const T = FB.mapTiles, M = FB.map, C = window.composite, z = M.zoom;
+        C.fresh();
+        const before = C.counters();
+        const a = C.aligned(M.viewX, M.viewY);
+        const first = C.against(a[0], a[1]);
+        const afterFirst = C.counters();
+        // a whole-pixel pan inside the same tile bounds copies the same composite at its new place
+        const b = [a[0] + 58 / z, a[1]];
+        const second = C.against(b[0], b[1]);
+        // a pan by a fraction of a pixel: the composite at the nearest whole pixel, never a hole
+        const draws = T.stats.composite.draws, builds = T.stats.composite.builds;
+        const odd = C.backdrop(a[0] + 0.37 / z, a[1]);
+        const oddOut = { frame:odd.frame, holes:C.holes(odd.data), builds:T.stats.composite.builds - builds,
+          draws:T.stats.composite.draws - draws };
+        const after = C.counters();
+        return { z:z, first:first, second:second, odd:oddOut, before:before, afterFirst:afterFirst, after:after,
+          expectBytes:Math.round(FB.world.W * z) * Math.round(FB.world.H * z) * 4 };
+      });
+      await testInfo.attach('composite-reuse.json', { contentType:'application/json', body:Buffer.from(JSON.stringify(r)) });
+      // the tile copies are the reference: a rough moving frame with every tile in view
+      expect(r.first.plain.composite).toBe(false);
+      expect(r.first.plain.rough).toBe(true);
+      expect(r.first.plain.missing).toBe(0);
+      expect(r.first.on.composite, 'a moving phone far frame copies the composite').toBe(true);
+      expect(r.first.on.built).toBe(true);
+      expect(r.first.built).toBe(1);
+      expectSameBackdrop(r.first.cmp, 'first composite frame');
+      // reused, not drawn again, at a new whole-pixel place, still equal to the tiles
+      expect(r.second.on.composite).toBe(true);
+      expect(r.second.on.built).toBe(false);
+      expect(r.second.built, 'a pan inside the bounds draws no new composite').toBe(0);
+      expectSameBackdrop(r.second.cmp, 'reused composite frame');
+      expect(r.odd.frame.composite).toBe(true);
+      expect(r.odd.builds).toBe(0);
+      expect(r.odd.draws).toBe(1);
+      expect(r.odd.holes, 'a fractional pan leaves no hole').toBe(0);
+      // the whole world at the frame's zoom, counted against the cap, and no tile work or eviction from it
+      expect(r.after.bytes).toBe(r.expectBytes);
+      expect(r.after.listed).toBe(true);
+      expect(r.after.used).toBeLessThanOrEqual(r.after.cap);
+      expect(r.after.retained - r.before.retained, 'the composite is in the retained bytes').toBe(r.expectBytes);
+      expect(r.after.evictions - r.before.evictions).toBe(0);
+      expect(r.after.capBlocked - r.before.capBlocked).toBe(0);
+      expect(r.after.groundPaints - r.before.groundPaints, 'no tile is painted for the composite').toBe(0);
+      expect(r.after.realmPaints - r.before.realmPaints).toBe(0);
+      expect(r.after.misfits).toBe(0);
+    });
+
+  test('the composite is drawn again on crossing tile bounds, and zoom, closer levels and still frames copy the tiles',
+    async function ({ page }, testInfo) {
+      await startComposite(page, testInfo, 'worker');
+      const r = await page.evaluate(function () {
+        const T = FB.mapTiles, M = FB.map, C = window.composite, z = M.zoom, span = T.TILE / T.levelFor(z);
+        C.fresh();
+        const a = C.aligned(M.viewX, M.viewY);
+        const first = C.against(a[0], a[1]);
+        // the view moved down past a tile row: other tile bounds, a new composite
+        const down = C.aligned(a[0], span + 40);
+        const crossed = C.against(down[0], down[1]);
+        const inside = C.against(down[0] + 29 / z, down[1] + 11 / z);
+        const back = C.against(a[0], a[1]);
+        const bytes = T.stats.composite.bytes;
+        // a still frame (a direct render) copies the tiles with smoothing, the same with or without the composite
+        M.viewX = a[0]; M.viewY = a[1];
+        const stillOn = (function () {
+          if (FB.mapLabels) FB.mapLabels.flush();
+          M.render();
+          const frame = Object.assign({}, T.stats.frame);
+          const d = M.ctx.getImageData(0, 0, M.canvas.width, M.canvas.height).data;
+          let h = 2166136261;
+          for (let i = 0; i < d.length; i++) { h ^= d[i]; h = Math.imul(h, 16777619); }
+          return { frame:frame, hash:h >>> 0 };
+        })();
+        T.configure({ composite:false });
+        const stillOff = (function () {
+          if (FB.mapLabels) FB.mapLabels.flush();
+          M.render();
+          const d = M.ctx.getImageData(0, 0, M.canvas.width, M.canvas.height).data;
+          let h = 2166136261;
+          for (let i = 0; i < d.length; i++) { h ^= d[i]; h = Math.imul(h, 16777619); }
+          return { hash:h >>> 0 };
+        })();
+        T.configure({ composite:true });
+        // while zooming the frame keeps copying tiles; once the zoom is still a moving frame tries the composite again
+        const zoomBefore = C.counters();
+        M.zoomIn();
+        const zooming = C.backdrop(M.viewX, M.viewY);
+        const zoomed = { zoom:M.zoom, level:T.levelFor(M.zoom), frame:zooming.frame, holes:C.holes(zooming.data) };
+        M.zoomedAt = -1e9;
+        T.flush();
+        const settled = C.backdrop(M.viewX, M.viewY);
+        const zoomAfter = C.counters();
+        // a closer level frees the composite
+        M.centerOn(FB.world.byId.ravenna.id, 4, true);
+        T.flush();
+        const middle = C.backdrop(M.viewX, M.viewY);
+        const middleAfter = C.counters();
+        return { first:first, crossed:crossed, inside:inside, back:back, bytesBack:bytes,
+          stillOn:stillOn, stillOff:stillOff, zoomed:zoomed,
+          settled:{ frame:settled.frame, holes:C.holes(settled.data) }, zoomBefore:zoomBefore, zoomAfter:zoomAfter,
+          middle:{ level:T.levelFor(M.zoom), frame:middle.frame, holes:C.holes(middle.data) }, middleAfter:middleAfter,
+          worldBytes:Math.round(FB.world.W * z) * Math.round(FB.world.H * z) * 4 };
+      });
+      await testInfo.attach('composite-bounds-zoom.json', { contentType:'application/json', body:Buffer.from(JSON.stringify(r)) });
+      expect(r.first.on.composite).toBe(true);
+      expect(r.crossed.on.composite).toBe(true);
+      expect(r.crossed.built, 'crossing a tile row draws a new composite').toBe(1);
+      expectSameBackdrop(r.crossed.cmp, 'after crossing tile bounds');
+      expect(r.inside.built).toBe(0);
+      expectSameBackdrop(r.inside.cmp, 'inside the new bounds');
+      expect(r.back.built, 'crossing back draws it again').toBe(1);
+      expectSameBackdrop(r.back.cmp, 'back in the first bounds');
+      expect(r.bytesBack).toBe(r.worldBytes);
+      // still frames are the tile copies with smoothing, untouched by the composite
+      expect(r.stillOn.frame.rough).toBe(false);
+      expect(r.stillOn.frame.composite).toBe(false);
+      expect(r.stillOn.frame.missing).toBe(0);
+      expect(r.stillOn.hash, 'a still frame is the same with the composite on or off').toBe(r.stillOff.hash);
+      // zooming: tiles, no hole
+      expect(r.zoomed.level).toBe(1);
+      expect(r.zoomed.frame.composite).toBe(false);
+      expect(r.zoomed.holes).toBe(0);
+      // the settled zoom draws a new composite only where it fits; either way no hole and no eviction
+      expect(r.settled.holes).toBe(0);
+      if (r.settled.frame.composite) {
+        expect(r.zoomAfter.builds - r.zoomBefore.builds).toBe(1);
+        expect(r.zoomAfter.bytes).toBeGreaterThan(0);
+      } else {
+        expect(r.zoomAfter.misfits - r.zoomBefore.misfits, 'a composite that does not fit is refused').toBeGreaterThan(0);
+        expect(r.zoomAfter.bytes).toBe(0);
+        expect(r.settled.frame.missing).toBe(0);
+      }
+      expect(r.zoomAfter.used).toBeLessThanOrEqual(r.zoomAfter.cap);
+      expect(r.zoomAfter.evictions - r.zoomBefore.evictions).toBe(0);
+      // the middle zoom: a closer level, tiles only, composite freed
+      expect(r.middle.level).toBeGreaterThan(1);
+      expect(r.middle.frame.composite).toBe(false);
+      expect(r.middle.frame.rough).toBe(true);
+      expect(r.middle.holes).toBe(0);
+      expect(r.middleAfter.bytes).toBe(0);
+      expect(r.middleAfter.listed).toBe(false);
+    });
+
+  test('cold, dropped and repainted tiles: the composite only shows finished tiles and follows a repaint at the same key',
+    async function ({ page }, testInfo) {
+      await startComposite(page, testInfo, 'off');
+      const r = await page.evaluate(function () {
+        const T = FB.mapTiles, M = FB.map, C = window.composite;
+        /* T.flush and T.paintTile paint here at once and keep the whole lookup
+           tables on the main thread; a larger test cap leaves the composite room
+           beside them (the phone cap itself is tested with the worker) */
+        T.configure({ capBytes:48000000 });
+        // cold: tiles switched on in this task, so no painting task has run yet: the simple base, no composite made
+        T.setEnabled(true);
+        const a = C.aligned(M.viewX, M.viewY);
+        const cold = C.backdrop(a[0], a[1]);
+        const coldOut = { frame:cold.frame, holes:C.holes(cold.data), counters:C.counters() };
+        T.flush();
+        const warm = C.against(a[0], a[1]);
+        // a dropped tile in view: the tile copies with the simple base in its place
+        const keys = T.visibleKeys(), key = keys[Math.floor(keys.length / 2)];
+        T.drop(key);
+        const dropped = C.backdrop(a[0], a[1]);
+        const droppedOut = { frame:dropped.frame, holes:C.holes(dropped.data) };
+        T.flush();
+        const refilled = C.against(a[0], a[1]);
+        // the same tile painted again at the same key: a new composite from it
+        const m = /^(\d+)([gf]):(\d+):(\d+)$/.exec(key);
+        T.paintTile(+m[1], m[2] === 'f', +m[3], +m[4]);
+        const repainted = C.against(a[0], a[1]);
+        const again = C.against(a[0], a[1]);
+        return { key:key, cold:coldOut, warm:warm, dropped:droppedOut, refilled:refilled, repainted:repainted, again:again };
+      });
+      await testInfo.attach('composite-cold-repaint.json', { contentType:'application/json', body:Buffer.from(JSON.stringify(r)) });
+      expect(r.cold.frame.composite, 'cold tiles are not composited').toBe(false);
+      expect(r.cold.frame.missing).toBeGreaterThan(0);
+      expect(r.cold.frame.simple).toBe(r.cold.frame.missing);
+      expect(r.cold.holes).toBe(0);
+      expect(r.cold.counters.builds).toBe(0);
+      expect(r.cold.counters.bytes, 'no composite is made from unfinished tiles').toBe(0);
+      expect(r.warm.on.composite).toBe(true);
+      expectSameBackdrop(r.warm.cmp, 'once painted');
+      expect(r.dropped.frame.composite, 'a dropped tile sends the frame back to the tiles').toBe(false);
+      expect(r.dropped.frame.missing).toBe(1);
+      expect(r.dropped.frame.simple).toBe(1);
+      expect(r.dropped.holes).toBe(0);
+      expect(r.refilled.on.composite).toBe(true);
+      expect(r.refilled.built).toBe(1);
+      expectSameBackdrop(r.refilled.cmp, 'after the tile was painted again');
+      expect(r.repainted.built, 'a repaint at the same key draws the composite again').toBe(1);
+      expectSameBackdrop(r.repainted.cmp, 'after a repaint at the same key');
+      expect(r.again.built).toBe(0);
+    });
+
+  test('after an ownership change no moving frame shows the old colors, and the repainted tiles come back in the composite',
+    async function ({ page }, testInfo) {
+      await startComposite(page, testInfo, 'worker');
+      const r = await page.evaluate(async function (center) {
+        const T = FB.mapTiles, M = FB.map, C = window.composite, Q = window.conquest;
+        C.fresh();
+        const a = C.aligned(M.viewX, M.viewY);
+        const before = C.against(a[0], a[1]);
+        const pick = Q.pick(center, 3);
+        const oldColor = Q.colorOf(pick.moved[0]);
+        Q.give(pick.moved, pick.other);
+        M.buildBase();
+        const change = Object.assign({}, T.stats.change);
+        // at once: the touched tiles are copied from the simple base in the new colors, not from the composite
+        const at = C.backdrop(a[0], a[1]);
+        M.viewX = a[0]; M.viewY = a[1];
+        const newColor = Q.colorOf(pick.moved[0]);
+        const points = [];
+        pick.moved.forEach(function (id) { Q.points(id).forEach(function (p) { points.push(p); }); });
+        const W = M.canvas.width;
+        const pixels = points.map(function (p) { const o = (p[1] * W + p[0]) * 4; return [at.data[o], at.data[o + 1], at.data[o + 2]]; });
+        const colors = pick.moved.map(function (id) { return Q.colorOf(id); });
+        const atOut = { frame:at.frame, holes:C.holes(at.data) };
+        // the frames that follow keep the tiles until the touched tiles are painted again
+        const still = C.backdrop(a[0] + 58 / M.zoom, a[1]);
+        const stillOut = { frame:still.frame };
+        const buildsBefore = T.stats.composite.builds;
+        // the painting tasks lay the realm layer of the touched tiles again, at the same keys
+        const idle = await Q.idle(30000);
+        const painted = C.against(a[0], a[1]);
+        return { pick:pick, change:change, oldColor:oldColor, newColor:newColor, colors:colors, points:points.length,
+          pixels:pixels, before:before, at:atOut, still:stillOut, idle:idle, painted:painted,
+          buildsSince:T.stats.composite.builds - buildsBefore, counters:C.counters() };
+      }, CENTER);
+      await testInfo.attach('composite-conquest.json', { contentType:'application/json', body:Buffer.from(JSON.stringify(r)) });
+      expect(r.before.on.composite).toBe(true);
+      expect(r.change.counties).toBe(3);
+      expect(r.at.frame.composite, 'the first moving frame after the change does not copy the old composite').toBe(false);
+      expect(r.at.frame.missing, 'touched tiles in view').toBeGreaterThan(0);
+      expect(r.at.frame.simple).toBe(r.at.frame.missing);
+      expect(r.at.holes).toBe(0);
+      expect(r.still.frame.composite).toBe(false);
+      expect(sameColor(r.oldColor, r.newColor, 0), 'the counties changed color').toBe(false);
+      // the backdrop alone (no flag, names or markers): the conquered counties in their new flat colors
+      expect(r.points).toBeGreaterThan(0);
+      let right = 0;
+      r.pixels.forEach(function (color) {
+        if (r.colors.some(function (c) { return sameColor(color, c, 4); })) right++;
+      });
+      expect(right / r.pixels.length, 'share of conquered county pixels in the new colors at once').toBeGreaterThanOrEqual(0.6);
+      // once painted, a new composite with the new tiles (an animation frame may have drawn it first), equal to their copies
+      expect(r.idle).toBe(true);
+      expect(r.painted.plain.missing).toBe(0);
+      expect(r.painted.on.composite).toBe(true);
+      expect(r.buildsSince, 'the composite was drawn again from the repainted tiles').toBeGreaterThanOrEqual(1);
+      expectSameBackdrop(r.painted.cmp, 'after the conquered tiles were painted');
+      expect(r.counters.used).toBeLessThanOrEqual(r.counters.cap);
+    });
+
+  test('names, selections and markers are drawn over the composite, and a tap picks the county under it',
+    async function ({ page }, testInfo) {
+      await startComposite(page, testInfo, 'worker');
+      const r = await page.evaluate(async function () {
+        const T = FB.mapTiles, M = FB.map, C = window.composite;
+        // the overlays still drawn on every frame: count their calls during composite frames
+        const calls = { labels:0, armies:0, travel:0 };
+        const L = FB.mapLabels, labelDraw = L && L.draw, armies = FB.renderArmies, travel = FB.renderTravel;
+        if (labelDraw) L.draw = function () { calls.labels++; return labelDraw.apply(this, arguments); };
+        if (armies) FB.renderArmies = function () { calls.armies++; return armies.apply(this, arguments); };
+        if (travel) FB.renderTravel = function () { calls.travel++; return travel.apply(this, arguments); };
+        let frames = [];
+        let selection = null;
+        try {
+          frames.push(await C.pan(58, 0));
+          frames.push(await C.pan(-58, 0));
+          const plain = M.ctx.getImageData(0, 0, M.canvas.width, M.canvas.height).data;
+          // a selection made while paused shows on the next moving frame at the same view
+          const id = FB.world.byId.ravenna.id, b = FB.provinceBounds(id);
+          M.selectProvince(id);
+          frames.push(await C.pan(58, 0));
+          frames.push(await C.pan(-58, 0));
+          const selected = M.ctx.getImageData(0, 0, M.canvas.width, M.canvas.height).data;
+          const z = M.zoom, W = M.canvas.width;
+          const x0 = Math.max(0, Math.floor((b.minX - 2 - M.viewX) * z)), x1 = Math.min(W, Math.ceil((b.maxX + 3 - M.viewX) * z));
+          const y0 = Math.max(0, Math.floor((b.minY - 2 - M.viewY) * z)), y1 = Math.min(M.canvas.height, Math.ceil((b.maxY + 3 - M.viewY) * z));
+          let differ = 0, inBox = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              const o = (y * W + x) * 4;
+              inBox++;
+              if (plain[o] !== selected[o] || plain[o + 1] !== selected[o + 1] || plain[o + 2] !== selected[o + 2]) differ++;
+            }
+          }
+          selection = { differ:differ, inBox:inBox };
+          M.selectProvince(null);
+        } finally {
+          if (labelDraw) L.draw = labelDraw;
+          if (armies) FB.renderArmies = armies;
+          if (travel) FB.renderTravel = travel;
+        }
+        return { frames:frames, calls:calls, selection:selection, armies:!!armies, travel:!!travel };
+      });
+      expect(r.frames.every(function (f) { return f.composite; }), 'every pan frame copied the composite').toBe(true);
+      expect(r.calls.labels, 'names drawn on every composite frame').toBeGreaterThanOrEqual(r.frames.length);
+      if (r.armies) expect(r.calls.armies).toBeGreaterThanOrEqual(r.frames.length);
+      if (r.travel) expect(r.calls.travel).toBeGreaterThanOrEqual(r.frames.length);
+      expect(r.selection.inBox).toBeGreaterThan(0);
+      expect(r.selection.differ, 'the paused selection is drawn on the composite frame').toBeGreaterThan(0);
+
+      // a tap after a composite frame: no toast or control within the touch contact, the county under it
+      const tap = await page.evaluate(async function () {
+        const T = FB.mapTiles, M = FB.map, C = window.composite, w = FB.world;
+        document.querySelectorAll('#toasts .toast').forEach(function (el) { el.remove(); });
+        const frame = await C.pan(29, 0);
+        const rect = M.canvas.getBoundingClientRect();
+        const clear = function (cx, cy) {
+          for (let dy = -8; dy <= 8; dy += 4) {
+            for (let dx = -8; dx <= 8; dx += 4) {
+              if (document.elementFromPoint(cx + dx, cy + dy) !== M.canvas) return false;
+            }
+          }
+          return true;
+        };
+        let found = null;
+        for (let gy = rect.top + 20; gy < rect.bottom - 20 && !found; gy += 6) {
+          for (let gx = rect.left + 20; gx < rect.right - 20 && !found; gx += 6) {
+            if (!clear(gx, gy)) continue;
+            const wx = M.viewX + (gx - rect.left) * M.dpr / M.zoom, wy = M.viewY + (gy - rect.top) * M.dpr / M.zoom;
+            const pr = M.countyAt(wx, wy);
+            if (!pr || pr.wasteland) continue;
+            // the same county four device pixels around, so the tap is inside it
+            const r2 = 4 / M.zoom;
+            const same = [[r2, 0], [-r2, 0], [0, r2], [0, -r2]].every(function (d) {
+              const q = M.countyAt(wx + d[0], wy + d[1]);
+              return q && q.id === pr.id;
+            });
+            if (same) found = { cx:gx, cy:gy, id:pr.id };
+          }
+        }
+        const record = window.compositeTaps = [];
+        const original = M.onTap;
+        M.onTap = function (pr) { record.push(pr ? pr.id : null); };
+        window.compositeTapRestore = function () { M.onTap = original; };
+        return { frame:frame, found:found, composite:T.stats.frame.composite };
+      });
+      expect(tap.frame.composite).toBe(true);
+      expect(tap.found, 'a county point with a clear touch contact').toBeTruthy();
+      await page.touchscreen.tap(tap.found.cx, tap.found.cy);
+      const tapped = await page.evaluate(function () {
+        const out = window.compositeTaps.slice();
+        window.compositeTapRestore();
+        return out;
+      });
+      expect(tapped, 'one tap, on the county drawn under it').toEqual([tap.found.id]);
+    });
+
+  test('the composite holds the cap, yields to tiles, follows a resize and is freed with the tiles and on a new map',
+    async function ({ page }, testInfo) {
+      await startComposite(page, testInfo, 'worker');
+      const r = await page.evaluate(function () {
+        const T = FB.mapTiles, M = FB.map, C = window.composite;
+        C.fresh();
+        const a = C.aligned(M.viewX, M.viewY);
+        const made = C.against(a[0], a[1]);
+        const held = C.counters();
+        // one byte short of the cap with the composite and the border reserve: the cap check frees
+        // the composite before any tile, and no composite is made while it does not fit
+        const reserve = M.canvas.width * M.canvas.height * 4;
+        T.configure({ capBytes:held.used + reserve - 1 });
+        const yielded = C.counters();
+        const refused = C.backdrop(a[0], a[1]);
+        const refusedOut = { frame:refused.frame, holes:C.holes(refused.data), counters:C.counters() };
+        T.configure({ capBytes:null });
+        const back = C.against(a[0], a[1]);
+        return { made:made, held:held, yielded:yielded, refused:refusedOut, back:back, reserve:reserve,
+          canvasHeight:M.canvas.height };
+      });
+      await testInfo.attach('composite-memory.json', { contentType:'application/json', body:Buffer.from(JSON.stringify(r)) });
+      expect(r.made.on.composite).toBe(true);
+      expect(r.held.bytes).toBeGreaterThan(0);
+      expect(r.held.used).toBeLessThanOrEqual(r.held.cap);
+      expect(r.yielded.bytes, 'the composite is freed first').toBe(0);
+      expect(r.yielded.releases - r.held.releases).toBe(1);
+      expect(r.yielded.evictions - r.held.evictions, 'no tile is evicted while the composite can go').toBe(0);
+      expect(r.refused.frame.composite).toBe(false);
+      expect(r.refused.frame.missing).toBe(0);
+      expect(r.refused.holes).toBe(0);
+      expect(r.refused.counters.misfits - r.held.misfits).toBeGreaterThan(0);
+      expect(r.refused.counters.bytes).toBe(0);
+      expect(r.refused.counters.evictions - r.held.evictions).toBe(0);
+      expect(r.back.on.composite, 'with the cap back the composite returns').toBe(true);
+      expectSameBackdrop(r.back.cmp, 'after the cap came back');
+
+      // a resize: the next moving frame copies tiles or a composite for the new size, within the cap
+      await page.setViewportSize({ width:390, height:700 });
+      await page.waitForFunction(function (h) { return FB.map.canvas.height !== h; }, r.canvasHeight, { timeout:5000 })
+        .catch(function () {});
+      const resized = await page.evaluate(async function () {
+        const T = FB.mapTiles, M = FB.map, C = window.composite, Q = window.conquest;
+        const idle = await Q.idle(30000);
+        const a = C.aligned(M.viewX, M.viewY);
+        const cmp = C.against(a[0], a[1]);
+        const counters = C.counters();
+        // tiles off frees the composite; on again it starts over once the tiles are painted; a new map frees it too
+        T.setEnabled(false);
+        const off = C.counters();
+        T.setEnabled(true);
+        const idleAgain = await Q.idle(30000);
+        const again = C.against(a[0], a[1]);
+        M.useWorld();
+        const world = C.counters();
+        return { canvas:[M.canvas.width, M.canvas.height], idle:idle, idleAgain:idleAgain, cmp:cmp, counters:counters,
+          off:off, again:again, world:world };
+      });
+      await testInfo.attach('composite-resize-release.json', { contentType:'application/json', body:Buffer.from(JSON.stringify(resized)) });
+      expect(resized.canvas[1], 'the map canvas was resized').not.toBe(r.canvasHeight);
+      expect(resized.idle).toBe(true);
+      expect(resized.idleAgain).toBe(true);
+      expect(resized.cmp.plain.missing).toBe(0);
+      if (resized.cmp.on.composite) expectSameBackdrop(resized.cmp.cmp, 'after a resize');
+      else expect(resized.cmp.cmp.holes).toBe(0);
+      expect(resized.counters.used).toBeLessThanOrEqual(resized.counters.cap);
+      expect(resized.off.bytes, 'tiles off frees the composite').toBe(0);
+      expect(resized.off.listed).toBe(false);
+      expect(resized.again.on.composite).toBe(true);
+      expect(resized.world.bytes, 'a new map frees the composite').toBe(0);
+      expect(resized.world.listed).toBe(false);
+    });
+});
+
+test.describe('map tiles composite on desktop', function () {
+  test.use({ viewport:{ width:1280, height:800 }, deviceScaleFactor:1 });
+
+  test('desktop moving frames keep copying the tiles', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(viewAt, { zoom:null, center:CENTER });
+    await page.evaluate(installCompositeHelpers);
+    const r = await page.evaluate(function () {
+      const T = FB.mapTiles, M = FB.map, C = window.composite;
+      T.setEnabled(true);
+      T.flush();
+      const moving = C.backdrop(M.viewX, M.viewY);
+      return { phone:T.isPhone(), level:T.levelFor(M.zoom), frame:moving.frame, holes:C.holes(moving.data), counters:C.counters() };
+    });
+    expect(r.phone).toBe(false);
+    expect(r.frame.rough).toBe(true);
+    expect(r.frame.composite).toBe(false);
+    expect(r.frame.missing).toBe(0);
+    expect(r.holes).toBe(0);
+    expect(r.counters.builds).toBe(0);
+    expect(r.counters.bytes).toBe(0);
+  });
+});
+
 /* Tile paint time with the ground painter (js/map_paint.js), at the sizes
    of the map performance diagnostic: the 3 by 3 tiles around Ravenna at
    each tile level (1, 2, 4 and 8 tile pixels per world cell), both layers

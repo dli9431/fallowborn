@@ -70,7 +70,8 @@ window.FB = window.FB || {};
     stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null, prepareMs:null,
       prepareWhere:null, workerPaints:0, workerMs:null, bandPaints:0, workerFailures:0,
       slices:0, sliceMaxMs:0, change:null, planLayouts:0, planReuses:0,
-      boundsWhere:null, boundsMs:null, boundsChangeReads:0 }
+      boundsWhere:null, boundsMs:null, boundsChangeReads:0,
+      composite:{ builds:0, draws:0, misfits:0, releases:0, buildMs:null, bytes:0 } }
   };
   FB.mapTiles = T;
 
@@ -85,6 +86,10 @@ window.FB = window.FB || {};
   let view = null, visible = {}, wanted = [], timer = null, timerLate = false;
   // the tiles of the last plan, kept while a pan stays inside their bounds (layTiles)
   let laid = null;
+  /* the phone far composite (see drawComposite): its canvas, the plan,
+     zoom and tile content it was drawn for, and a count of every change to
+     a tile view (a view laid again, a tile freed) */
+  let useComposite = true, composite = null, compositeCtx = null, compositeKey = null, viewRev = 0;
   let failed = false;
   /* the ground painter (js/map_paint.js) paints the ground layer unless a
      test turns it off; its RGBA buffer and the river cover of one tile */
@@ -150,21 +155,30 @@ window.FB = window.FB || {};
     e.ground = null; e.view = null;
     delete entries[e.key];
     entryCount--;
+    viewRev++;
+  }
+  function releaseComposite() {
+    if (!composite) return;
+    composite.width = 0; composite.height = 0;
+    composite = null; compositeCtx = null; compositeKey = null;
+    T.stats.composite.bytes = 0;
+    T.stats.composite.releases++;
   }
   function clearTiles() {
+    releaseComposite();
     Object.keys(entries).forEach(function (key) { freeEntry(entries[key]); });
     entries = {}; entryCount = 0; tileBytes = 0;
     visible = {}; wanted = []; view = null; job = null; laid = null;
     if (timer) { clearTimeout(timer); timer = null; }
   }
   /* Canvases outside the tiles: the visible canvas, the world images, the
-     scratch and simple base of this module, the de jure border caches, and
-     the close-zoom border cache, reserved at one screen before it exists,
-     and the ground painter's lookup data. */
+     scratch, simple base and phone far composite of this module, the de
+     jure border caches, and the close-zoom border cache, reserved at one
+     screen before it exists, and the ground painter's lookup data. */
   function fixedBytes(reserveBorders) {
     const M = FB.map;
     let total = bytesOf(M.canvas) + bytesOf(M.base) + bytesOf(M.baseFlat) + bytesOf(M.hilite) +
-      bytesOf(scratch) + bytesOf(realmTile) + bytesOf(low);
+      bytesOf(scratch) + bytesOf(realmTile) + bytesOf(low) + bytesOf(composite);
     const border = M.countyBorderCache && M.countyBorderCache.canvas;
     total += reserveBorders ? Math.max(bytesOf(border), bytesOf(M.canvas)) : bytesOf(border);
     const dejure = M.dejureBorderCache || {};
@@ -189,6 +203,7 @@ window.FB = window.FB || {};
     if (scratch) rows.push({ name:'mapTiles.scratch', canvas:scratch });
     if (realmTile) rows.push({ name:'mapTiles.realmLayer', canvas:realmTile });
     if (low) rows.push({ name:'mapTiles.simpleBase', canvas:low });
+    if (composite) rows.push({ name:'mapTiles.composite', canvas:composite });
     Object.keys(entries).sort().forEach(function (key) {
       const e = entries[key];
       if (e.ground) rows.push({ name:'mapTiles.' + key + '.ground', canvas:e.ground });
@@ -210,10 +225,15 @@ window.FB = window.FB || {};
     return d;
   }
   /* Drop the farthest tiles that are neither in view nor nearer than the
-     given distance, until the extra bytes fit under the cap. */
+     given distance, until the extra bytes fit under the cap. The phone far
+     composite, drawn from the tiles, goes before any tile. */
   function makeRoom(extra, nearer, keep, evenVisible) {
     const cap = T.capBytes();
     let used = fixedBytes(true) + tileBytes;
+    if (used + extra > cap && composite) {
+      releaseComposite();
+      used = fixedBytes(true) + tileBytes;
+    }
     while (used + extra > cap) {
       let worst = null, worstD = -1;
       Object.keys(entries).forEach(function (key) {
@@ -300,9 +320,15 @@ window.FB = window.FB || {};
      keeps the plain ground of the base image (tests compare the layers with
      the old renderer through it); null or true restores the ground painter.
      worker:false paints the ground in main-thread slices, as a browser
-     without the worker does; null or true tries the worker again. */
+     without the worker does; null or true tries the worker again.
+     composite:false draws phone far moving frames from the tiles, as other
+     frames are drawn; null or true restores the composite. */
   T.configure = function (options) {
     const has = function (key) { return !!options && Object.prototype.hasOwnProperty.call(options, key); };
+    if (has('composite')) {
+      useComposite = options.composite !== false;
+      if (!useComposite) releaseComposite();
+    }
     if (has('capBytes')) {
       capOverride = options.capBytes || null;
       if (T.active()) trim();
@@ -1029,6 +1055,7 @@ window.FB = window.FB || {};
     c.imageSmoothingEnabled = false;
     c.drawImage(e.ground, 0, 0);
     c.drawImage(realmTile, 0, 0, e.w, e.h, 0, 0, e.w, e.h);
+    viewRev++;
   }
 
   /* A new ground leaves the view to be laid again, so the realm layer is
@@ -1429,11 +1456,90 @@ window.FB = window.FB || {};
     }
   }
 
+  /* ---------- the phone far composite ---------- */
+  /* On a phone at the far level, a moving frame copies one image instead of
+     one per tile: the plan's finished tiles drawn once, at the frame's zoom,
+     into one canvas anchored at the world origin of the plan's tile bounds.
+     A pan inside the same bounds copies it again at its new place. It is
+     drawn again when the bounds, the zoom, the ground or realm epoch or any
+     tile view changes (viewRev counts a view laid again and a tile freed),
+     and is used only while every tile of the plan is finished, so a tile
+     still painting, or touched by a change of owner and not yet painted
+     again, sends the frame to the tiles and the simple base as before. Still
+     frames, zooming frames, closer levels and desktops always copy the
+     tiles. The composite counts against the cap: it is made only where it
+     fits with the border reserve and no tile evicted, and makeRoom frees it
+     before any tile. */
+  function compositeLevel(use) {
+    return useComposite && profileOf().phone && use.s === LEVELS[0] && !use.flat;
+  }
+  /* Draw a moving frame's backdrop from the composite, drawing the composite
+     first if it is out of date; false when it cannot be used. */
+  function drawComposite(ctx, layout, sx, sy, z, frame) {
+    const w = FB.world, el = FB.map.canvas, span = layout.span, lay = laid;
+    for (const t of layout.tiles) if (!ready(entries[t.key])) return false;
+    const ox = lay.tx0 * span, oy = lay.ty0 * span;
+    const ex = Math.min(w.W, (lay.tx1 + 1) * span), ey = Math.min(w.H, (lay.ty1 + 1) * span);
+    const cw = Math.round((ex - ox) * z), ch = Math.round((ey - oy) * z);
+    if (cw <= 0 || ch <= 0) return false;
+    // within the cap with the border reserve, counting no older composite
+    if (fixedBytes(true) - bytesOf(composite) + tileBytes + cw * ch * 4 > T.capBytes()) {
+      T.stats.composite.misfits++;
+      releaseComposite();
+      return false;
+    }
+    const key = compositeKey;
+    if (!key || !composite || key.world !== w || key.s !== layout.s || key.tx0 !== lay.tx0 || key.ty0 !== lay.ty0 ||
+        key.tx1 !== lay.tx1 || key.ty1 !== lay.ty1 || key.z !== z || key.ge !== groundEpoch ||
+        key.re !== realmEpoch || key.rev !== viewRev) {
+      const t0 = now();
+      if (!composite || composite.width !== cw || composite.height !== ch) {
+        // the old storage goes before the new is taken
+        if (composite) { composite.width = 0; composite.height = 0; }
+        else composite = document.createElement('canvas');
+        composite.width = cw; composite.height = ch;
+        compositeCtx = composite.getContext('2d');
+        if (!compositeCtx) { releaseComposite(); return false; }
+        T.stats.composite.bytes = bytesOf(composite);
+      }
+      const c = compositeCtx;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      c.imageSmoothingEnabled = false;
+      c.clearRect(0, 0, cw, ch);
+      for (const t of layout.tiles) {
+        const geo = t.geo, e = entries[t.key];
+        const X0 = Math.round((geo.x0 - ox) * z), Y0 = Math.round((geo.y0 - oy) * z);
+        const X1 = Math.round((geo.x0 + geo.cw - ox) * z), Y1 = Math.round((geo.y0 + geo.ch - oy) * z);
+        if (X1 <= X0 || Y1 <= Y0) continue;
+        c.drawImage(e.view, 0, 0, e.w, e.h, X0, Y0, X1 - X0, Y1 - Y0);
+      }
+      compositeKey = { world:w, s:layout.s, tx0:lay.tx0, ty0:lay.ty0, tx1:lay.tx1, ty1:lay.ty1, z:z,
+        ge:groundEpoch, re:realmEpoch, rev:viewRev };
+      T.stats.composite.builds++;
+      T.stats.composite.buildMs = now() - t0;
+      frame.built = true;
+    }
+    ctx.fillStyle = FB.mapLook.current().seaVoid;
+    ctx.fillRect(0, 0, el.width, el.height);
+    // a copy pixel for pixel at a whole-pixel offset
+    const smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(composite, Math.round((ox - sx) * z), Math.round((oy - sy) * z));
+    ctx.imageSmoothingEnabled = smooth;
+    T.stats.composite.draws++;
+    frame.composite = true;
+    frame.drawn = layout.tiles.length;
+    return true;
+  }
+
   /* Draw the backdrop of one frame: the void beyond the world, then the
      finished tiles, copied; a missing tile shows the simple base, with any
-     finished tiles of another level stretched over it. Nothing is painted
-     here; missing tiles are queued for the next painting task, except
-     while the player zooms. */
+     finished tiles of another level stretched over it. A moving phone far
+     frame copies the composite instead when it can (drawComposite). Nothing
+     is painted here; missing tiles are queued for the next painting task,
+     except while the player zooms. */
   T.draw = function (ctx, sx, sy, z, flatA) {
     const M = FB.map;
     if (!ground || !realm) T.ownershipChanged();
@@ -1447,7 +1553,15 @@ window.FB = window.FB || {};
     // only animation frames take the rough copy; a direct render draws in full
     const smooth = ctx.imageSmoothingEnabled, rough = smooth && moved && !!M.inFrame;
     const frame = { level:layout.s, flat:flat, visible:layout.tiles.length, drawn:0, missing:0, simple:0,
-      stretched:0, held:use.s !== T.levelFor(z), rough:rough };
+      stretched:0, held:use.s !== T.levelFor(z), rough:rough, composite:false, built:false };
+    // the composite is kept only for the far level
+    if (!compositeLevel(use)) releaseComposite();
+    else if (rough && !zooming && !frame.held && drawComposite(ctx, layout, sx, sy, z, frame)) {
+      T.stats.frame = frame;
+      settleLater(SETTLE_MS);
+      schedule();
+      return;
+    }
     const simple = M.base && M.base.width ? (flat ? M.baseFlat : M.base) : null;
     fillVoid(ctx, sx, sy, z);
     if (rough) ctx.imageSmoothingEnabled = false;

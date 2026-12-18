@@ -147,7 +147,14 @@ async function measureInPage(input) {
     if (input.tiles) FB.mapTiles.stats.sliceMaxMs = 0;
     const watcher = observeLongTasks();
     const frameMs = [], renderMs = [], tileDrawMs = [], labelMs = [], roughFrames = [];
-    const slicesBefore = input.tiles ? FB.mapTiles.stats.slices : 0;
+    // frames drawn from the phone far composite, and the frames that drew it again (absent before it)
+    const compositeFrames = [], compositeBuilt = [], compositeBuildMs = [];
+    const T = input.tiles ? FB.mapTiles : null;
+    const counts = function () {
+      return T ? { slices:T.stats.slices, groundPaints:T.stats.groundPaints, realmPaints:T.stats.realmPaints,
+        evictions:T.stats.evictions, capBlocked:T.stats.capBlocked } : null;
+    };
+    const before = counts();
     let last = await nextFrame();
     const callsBefore = renderLog.calls;
     for (let i = 0; i < count; i++) {
@@ -156,15 +163,28 @@ async function measureInPage(input) {
       const stamp = await nextFrame();
       frameMs.push(round(stamp - last)); renderMs.push(round(renderLog.sum));
       tileDrawMs.push(round(parts.tiles)); labelMs.push(round(parts.labels));
-      if (input.tiles) roughFrames.push(!!(FB.mapTiles.stats.frame && FB.mapTiles.stats.frame.rough));
+      if (T) {
+        const frame = T.stats.frame;
+        roughFrames.push(!!(frame && frame.rough));
+        if (frame && frame.composite) compositeFrames.push(i);
+        if (frame && frame.built) {
+          compositeBuilt.push(i);
+          compositeBuildMs.push(T.stats.composite ? round(T.stats.composite.buildMs) : null);
+        }
+      }
       last = stamp;
     }
     const longTasks = await watcher.stop();
+    const after = counts();
     return { frameMs:frameMs, renderMs:renderMs, renders:renderLog.calls - callsBefore,
       tileDrawMs:tileDrawMs, labelMs:labelMs,
       roughFrames:roughFrames.filter(Boolean).length,
-      tileSlices:input.tiles ? FB.mapTiles.stats.slices - slicesBefore : null,
-      longTasks:longTasks, tileSliceMaxMs:input.tiles ? round(FB.mapTiles.stats.sliceMaxMs) : null };
+      tileSlices:T ? after.slices - before.slices : null,
+      tileWork:T ? { groundPaints:after.groundPaints - before.groundPaints, realmPaints:after.realmPaints - before.realmPaints,
+        evictions:after.evictions - before.evictions, capBlocked:after.capBlocked - before.capBlocked } : null,
+      composite:T && T.stats.composite ? { frames:compositeFrames, built:compositeBuilt, buildMs:compositeBuildMs,
+        bytes:T.stats.composite.bytes } : null,
+      longTasks:longTasks, tileSliceMaxMs:T ? round(T.stats.sliceMaxMs) : null };
   }
 
   /* Diagnostic only, after the timed phases and outside frame timing: the
@@ -298,7 +318,8 @@ async function measureInPage(input) {
         workerFailures:T.stats.workerFailures, slices:T.stats.slices,
         sliceMaxMs:{ pan:out.pan.tileSliceMaxMs, zoom:out.zoomFrames.tileSliceMaxMs },
         prepareMs:T.stats.prepareMs === null ? null : round(T.stats.prepareMs), prepareWhere:T.stats.prepareWhere,
-        lookupBytes:T.lookupBytes(), usedBytes:T.usedBytes() };
+        lookupBytes:T.lookupBytes(), usedBytes:T.usedBytes(),
+        composite:T.stats.composite ? Object.assign({}, T.stats.composite) : null };
     }
     out.canvases = rows;
 
@@ -502,14 +523,16 @@ function buildReport(raw, context) {
       pan:{ tileDrawMs:summarize(raw.pan.tileDrawMs || []), labelMs:summarize(raw.pan.labelMs || []),
         // the frame interval beyond the render's own script time: browser raster, compositing and other tasks
         deliveryMs:summarize(raw.pan.frameMs.map(function (f, i) { return round2(f - raw.pan.renderMs[i]); })),
-        roughFrames:raw.pan.roughFrames, tileSlices:raw.pan.tileSlices },
+        roughFrames:raw.pan.roughFrames, tileSlices:raw.pan.tileSlices, tileWork:raw.pan.tileWork || null,
+        composite:raw.pan.composite || null },
       // the same pan steps outside frame timing (diagnostic): see splitPhase
       panSplit:raw.panSplit ? { renderMs:summarize(raw.panSplit.renderMs), tileDrawMs:summarize(raw.panSplit.tileDrawMs),
         labelMs:summarize(raw.panSplit.labelMs), labelFitMs:summarize(raw.panSplit.labelFitMs),
         labelPaintMs:summarize(raw.panSplit.labelPaintMs), otherMs:summarize(raw.panSplit.otherMs),
         noSitesRenderMs:summarize(raw.panSplit.noSitesRenderMs), reused:raw.panSplit.reused } : null,
       zoom:{ tileDrawMs:summarize(raw.zoomFrames.tileDrawMs || []), labelMs:summarize(raw.zoomFrames.labelMs || []),
-        roughFrames:raw.zoomFrames.roughFrames, tileSlices:raw.zoomFrames.tileSlices }
+        roughFrames:raw.zoomFrames.roughFrames, tileSlices:raw.zoomFrames.tileSlices,
+        tileWork:raw.zoomFrames.tileWork || null, composite:raw.zoomFrames.composite || null }
     },
     canvases:{ list:canvases, retainedBytes:sum(retained), visibleBytes:sum(canvases.filter(function (row) { return row.visible; })),
       totalBytes:sum(canvases) }
