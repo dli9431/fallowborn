@@ -1880,10 +1880,13 @@ window.FB = window.FB || {};
   /* What the surface shows besides the view: tiles, owners, the date and
      the map's own overlays. */
   function glideSignature() {
-    const st = FB.mapTiles.stats, d = FB.state && FB.state.date;
+    const st = FB.mapTiles.stats, d = FB.state && FB.state.date, L = FB.mapLabels;
+    /* realm names: a stale band keeps its old positions until its search
+       runs after a frame, so each finished search counts as a change too */
     return [st.groundPaints, st.realmPaints, st.evictions, st.change, M.selected, M.focusGroupActive,
       M.dejureBorderMode, M.marketGood, M.eventsOverlay, M.highlightColor, M.warTargets, M.warSelected,
-      M.playerProv, M.colorOf, d && d.year, d && d.season, d && d.day];
+      M.playerProv, M.colorOf, d && d.year, d && d.season, d && d.day,
+      L ? L.revision : 0, L && L.stats ? L.stats.placements : 0, FB.locale];
   }
   function sameSignature(a, b) {
     if (!a || !b || a.length !== b.length) return false;

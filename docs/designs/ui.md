@@ -651,7 +651,8 @@ margin, inside a layer of the void color reaching half a view beyond each edge; 
 just above the map canvas, below the map controls, and lets every pointer event through to the
 map canvas. Later moving frames only move the layer with a CSS transform. The surface is drawn
 again when the pan would show past the layer, when what it shows changed (a tile painted or
-dropped, an ownership change, a new day, the selection or a map overlay) or after 250 ms. The
+dropped, an ownership change, realm names placed again, a new day, the language, the selection or
+a map overlay) or after 250 ms. The
 first frame without movement (150 ms after the last), a direct render, a zoom, a resize, a new
 world, the tile map switched off or a tap ends it: the map canvas is drawn exactly and in full,
 the layer is hidden and its canvas freed, and a tap then reads the map canvas's own targets. The

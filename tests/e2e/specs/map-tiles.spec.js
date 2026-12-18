@@ -1506,40 +1506,37 @@ function installGlideProbe() {
       return Array.prototype.slice.call(M.ctx.getImageData(sx, sy, 1, 1).data, 0, 3);
     });
   };
-  // world points inside the given counties, away from their borders, in view
-  G.worldPoints = function (ids, limit) {
-    let out = [];
-    ids.forEach(function (id) {
-      out = out.concat(C.points(id).map(function (p) { return [M.viewX + (p[0] + 0.5) / M.zoom, M.viewY + (p[1] + 0.5) / M.zoom]; }));
-    });
-    return out.filter(function (p, i) { return i % 2 === 0; }).slice(0, limit);
-  };
   window.glideProbe = G;
   return true;
+}
+
+/* The phone far view with tiles on and finished, and the surface's timers
+   long enough that only a test step ends it. */
+async function startPhoneGlide(page, testInfo) {
+  await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+  await page.evaluate(installConquestHelpers);
+  const setup = await page.evaluate(async function () {
+    const T = FB.mapTiles, M = FB.map;
+    FB.game.setPaused(true);
+    T.setEnabled(true);
+    M.fitView();
+    M.glideTimes.settle = 60000; M.glideTimes.refresh = 60000;
+    const idle = await window.conquest.idle(30000);
+    M.render();
+    return { idle:idle, zoom:M.zoom, phone:T.isPhone() };
+  });
+  expect(setup.phone).toBe(true);
+  expect(setup.idle).toBe(true);
+  expect(setup.zoom).toBeLessThanOrEqual(1);
+  await page.evaluate(installGlideProbe);
 }
 
 test.describe('phone far pan surface', function () {
   test.use({ viewport:{ width:390, height:844 }, deviceScaleFactor:3, hasTouch:true });
 
-  test('a phone far pan moves one drawn surface, follows changes, and leaves the exact map canvas at rest',
+  test('a phone far pan moves one drawn surface, aligned over the map, and draws it again past its padding',
     async function ({ page }, testInfo) {
-      await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
-      await page.evaluate(installConquestHelpers);
-      const setup = await page.evaluate(async function () {
-        const T = FB.mapTiles, M = FB.map;
-        FB.game.setPaused(true);
-        T.setEnabled(true);
-        M.fitView();
-        // the surface stays until a test step ends it
-        M.glideTimes.settle = 60000; M.glideTimes.refresh = 60000;
-        const idle = await window.conquest.idle(30000);
-        M.render();
-        return { idle:idle, zoom:M.zoom, phone:T.isPhone() };
-      });
-      expect(setup.phone).toBe(true);
-      expect(setup.idle).toBe(true);
-      expect(setup.zoom).toBeLessThanOrEqual(1);
-      await page.evaluate(installGlideProbe);
+      await startPhoneGlide(page, testInfo);
 
       /* a circular pan, then runs to the map's left edge and across to its
          right edge, frame by frame, with the layer's padding narrowed to a
@@ -1619,77 +1616,250 @@ test.describe('phone far pan surface', function () {
         expect(f.used, label + ' within the phone cap').toBeLessThanOrEqual(f.cap);
       });
 
-      // a conquest while the surface is shown, and its tiles painted again
-      const change = await page.evaluate(async function (center) {
-        const G = window.glideProbe, C = window.conquest, M = FB.map, T = FB.mapTiles;
-        if (!M.glideActive()) await G.pan(-G.step(), 0);
-        await G.pan(-G.step(), 0);
-        const active = M.glideActive(), d0 = M.glideStats.draws;
+    });
+
+  /* An ownership change while the surface is shown, sampled at the same
+     world points inside the conquered counties on the surface and in exact
+     renders of the map canvas: before the change, at once after it, and once
+     the touched tiles are painted again. The exact renders are taken three
+     ways: as a moving frame draws (the surface's own drawing mode), in full
+     as a still frame draws, and without the realm names, so the political
+     color is read where no name covers it. Every stage is collected before
+     any assertion, and the assertions are soft, so one failure shows every
+     other result too. */
+  test('an ownership change shows on the phone pan surface at once and once painted, as the exact map shows it',
+    async function ({ page }, testInfo) {
+      await startPhoneGlide(page, testInfo);
+      const r = await page.evaluate(async function (center) {
+        const G = window.glideProbe, C = window.conquest, M = FB.map, T = FB.mapTiles, w = FB.world;
+        const P = FB.mapPaint, s = FB.state, out = {};
+        async function start() { await G.pan(G.step(), 0); await G.pan(-G.step(), 0); return M.glideActive(); }
+        /* The map canvas drawn exactly at the points: as a moving frame draws
+           (tiles copied without smoothing, as on the surface), as a still
+           frame draws, and plain: the counties alone, without the names, the
+           home flag, the selection and the markers drawn over them. */
+        function exact(points) {
+          const on = M.glideOn, inFrame = M.inFrame, home = M.playerProv, selected = M.selected, L = FB.mapLabels;
+          const over = { labels:L && L.draw, armies:FB.renderArmies, travel:FB.renderTravel, war:FB.renderGreatHolyWar };
+          function restore() {
+            if (L) L.draw = over.labels;
+            FB.renderArmies = over.armies; FB.renderTravel = over.travel; FB.renderGreatHolyWar = over.war;
+            M.playerProv = home; M.selected = selected;
+          }
+          M.glideOn = false;
+          try {
+            M.inFrame = true; M.render();
+            const rough = G.mapPixels(points), roughFrame = Object.assign({}, T.stats.frame);
+            M.inFrame = false; M.render();
+            const full = G.mapPixels(points), frame = Object.assign({}, T.stats.frame);
+            const none = function () {};
+            if (L) L.draw = none;
+            FB.renderArmies = over.armies && none; FB.renderTravel = over.travel && none;
+            FB.renderGreatHolyWar = over.war && none;
+            M.playerProv = null; M.selected = null;
+            M.render();
+            const plain = G.mapPixels(points);
+            restore();
+            M.render();
+            return { rough:rough, full:full, plain:plain, roughFrame:roughFrame, frame:frame };
+          } finally {
+            restore();
+            M.inFrame = inFrame; M.glideOn = on;
+          }
+        }
+        function low(points) {
+          const row = T.canvases().filter(function (x) { return x.name === 'mapTiles.simpleBase'; })[0];
+          if (!row) return null;
+          const ctx = row.canvas.getContext('2d');
+          return points.map(function (p) {
+            return Array.prototype.slice.call(ctx.getImageData(Math.floor(p[0] / 2), Math.floor(p[1] / 2), 1, 1).data, 0, 3);
+          });
+        }
+        // the flat color the simple base gives each county now (as buildLow mixes it)
+        function flat(indices) {
+          const L = M.countyLayers(M.ownerHolderKeys()[0], FB.mapLook.current(true));
+          return indices.map(function (i) {
+            let col = L.realms[i] ? FB.mix(L.realms[i], L.tints[i], 1 - L.weights[i]) : L.tints[i];
+            if (L.muted[i]) col = FB.mix(col, M.mutedTone.color, M.mutedTone.strength);
+            return col.map(Math.round);
+          });
+        }
         const pick = C.pick(center, 3);
-        // a sovereign realm of another color, so the far map's colors change
-        const s = FB.state, fromColor = s.realms[pick.from] && s.realms[pick.from].color;
-        const other = Object.keys(s.realms).sort().find(function (id) {
-          const r = s.realms[id];
-          return id !== pick.from && r.alive && !r.liege && r.color && r.color !== fromColor &&
-            FB.world.provs.some(function (p) { return s.owner[p.id] === id; });
-        }) || pick.other;
-        const points = G.worldPoints(pick.moved, 40);
-        const before = G.surfacePixels(points);
+        // the living sovereign realm holding land whose color is farthest from the conquered realm's
+        const fromColor = s.realms[pick.from] && s.realms[pick.from].color;
+        const from = FB.hexToRgb(fromColor || '#777777');
+        let other = pick.other, far = -1;
+        Object.keys(s.realms).sort().forEach(function (id) {
+          const x = s.realms[id];
+          if (id === pick.from || !x.alive || x.liege || !x.color) return;
+          if (!w.provs.some(function (p) { return s.owner[p.id] === id; })) return;
+          const c = FB.hexToRgb(x.color), d = Math.abs(c[0] - from[0]) + Math.abs(c[1] - from[1]) + Math.abs(c[2] - from[2]);
+          if (d > far) { far = d; other = id; }
+        });
+        out.pick = { from:pick.from, other:other, moved:pick.moved, fromColor:fromColor,
+          otherColor:s.realms[other] && s.realms[other].color, selected:M.selected || null,
+          focusGroup:!!M.focusGroupActive, player:s.owner[M.playerProv] || null };
+        // points inside the conquered counties, each with the county it belongs to
+        out.active0 = await start();
+        // up to 14 points spread evenly over each conquered county
+        const points = [], idxs = [];
+        pick.moved.forEach(function (id) {
+          const idx = w.byId[id].idx, list = C.points(id), n = Math.min(14, list.length);
+          for (let k = 0; k < n; k++) {
+            const p = list[Math.floor(k * list.length / n)];
+            points.push([M.viewX + (p[0] + 0.5) / M.zoom, M.viewY + (p[1] + 0.5) / M.zoom]);
+            idxs.push(idx);
+          }
+        });
+        out.points = points;
+        out.perCounty = pick.moved.map(function (id) { return C.points(id).length; });
+        out.drawnIn = out.points.map(function (p, i) { return P.drawnCell(w.grid, w.W, w.H, p[0], p[1]) === idxs[i] + 1; });
+        // the points under the player's home flag, which no change of owner alters
+        const home = M.playerProv && w.byId[M.playerProv];
+        const flag = home ? M.homeFlagBox((home.cx - M.viewX) * M.zoom, (home.cy - M.viewY) * M.zoom, M.dpr) : null;
+        out.home = M.playerProv || null;
+        out.underFlag = flag ? out.points.filter(function (p) {
+          const x = (p[0] - M.viewX) * M.zoom, y = (p[1] - M.viewY) * M.zoom;
+          return x >= flag[0] && x <= flag[2] && y >= flag[1] && y <= flag[3];
+        }).length : 0;
+        out.flatBefore = flat(idxs);
+        // before the change
+        out.s0 = G.surfacePixels(out.points);
+        out.e0 = exact(out.points);
+        // the change, with the surface shown
+        out.active1 = await start();
+        const d0 = M.glideStats.draws;
         C.give(pick.moved, other);
         M.buildBase();
+        const paints0 = T.stats.realmPaints + T.stats.groundPaints;
+        out.change = Object.assign({}, T.stats.change);
+        out.owners = pick.moved.map(function (id) { return M.ownerOf ? M.ownerOf(id) : null; });
+        out.flatAfter = flat(idxs);
         await G.pan(G.step(), 0);
-        const d1 = M.glideStats.draws;
-        // at once: the surface drawn again shows the counties changed
-        const after = G.surfacePixels(points);
-        // the touched tiles are painted again while the pan goes on; the surface follows each
+        out.redraws1 = M.glideStats.draws - d0;
+        out.s1 = G.surfacePixels(out.points);
+        out.view1 = M.glideView() ? { x:M.glideView().x, rx0:M.glideView().rx0, z:M.glideView().z } : null;
+        out.e1 = exact(out.points);
+        out.low1 = low(out.points);
+        // the touched tiles painted again while the pan goes on
+        out.active2 = await start();
+        /* each frame after a tile was painted, with the surface shown
+           before and after it, draws the surface again */
         const t0 = performance.now();
         let back = false;
+        out.paintFrames = 0; out.paintFramesMissed = 0;
         while (!T.idle() && performance.now() - t0 < 20000) {
+          const p = T.stats.realmPaints + T.stats.groundPaints, d = M.glideStats.draws, was = M.glideActive();
           await G.pan(back ? -2 : 2, 0);
           back = !back;
+          if (!was || !M.glideActive() || T.stats.realmPaints + T.stats.groundPaints === p) continue;
+          out.paintFrames++;
+          if (M.glideStats.draws === d) out.paintFramesMissed++;
         }
         await G.pan(G.step(), 0);
+        out.paints = T.stats.realmPaints + T.stats.groundPaints - paints0;
         const d2 = M.glideStats.draws;
         await G.pan(-G.step(), 0);
-        const d3 = M.glideStats.draws;
-        const activeAfter = M.glideActive(), check = G.check();
-        // once painted, the surface shows what an exact render of the map canvas shows
-        const painted = G.surfacePixels(points);
-        M.render();
-        const exact = G.mapPixels(points);
-        return { active:active, activeAfter:activeAfter, d0:d0, d1:d1, d2:d2, d3:d3, idle:T.idle(),
-          before:before, after:after, painted:painted, exact:exact, check:check, endedByRender:!M.glideActive() };
+        out.redrawsWhenCurrent = M.glideStats.draws - d2;
+        out.idle = T.idle();
+        out.s2 = G.surfacePixels(out.points);
+        out.e2 = exact(out.points);
+        // realm names searched again after a frame: the finished search draws the surface again
+        const L = FB.mapLabels;
+        out.active3 = await start();
+        L.invalidate();
+        let d = M.glideStats.draws;
+        await G.pan(G.step(), 0);
+        out.namesStale = M.glideStats.draws - d;
+        /* the search waits for a task after the frame; run it now, between
+           two pan frames (waiting for it would let its own still frame end
+           the surface) */
+        const placed = L.stats.placements;
+        out.namesPending = L.flush();
+        out.namesPlaced = L.stats.placements - placed;
+        d = M.glideStats.draws;
+        await G.pan(-G.step(), 0);
+        out.namesRedraw = M.glideStats.draws - d;
+        d = M.glideStats.draws;
+        await G.pan(G.step(), 0);
+        out.namesAfter = M.glideStats.draws - d;
+        out.active4 = M.glideActive();
+        return out;
       }, CENTER);
-      expect(change.active).toBe(true);
-      expect(change.d1, 'a conquest draws the surface again').toBe(change.d0 + 1);
-      expect(change.before.length).toBeGreaterThan(0);
+      const show = function (list) { return JSON.stringify((list || []).slice(0, 12)); };
       function share(a, b, tolerance, same) {
+        if (!a || !b || !a.length) return 0;
         let n = 0;
         a.forEach(function (color, i) { if (sameColor(color, b[i], tolerance) === same) n++; });
         return n / a.length;
       }
-      expect(share(change.after, change.before, 3, false), 'surface pixels changed at once by the conquest: ' +
-        JSON.stringify(change.before.slice(0, 4)) + ' ' + JSON.stringify(change.after.slice(0, 4)))
-        .toBeGreaterThanOrEqual(0.6);
-      expect(change.idle).toBe(true);
-      expect(change.activeAfter).toBe(true);
-      expect(change.d2, 'tiles painted again draw the surface again').toBeGreaterThan(change.d1);
-      expect(change.d3, 'a surface that is current is only moved').toBe(change.d2);
-      expect(change.check.alignErr).toBeLessThan(0.75);
-      expect(change.endedByRender).toBe(true);
-      expect(share(change.painted, change.exact, 16, true),
-        'painted surface matches the exact map canvas: ' + JSON.stringify(change.painted.slice(0, 4)) + ' ' +
-        JSON.stringify(change.exact.slice(0, 4))).toBeGreaterThanOrEqual(0.7);
-      expect(share(change.painted, change.before, 3, false), 'the painted surface keeps the new colors')
-        .toBeGreaterThanOrEqual(0.6);
+      /* the surface is drawn as a moving frame of the map, or in full when
+         its tiles' view did not move since their last draw: each point
+         matches the exact map drawn one of the two ways */
+      function asMap(surface, e) {
+        if (!surface || !surface.length) return 0;
+        let n = 0;
+        surface.forEach(function (color, i) {
+          if (sameColor(color, e.rough[i], 16) || sameColor(color, e.full[i], 16)) n++;
+        });
+        return n / surface.length;
+      }
+      const soft = expect.soft;
+      // the sampled points lie in the conquered counties
+      soft(r.points.length, 'points sampled').toBeGreaterThanOrEqual(8);
+      soft(r.drawnIn.filter(Boolean).length, 'points drawn inside their county').toBe(r.points.length);
+      soft(r.active0 && r.active1 && r.active2, 'the surface shown at each stage').toBe(true);
+      // reference: the ordinary renderer changes the political color at once, from the simple base
+      soft(r.change.counties, 'counties changed: ' + JSON.stringify(r.pick) + ' owners ' + JSON.stringify(r.owners)).toBe(3);
+      soft(r.change.stale, 'tiles touched').toBeGreaterThan(0);
+      soft(share(r.flatAfter, r.flatBefore, 24, false), 'expected county colors differ: ' + show(r.flatBefore) + ' ' +
+        show(r.flatAfter)).toBe(1);
+      soft(share(r.e1.plain, r.e0.plain, 8, false), 'counties alone on the exact map changed at once (' + r.underFlag +
+        ' points under the home flag of ' + r.home + '): ' + show(r.e0.plain) + ' ' + show(r.e1.plain))
+        .toBeGreaterThanOrEqual(0.9);
+      soft(share(r.e1.plain, r.flatAfter, 6, true), 'counties alone on the exact map in the new flat colors: ' +
+        show(r.e1.plain) + ' ' + show(r.flatAfter) + ' frame ' + JSON.stringify(r.e1.frame)).toBeGreaterThanOrEqual(0.9);
+      soft(share(r.low1, r.flatAfter, 6, true), 'simple base in the new colors: ' + show(r.low1)).toBeGreaterThanOrEqual(0.9);
+      // the surface: drawn again at once, showing what a moving frame of the map shows
+      soft(r.redraws1, 'the change draws the surface again').toBe(1);
+      soft(asMap(r.s0, r.e0), 'surface before the change as the map: ' + show(r.s0) + ' ' +
+        show(r.e0.rough) + ' ' + show(r.e0.full)).toBeGreaterThanOrEqual(0.9);
+      soft(asMap(r.s1, r.e1), 'surface at once as the map: ' + show(r.s1) + ' ' + show(r.e1.rough) + ' ' +
+        show(r.e1.full) + ' view ' + JSON.stringify(r.view1)).toBeGreaterThanOrEqual(0.9);
+      soft(share(r.s1, r.s0, 8, false), 'surface changed at once: ' + show(r.s0) + ' ' + show(r.s1))
+        .toBeGreaterThanOrEqual(Math.min(share(r.e1.rough, r.e0.rough, 8, false), share(r.e1.full, r.e0.full, 8, false)) - 0.05);
+      // painting the touched tiles draws the surface again until it is current, then it only moves
+      soft(r.idle, 'tiles painted').toBe(true);
+      soft(r.paints, 'tiles painted again').toBeGreaterThan(0);
+      soft(r.paintFramesMissed, 'every frame after a tile was painted draws the surface again (of ' + r.paintFrames +
+        ' such frames)').toBe(0);
+      soft(r.redrawsWhenCurrent, 'a current surface only moves').toBe(0);
+      soft(asMap(r.s2, r.e2), 'painted surface as the map: ' + show(r.s2) + ' ' + show(r.e2.rough) + ' ' +
+        show(r.e2.full)).toBeGreaterThanOrEqual(0.9);
+      // names marked stale draw the surface again, and so does their finished search, once each
+      soft(r.active3 && r.active4, 'the surface shown around the name search').toBe(true);
+      soft(r.namesStale, 'stale names draw the surface again').toBe(1);
+      soft(r.namesPending, 'the name search waits after the frame').toBe(true);
+      soft(r.namesPlaced, 'the name search placed the names').toBeGreaterThan(0);
+      soft(r.namesRedraw, 'the placed names draw the surface again').toBe(1);
+      soft(r.namesAfter, 'then the surface only moves').toBe(0);
+      // every sample in the report, with the share the realm names cover
+      testInfo.annotations.push({ type:'glide-conquest', description:JSON.stringify({
+        labelled:share(r.e1.full, r.e1.plain, 8, false), roughVsFull:share(r.e2.rough, r.e2.full, 16, false),
+        samples:r }) });
+    });
 
-      // a tap while the surface is shown picks the county drawn under it on the map canvas
+  test('a tap while the phone pan surface is shown picks the county drawn under it', async function ({ page }, testInfo) {
+      await startPhoneGlide(page, testInfo);
       const tap = await page.evaluate(async function () {
         const G = window.glideProbe;
-        // the exact render above ended the surface; a pan shows it again
         await G.pan(G.step(), 0);
         await G.pan(-G.step(), 0);
         const M = FB.map, w = FB.world, P = FB.mapPaint, rect = M.canvas.getBoundingClientRect(), z = M.zoom;
+        // what the pointer reaches at the map's center, recorded
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        window.glideCenterHit = hit ? hit.tagName + '#' + (hit.id || '') + '.' + String(hit.className || '').slice(0, 60) +
+          (hit.closest && hit.closest('[id]') ? ' in #' + hit.closest('[id]').id : '') : null;
         for (let j = 1; j < 40; j++) {
           for (let i = 2; i < 19; i++) {
             const X = Math.round(M.canvas.width * i / 20), Y = Math.round(M.canvas.height * j / 40);
@@ -1719,16 +1889,20 @@ test.describe('phone far pan surface', function () {
       const tapped = await page.evaluate(function () {
         window.glideTapRestore();
         return { taps:window.glideTaps, active:FB.map.glideActive(), bytes:FB.map.glideBytes(),
-          shown:document.querySelector('#map + div').style.display };
+          shown:document.querySelector('#map + div').style.display, centerHit:window.glideCenterHit };
       });
+      testInfo.annotations.push({ type:'glide-tap', description:JSON.stringify({ tap:tap, centerHit:tapped.centerHit }) });
       expect(tapped.taps.length, 'one tap').toBe(1);
       expect(tapped.taps[0].id, 'the tap picks the county drawn under it').toBe(tap.id);
       expect(tapped.taps[0].active, 'the map canvas is drawn before the tap is read').toBe(false);
       expect(tapped.active).toBe(false);
       expect(tapped.bytes, 'the surface is freed').toBe(0);
       expect(tapped.shown).toBe('none');
+    });
 
-      // a zoom, a resize, the tile map switched off and a surface that does not fit each end or skip it
+  test('a zoom, the tile map switched off, a full cap and middle zoom each end or skip the phone pan surface',
+    async function ({ page }, testInfo) {
+      await startPhoneGlide(page, testInfo);
       const ends = await page.evaluate(async function () {
         const G = window.glideProbe, M = FB.map, T = FB.mapTiles, out = {};
         async function started() { await G.pan(G.step(), 0); await G.pan(-G.step(), 0); return M.glideActive(); }
@@ -1762,9 +1936,6 @@ test.describe('phone far pan surface', function () {
         for (let i = 0; i < 4; i++) await G.pan(G.step(), 0);
         const u = G.stats();
         out.middle = { starts:u.starts - s.starts, mapDraws:u.mapDraws - s.mapDraws };
-        M.fitView();
-        await window.conquest.frames(2);
-        out.beforeResize = await started();
         return out;
       });
       expect(ends.beforeZoom).toBe(true);
@@ -1782,18 +1953,32 @@ test.describe('phone far pan surface', function () {
       expect(ends.misfit.mapDraws, 'each frame draws the map canvas instead').toBe(4);
       expect(ends.middle.starts, 'no surface at middle zoom').toBe(0);
       expect(ends.middle.mapDraws).toBe(4);
-      expect(ends.beforeResize).toBe(true);
+    });
 
-      await page.setViewportSize({ width:390, height:700 });
-      const resized = await page.evaluate(async function () {
-        const M = FB.map;
-        await window.conquest.frames(3);
-        return { active:M.glideActive(), bytes:M.glideBytes(), height:M.canvas.height };
-      });
-      expect(resized.active, 'a resize ends the surface').toBe(false);
-      expect(resized.bytes).toBe(0);
+  test('a resize ends the phone pan surface', async function ({ page }, testInfo) {
+    await startPhoneGlide(page, testInfo);
+    const before = await page.evaluate(async function () {
+      const G = window.glideProbe, M = FB.map;
+      await G.pan(G.step(), 0);
+      await G.pan(-G.step(), 0);
+      return { active:M.glideActive(), height:M.canvas.height };
+    });
+    expect(before.active).toBe(true);
+    await page.setViewportSize({ width:390, height:700 });
+    const resized = await page.evaluate(async function () {
+      const M = FB.map;
+      await window.conquest.frames(3);
+      return { active:M.glideActive(), bytes:M.glideBytes(), height:M.canvas.height,
+        display:document.querySelector('#map + div').style.display };
+    });
+    expect(resized.height, 'the map canvas resized').not.toBe(before.height);
+    expect(resized.active, 'a resize ends the surface').toBe(false);
+    expect(resized.bytes).toBe(0);
+    expect(resized.display).toBe('none');
+  });
 
-      // at rest the map canvas is drawn again in full and the layer hidden
+  test('at rest the phone pan surface ends and the map canvas shows the exact render', async function ({ page }, testInfo) {
+      await startPhoneGlide(page, testInfo);
       const rest = await page.evaluate(async function () {
         const G = window.glideProbe, M = FB.map, T = FB.mapTiles;
         M.glideTimes.settle = 100;
