@@ -72,6 +72,9 @@ async function panFrames(input) {
     try { return original.apply(this, arguments); } finally { sum += performance.now() - t0; }
   };
   const frameMs = [], renderMs = [];
+  // the phone pan surface of js/mapview.js, on revisions that have it
+  const glideBefore = M.glideStats ? Object.assign({}, M.glideStats) : null;
+  let glidePeak = 0;
   try {
     let last = await frame();
     for (let i = 0; i < input.count; i++) {
@@ -79,10 +82,16 @@ async function panFrames(input) {
       M.panBy(Math.round(Math.cos((input.from + i) * 0.5) * step), Math.round(Math.sin((input.from + i) * 0.5) * step));
       const stamp = await frame();
       frameMs.push(stamp - last); renderMs.push(sum);
+      if (glideBefore) glidePeak = Math.max(glidePeak, M.glideBytes());
       last = stamp;
     }
   } finally { M.render = original; }
-  return { frameMs:frameMs, renderMs:renderMs };
+  let glide = null;
+  if (glideBefore) {
+    glide = { peakBytes:glidePeak };
+    Object.keys(glideBefore).forEach(function (key) { glide[key] = M.glideStats[key] - glideBefore[key]; });
+  }
+  return { frameMs:frameMs, renderMs:renderMs, glide:glide };
 }
 
 /* Runs in the page: the pan steps rendered at once, the canvas flushed
@@ -114,6 +123,9 @@ function rasterParts(input) {
   const sites = FB.world.sitesRender;
   const sitesShown = M.SITE_Z_MID !== undefined && M.zoom >= M.SITE_Z_MID;
   const inFrame = M.inFrame;
+  // the parts are those of the map canvas, so the phone pan surface stays off here
+  const glideOn = M.glideOn;
+  if (M.endGlide) { M.endGlide(); M.glideOn = false; }
   function render(noSites) {
     M.inFrame = true;
     if (noSites) FB.world.sitesRender = null;
@@ -157,6 +169,7 @@ function rasterParts(input) {
     if (T) T.draw = tileDraw;
     if (L) L.draw = labelDraw;
     M.inFrame = inFrame;
+    if (M.endGlide) M.glideOn = glideOn;
   }
   return out;
 }
@@ -233,7 +246,8 @@ Object.keys(PROFILES).forEach(function (profileKey) {
             const frames = await page.evaluate(panFrames, { count:FRAMES, from:0 });
             report.frames = {
               frameMs:rounded(summarize(frames.frameMs)), renderMs:rounded(summarize(frames.renderMs)),
-              deliveryMs:rounded(summarize(frames.frameMs.map(function (f, i) { return f - frames.renderMs[i]; })))
+              deliveryMs:rounded(summarize(frames.frameMs.map(function (f, i) { return f - frames.renderMs[i]; }))),
+              glide:frames.glide
             };
             const events = [];
             cdp.on('Tracing.dataCollected', function (data) { data.value.forEach(function (e) { events.push(e); }); });
@@ -243,7 +257,8 @@ Object.keys(PROFILES).forEach(function (profileKey) {
             const traced = await page.evaluate(panFrames, { count:FRAMES, from:FRAMES });
             await cdp.send('Tracing.end');
             await complete;
-            report.tracedFrames = { frameMs:rounded(summarize(traced.frameMs)), renderMs:rounded(summarize(traced.renderMs)) };
+            report.tracedFrames = { frameMs:rounded(summarize(traced.frameMs)), renderMs:rounded(summarize(traced.renderMs)),
+              glide:traced.glide };
             report.trace = summarizeTrace(events);
             const file = testInfo.outputPath('map-trace-' + profileKey + '-' + zoomKey + '-' + (tiles ? 'on' : 'off') + '.json');
             fs.writeFileSync(file, JSON.stringify({ traceEvents:events }));

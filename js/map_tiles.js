@@ -158,13 +158,14 @@ window.FB = window.FB || {};
     if (timer) { clearTimeout(timer); timer = null; }
   }
   /* Canvases outside the tiles: the visible canvas, the world images, the
-     scratch and simple base of this module, the de jure border caches, and
-     the close-zoom border cache, reserved at one screen before it exists,
-     and the ground painter's lookup data. */
+     phone pan surface (js/mapview.js) while it is drawn, the scratch and
+     simple base of this module, the de jure border caches, and the
+     close-zoom border cache, reserved at one screen before it exists, and
+     the ground painter's lookup data. */
   function fixedBytes(reserveBorders) {
     const M = FB.map;
     let total = bytesOf(M.canvas) + bytesOf(M.base) + bytesOf(M.baseFlat) + bytesOf(M.hilite) +
-      bytesOf(scratch) + bytesOf(realmTile) + bytesOf(low);
+      bytesOf(scratch) + bytesOf(realmTile) + bytesOf(low) + (M.glideBytes ? M.glideBytes() : 0);
     const border = M.countyBorderCache && M.countyBorderCache.canvas;
     total += reserveBorders ? Math.max(bytesOf(border), bytesOf(M.canvas)) : bytesOf(border);
     const dejure = M.dejureBorderCache || {};

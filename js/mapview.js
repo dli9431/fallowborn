@@ -251,6 +251,7 @@ window.FB = window.FB || {};
     M.hilite.width = FB.world.W; M.hilite.height = FB.world.H;
     // the tile path (js/map_tiles.js) starts over; while it is on it drops the base and flat images
     if (FB.mapTiles) FB.mapTiles.reset();
+    endGlide();
     M.selected = null;
     M.playerProv = null;
     M.capitals = [];
@@ -1832,7 +1833,180 @@ window.FB = window.FB || {};
     M.viewY = axis(M.viewY, vh, FB.world.H);
   }
 
+  /* ---------- phone far pan surface ---------- */
+  /* On a phone at far zoom with map tiles on, a pan moves a surface drawn
+     once instead of drawing the map canvas every frame. The first moving
+     frame draws the map into the glide canvas, which covers the world's
+     screen rectangle with a small margin, inside a layer of the void color
+     reaching GLIDE_PAD of the view beyond each edge; the layer lies over the
+     map canvas and lets every pointer event through to it. Later moving
+     frames only translate the layer with a CSS transform, so the browser
+     composites the surface it has instead of drawing and committing the
+     map canvas. The surface is drawn again when the pan would show past the
+     layer, when what it shows changed (a tile painted, a conquest, a new
+     day, the selection or an overlay) or once it is M.glideTimes.refresh
+     old. The first
+     frame without movement, a direct render, a zoom, a resize, a new world
+     or a tap draws the map canvas exactly, hides the layer and frees the
+     glide canvas, so a still map is always the map canvas at full quality.
+     The glide canvas counts against the tile memory cap (js/map_tiles.js)
+     and is not drawn when it does not fit. */
+  const GLIDE_MAX_Z = 1, GLIDE_PAD = 0.5, GLIDE_MARGIN_CSS = 24;
+  const glide = { clip:null, box:null, canvas:null, ctx:null, active:false, timer:null,
+    vx:0, vy:0, z:0, w:0, h:0, rx0:0, ry0:0, padX:0, padY:0, lastX:0, lastY:0, sig:null, at:0 };
+  M.glideStats = { starts:0, draws:0, moves:0, ends:0, misfits:0 };
+  // internal switch: off, every frame draws the map canvas (tests and the frame diagnostic)
+  M.glideOn = true;
+  /* how long after the last moving frame the map canvas is drawn again, and
+     how old a surface may get before a moving frame draws it again (ms) */
+  M.glideTimes = { settle:150, refresh:250 };
+  M.glideBytes = function () { return glide.canvas ? glide.canvas.width * glide.canvas.height * 4 : 0; };
+  M.glideActive = function () { return glide.active; };
+  /* For tests: the surface canvas while it is drawn, and the view it was
+     drawn for (its top left device pixel is rx0, ry0 from that view). */
+  M.glideCanvas = function () { return glide.canvas && glide.canvas.width ? glide.canvas : null; };
+  M.glideView = function () {
+    return glide.active ? { x:glide.vx, y:glide.vy, z:glide.z, rx0:glide.rx0, ry0:glide.ry0,
+      padX:glide.padX, padY:glide.padY, clip:glide.clip, box:glide.box } : null;
+  };
+  function glideNow() { return window.performance && performance.now ? performance.now() : Date.now(); }
+  function glideEligible() {
+    const T = FB.mapTiles;
+    return !!(M.glideOn && T && T.active() && T.isPhone() && M.zoom <= GLIDE_MAX_Z && M.canvas.parentNode &&
+      !(FB.game && FB.game.fastForwarding));
+  }
+  /* What the surface shows besides the view: tiles, owners, the date and
+     the map's own overlays. */
+  function glideSignature() {
+    const st = FB.mapTiles.stats, d = FB.state && FB.state.date;
+    return [st.groundPaints, st.realmPaints, st.evictions, st.change, M.selected, M.focusGroupActive,
+      M.dejureBorderMode, M.marketGood, M.eventsOverlay, M.highlightColor, M.warTargets, M.warSelected,
+      M.playerProv, M.colorOf, d && d.year, d && d.season, d && d.day];
+  }
+  function sameSignature(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+  function glideLayer() {
+    if (glide.clip) return true;
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    const clip = document.createElement('div'), box = document.createElement('div');
+    clip.setAttribute('aria-hidden', 'true');
+    clip.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none;display:none;';
+    box.style.cssText = 'position:absolute;will-change:transform;';
+    canvas.style.cssText = 'position:absolute;';
+    box.appendChild(canvas);
+    clip.appendChild(box);
+    // above the map canvas, below the controls drawn over it
+    M.canvas.parentNode.insertBefore(clip, M.canvas.nextSibling);
+    glide.clip = clip; glide.box = box; glide.canvas = canvas; glide.ctx = ctx;
+    return true;
+  }
+  function placeGlide() {
+    const dpr = M.dpr || 1, z = M.zoom;
+    const dx = (M.viewX - glide.vx) * z, dy = (M.viewY - glide.vy) * z;
+    glide.box.style.transform = 'translate(' + (-dx / dpr) + 'px,' + (-dy / dpr) + 'px)';
+  }
+  /* Draw the surface for the current view: the world's screen rectangle
+     with GLIDE_MARGIN_CSS around it, within the void layer, as a view of
+     its own. False when it would not fit under the memory cap. */
+  function drawGlide() {
+    const el = M.canvas, z = M.zoom, dpr = M.dpr || 1, w = FB.world, T = FB.mapTiles;
+    const padX = Math.round(el.width * GLIDE_PAD), padY = Math.round(el.height * GLIDE_PAD);
+    const m = GLIDE_MARGIN_CSS * dpr;
+    const rx0 = Math.max(-padX, Math.floor(-M.viewX * z - m)), ry0 = Math.max(-padY, Math.floor(-M.viewY * z - m));
+    const rx1 = Math.min(el.width + padX, Math.ceil((w.W - M.viewX) * z + m));
+    const ry1 = Math.min(el.height + padY, Math.ceil((w.H - M.viewY) * z + m));
+    if (rx1 <= rx0 || ry1 <= ry0) return false;
+    const cw = rx1 - rx0, ch = ry1 - ry0;
+    if (T.usedBytes() - M.glideBytes() + cw * ch * 4 > T.capBytes()) { M.glideStats.misfits++; return false; }
+    if (!glideLayer()) return false;
+    const c = glide.canvas;
+    if (c.width !== cw) c.width = cw;
+    if (c.height !== ch) c.height = ch;
+    const saved = { canvas:M.canvas, ctx:M.ctx, x:M.viewX, y:M.viewY, last:M._lastFrameView };
+    M.canvas = c; M.ctx = glide.ctx;
+    M.viewX = saved.x + rx0 / z; M.viewY = saved.y + ry0 / z;
+    try { renderView(); }
+    finally {
+      M.canvas = saved.canvas; M.ctx = saved.ctx; M.viewX = saved.x; M.viewY = saved.y;
+      M._lastFrameView = saved.last;
+      // these targets are the surface's; a tap draws the map canvas first
+      M.visibleSites.length = 0; M.visibleEvents.length = 0;
+    }
+    glide.clip.style.left = el.offsetLeft + 'px'; glide.clip.style.top = el.offsetTop + 'px';
+    glide.clip.style.width = el.clientWidth + 'px'; glide.clip.style.height = el.clientHeight + 'px';
+    const box = glide.box.style;
+    box.left = (-padX / dpr) + 'px'; box.top = (-padY / dpr) + 'px';
+    box.width = ((el.width + 2 * padX) / dpr) + 'px'; box.height = ((el.height + 2 * padY) / dpr) + 'px';
+    box.background = mapLook.current().seaVoid;
+    const cs = c.style;
+    cs.left = ((rx0 + padX) / dpr) + 'px'; cs.top = ((ry0 + padY) / dpr) + 'px';
+    cs.width = (cw / dpr) + 'px'; cs.height = (ch / dpr) + 'px';
+    glide.vx = saved.x; glide.vy = saved.y; glide.z = z; glide.w = el.width; glide.h = el.height;
+    glide.rx0 = rx0; glide.ry0 = ry0; glide.padX = padX; glide.padY = padY; glide.sig = glideSignature(); glide.at = glideNow();
+    placeGlide();
+    M.glideStats.draws++;
+    return true;
+  }
+  function endGlide() {
+    if (glide.timer) { clearTimeout(glide.timer); glide.timer = null; }
+    if (!glide.active && !(glide.canvas && glide.canvas.width)) return;
+    if (glide.active) M.glideStats.ends++;
+    glide.active = false;
+    if (glide.clip) glide.clip.style.display = 'none';
+    if (glide.canvas) { glide.canvas.width = 0; glide.canvas.height = 0; }
+  }
+  M.endGlide = endGlide;
+  // the first frame without movement draws the map canvas again
+  function glideSettle() {
+    if (glide.timer) clearTimeout(glide.timer);
+    glide.timer = setTimeout(function () { glide.timer = null; M.request(); }, M.glideTimes.settle);
+  }
+  /* An animation frame of a pan on the surface: true when the frame is
+     done (the layer moved or the surface drawn again), false when the map
+     canvas is to be drawn. */
+  function glideFrame() {
+    if (!M.inFrame || !glideEligible()) { endGlide(); return false; }
+    const el = M.canvas, z = M.zoom;
+    if (glide.active) {
+      if (glide.z !== z || glide.w !== el.width || glide.h !== el.height ||
+          (M.viewX === glide.lastX && M.viewY === glide.lastY)) {
+        endGlide();
+        return false;
+      }
+      glide.lastX = M.viewX; glide.lastY = M.viewY;
+      const dx = (M.viewX - glide.vx) * z, dy = (M.viewY - glide.vy) * z;
+      if (Math.abs(dx) > glide.padX || Math.abs(dy) > glide.padY || !sameSignature(glide.sig, glideSignature()) ||
+          glideNow() - glide.at > M.glideTimes.refresh) {
+        if (!drawGlide()) { endGlide(); return false; }
+      } else {
+        placeGlide();
+        M.glideStats.moves++;
+      }
+      glideSettle();
+      return true;
+    }
+    // a pan starts on the surface from a frame of the map canvas at the same zoom and size
+    const last = M._lastFrameView;
+    if (!last || last.z !== z || last.width !== el.width || last.height !== el.height ||
+        (last.x === M.viewX && last.y === M.viewY)) return false;
+    if (!drawGlide()) return false;
+    glide.active = true;
+    glide.lastX = M.viewX; glide.lastY = M.viewY;
+    glide.clip.style.display = 'block';
+    M.glideStats.starts++;
+    glideSettle();
+    return true;
+  }
+
   M.render = function () {
+    if (glideFrame()) return;
+    renderView();
+  };
+  function renderView() {
     const ctx = M.ctx, el = M.canvas;
     if (!el || !FB.world || !el.width) return;
     const tiled = !!(FB.mapTiles && FB.mapTiles.active());
@@ -1981,7 +2155,7 @@ window.FB = window.FB || {};
         drawHomeFlag(ctx, s[0], s[1] + HOME_FLAG_DROP * M.dpr, M.dpr);
       }
     }
-  };
+  }
 
   /* The home flag: a pole with a swallow-tailed cloth, drawn as paths so it
      needs no image. Its pole foot sits HOME_FLAG_DROP css px below the county
@@ -2075,6 +2249,8 @@ window.FB = window.FB || {};
     // an aborted gesture (notification shade, incoming call) is not a tap
     if (e.type === 'pointercancel') return;
     if (wasSingle && !M.moved) {
+      // a tap reads the targets of the map canvas, so a pan surface still shown is replaced first
+      if (glide.active) M.render();
       const p = ptr(e);
       if (M.eventsOverlay && FB.ui && FB.ui.showGames) {
         const hit = M.visibleEvents.filter(function (v) {

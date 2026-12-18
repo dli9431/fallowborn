@@ -148,6 +148,11 @@ async function measureInPage(input) {
     const watcher = observeLongTasks();
     const frameMs = [], renderMs = [], tileDrawMs = [], labelMs = [], roughFrames = [];
     const slicesBefore = input.tiles ? FB.mapTiles.stats.slices : 0;
+    /* the phone pan surface of js/mapview.js, on revisions that have it: its
+       largest canvas and the largest capped bytes while it was drawn, and
+       how often it started, was drawn, only moved, ended or did not fit */
+    const glideBefore = M.glideStats ? Object.assign({}, M.glideStats) : null;
+    let glidePeak = 0, usedPeak = 0;
     let last = await nextFrame();
     const callsBefore = renderLog.calls;
     for (let i = 0; i < count; i++) {
@@ -157,11 +162,18 @@ async function measureInPage(input) {
       frameMs.push(round(stamp - last)); renderMs.push(round(renderLog.sum));
       tileDrawMs.push(round(parts.tiles)); labelMs.push(round(parts.labels));
       if (input.tiles) roughFrames.push(!!(FB.mapTiles.stats.frame && FB.mapTiles.stats.frame.rough));
+      if (glideBefore) glidePeak = Math.max(glidePeak, M.glideBytes());
+      if (input.tiles) usedPeak = Math.max(usedPeak, FB.mapTiles.usedBytes());
       last = stamp;
     }
     const longTasks = await watcher.stop();
+    let glide = null;
+    if (glideBefore) {
+      glide = { peakBytes:glidePeak, usedPeakBytes:input.tiles ? usedPeak : null };
+      Object.keys(glideBefore).forEach(function (key) { glide[key] = M.glideStats[key] - glideBefore[key]; });
+    }
     return { frameMs:frameMs, renderMs:renderMs, renders:renderLog.calls - callsBefore,
-      tileDrawMs:tileDrawMs, labelMs:labelMs,
+      tileDrawMs:tileDrawMs, labelMs:labelMs, glide:glide,
       roughFrames:roughFrames.filter(Boolean).length,
       tileSlices:input.tiles ? FB.mapTiles.stats.slices - slicesBefore : null,
       longTasks:longTasks, tileSliceMaxMs:input.tiles ? round(FB.mapTiles.stats.sliceMaxMs) : null };
@@ -284,6 +296,8 @@ async function measureInPage(input) {
     }
     Object.keys(M).forEach(function (key) { add(key, M[key]); });
     if (M.countyBorderCache) add('countyBorderCache.canvas', M.countyBorderCache.canvas);
+    // the phone pan surface, while it is still drawn (js/mapview.js, on revisions that have it)
+    if (M.glideCanvas) add('glide.canvas', M.glideCanvas());
     Object.keys(M.dejureBorderCache || {}).forEach(function (mode) {
       if (M.dejureBorderCache[mode]) add('dejureBorderCache.' + mode + '.canvas', M.dejureBorderCache[mode].canvas);
     });
@@ -502,7 +516,7 @@ function buildReport(raw, context) {
       pan:{ tileDrawMs:summarize(raw.pan.tileDrawMs || []), labelMs:summarize(raw.pan.labelMs || []),
         // the frame interval beyond the render's own script time: browser raster, compositing and other tasks
         deliveryMs:summarize(raw.pan.frameMs.map(function (f, i) { return round2(f - raw.pan.renderMs[i]); })),
-        roughFrames:raw.pan.roughFrames, tileSlices:raw.pan.tileSlices },
+        roughFrames:raw.pan.roughFrames, tileSlices:raw.pan.tileSlices, glide:raw.pan.glide || null },
       // the same pan steps outside frame timing (diagnostic): see splitPhase
       panSplit:raw.panSplit ? { renderMs:summarize(raw.panSplit.renderMs), tileDrawMs:summarize(raw.panSplit.tileDrawMs),
         labelMs:summarize(raw.panSplit.labelMs), labelFitMs:summarize(raw.panSplit.labelFitMs),

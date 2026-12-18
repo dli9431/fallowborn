@@ -644,6 +644,20 @@ before that read has finished completes it in its own task. During a fast-forwar
 refresh is deferred as before (`UI.mapDirty` and `UI.fastForwardFinished`), so the whole
 fast-forward is one comparison afterwards, and tile painting tasks do not run until it ends.
 
+On a phone at far zoom (zoom 1 or less) with tiles on, a pan moves a drawn surface instead of
+drawing the map canvas every frame (`js/mapview.js`, the phone far pan surface). The first moving
+frame draws the map into a separate canvas covering the world's screen rectangle with a 24 pixel
+margin, inside a layer of the void color reaching half a view beyond each edge; the layer lies
+just above the map canvas, below the map controls, and lets every pointer event through to the
+map canvas. Later moving frames only move the layer with a CSS transform. The surface is drawn
+again when the pan would show past the layer, when what it shows changed (a tile painted or
+dropped, an ownership change, a new day, the selection or a map overlay) or after 250 ms. The
+first frame without movement (150 ms after the last), a direct render, a zoom, a resize, a new
+world, the tile map switched off or a tap ends it: the map canvas is drawn exactly and in full,
+the layer is hidden and its canvas freed, and a tap then reads the map canvas's own targets. The
+surface's canvas counts against the memory cap above; when it does not fit, the pan draws the
+map canvas every frame as before. Desktops and closer zooms never use it.
+
 With tiles on, coasts and county borders do not follow the square cells. One shared edge shift
 (`FB.mapPaint.shiftAt`) moves every point of the drawn map by less than half a cell on each
 axis: a gentle wave over a lattice of four cells plus a small jitter at every cell corner,

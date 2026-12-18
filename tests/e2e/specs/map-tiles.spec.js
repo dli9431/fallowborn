@@ -1429,3 +1429,374 @@ test.describe('map tile county bounds', function () {
       expect(result.early.boxes.held).toBe(result.early.boxes.counties);
     });
 });
+
+/* Runs in the page: probes for the phone far pan surface of js/mapview.js,
+   kept on window.glideProbe. Needs window.conquest. */
+function installGlideProbe() {
+  const M = FB.map, T = FB.mapTiles, C = window.conquest, mapCanvas = M.canvas;
+  const G = { mapDraws:0, otherDraws:0 };
+  const draw = T.draw;
+  // which canvas each tile draw lands on: the map canvas or the pan surface
+  T.draw = function (ctx) {
+    if (ctx.canvas === mapCanvas) G.mapDraws++; else G.otherDraws++;
+    return draw.apply(this, arguments);
+  };
+  G.restore = function () { T.draw = draw; };
+  G.stats = function () { return Object.assign({ mapDraws:G.mapDraws, otherDraws:G.otherDraws }, M.glideStats); };
+  G.step = function () { return Math.round(Math.min(M.canvas.width, M.canvas.height) * 0.05); };
+  // one pan step drawn in an animation frame
+  G.pan = async function (dx, dy) { M.panBy(dx, dy); await C.frames(1); };
+  function rgb(text) { return (/(\d+)\D+(\d+)\D+(\d+)/.exec(text) || []).slice(1, 4).map(Number); }
+  /* The state of one frame: whether the surface is shown, how far (in
+     device pixels) the surface's world point under three screen points is
+     from the map's, whether the void layer covers the whole map area, and
+     whether taps and the controls still reach what is under the layer. */
+  G.check = function () {
+    const V = M.glideView(), c = M.glideCanvas(), dpr = M.dpr, z = M.zoom;
+    const out = { active:M.glideActive(), bytes:M.glideBytes(), used:T.usedBytes(), cap:T.capBytes(),
+      mapBytes:M.canvas.width * M.canvas.height * 4 };
+    const mapRect = M.canvas.getBoundingClientRect();
+    const midX = mapRect.left + mapRect.width / 2, midY = mapRect.top + mapRect.height / 2;
+    out.tapReachesMap = document.elementFromPoint(midX, midY) === M.canvas;
+    const hud = document.getElementById('btn-zoomin');
+    if (hud) {
+      const r = hud.getBoundingClientRect();
+      out.hudOnTop = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === hud;
+    }
+    if (!V || !c) return out;
+    out.layerShown = V.clip.style.display === 'block';
+    const gr = c.getBoundingClientRect();
+    let err = 0;
+    [[0.25, 0.3], [0.5, 0.5], [0.75, 0.7]].forEach(function (f) {
+      const cx = mapRect.left + mapRect.width * f[0], cy = mapRect.top + mapRect.height * f[1];
+      const mapX = M.viewX + (cx - mapRect.left) * dpr / z, mapY = M.viewY + (cy - mapRect.top) * dpr / z;
+      const surfX = V.x + (V.rx0 + (cx - gr.left) * dpr) / V.z, surfY = V.y + (V.ry0 + (cy - gr.top) * dpr) / V.z;
+      err = Math.max(err, Math.abs(mapX - surfX) * z, Math.abs(mapY - surfY) * z);
+    });
+    out.alignErr = err;
+    const clip = V.clip.getBoundingClientRect(), box = V.box.getBoundingClientRect();
+    out.clipOnMap = Math.abs(clip.left - mapRect.left) < 0.5 && Math.abs(clip.top - mapRect.top) < 0.5 &&
+      Math.abs(clip.width - mapRect.width) < 0.5 && Math.abs(clip.height - mapRect.height) < 0.5;
+    out.covered = box.left <= clip.left + 0.5 && box.top <= clip.top + 0.5 &&
+      box.right >= clip.right - 0.5 && box.bottom >= clip.bottom - 0.5;
+    out.voidColor = rgb(getComputedStyle(V.box).backgroundColor).join() ===
+      FB.hexToRgb(FB.mapLook.current().seaVoid).slice(0, 3).join();
+    out.ariaHidden = V.clip.getAttribute('aria-hidden') === 'true';
+    return out;
+  };
+  /* Pixels of the shown surface at screen points of the map canvas. */
+  G.surfacePixels = function (points) {
+    const V = M.glideView(), c = M.glideCanvas();
+    if (!V || !c) return [];
+    const ctx = c.getContext('2d');
+    return points.map(function (p) {
+      const gx = Math.round((M.viewX - V.x) * V.z + p[0] - V.rx0), gy = Math.round((M.viewY - V.y) * V.z + p[1] - V.ry0);
+      return Array.prototype.slice.call(ctx.getImageData(gx, gy, 1, 1).data, 0, 3);
+    });
+  };
+  window.glideProbe = G;
+  return true;
+}
+
+test.describe('phone far pan surface', function () {
+  test.use({ viewport:{ width:390, height:844 }, deviceScaleFactor:3, hasTouch:true });
+
+  test('a phone far pan moves one drawn surface, follows changes, and leaves the exact map canvas at rest',
+    async function ({ page }, testInfo) {
+      await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+      await page.evaluate(installConquestHelpers);
+      const setup = await page.evaluate(async function () {
+        const T = FB.mapTiles, M = FB.map;
+        FB.game.setPaused(true);
+        T.setEnabled(true);
+        M.fitView();
+        // the surface stays until a test step ends it
+        M.glideTimes.settle = 60000; M.glideTimes.refresh = 60000;
+        const idle = await window.conquest.idle(30000);
+        M.render();
+        return { idle:idle, zoom:M.zoom, phone:T.isPhone() };
+      });
+      expect(setup.phone).toBe(true);
+      expect(setup.idle).toBe(true);
+      expect(setup.zoom).toBeLessThanOrEqual(1);
+      await page.evaluate(installGlideProbe);
+
+      /* a circular pan, then runs to the map's left edge and across to its
+         right edge, frame by frame (at far zoom the view only moves across) */
+      const pan = await page.evaluate(async function () {
+        const G = window.glideProbe, step = G.step(), frames = [];
+        function since(a) {
+          const b = G.stats(), out = {};
+          Object.keys(b).forEach(function (k) { out[k] = b[k] - a[k]; });
+          return out;
+        }
+        let s = G.stats();
+        for (let i = 0; i < 16; i++) {
+          await G.pan(Math.round(Math.cos(i * 0.5) * step), Math.round(Math.sin(i * 0.5) * step));
+          frames.push(G.check());
+        }
+        const circle = since(s);
+        s = G.stats();
+        for (let i = 0; i < 6; i++) {
+          await G.pan(-step * 3, 0);
+          frames.push(G.check());
+        }
+        const left = since(s);
+        s = G.stats();
+        const across = [];
+        let startX = null;
+        for (let i = 0; i < 18; i++) {
+          const x = FB.map.viewX;
+          await G.pan(step, 0);
+          frames.push(G.check());
+          across.push(FB.map.viewX !== x);
+          if (startX === null) startX = FB.map.viewX;
+        }
+        // how far the view went after the frame that drew the surface, in device pixels
+        const travel = (FB.map.viewX - startX) * FB.map.zoom;
+        return { frames:frames, circle:circle, left:left, across:since(s), moved:across.filter(Boolean).length,
+          travel:travel, padX:Math.round(FB.map.canvas.width * 0.5) };
+      });
+      expect(pan.circle.starts, 'the circular pan starts one surface').toBe(1);
+      expect(pan.circle.draws, 'and draws it once').toBe(1);
+      expect(pan.circle.moves, 'every later frame only moves it').toBe(15);
+      expect(pan.circle.mapDraws, 'no frame draws the map canvas').toBe(0);
+      // the run stops at the left edge: the first still frame ends the surface and draws the map canvas
+      expect(pan.left.ends, 'the surface ends where the view stops').toBe(1);
+      expect(pan.left.mapDraws).toBeGreaterThan(0);
+      // across the map the view passes the surface's padding, so it is drawn again on the way
+      expect(pan.travel, 'the run across passes the padding').toBeGreaterThan(pan.padX);
+      expect(pan.across.starts).toBe(1);
+      expect(pan.across.draws, 'drawn again past the padding').toBeGreaterThanOrEqual(2);
+      expect(pan.moved).toBeLessThan(18);
+      expect(pan.across.mapDraws, 'only frames after the view stopped draw the map canvas').toBe(18 - pan.moved);
+      pan.frames.forEach(function (f, i) {
+        const label = 'pan frame ' + i;
+        expect(f.tapReachesMap, label + ' taps reach the map canvas').toBe(true);
+        if (f.hudOnTop !== undefined) expect(f.hudOnTop, label + ' controls above the surface').toBe(true);
+        if (!f.active) return;
+        expect(f.layerShown, label + ' layer shown').toBe(true);
+        expect(f.ariaHidden, label + ' layer hidden from assistive technology').toBe(true);
+        expect(f.alignErr, label + ' surface aligned with the view').toBeLessThan(0.75);
+        expect(f.clipOnMap, label + ' layer over the map canvas').toBe(true);
+        expect(f.covered, label + ' void layer covers the map area').toBe(true);
+        expect(f.voidColor, label + ' void layer color').toBe(true);
+        expect(f.bytes, label + ' surface counted').toBeGreaterThan(0);
+        expect(f.used, label + ' surface and map canvas within the used bytes').toBeGreaterThanOrEqual(f.bytes + f.mapBytes);
+        expect(f.used, label + ' within the phone cap').toBeLessThanOrEqual(f.cap);
+      });
+
+      // a conquest while the surface is shown, and its tiles painted again
+      const change = await page.evaluate(async function (center) {
+        const G = window.glideProbe, C = window.conquest, M = FB.map, T = FB.mapTiles;
+        if (!M.glideActive()) await G.pan(-G.step(), 0);
+        await G.pan(-G.step(), 0);
+        const active = M.glideActive(), d0 = M.glideStats.draws;
+        const pick = C.pick(center, 3);
+        const oldColor = C.colorOf(pick.moved[0]);
+        C.give(pick.moved, pick.other);
+        M.buildBase();
+        await G.pan(G.step(), 0);
+        const d1 = M.glideStats.draws;
+        const newColor = C.colorOf(pick.moved[0]);
+        let points = [];
+        pick.moved.forEach(function (id) { points = points.concat(C.points(id)); });
+        const pixels = G.surfacePixels(points.filter(function (p, i) { return i % 2 === 0; }).slice(0, 40));
+        // the touched tiles are painted again while the pan goes on; the surface follows each
+        const t0 = performance.now();
+        let back = false;
+        while (!T.idle() && performance.now() - t0 < 20000) {
+          await G.pan(back ? -2 : 2, 0);
+          back = !back;
+        }
+        await G.pan(G.step(), 0);
+        const d2 = M.glideStats.draws;
+        await G.pan(-G.step(), 0);
+        const d3 = M.glideStats.draws;
+        return { active:active, activeAfter:M.glideActive(), d0:d0, d1:d1, d2:d2, d3:d3, idle:T.idle(),
+          oldColor:oldColor, newColor:newColor, pixels:pixels, check:G.check() };
+      }, CENTER);
+      expect(change.active).toBe(true);
+      expect(change.d1, 'a conquest draws the surface again').toBe(change.d0 + 1);
+      expect(sameColor(change.oldColor, change.newColor, 0), 'the county changed color').toBe(false);
+      expect(change.pixels.length).toBeGreaterThan(0);
+      let right = 0;
+      change.pixels.forEach(function (color) { if (sameColor(color, change.newColor, 4)) right++; });
+      expect(right / change.pixels.length, 'share of surface pixels in the new color').toBeGreaterThanOrEqual(0.6);
+      expect(change.idle).toBe(true);
+      expect(change.activeAfter).toBe(true);
+      expect(change.d2, 'tiles painted again draw the surface again').toBeGreaterThan(change.d1);
+      expect(change.d3, 'a surface that is current is only moved').toBe(change.d2);
+      expect(change.check.alignErr).toBeLessThan(0.75);
+
+      // a tap while the surface is shown picks the county drawn under it on the map canvas
+      const tap = await page.evaluate(function () {
+        const M = FB.map, w = FB.world, P = FB.mapPaint, rect = M.canvas.getBoundingClientRect(), z = M.zoom;
+        for (let j = 4; j < 16; j++) {
+          for (let i = 4; i < 16; i++) {
+            const X = Math.round(M.canvas.width * i / 20), Y = Math.round(M.canvas.height * j / 20);
+            const wx = M.viewX + X / z, wy = M.viewY + Y / z, v = P.drawnCell(w.grid, w.W, w.H, wx, wy);
+            if (!v) continue;
+            let same = true;
+            for (let k = 0; k < 8 && same; k++) {
+              const a = k * Math.PI / 4;
+              if (P.drawnCell(w.grid, w.W, w.H, wx + 6 / z * Math.cos(a), wy + 6 / z * Math.sin(a)) !== v) same = false;
+            }
+            if (!same) continue;
+            window.glideTaps = [];
+            window.glideTapRestore = (function (original) {
+              M.onTap = function (pr) { window.glideTaps.push({ id:pr ? pr.id : null, active:M.glideActive() }); };
+              return function () { M.onTap = original; };
+            })(M.onTap);
+            return { active:M.glideActive(), cx:rect.left + X / M.dpr, cy:rect.top + Y / M.dpr, id:w.provs[v - 1].id };
+          }
+        }
+        return { active:M.glideActive(), cx:null };
+      });
+      expect(tap.active).toBe(true);
+      expect(tap.cx).not.toBeNull();
+      await page.touchscreen.tap(tap.cx, tap.cy);
+      const tapped = await page.evaluate(function () {
+        window.glideTapRestore();
+        return { taps:window.glideTaps, active:FB.map.glideActive(), bytes:FB.map.glideBytes(),
+          shown:document.querySelector('#map + div').style.display };
+      });
+      expect(tapped.taps.length, 'one tap').toBe(1);
+      expect(tapped.taps[0].id, 'the tap picks the county drawn under it').toBe(tap.id);
+      expect(tapped.taps[0].active, 'the map canvas is drawn before the tap is read').toBe(false);
+      expect(tapped.active).toBe(false);
+      expect(tapped.bytes, 'the surface is freed').toBe(0);
+      expect(tapped.shown).toBe('none');
+
+      // a zoom, a resize, the tile map switched off and a surface that does not fit each end or skip it
+      const ends = await page.evaluate(async function () {
+        const G = window.glideProbe, M = FB.map, T = FB.mapTiles, out = {};
+        async function started() { await G.pan(G.step(), 0); await G.pan(-G.step(), 0); return M.glideActive(); }
+        out.beforeZoom = await started();
+        let s = G.stats();
+        M.zoomIn();
+        await window.conquest.frames(1);
+        out.zoom = { active:M.glideActive(), bytes:M.glideBytes(), mapDraws:G.stats().mapDraws - s.mapDraws,
+          zoom:M.zoom };
+        M.fitView();
+        await window.conquest.frames(2);
+        out.beforeOff = await started();
+        T.setEnabled(false);
+        await window.conquest.frames(1);
+        out.off = { active:M.glideActive(), bytes:M.glideBytes() };
+        T.setEnabled(true);
+        await window.conquest.idle(30000);
+        // no room under the cap: the map canvas is drawn every frame instead
+        M.render();
+        T.configure({ capBytes:T.usedBytes() + 1000 });
+        s = G.stats();
+        for (let i = 0; i < 4; i++) await G.pan(G.step(), G.step());
+        const t = G.stats();
+        out.misfit = { active:M.glideActive(), misfits:t.misfits - s.misfits, starts:t.starts - s.starts,
+          mapDraws:t.mapDraws - s.mapDraws, bytes:M.glideBytes() };
+        T.configure({ capBytes:null });
+        // middle zoom pans draw the map canvas
+        M.centerOn('ravenna', 4, true);
+        await window.conquest.idle(30000);
+        s = G.stats();
+        for (let i = 0; i < 4; i++) await G.pan(G.step(), 0);
+        const u = G.stats();
+        out.middle = { starts:u.starts - s.starts, mapDraws:u.mapDraws - s.mapDraws };
+        M.fitView();
+        await window.conquest.frames(2);
+        out.beforeResize = await started();
+        return out;
+      });
+      expect(ends.beforeZoom).toBe(true);
+      expect(ends.zoom.active, 'a zoom ends the surface').toBe(false);
+      expect(ends.zoom.bytes).toBe(0);
+      expect(ends.zoom.mapDraws, 'the zoom frame draws the map canvas').toBe(1);
+      expect(ends.zoom.zoom).toBeLessThanOrEqual(1);
+      expect(ends.beforeOff).toBe(true);
+      expect(ends.off.active, 'the tile map switched off ends the surface').toBe(false);
+      expect(ends.off.bytes).toBe(0);
+      expect(ends.misfit.misfits, 'a surface over the cap is not drawn').toBeGreaterThan(0);
+      expect(ends.misfit.starts).toBe(0);
+      expect(ends.misfit.active).toBe(false);
+      expect(ends.misfit.bytes).toBe(0);
+      expect(ends.misfit.mapDraws, 'each frame draws the map canvas instead').toBe(4);
+      expect(ends.middle.starts, 'no surface at middle zoom').toBe(0);
+      expect(ends.middle.mapDraws).toBe(4);
+      expect(ends.beforeResize).toBe(true);
+
+      await page.setViewportSize({ width:390, height:700 });
+      const resized = await page.evaluate(async function () {
+        const M = FB.map;
+        await window.conquest.frames(3);
+        return { active:M.glideActive(), bytes:M.glideBytes(), height:M.canvas.height };
+      });
+      expect(resized.active, 'a resize ends the surface').toBe(false);
+      expect(resized.bytes).toBe(0);
+
+      // at rest the map canvas is drawn again in full and the layer hidden
+      const rest = await page.evaluate(async function () {
+        const G = window.glideProbe, M = FB.map, T = FB.mapTiles;
+        M.glideTimes.settle = 100;
+        await window.conquest.idle(30000);
+        await G.pan(G.step(), 0);
+        await G.pan(G.step(), 0);
+        const active = M.glideActive(), s = G.stats();
+        await new Promise(function (r) { setTimeout(r, 1200); });
+        await window.conquest.frames(2);
+        const t = G.stats();
+        if (FB.mapLabels) FB.mapLabels.flush();
+        M.request();
+        await window.conquest.frames(2);
+        function hash() {
+          const d = M.ctx.getImageData(0, 0, M.canvas.width, M.canvas.height).data;
+          let h = 2166136261;
+          for (let i = 0; i < d.length; i++) { h ^= d[i]; h = Math.imul(h, 16777619); }
+          return h >>> 0;
+        }
+        const shown = hash(), rough = !!(T.stats.frame && T.stats.frame.rough);
+        M.render();
+        const exact = hash();
+        G.restore();
+        M.glideTimes.settle = 150; M.glideTimes.refresh = 250;
+        return { active:active, after:M.glideActive(), ends:t.ends - s.ends, mapDraws:t.mapDraws - s.mapDraws,
+          bytes:M.glideBytes(), shown:shown, exact:exact, rough:rough,
+          display:document.querySelector('#map + div').style.display };
+      });
+      expect(rest.active).toBe(true);
+      expect(rest.after, 'the surface ends at rest').toBe(false);
+      expect(rest.ends).toBe(1);
+      expect(rest.mapDraws, 'the map canvas is drawn at rest').toBeGreaterThan(0);
+      expect(rest.bytes).toBe(0);
+      expect(rest.display).toBe('none');
+      expect(rest.rough, 'the still map is drawn in full').toBe(false);
+      expect(rest.shown, 'the still map canvas is the exact render').toBe(rest.exact);
+    });
+});
+
+test.describe('pan surface off the phone', function () {
+  test.use({ viewport:{ width:1280, height:800 }, deviceScaleFactor:1 });
+
+  test('a desktop far pan draws the map canvas every frame', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(installConquestHelpers);
+    await page.evaluate(async function () {
+      FB.game.setPaused(true);
+      FB.mapTiles.setEnabled(true);
+      FB.map.fitView();
+      await window.conquest.idle(30000);
+      return true;
+    });
+    await page.evaluate(installGlideProbe);
+    const result = await page.evaluate(async function () {
+      const G = window.glideProbe, s = G.stats(), step = G.step();
+      for (let i = 0; i < 6; i++) await G.pan(Math.round(Math.cos(i * 0.5) * step), Math.round(Math.sin(i * 0.5) * step));
+      const t = G.stats();
+      G.restore();
+      return { zoom:FB.map.zoom, starts:t.starts - s.starts, mapDraws:t.mapDraws - s.mapDraws, bytes:FB.map.glideBytes() };
+    });
+    expect(result.zoom).toBeLessThanOrEqual(1);
+    expect(result.starts).toBe(0);
+    expect(result.mapDraws).toBe(6);
+    expect(result.bytes).toBe(0);
+  });
+});
