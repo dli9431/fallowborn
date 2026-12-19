@@ -164,6 +164,7 @@ jobs:
             failed=0; n=0
             arms="S0 F0 SK FK SL FL SA FA FA SA FL SL FK SK F0 S0"
             if [ "$d" = p ]; then arms="S0 SA FA"; fi # a short trial
+            if [ "$d" = j ]; then arms="S0 F0 SA FA FJ FJ FA SA F0 S0"; fi # joined outlines
             for arm in $arms; do
               n=$((n + 1))
               export FB_MAP_SELECTION_ORDER="$n"

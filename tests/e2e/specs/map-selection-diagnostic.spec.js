@@ -21,7 +21,8 @@ const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE } = require('../support/gam
 test.skip(process.env.FB_MAP_SELECTION !== '1', 'Set FB_MAP_SELECTION=1 to follow refreshes with a selected county.');
 
 const CENTER = 'ravenna', COUNTIES = 12, RAPID = 7;
-const WAYS = { 0:'as the game builds it', K:'kept when unchanged', L:'built when drawn', A:'kept, built when drawn, shade in parts' };
+const WAYS = { 0:'as the game builds it', K:'kept when unchanged', L:'built when drawn', A:'kept, built when drawn, shade in parts',
+  J:'as A, with the drawn outlines joined into loops (map tiles only)' };
 
 /* Runs in the page: hooks, the changed selection, staged counties. */
 async function prepareSelection(input) {
@@ -67,7 +68,7 @@ async function prepareSelection(input) {
       const b = FB.provinceBounds(w.provs[i].id);
       if (b) { boxes.push(b); area += (b.maxX - b.minX + 1) * (b.maxY - b.minY + 1); }
     }
-    if (way === 'A' && K.shaded && area < W * H / 2) {
+    if (way !== 'L' && K.shaded && area < W * H / 2) {
       boxes.forEach(function (b) { paintShade(b.minX, b.minY, b.maxX, b.maxY, outside); });
       K.parts.shadeCells = area;
     } else { paintShade(0, 0, W - 1, H - 1, outside); K.parts.shadeCells = W * H; }
@@ -130,8 +131,68 @@ async function prepareSelection(input) {
         M['group' + key] = trace(inside, K.groupBox, smooth);
       }
       K.parts.outlines = clock() - t0;
+    } else if (way === 'J' && !M.drawnSelection) {
+      const t0 = clock(), inside = new Uint8Array(w.provs.length + 1);
+      K.members.forEach(function (member, i) { inside[i + 1] = member ? 1 : 0; });
+      M.drawnSelection = { info:M.selectionInfo, selected:FB.provinceShape(M.selected),
+        group:K.active && K.groupBox ? joinedOutline(inside, K.groupBox) : null };
+      K.parts.outlines = clock() - t0;
     }
     return clock() - at;
+  }
+  /* the drawn edges around the members, each with the members on its left,
+     joined end to start into closed loops */
+  function joinedOutline(inside, b) {
+    const gx0 = b.minX - 1, gy0 = b.minY - 1, gx1 = b.maxX + 2, gy1 = b.maxY + 2, segs = [], starts = new Map();
+    const key = function (x, y) { return (x * 2 + 8) * 65536 + (y * 2 + 8); };
+    function at(x, y) { return x < 0 || y < 0 || x >= W || y >= H ? 0 : grid[y * W + x]; }
+    function edge(x0, y0, x1, y1, u, v, rx, ry) { // (rx, ry) lies on the side of u
+      if (inside[u] === inside[v]) return;
+      const left = (x1 - x0) * (ry - y0) - (y1 - y0) * (rx - x0) > 0;
+      if (left === !!inside[u]) segs.push([x0, y0, x1, y1]); else segs.push([x1, y1, x0, y0]);
+    }
+    for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) {
+      const p = at(x - 1, y - 1), q = at(x, y - 1), r = at(x - 1, y), t = at(x, y);
+      if (p === q && q === r && r === t) continue;
+      if (p && q && r && t) {
+        if (q === r && r === t) { edge(x, y - 0.5, x - 0.5, y, p, q, x - 0.5, y - 0.5); continue; }
+        if (p === r && r === t) { edge(x, y - 0.5, x + 0.5, y, q, p, x + 0.5, y - 0.5); continue; }
+        if (p === q && q === t) { edge(x - 0.5, y, x, y + 0.5, r, p, x - 0.5, y + 0.5); continue; }
+        if (p === q && q === r) { edge(x + 0.5, y, x, y + 0.5, t, p, x + 0.5, y + 0.5); continue; }
+      }
+      if (p !== q) edge(x, y, x, y - 0.5, p, q, x - 0.5, y - 0.5);
+      if (r !== t) edge(x, y, x, y + 0.5, r, t, x - 0.5, y + 0.5);
+      if (p !== r) edge(x, y, x - 0.5, y, p, r, x - 0.5, y - 0.5);
+      if (q !== t) edge(x, y, x + 0.5, y, q, t, x + 0.5, y - 0.5);
+    }
+    segs.forEach(function (s, i) {
+      const k = key(s[0], s[1]);
+      if (starts.has(k)) starts.get(k).push(i); else starts.set(k, [i]);
+    });
+    const block = FB.mapPaint.shiftBlock(gx0 - 2, gy0 - 2, gx1 - gx0 + 5, gy1 - gy0 + 5), placed = new Map();
+    function place(x, y) {
+      const k = key(x, y);
+      let p = placed.get(k);
+      if (!p) { p = block.point(x, y, [0, 0]); placed.set(k, p); }
+      return p;
+    }
+    const path = new Path2D(), used = new Uint8Array(segs.length);
+    P.joined = { segments:segs.length, loops:0 };
+    for (let i = 0; i < segs.length; i++) {
+      if (used[i]) continue;
+      let cur = i, p = place(segs[i][0], segs[i][1]);
+      path.moveTo(p[0], p[1]);
+      P.joined.loops++;
+      while (cur >= 0) {
+        used[cur] = 1;
+        p = place(segs[cur][2], segs[cur][3]);
+        path.lineTo(p[0], p[1]);
+        const next = (starts.get(key(segs[cur][2], segs[cur][3])) || []).filter(function (n) { return !used[n]; });
+        cur = next.length ? next[0] : -1;
+      }
+      path.closePath();
+    }
+    return path;
   }
   function changedSelect(provId, group, color) {
     const pr = provId && w.byId[provId];
@@ -183,7 +244,7 @@ async function prepareSelection(input) {
     }
   };
   M.render = function () {
-    const at = clock(), built = way === 'L' || way === 'A' ? build() : 0, parts = built ? K.parts : null;
+    const at = clock(), built = way === '0' || way === 'K' ? 0 : build(), parts = built ? K.parts : null;
     try { return render.apply(this, arguments); } finally { note('render', at, { built:built, parts:parts }); }
   };
   const rebuild = M.buildBase;
@@ -205,13 +266,17 @@ async function prepareSelection(input) {
       const raster = M.focusGroupActive ? M.hiliteCtx.getImageData(0, 0, W, H).data : null;
       return { view:M.ctx.getImageData(0, 0, el.width, el.height).data, raster:raster };
     }
-    const mine = shot(), shadeDrawn = K.shadeReady;
+    const mine = shot(), shadeDrawn = K.shadeReady, png = way === 'J' ? [el.toDataURL('image/png')] : null;
     select.call(M, pid, groupOf, color);
     forget();
-    const game = shot(), out = { view:0, viewMax:0, raster:shadeDrawn ? 0 : null };
+    const game = shot(), out = { view:0, over16:0, over64:0, viewMax:0, raster:shadeDrawn ? 0 : null, joined:P.joined || null };
+    if (png) out.png = { joined:png[0], drawn:el.toDataURL('image/png') };
     for (let i = 0; i < game.view.length; i++) {
       const d = Math.abs(game.view[i] - mine.view[i]);
-      if (d) { out.view++; if (d > out.viewMax) out.viewMax = d; }
+      if (d) out.view++;
+      if (d > 16) out.over16++;
+      if (d > 64) out.over64++;
+      if (d > out.viewMax) out.viewMax = d;
     }
     if (shadeDrawn && game.raster) for (let i = 0; i < game.raster.length; i++) if (game.raster[i] !== mine.raster[i]) out.raster++;
     // the control: the same view without a selection must look different
@@ -359,6 +424,30 @@ async function pacedRefreshes() {
   return { steps:out, checks:checks };
 }
 
+/* Runs in the page: an ordinary pan of thirty steps, with no selection and
+   with the home and the large realm selected. Frame times and the time of
+   the render call itself. */
+async function panSelected() {
+  const P = window.selectionProbe, M = FB.map, rows = [];
+  for (const key of [null, 'home', 'large', 'home', null]) {
+    if (key) M.select(P.pid[key], P.groupOf); else M.select(null);
+    P.camera();
+    await P.settle();
+    const step = 0.05 * Math.min(M.canvas.width, M.canvas.height), frames = [];
+    P.log = []; P.tasks = []; P.logging = true;
+    let last = await P.frame();
+    for (let i = 0; i < 30; i++) {
+      M.panBy(Math.round(Math.cos(i * 0.5) * step), Math.round(Math.sin(i * 0.5) * step));
+      const now = await P.frame();
+      frames.push(P.round(now - last)); last = now;
+    }
+    P.logging = false;
+    rows.push({ selected:key, frames:frames, renders:P.log.filter(function (row) { return row.kind === 'render'; })
+      .map(function (row) { return P.round(row.ms); }), tasks:P.tasks.length });
+  }
+  return rows;
+}
+
 /* Runs in the page: changes two frames apart, as the phone page makes them.
    Each sample runs from one frame time to another. */
 async function rapidRefreshes(input) {
@@ -495,7 +584,16 @@ Object.keys(PROFILES).forEach(function (profileKey) {
                 counties:COUNTIES, zoom:ZOOMS[zoomKey].zoom });
               await cdp.send('Emulation.setCPUThrottlingRate', { rate:CPU_THROTTLE });
               report.paced = await page.evaluate(pacedRefreshes);
+              report.paced.checks.forEach(function (row, i) {
+                if (!row.png) return;
+                Object.keys(row.png).forEach(function (key) {
+                  fs.writeFileSync(testInfo.outputPath('outline-' + i + '-' + row.at.replace(/ /g, '-') + '-' + key + '.png'),
+                    Buffer.from(row.png[key].split(',')[1], 'base64'));
+                });
+                delete row.png;
+              });
               report.rapid = await page.evaluate(rapidRefreshes, { changes:RAPID });
+              report.pan = await page.evaluate(panSelected);
               if (way === '0') report.split = await page.evaluate(splitSelection, { repeats:6 });
             } finally {
               await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 }).catch(function () {});
