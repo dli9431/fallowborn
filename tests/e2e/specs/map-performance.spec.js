@@ -287,6 +287,24 @@ async function conquestInPage(input) {
     });
     observer.observe({ type:'longtask' });
   }
+  /* long animation frames, where the browser has them: which scripts ran in
+     a frame and when its rendering began, to name what a long task held */
+  const loafs = [];
+  let loafObserver = null;
+  const keepLoaf = function (entry) {
+    loafs.push({ at:entry.startTime, ms:entry.duration, renderStart:entry.renderStart,
+      styleAndLayoutStart:entry.styleAndLayoutStart, blocking:entry.blockingDuration,
+      scripts:(entry.scripts || []).map(function (script) {
+        return { invoker:script.invoker, type:script.invokerType, fn:script.sourceFunctionName,
+          file:String(script.sourceURL || '').split('/').pop(), char:script.sourceCharPosition,
+          at:script.startTime, ms:script.duration, layoutMs:script.forcedStyleAndLayoutDuration,
+          pauseMs:script.pauseDuration };
+      }) });
+  };
+  if (supported && PerformanceObserver.supportedEntryTypes.indexOf('long-animation-frame') >= 0) {
+    loafObserver = new PerformanceObserver(function (list) { list.getEntries().forEach(keepLoaf); });
+    loafObserver.observe({ type:'long-animation-frame' });
+  }
   const builds = [], renders = [];
   // when each rebuild and render ran, to tell what a long task overlapped
   const buildSpans = [], renderSpans = [];
@@ -377,6 +395,8 @@ async function conquestInPage(input) {
     // long task entries are delivered after the task ends
     await sleep(200);
     if (observer) { observer.takeRecords().forEach(function (entry) { entries.push({ at:entry.startTime, ms:entry.duration }); }); observer.disconnect(); }
+    if (loafObserver) { loafObserver.takeRecords().forEach(keepLoaf); loafObserver.disconnect(); }
+    out.loafSupported = !!loafObserver;
     const overlaps = function (spans, e) {
       return spans.some(function (span) { return span[0] < e.at + e.ms && span[1] > e.at; });
     };
@@ -392,8 +412,20 @@ async function conquestInPage(input) {
       let index = -1;
       out.samples.forEach(function (sample, i) { if (e.at >= sample.start) index = i; });
       if (!ruled && !(e.at >= cleanupStart && e.at <= cleanupEnd + 50)) return;
+      // the long animation frames over the task, times from the first sample's change
+      const frames = loafs.filter(function (f) { return f.at < e.at + e.ms && f.at + f.ms > e.at; })
+        .map(function (f) {
+          return { at:round(f.at - first), ms:round(f.ms), blocking:round(f.blocking || 0),
+            renderAt:f.renderStart ? round(f.renderStart - first) : null,
+            layoutAt:f.styleAndLayoutStart ? round(f.styleAndLayoutStart - first) : null,
+            scripts:f.scripts.map(function (s) {
+              return { invoker:s.invoker, type:s.type, fn:s.fn, file:s.file, char:s.char, at:round(s.at - first),
+                ms:round(s.ms), layoutMs:round(s.layoutMs || 0), pauseMs:round(s.pauseMs || 0) };
+            }) };
+        });
       out.longTaskEntries.push({ at:round(e.at - first), ms:round(e.ms), sample:index, ruled:ruled,
-        cleanup:e.at >= cleanupStart, build:overlaps(buildSpans, e), render:overlaps(renderSpans, e) });
+        cleanup:e.at >= cleanupStart, build:overlaps(buildSpans, e), render:overlaps(renderSpans, e),
+        frames:frames });
     });
     out.samples.forEach(function (sample) {
       sample.longTasks = entries.filter(function (e) { return e.at >= sample.start && e.at <= sample.end + 50; })
