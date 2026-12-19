@@ -224,6 +224,13 @@ window.FB = window.FB || {};
     M.baseFlatCtx = M.baseFlat.getContext('2d');
     M.hilite = document.createElement('canvas');
     M.hiliteCtx = M.hilite.getContext('2d');
+    // a canvas the browser dropped comes back blank: paint the whole world next time
+    for (const image of [M.base, M.baseFlat]) {
+      image.addEventListener('contextlost', forgetPainted);
+      image.addEventListener('contextrestored', forgetPainted);
+    }
+    // browsers that do not report it drop canvases while the page is hidden
+    if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetPainted);
 
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -239,6 +246,7 @@ window.FB = window.FB || {};
      loading another date in one session cannot stack pointer handlers. */
   M.useWorld = function () {
     if (!M.canvas || !FB.world) return;
+    forgetPainted();
     M.base.width = FB.world.W; M.base.height = FB.world.H;
     /* flat close-zoom backdrop, same 1:1 raster geometry as the base */
     M.baseFlat.width = FB.world.W; M.baseFlat.height = FB.world.H;
@@ -416,6 +424,144 @@ window.FB = window.FB || {};
     return { tints:tints, realms:realms, weights:weights, muted:muted };
   };
 
+  /* What the base and flat images show: the world, palette, rivers and
+     canvases they were painted from, and every county's final color, owner
+     and holder. Null when their pixels are unknown, so the next rebuild
+     paints the whole world. */
+  let painted = null;
+  function forgetPainted() { painted = null; }
+
+  /* The final color of every county and the keys its borders compare. */
+  function paintInputs() {
+    const w = FB.world, keys = ownerHolderKeys(), colors = [];
+    /* palette from data/map_look.js, compiled once per rebuild */
+    const look = mapLook.current(true);
+    const layers = M.countyLayers(keys[0], look);
+    for (let i = 0; i < w.provs.length; i++) {
+      let col = layers.realms[i]
+        ? FB.mix(layers.realms[i], layers.tints[i], 1 - layers.weights[i]) : layers.tints[i];
+      if (layers.muted[i]) col = FB.mix(col, MUTED_COUNTY, MUTED_STRENGTH);
+      colors.push(col);
+    }
+    return { world:w, grid:w.grid, base:M.base, flat:M.baseFlat,
+      look:look, stamp:JSON.stringify(look.source),
+      rivers:(FB.activeGeography && FB.activeGeography.rivers) || null, riverBoxes:null,
+      owners:keys[0], holders:keys[1], colors:colors };
+  }
+
+  /* The counties that look different from what the images show, or null when
+     the images cannot be patched and the whole world has to be painted. */
+  function changedSincePaint(p) {
+    const was = painted;
+    if (!was || was.world !== p.world || was.grid !== p.grid || was.base !== p.base || was.flat !== p.flat ||
+        was.stamp !== p.stamp || was.rivers !== p.rivers || was.colors.length !== p.colors.length) return null;
+    if (p.base.width !== p.world.W || p.base.height !== p.world.H ||
+        p.flat.width !== p.world.W || p.flat.height !== p.world.H) return null;
+    if ((M.baseCtx.isContextLost && M.baseCtx.isContextLost()) ||
+        (M.baseFlatCtx.isContextLost && M.baseFlatCtx.isContextLost())) return null;
+    const list = [];
+    for (let i = 0; i < p.colors.length; i++) {
+      const a = was.colors[i], b = p.colors[i];
+      if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] ||
+          was.owners[i] !== p.owners[i] || was.holders[i] !== p.holders[i]) list.push(i);
+    }
+    return list;
+  }
+
+  /* The rectangles [x, y, width, height] to paint for these counties: each
+     county's box and one cell to the left and above, whose borders look at
+     it. Boxes are joined where one box costs no more than the two. Null when
+     together they would cover more than half of the world. */
+  function changedRects(w, list) {
+    ensureProvinceBounds(w);
+    const rects = [];
+    for (let n = 0; n < list.length; n++) {
+      const b = w.provs[list[n]]._bounds;
+      if (b.maxX < b.minX) continue;
+      let x0 = Math.max(0, b.minX - 1), y0 = Math.max(0, b.minY - 1), x1 = b.maxX + 1, y1 = b.maxY + 1;
+      for (let i = 0; i < rects.length; i++) {
+        const q = rects[i];
+        const ux0 = Math.min(x0, q[0]), uy0 = Math.min(y0, q[1]);
+        const ux1 = Math.max(x1, q[0] + q[2]), uy1 = Math.max(y1, q[1] + q[3]);
+        if ((ux1 - ux0) * (uy1 - uy0) > (x1 - x0) * (y1 - y0) + q[2] * q[3]) continue;
+        x0 = ux0; y0 = uy0; x1 = ux1; y1 = uy1;
+        rects.splice(i, 1);
+        i = -1; // the larger box may take in an earlier one
+      }
+      rects.push([x0, y0, x1 - x0, y1 - y0]);
+    }
+    let cells = 0;
+    for (let i = 0; i < rects.length; i++) cells += rects[i][2] * rects[i][3];
+    return cells > w.W * w.H / 2 ? null : rects;
+  }
+
+  function strokeRivers(target, p) {
+    target.strokeStyle = 'rgba(60,110,160,0.75)';
+    target.lineWidth = 1.2;
+    target.lineJoin = 'round';
+    // the box of every stretch between two points, with room for the line's width
+    const boxes = [];
+    for (const rv of (p.rivers || [])) {
+      let px = 0, py = 0;
+      target.beginPath();
+      for (let i = 0; i < rv.length; i += 2) {
+        const x = FB.lonToX(rv[i]), y = FB.latToY(rv[i + 1]);
+        if (i === 0) target.moveTo(x, y);
+        else {
+          target.lineTo(x, y);
+          boxes.push([Math.min(px, x) - 2, Math.min(py, y) - 2, Math.max(px, x) + 2, Math.max(py, y) + 2]);
+        }
+        px = x; py = y;
+      }
+      target.stroke();
+    }
+    p.riverBoxes = boxes;
+  }
+  function meetsRiver(rect, boxes) {
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (b[0] < rect[0] + rect[2] && b[2] > rect[0] && b[1] < rect[1] + rect[3] && b[3] > rect[1]) return true;
+    }
+    return false;
+  }
+
+  /* Paint only these rectangles of the two images. Where one meets a river,
+     its cells go to a temporary world-sized canvas, the rivers are stroked
+     whole there and the rectangle is copied back: a stroke clipped to the
+     rectangle comes out slightly different in some browsers. The temporary
+     canvas is freed at once. False when it cannot be made. */
+  function paintRects(p, rects) {
+    const dry = [], wet = [];
+    for (let i = 0; i < rects.length; i++) (meetsRiver(rects[i], p.riverBoxes) ? wet : dry).push(rects[i]);
+    let scratch = null, sc = null;
+    if (wet.length) {
+      scratch = document.createElement('canvas');
+      scratch.width = p.world.W; scratch.height = p.world.H;
+      sc = scratch.getContext('2d');
+      if (!sc) return false;
+    }
+    for (const q of dry) {
+      const cells = paintCells(p, q[0], q[1], q[2], q[3], null);
+      M.baseCtx.putImageData(cells.base, q[0], q[1]);
+      M.baseFlatCtx.putImageData(cells.flat, q[0], q[1]);
+    }
+    if (wet.length) {
+      const cells = wet.map(function (q) { return paintCells(p, q[0], q[1], q[2], q[3], null); });
+      const copy = function (key, target) {
+        wet.forEach(function (q, i) { sc.putImageData(cells[i][key], q[0], q[1]); });
+        strokeRivers(sc, p);
+        for (const q of wet) target.drawImage(scratch, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]);
+      };
+      copy('base', M.baseCtx);
+      copy('flat', M.baseFlatCtx);
+      scratch.width = 0; scratch.height = 0;
+    }
+    return true;
+  }
+
+  /* An ownership, color or muting change: paints the counties that differ
+     from what the images show, or the whole world when they cannot be
+     patched. Both ways give the same pixels, in the same call. */
   M.buildBase = function () {
     M.countyBorderCache = null;
     if (FB.mapLabels) FB.mapLabels.invalidate();
@@ -424,42 +570,58 @@ window.FB = window.FB || {};
        world-sized base or flat image, so nothing more is baked */
     if (FB.mapTiles && FB.mapTiles.active()) {
       FB.mapTiles.ownershipChanged();
-      if (FB.mapTiles.dropsWorldCanvases()) { M.dirty = true; return; }
+      if (FB.mapTiles.dropsWorldCanvases()) { forgetPainted(); M.dirty = true; return; }
     }
-    const img = M.baseCtx.createImageData(W, H);
-    const d = img.data;
-    /* flat sibling blitted in the close-zoom band instead: identical county
-       and sea colors with no per-pixel noise and no baked borders, so the
-       magnified backdrop reads as a clean flat wash under the crisp vector
-       border pass (drawCloseBorders), never as blurred raster blocks */
-    const flatImg = M.baseFlatCtx.createImageData(W, H);
-    const fd = flatImg.data;
-    // precompute per-province color
-    const colors = [], keys = ownerHolderKeys(), owners = keys[0], holders = keys[1];
-    /* palette from data/map_look.js, compiled once per rebuild */
-    const look = mapLook.current(true);
+    const p = paintInputs(), changed = changedSincePaint(p);
+    if (changed) p.riverBoxes = painted.riverBoxes;
+    forgetPainted(); // until the new pixels are in place
+    const rects = changed ? changedRects(w, changed) : null;
+    if (!rects || !paintRects(p, rects)) {
+      const cells = paintCells(p, 0, 0, W, H, w._provinceBoundsReady ? null : newProvinceBounds(w));
+      w._provinceBoundsReady = true;
+      M.baseCtx.putImageData(cells.base, 0, 0);
+      M.baseFlatCtx.putImageData(cells.flat, 0, 0);
+      // rivers on both copies
+      strokeRivers(M.baseCtx, p);
+      strokeRivers(M.baseFlatCtx, p);
+    }
+    painted = p;
+    M.dirty = true;
+  };
+
+  /* The cells of one rectangle of the world as two images: the base, and its
+     flat sibling blitted in the close-zoom band instead: identical county
+     and sea colors with no per-pixel noise and no baked borders, so the
+     magnified backdrop reads as a clean flat wash under the crisp vector
+     border pass (drawCloseBorders), never as blurred raster blocks. With
+     bounds (a whole paint), the box of every county is noted on the way. */
+  function paintCells(p, left, top, width, height, bounds) {
+    const w = p.world, W = w.W, H = w.H;
+    const img = M.baseCtx.createImageData(width, height), d = img.data;
+    const flatImg = M.baseFlatCtx.createImageData(width, height), fd = flatImg.data;
+    const look = p.look, colors = p.colors, owners = p.owners, holders = p.holders;
     const seaTop = look.seaTop, seaBot = look.seaBottom;
     const seaShift = look.seaShift, seaGrain = look.seaGrain;
     const landGrain = look.landGrain, landBase = 1 - landGrain / 2;
     const inkR = look.ink[0], inkG = look.ink[1], inkB = look.ink[2];
     const fDemesne = look.borders.demesne, fRealm = look.borders.realm;
     const fSovereign = look.borders.sovereign, fCoast = look.borders.coast;
-    const layers = M.countyLayers(owners, look);
-    for (let i = 0; i < w.provs.length; i++) {
-      let col = layers.realms[i]
-        ? FB.mix(layers.realms[i], layers.tints[i], 1 - layers.weights[i]) : layers.tints[i];
-      if (layers.muted[i]) col = FB.mix(col, MUTED_COUNTY, MUTED_STRENGTH);
-      colors.push(col);
-    }
-    for (let y = 0; y < H; y++) {
+    const right = left + width, bottom = top + height;
+    let o = 0;
+    for (let y = top; y < bottom; y++) {
+      let run = 0, runX = 0; // the county of the cells since runX
       const seaT = y / H;
       const seaR = seaTop[0] + (seaBot[0] - seaTop[0]) * seaT;
       const seaG = seaTop[1] + (seaBot[1] - seaTop[1]) * seaT;
       const seaB = seaTop[2] + (seaBot[2] - seaTop[2]) * seaT;
-      for (let x = 0; x < W; x++) {
-        const k = (y * W + x), o = k * 4;
+      for (let x = left; x < right; x++, o += 4) {
+        const k = y * W + x;
         const v = w.grid[k];
         let r, g, b;
+        if (v !== run && bounds) {
+          if (run) widenBounds(bounds[run - 1], runX, x - 1, y);
+          run = v; runX = x;
+        }
         if (!v) {
           r = seaR; g = seaG; b = seaB;
           fd[o] = r; fd[o + 1] = g; fd[o + 2] = b; fd[o + 3] = 255;
@@ -488,25 +650,10 @@ window.FB = window.FB || {};
         }
         d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
       }
+      if (run && bounds) widenBounds(bounds[run - 1], runX, right - 1, y);
     }
-    M.baseCtx.putImageData(img, 0, 0);
-    M.baseFlatCtx.putImageData(flatImg, 0, 0);
-    // rivers on both copies
-    for (const target of [M.baseCtx, M.baseFlatCtx]) {
-      target.strokeStyle = 'rgba(60,110,160,0.75)';
-      target.lineWidth = 1.2;
-      target.lineJoin = 'round';
-      for (const rv of ((FB.activeGeography && FB.activeGeography.rivers) || [])) {
-        target.beginPath();
-        for (let i = 0; i < rv.length; i += 2) {
-          const x = FB.lonToX(rv[i]), y = FB.latToY(rv[i + 1]);
-          if (i === 0) target.moveTo(x, y); else target.lineTo(x, y);
-        }
-        target.stroke();
-      }
-    }
-    M.dirty = true;
-  };
+    return { base:img, flat:flatImg };
+  }
 
   /* Close-zoom borders (zoom >= SITE_Z_MID): the flat backdrop bakes no
      border pixels, so county boundaries are stroked as anti-aliased vectors
@@ -1088,26 +1235,27 @@ window.FB = window.FB || {};
   /* Province bounds serve every vector outline. Discover all of them in one
      grid pass: the wartime troop overlay may request dozens of previously
      unseen counties in one frame, and scanning the full world once per
-     county made the first low-zoom pan needlessly quadratic. */
+     county made the first low-zoom pan needlessly quadratic. The first
+     whole paint of the base image notes them on its own pass (paintCells). */
+  function newProvinceBounds(w) {
+    return w.provs.map(function (pr) {
+      pr._bounds = { minX:w.W, minY:w.H, maxX:-1, maxY:-1 };
+      return pr._bounds;
+    });
+  }
+  function widenBounds(bounds, x0, x1, y) {
+    if (x0 < bounds.minX) bounds.minX = x0;
+    if (x1 > bounds.maxX) bounds.maxX = x1;
+    if (y < bounds.minY) bounds.minY = y;
+    if (y > bounds.maxY) bounds.maxY = y;
+  }
   function ensureProvinceBounds(w) {
     if (w._provinceBoundsReady) return;
-    const byIndex = {};
-    for (const pr of w.provs) {
-      pr._bounds = {
-        minX:w.W, minY:w.H, maxX:-1, maxY:-1
-      };
-      byIndex[pr.idx] = pr;
-    }
+    const bounds = newProvinceBounds(w);
     for (let y = 0; y < w.H; y++) {
       for (let x = 0; x < w.W; x++) {
-        const pidx = w.grid[y * w.W + x] - 1;
-        const pr = byIndex[pidx];
-        if (!pr) continue;
-        const bounds = pr._bounds;
-        if (x < bounds.minX) bounds.minX = x;
-        if (x > bounds.maxX) bounds.maxX = x;
-        if (y < bounds.minY) bounds.minY = y;
-        if (y > bounds.maxY) bounds.maxY = y;
+        const v = w.grid[y * w.W + x];
+        if (v) widenBounds(bounds[v - 1], x, x, y);
       }
     }
     w._provinceBoundsReady = true;

@@ -567,6 +567,19 @@ drawn flag (a pole with a swallow-tailed cloth) standing just below the county c
 `FB.map.homeFlagBox` gives the rectangle that names keep clear of, together with the strip
 below the centre that the earlier glyph held. Hit targets and keyboard behavior did not change.
 
+`FB.map.buildBase` remembers what the two images show: the world, the palette, the rivers and
+each county's final color, owner and holder. After a conquest it paints again only the boxes
+of the counties that differ, each one cell wider to the left and above, because a cell's border
+looks at the cells to its right and below. The same cell painter serves a part and the whole,
+so an update gives exactly the pixels of a whole new paint, in the same step as before: the
+next frame shows the new colors. Where a box meets a river, the rivers are drawn whole on a
+temporary world-sized canvas, freed right after, and only the box is copied from it, since
+a stroke cut off by a clip comes out slightly different in some browsers. A refresh that
+changes no county paints nothing. The whole world is painted for a new world, a changed
+palette or river list, an image that was replaced, resized or lost by the browser, after the
+tile path was on, and when the boxes together would cover more than half of it. The county
+boxes come from the first whole paint (`FB.provinceBounds` reads the same ones).
+
 ### Map tiles
 
 `js/map_tiles.js` (`FB.mapTiles`) is a second way to draw the map backdrop. It sits behind an

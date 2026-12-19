@@ -1324,6 +1324,14 @@ values, a long task observer, the canvas inventory and the requested pixel ratio
 No timing is held to a limit, so a slow runner never fails the spec. The medians
 and 95th percentiles from the attachments become the baseline for the map limits.
 
+`map-simple-conquest.spec.js` does the same for ownership changes with map tiles off: the
+first change of a session, later ones, the return to the old owners, a refresh with
+nothing changed, counties spread over the world, a change with a county selected and half
+the world at once. It checks that every staged county changed, and never a speed. Its
+figures are logged as `map-simple-conquest` lines, and the `simple:<size>:<zoom>` cases of
+the `map-pairs` mode run it in matched pairs. The pixels of these updates are held to a
+whole new paint by `map-simple-update.spec.js`, in every browser project.
+
 ### Army logistics and treasury stress save
 
 `saves/logistics-stress-save.txt` is an owner-local FBS1 export,
