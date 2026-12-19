@@ -4476,7 +4476,10 @@ window.FB = window.FB || {};
       const result = FB.resolveSerfFreedom(s, {
         route:'purchase', additionalIds:additionalIds
       }, {});
-      if (!result) return;
+      if (!result) {
+        UI.toast(FB.T('The charter can no longer be purchased.'));
+        return;
+      }
       if (FB.noteDeedCompleted) FB.noteDeedCompleted(s, 'review_serf_tenure');
       FB.game.passDay({ skipFocus:true });
     });

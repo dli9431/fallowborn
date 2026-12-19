@@ -9361,12 +9361,20 @@ window.FB = window.FB || {};
     };
   };
 
+  /* The one lord who can authorize freedom. Quotes, offers and the resolver
+     all read this, so a route shown as ready cannot name a different lord. */
   function serfFreedomLord(state) {
     if (FB.colonateTenure(state)) return FB.colonatePossessor(state);
+    if (FB.homeCountyAuthority) {
+      const authority = FB.homeCountyAuthority(state);
+      return authority.characterId && authority.characterId !== state.player.charId
+        ? state.chars[authority.characterId] : null;
+    }
     const id = state && state.roles && state.roles.lord;
     const lord = id && state.chars && state.chars[id];
     return lord && !lord.dead ? lord : null;
   }
+  FB.serfFreedomLord = serfFreedomLord;
 
   function serfFreedomHome(state) {
     const p = state.player;

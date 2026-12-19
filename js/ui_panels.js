@@ -3989,8 +3989,7 @@ window.FB = window.FB || {};
           ? purchase.quote : FB.freedomPurchaseQuote(s);
         let petitionReason = petition ? petition.reason
           : FB.T('No current lord can receive the petition.');
-        if (petition && petition.lord &&
-            petition.standing < petition.threshold && !petition.invitation) {
+        if (petition && petition.needsStanding) {
           petitionReason = FB.T(
             'Build Standing with your current lord before petitioning.');
         }
