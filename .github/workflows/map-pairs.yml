@@ -64,7 +64,8 @@ jobs:
           echo "image=mcr.microsoft.com/playwright:v${version}-noble" >> "$GITHUB_OUTPUT"
           list="${CASES:-desktop:far desktop:middle desktop:close phone:far phone:middle phone:close desktop:conquest phone:conquest}"
           for c in $list; do
-            if [[ "$c" =~ ^(ownership|ownershipfix):(desktop|phone):(far|middle|close):[a-z]$ ]]; then continue; fi
+            if [[ "$c" =~ ^(ownership|ownershipfix|selection):(desktop|phone):(far|middle|close):[a-z]$ ]]; then continue; fi
+            if [ "$c" = selectionplay ]; then continue; fi
             if [[ ! "$c" =~ ^(diag:)?(desktop|phone):(far|middle|close|conquest)$ ]] || [[ "$c" == diag:*:conquest ]]; then
               echo "Unknown case: $c" >&2; exit 2
             fi
@@ -142,6 +143,37 @@ jobs:
               ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$arm.log"
               status=${PIPESTATUS[0]}
               echo "map-ownership-end {\"order\":$n,\"arm\":\"$arm\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+            exit "$failed"
+          fi
+          if [ "$a" = selectionplay ]; then
+            # how often a season's map refreshes change a selection
+            mkdir -p "$root/results"
+            export FB_MAP_SELECTION=1
+            cmd=(npx playwright test specs/map-selection-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "selection in play" --reporter=line --output="$root/results/play")
+            ( cd "$root/candidate/tests/e2e" && timeout --signal=INT --kill-after=30s 900s "${cmd[@]}" ) 2>&1 | tee "$root/results/play.log"
+            exit "${PIPESTATUS[0]}"
+          fi
+          if [ "$a" = selection ]; then
+            # refreshes with a selected county at one zoom: the baseline's map
+            # with tiles (F arms) and the candidate's without (S arms), each
+            # arm in a new browser, there and back
+            mkdir -p "$root/results"
+            export FB_MAP_SELECTION=1
+            failed=0; n=0
+            arms="S0 F0 SK FK SL FL SA FA FA SA FL SL FK SK F0 S0"
+            if [ "$d" = p ]; then arms="S0 SA FA"; fi # a short trial
+            for arm in $arms; do
+              n=$((n + 1))
+              export FB_MAP_SELECTION_ORDER="$n"
+              rev=baseline; sha="$BASELINE_SHA"
+              if [ "${arm:0:1}" = S ]; then rev=candidate; sha="$CANDIDATE_SHA"; fi
+              echo "map-selection {\"order\":$n,\"arm\":\"$arm\",\"sha\":\"$sha\"}"
+              cmd=(npx playwright test specs/map-selection-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "$b selection refreshes selection at $c arm $arm:" --reporter=line --output="$root/results/$n-$arm")
+              ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$arm.log"
+              status=${PIPESTATUS[0]}
+              echo "map-selection-end {\"order\":$n,\"arm\":\"$arm\",\"status\":$status}"
               if [ "$status" != 0 ]; then failed=1; fi
             done
             exit "$failed"
