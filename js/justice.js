@@ -476,6 +476,7 @@
       ['lord','steward','priest','friend','notable'].forEach(function (role) { delete s.roles[role]; });
       if (FB.localCouncilValidate) FB.localCouncilValidate(s, false);
       FB.changePlayerLiege(s, null, 'justice:exile');
+      if (FB.relocateSerfHousehold) FB.relocateSerfHousehold(s);
       if (FB.localFolkArrive) FB.localFolkArrive(s, p.destination);
       if (FB.invalidateGuildMonopolies) FB.invalidateGuildMonopolies(s);
       if (FB.map) { FB.map.playerProv = p.destination; FB.map.request(); }

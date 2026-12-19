@@ -10,8 +10,11 @@ window.FB = window.FB || {};
   G.bootReady = false;
 
   /* version & changelog — numbering and entry rules: docs/VERSIONS.md */
-FB.VERSION = '1.189.22';
+FB.VERSION = '1.189.23';
 FB.CHANGELOG = [
+  { v: '1.189.23', date: '2026-12-19', changes: [
+    'Serf families that fled or were exiled to another county can buy or petition for their freedom again. Affected saves are repaired when loaded.'
+  ] },
   { v: '1.189.22', date: '2026-12-07', changes: [
     'Declaring a manor now lists every requirement and shows which ones you still need.'
   ] },

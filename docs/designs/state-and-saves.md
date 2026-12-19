@@ -330,6 +330,7 @@ Persistent serf tenure is additive save-format-3 data (`state.player.tenure`).
 consuming RNG or bumping save format 3:
 - Schema fields: `{ version: 1, status: 'active' | 'closed', provinceId, settlement, archetypeId, formedTurn, formedBy, lastPresentedSeasonKey, nextDutyId, nextDutyTurn, nextDutyConditional, nextDutyIndex, nextWarCheckTurn, duties: [{ id, eventId, nextDueTurn, lastResolvedTurn }], conditional: [{ id, eventId, nextEligibleTurn, pendingTurn, lastResolvedTurn, currentWarId, marriageTurn? }], rights: [rightId] }`.
 - When closed on promotion or manumission, `status: 'closed'`, `endedTurn`, and `endReason` are preserved.
+- An active tenure must name the household's current home. `FB.relocateSerfHousehold` replaces it when flight or exile moves a serf household. `FB.syncSerfTenureHome` repairs a mismatch on restore, on the daily tenure pass, and in `FB.ensureSerfTenure`; it waits while the household is traveling.
 - Unknown optional duty, conditional-duty, and right IDs remain harmless save data and are ignored by scheduling and display.
 - No rendered text, active calculations, or volatile references enter serialized state.
 

@@ -1707,6 +1707,12 @@ window.FB = window.FB || {};
     if (FB.ensureHouseholdStandards) restoreRepair('household standards', function () {
       FB.ensureHouseholdStandards(FB.state);
     });
+    /* Older builds could move a serf household without its tenure, which
+       blocked every route to freedom. Only an active tenure that names the
+       wrong home is replaced; a missing one is still formed lazily. */
+    if (FB.syncSerfTenureHome) restoreRepair('serf tenure home', function () {
+      FB.syncSerfTenureHome(FB.state, 'legacy_repair');
+    });
     /* Freedom bargaining and its bounded family landmark are additive format-3
        records. Repair them without forming tenure, advancing time, or using
        RNG; old freeholder saves deliberately receive no invented history. */
