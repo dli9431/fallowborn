@@ -64,7 +64,7 @@ jobs:
           echo "image=mcr.microsoft.com/playwright:v${version}-noble" >> "$GITHUB_OUTPUT"
           list="${CASES:-desktop:far desktop:middle desktop:close phone:far phone:middle phone:close desktop:conquest phone:conquest}"
           for c in $list; do
-            if [[ "$c" =~ ^ownership:(desktop|phone):(far|middle|close):[a-z]$ ]]; then continue; fi
+            if [[ "$c" =~ ^(ownership|ownershipfix):(desktop|phone):(far|middle|close):[a-z]$ ]]; then continue; fi
             if [[ ! "$c" =~ ^(diag:)?(desktop|phone):(far|middle|close|conquest)$ ]] || [[ "$c" == diag:*:conquest ]]; then
               echo "Unknown case: $c" >&2; exit 2
             fi
@@ -142,6 +142,26 @@ jobs:
               ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$arm.log"
               status=${PIPESTATUS[0]}
               echo "map-ownership-end {\"order\":$n,\"arm\":\"$arm\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+            exit "$failed"
+          fi
+          if [ "$a" = ownershipfix ]; then
+            # the same ownership changes on both revisions' map tiles as they
+            # are (arm F), each in a new browser, there and back twice
+            mkdir -p "$root/results"
+            export FB_MAP_OWNERSHIP=1
+            failed=0; n=0
+            for rev in baseline candidate candidate baseline baseline candidate candidate baseline; do
+              n=$((n + 1))
+              export FB_MAP_OWNERSHIP_ORDER="$n"
+              sha="$BASELINE_SHA"
+              if [ "$rev" = candidate ]; then sha="$CANDIDATE_SHA"; fi
+              echo "map-ownership {\"order\":$n,\"rev\":\"$rev\",\"sha\":\"$sha\"}"
+              cmd=(npx playwright test specs/map-ownership-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "$b ownership changes ownership at $c arm F:" --reporter=line --output="$root/results/$n-$rev")
+              ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$rev.log"
+              status=${PIPESTATUS[0]}
+              echo "map-ownership-end {\"order\":$n,\"rev\":\"$rev\",\"status\":$status}"
               if [ "$status" != 0 ]; then failed=1; fi
             done
             exit "$failed"
