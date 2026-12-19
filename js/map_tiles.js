@@ -54,10 +54,13 @@ window.FB = window.FB || {};
   /* Time one painting task may take before it yields, in ms, and while the
      view moves. */
   const SLICE_MS = 6, SLICE_MOVING_MS = 3;
-  /* Rows of tile pixels in one band of the main-thread ground painter (a
-     multiple of every level's sample step), and in one band of a cell
-     layer (the realm layer, and the plain ground). */
-  const BAND_ROWS = 16, CELL_ROWS = 16;
+  /* Most and fewest rows of tile pixels in one band of the main-thread
+     ground painter (multiples of every level's sample step), and the rows in
+     one band of a cell layer (the realm layer, and the plain ground). The
+     painter's bands start small, while the browser has yet to compile it,
+     then grow or shrink with the time the last one took. */
+  const BAND_ROWS = 16, LEAST_ROWS = 4, CELL_ROWS = 16;
+  let bandRows = LEAST_ROWS;
   /* A worker silent for this long is given up for the main-thread slices. */
   const WORKER_WAIT_MS = 10000;
   /* Rivers as the base image draws them; the realm layer is cut away under
@@ -1042,7 +1045,7 @@ window.FB = window.FB || {};
     return canvas;
   }
   /* Rows from..to (exclusive) of the ground painter's pixels of a tile into
-     the shared RGBA buffer. A band starting on a multiple of BAND_ROWS
+     the shared RGBA buffer. A band starting on a multiple of LEAST_ROWS
      gives exactly those rows of the whole tile (js/map_paint.js). */
   function groundRows(e, from, to) {
     const img = paintImage();
@@ -1254,8 +1257,11 @@ window.FB = window.FB || {};
       if (j.epoch !== groundEpoch || e.ge === groundEpoch) return nextLayer(j);
       if (ground.painter) {
         if (j.row < e.h) {
-          const to = Math.min(e.h, j.row + BAND_ROWS);
+          const to = Math.min(e.h, j.row + bandRows), t0 = now();
           groundRows(e, j.row, to);
+          const ms = now() - t0;
+          if (ms > SLICE_MS * 2) bandRows = Math.max(LEAST_ROWS, bandRows / 2);
+          else if (ms < SLICE_MS) bandRows = Math.min(BAND_ROWS, bandRows * 2);
           j.row = to;
           return false;
         }

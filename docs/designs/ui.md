@@ -649,7 +649,7 @@ tile at a time; it returns raw pixels, which the main thread only puts into the 
 lookup data arrives, the simple base stands in for every tile. The realm layer and the cut
 under the rivers depend on live realm data and are painted on the main thread in bands of rows.
 When the browser refuses the worker, or it reports an error or stays silent for ten seconds, the
-ground is painted on the main thread too, in bands of 16 pixel rows that give exactly the pixels
+ground is painted on the main thread too, in bands of 4 to 16 pixel rows, sized by how long the last one took, that give exactly the pixels
 of the whole tile, from lookup data built there in one task. Every painting task yields after
 about 6 ms, so no task paints a whole tile at once. One memory cap covers every retained map
 canvas (width times height times 4): the visible canvas, the base, flat and highlight images,
