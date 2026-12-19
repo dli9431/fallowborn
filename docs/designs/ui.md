@@ -600,7 +600,8 @@ from the upper left, mountain crests carry snow, and gentle rolling ground gives
 shade. The sea runs from a pale shallow band along the coast through open water to deep water
 farther out, with a slow swell and pale shore lines (three by default) parallel to the coast, placed at
 fixed screen distances. A dark ink line runs along the land side of every coast; it follows the
-county grid exactly, so the realm layer, selection and hit testing keep the same coastline.
+shifted county grid described below, so the realm layer, selection and hit testing keep the
+same coastline.
 Rivers wind gently, grow wider downstream, have a dark edge and show only on land; the realm
 layer is cut away under them so they keep their color under a realm's wash. Colors, depth bands,
 relief, shore lines and rivers come from `FBDATA.mapGround` in `data/map_look.js`. The painter
@@ -647,10 +648,61 @@ colors in the same step, so a touched tile shows the right political colors at o
 its fine detail follows. A rebuild that changes nothing paints nothing. Changes that arrive
 before the painting is done are joined: a tile still waiting stays waiting, and the next
 change is compared with the colors last asked for. A change spread over more than a quarter of
-the counties, or a new map look, paints every tile again. During a fast-forward the map
+the counties, or a new map look, paints every tile again. Which tiles a change touches is found
+through each county's bounding box in world cells, read from the whole grid once per world
+before any change needs it: taken from the boxes the county outlines already read, else read by
+the worker once it has no ground left to paint, or without the worker by the main thread in the
+same short slices once no tile is waiting, never while the view moves. A change that arrives
+before that read has finished completes it in its own task. During a fast-forward the map
 refresh is deferred as before (`UI.mapDirty` and `UI.fastForwardFinished`), so the whole
 fast-forward is one comparison afterwards, and tile painting tasks do not run until it ends.
-Labels, settlements, overlays and hit testing are unchanged.
+
+With tiles on, coasts and county borders do not follow the square cells. One shared edge shift
+(`FB.mapPaint.shiftAt`) moves every point of the drawn map by less than half a cell on each
+axis: a gentle wave over a lattice of four cells plus a small jitter at every cell corner,
+blended smoothly between corners and fixed by the world grid, so it never changes between
+frames or saves. A drawn point shows the county of the shifted point, and where three cells
+around a corner belong to one county and the fourth is a different county, that county's
+corner is cut off so the border runs diagonally (`FB.mapPaint.drawnAt`); land never turns into
+sea or sea into land by the cut. Both tile layers paint from this drawn county per tile pixel,
+and the coast ink, shallow band and shore lines measure from the shifted coast.
+
+Everything laid over the tiles follows the same edges. A tap, a click and the keyboard pick
+read the county under the drawn point (`FB.map.countyAt`), so a tap near a border picks the
+county the player sees, and a tap on drawn sea picks nothing. The selection and realm outlines,
+the province outline used by every overlay (`FB.provinceOutline`), the close-zoom county
+borders, the de jure borders and the market colors trace the drawn edges, including the cut
+corners. From zoom 6 the darkened area around a selected realm or the birthplace picker's
+choice is filled from the same drawn shapes; below it the shade comes from the raster and stays
+under the outline. The muted counties of the birthplace picker are painted into the realm layer,
+so they follow the drawn edges directly. From zoom 1.5 settlements, armies, war targets, raids,
+travel routes, market routes and tournament markers are placed at the drawn point of their
+grid point (`FB.map.markPoint`), so a marker sits in the county it belongs to; below it the
+shift is under a pixel. With tiles off nothing is shifted.
+
+The outlines around counties with troops, drawn below zoom 1.35, stroke the county's closed
+drawn shape (`FB.provinceShape`) when tiles are on. It holds the same edges as
+`FB.provinceOutline` joined into a few loops. That outline starts a new line for every half
+cell, and stroking thousands of those on each frame slowed the far view. With tiles off the
+overlay strokes `FB.provinceOutline`. The outlines of the selected county and its group are
+closed loops of the drawn edges for the same reason.
+
+The close-zoom county borders are traced from the world grid in blocks of 64 cells. With tiles
+on each block is traced once and its edges are joined into lines between the same two counties,
+which the map keeps until another world is loaded (64 blocks, or one screen when that is more;
+the least recently used go first). An ownership or color change only sorts the kept lines by
+border strength again and repaints the same canvas, so the new strengths show in the next frame
+without reading the grid. With tiles off the borders are traced again after every change.
+
+While zooming, the tiles already present are stretched to the new zoom and no tile is painted;
+the level matching the new zoom is chosen and painted once the zoom has been still for 200 ms,
+and the view sharpens tile by tile. A tile missing at the current level is filled from a
+finished tile of another level, stretched, before falling back to the simple base. While the
+view moves in an animation frame, tiles are copied without smoothing and the county and de jure
+borders are stroked directly instead of through their caches; a smooth frame follows 150 ms
+after the view stops. Only the area outside the world is cleared before the tiles are copied.
+While the view moves, painting tasks yield after about 3 ms and only visible tiles are painted;
+the ring around the view waits until the view is still.
 
 ### Settlement markers and the settlement sheet
 

@@ -5,6 +5,9 @@ dependsOnRuntime(__filename, [
   'js/treasury.js',
   'js/actions.js',
   'js/mapview.js',
+  'js/map_labels.js',
+  'js/map_tiles.js',
+  'js/map_paint.js',
   'js/travel.js',
   'js/ui_misc.js',
   'js/ui_modals.js',
@@ -83,6 +86,58 @@ test('map zoom bands keep marker order with one rank lookup per candidate',
       expect(result.ranks.every(function (count) { return count === 1; })).toBe(true);
       expect(result.visibility.every(function (count) { return count === 1; })).toBe(true);
     }
+  });
+
+test('detailed settlement names are measured once through the label width cache and follow a rename',
+  async function ({ page }, testInfo) {
+    await startGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      var map = FB.map, state = FB.state, ctx = map.ctx;
+      var home = FB.world.byId[state.player.provinceId];
+      map.zoom = 20;
+      map.viewX = home.cx - map.canvas.width / map.zoom / 2;
+      map.viewY = home.cy - map.canvas.height / map.zoom / 2;
+      var measured = [], drawn = [], fonts = [];
+      var measure = ctx.measureText, fill = ctx.fillText;
+      ctx.measureText = function (text) { measured.push(text); return measure.apply(this, arguments); };
+      ctx.fillText = function (text) { drawn.push({ text:String(text), font:ctx.font }); return fill.apply(this, arguments); };
+      var naming = FB.settlementDisplayName;
+      function frame() {
+        measured.length = 0; drawn.length = 0;
+        map.render();
+        return { measured:measured.slice(), drawn:drawn.slice() };
+      }
+      var out = {};
+      try {
+        frame();
+        // a still repeat: every settlement name width comes from the cache
+        out.repeat = frame();
+        out.names = map.visibleSites.map(function (site) { return naming(state, site.pid, site.index); });
+        // a rename is measured again and drawn with its new text in the settlement font
+        FB.settlementDisplayName = function () { return naming.apply(FB, arguments) + ' Nova'; };
+        out.renamed = frame();
+        out.repeatRenamed = frame();
+        fonts = out.renamed.drawn.filter(function (d) { return / Nova$/.test(d.text); }).map(function (d) { return d.font; });
+      } finally {
+        ctx.measureText = measure; ctx.fillText = fill; FB.settlementDisplayName = naming;
+      }
+      out.fonts = fonts;
+      out.dpr = map.dpr;
+      out.cssPx = [0, 1, 2].map(function (rank) { return Math.round(map.settlementLabelCssPx(rank) * map.dpr) + 'px Georgia'; });
+      map.render();
+      return out;
+    });
+    expect(result.names.length).toBeGreaterThan(0);
+    const names = new Set(result.names);
+    expect(result.repeat.measured.filter(function (t) { return names.has(t); }), 'no settlement name measured again').toEqual([]);
+    expect(result.repeat.drawn.some(function (d) { return names.has(d.text); }), 'settlement names still drawn').toBe(true);
+    const renamed = result.renamed.drawn.filter(function (d) { return / Nova$/.test(d.text); });
+    expect(renamed.length, 'renamed settlement names drawn').toBeGreaterThan(0);
+    expect(result.renamed.measured.filter(function (t) { return / Nova$/.test(t); }).length, 'new names measured').toBeGreaterThan(0);
+    expect(result.repeatRenamed.measured.filter(function (t) { return / Nova$/.test(t); }), 'renamed widths kept').toEqual([]);
+    // every renamed name is drawn with a font set for it (no stray font from other drawing)
+    result.fonts.forEach(function (font) { expect(font).toMatch(/^(bold |italic )?\d+px Georgia$/); });
+    expect(result.fonts.some(function (font) { return result.cssPx.indexOf(font) >= 0; }), 'a settlement font').toBe(true);
   });
 
 test('close county borders reuse geometry during pan and invalidate with political data',

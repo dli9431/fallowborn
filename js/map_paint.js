@@ -21,8 +21,9 @@
    the sea distance at full resolution, the blended terrain tint and the
    mountain and hill shares at half resolution. Its size, and the painter's
    fixed scratch space, count against the map memory cap. The coast follows
-   the world grid exactly, so the land side of the painted coast is the land
-   of the county shapes. Colors, depth bands, relief and river settings come
+   the world grid moved by the small edge shift below, which the realm layer,
+   hit testing and every overlay share, so the land side of the painted coast
+   is the land of the county shapes as they are drawn. Colors, depth bands, relief and river settings come
    from FBDATA.mapGround and FBDATA.mapLook (data/map_look.js). Pure
    presentation: no simulation, save or random draw reads or feeds it. */
 window.FB = window.FB || {};
@@ -64,6 +65,166 @@ window.FB = window.FB || {};
       const top = n00 + (n10 - n00) * fx, bottom = n01 + (n11 - n01) * fx;
       return top + (bottom - top) * fy;
     }
+    /* ---------- the edge shift ----------
+       The drawn map moves its coasts and county borders a little off the
+       world grid, so they read as drawn lines rather than cell steps: the
+       map at a point p shows the grid at p + d(p). d is bilinear between
+       values at the cell corners: a slow wave of SHIFT_WAVE cells over a
+       lattice of four cells, plus a jitter of SHIFT_JITTER cells per corner.
+       Together they stay under half a cell in each direction, so the centre
+       of every cell still shows its own county and no county loses a cell,
+       and the field never folds over. Every value comes from integer
+       hashes of world corners, so the worker, the main thread, hit testing
+       and the overlays all compute the same edges. */
+    const SHIFT_WAVE = 0.3, SHIFT_JITTER = 0.12;
+    /* smoothstep at the four quarter steps of a wave lattice cell */
+    const WAVE_WEIGHT = [0, 0.15625, 0.5, 0.84375];
+    /* -1 to 1 from integer corner coordinates and a salt per use */
+    function shiftHash(i, j, salt) {
+      let h = Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1) ^ Math.imul(salt, 0x2c1b3c6d);
+      h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+      h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+      h ^= h >>> 16;
+      return (h >>> 0) / 2147483647.5 - 1;
+    }
+    /* The shift at the world corner (i, j) along x (axis 0) or y (axis 1). */
+    function shiftCorner(i, j, axis) {
+      const I = i >> 2, J = j >> 2, u = WAVE_WEIGHT[i & 3], v = WAVE_WEIGHT[j & 3], salt = axis ? 7 : 3;
+      const a = shiftHash(I, J, salt), b = shiftHash(I + 1, J, salt);
+      const c = shiftHash(I, J + 1, salt), d = shiftHash(I + 1, J + 1, salt);
+      const top = a + (b - a) * u, bottom = c + (d - c) * u;
+      return (top + (bottom - top) * v) * SHIFT_WAVE + shiftHash(i, j, salt + 1) * SHIFT_JITTER;
+    }
+    /* d at one point of the world, into out[0] and out[1] */
+    function shiftAt(x, y, out) {
+      const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j;
+      for (let axis = 0; axis < 2; axis++) {
+        const a = shiftCorner(i, j, axis), b = shiftCorner(i + 1, j, axis);
+        const c = shiftCorner(i, j + 1, axis), d = shiftCorner(i + 1, j + 1, axis);
+        const top = a + (b - a) * u, bottom = c + (d - c) * u;
+        out[axis] = top + (bottom - top) * v;
+      }
+      return out;
+    }
+    /* The corner values of two rows of cells from column cx0 on, for
+       painting row after row: load(j) makes rows j and j + 1 current, and
+       at(x, y, out) gives exactly what shiftAt gives for a point in row j. */
+    function shiftRows(cx0, cols) {
+      const n = cols + 2, I0 = cx0 >> 2, nodes = ((cx0 + n) >> 2) - I0 + 2;
+      const wx0 = new Float64Array(nodes), wx1 = new Float64Array(nodes);
+      const wy0 = new Float64Array(nodes), wy1 = new Float64Array(nodes);
+      let nodeJ = NaN;
+      const rows = { j:NaN, x0:new Float64Array(n), y0:new Float64Array(n), x1:new Float64Array(n), y1:new Float64Array(n) };
+      function fill(j, ox, oy) {
+        const J = j >> 2, v = WAVE_WEIGHT[j & 3];
+        if (J !== nodeJ) {
+          nodeJ = J;
+          for (let k = 0; k < nodes; k++) {
+            wx0[k] = shiftHash(I0 + k, J, 3); wx1[k] = shiftHash(I0 + k, J + 1, 3);
+            wy0[k] = shiftHash(I0 + k, J, 7); wy1[k] = shiftHash(I0 + k, J + 1, 7);
+          }
+        }
+        for (let ii = 0; ii < n; ii++) {
+          const i = cx0 + ii, k = (i >> 2) - I0, u = WAVE_WEIGHT[i & 3];
+          let top = wx0[k] + (wx0[k + 1] - wx0[k]) * u, bottom = wx1[k] + (wx1[k + 1] - wx1[k]) * u;
+          ox[ii] = (top + (bottom - top) * v) * SHIFT_WAVE + shiftHash(i, j, 4) * SHIFT_JITTER;
+          top = wy0[k] + (wy0[k + 1] - wy0[k]) * u; bottom = wy1[k] + (wy1[k + 1] - wy1[k]) * u;
+          oy[ii] = (top + (bottom - top) * v) * SHIFT_WAVE + shiftHash(i, j, 8) * SHIFT_JITTER;
+        }
+      }
+      rows.load = function (j) {
+        if (j === rows.j) return;
+        if (j === rows.j + 1) {
+          let t = rows.x0; rows.x0 = rows.x1; rows.x1 = t;
+          t = rows.y0; rows.y0 = rows.y1; rows.y1 = t;
+          fill(j + 1, rows.x1, rows.y1);
+        } else {
+          fill(j, rows.x0, rows.y0);
+          fill(j + 1, rows.x1, rows.y1);
+        }
+        rows.j = j;
+      };
+      rows.at = function (x, y, out) {
+        const ci = Math.floor(x), i = ci - cx0, u = x - ci, v = y - rows.j;
+        const X0 = rows.x0, X1 = rows.x1, Y0 = rows.y0, Y1 = rows.y1;
+        let top = X0[i] + (X0[i + 1] - X0[i]) * u, bottom = X1[i] + (X1[i + 1] - X1[i]) * u;
+        out[0] = top + (bottom - top) * v;
+        top = Y0[i] + (Y0[i + 1] - Y0[i]) * u; bottom = Y1[i] + (Y1[i + 1] - Y1[i]) * u;
+        out[1] = top + (bottom - top) * v;
+        return out;
+      };
+      return rows;
+    }
+    /* The corner values of a block of cells from (cx0, cy0), cols by rows,
+       read once: at(x, y, out) and point(x, y, out) give what shiftAt and
+       drawnPoint give, quickly, for points inside the block (outlines
+       trace many points close together). */
+    function shiftBlock(cx0, cy0, cols, rows) {
+      const n = cols + 2, m = rows + 2, X = new Float64Array(n * m), Y = new Float64Array(n * m);
+      const r = shiftRows(cx0, cols);
+      for (let jj = 0; jj < m; jj++) {
+        r.load(cy0 + jj);
+        X.set(r.x0, jj * n); Y.set(r.y0, jj * n);
+      }
+      const tmp = [0, 0];
+      function at(x, y, out) {
+        const ci = Math.floor(x), cj = Math.floor(y), i = ci - cx0, j = cj - cy0;
+        if (i < 0 || j < 0 || i + 1 >= n || j + 1 >= m) return shiftAt(x, y, out);
+        const u = x - ci, v = y - cj, k = j * n + i;
+        let top = X[k] + (X[k + 1] - X[k]) * u, bottom = X[k + n] + (X[k + n + 1] - X[k + n]) * u;
+        out[0] = top + (bottom - top) * v;
+        top = Y[k] + (Y[k + 1] - Y[k]) * u; bottom = Y[k + n] + (Y[k + n + 1] - Y[k + n]) * u;
+        out[1] = top + (bottom - top) * v;
+        return out;
+      }
+      function point(x, y, out) {
+        let px = x, py = y;
+        for (let k = 0; k < 4; k++) {
+          at(px, py, tmp);
+          px = x - tmp[0]; py = y - tmp[1];
+        }
+        out[0] = px; out[1] = py;
+        return out;
+      }
+      return { at:at, point:point };
+    }
+    /* The county drawn at the already shifted point (qx, qy): its grid cell,
+       except that the corner of a land cell whose three neighbours around
+       that corner all belong to one other county is cut off along the line
+       between the two edge midpoints, as the close-zoom border lines run.
+       A point shifted past the world's edge reads the edge cell, as the
+       ground does. 0 for the sea. */
+    function drawnAt(grid, W, H, qx, qy) {
+      qx = clamp(qx, 0, W - 1e-6); qy = clamp(qy, 0, H - 1e-6);
+      const i = Math.floor(qx), j = Math.floor(qy), v = grid[j * W + i];
+      if (!v) return 0;
+      const kx = i + (qx - i < 0.5 ? 0 : 1), ky = j + (qy - j < 0.5 ? 0 : 1);
+      const u = qx - kx, w = qy - ky;
+      if ((u < 0 ? -u : u) + (w < 0 ? -w : w) >= 0.5) return v;
+      if (kx <= 0 || ky <= 0 || kx >= W || ky >= H) return v;
+      const nx = i === kx ? kx - 1 : kx, ny = j === ky ? ky - 1 : ky;
+      const a = grid[j * W + nx], b = grid[ny * W + i], c = grid[ny * W + nx];
+      return a && a === b && a === c ? a : v;
+    }
+    const shiftTmp = [0, 0];
+    /* The county drawn at the world point (x, y): grid value, 0 for sea and
+       outside the world. */
+    function drawnCell(grid, W, H, x, y) {
+      if (!(x >= 0 && y >= 0 && x < W && y < H)) return 0;
+      shiftAt(x, y, shiftTmp);
+      return drawnAt(grid, W, H, x + shiftTmp[0], y + shiftTmp[1]);
+    }
+    /* Where the grid point (x, y) is drawn: p with p + d(p) = (x, y). */
+    function drawnPoint(x, y, out) {
+      let px = x, py = y;
+      for (let k = 0; k < 4; k++) {
+        shiftAt(px, py, shiftTmp);
+        px = x - shiftTmp[0]; py = y - shiftTmp[1];
+      }
+      out[0] = px; out[1] = py;
+      return out;
+    }
+
     /* octaves of smoothNoise, 0 to 1 */
     function octaves(x, y, count) {
       let sum = 0, weight = 0.5, total = 0;
@@ -327,10 +488,12 @@ window.FB = window.FB || {};
 
     /* ---------- scratch space, sized once for the largest tile ---------- */
     const SAMPLES = (MAX_TILE + 3) * (MAX_TILE + 3);
-    const CELLS = (MAX_TILE + 3) * (MAX_TILE + 3);
+    const CELLS = (MAX_TILE + 5) * (MAX_TILE + 5);
     /* The river distances are kept apart: a river cover needs only them. */
     const RIVER_BYTES = MAX_TILE * MAX_TILE * 4;
-    const SCRATCH_BYTES = SAMPLES * 4 * 6 + RIVER_BYTES + CELLS;
+    /* land or sea of every pixel of a tile and a one-pixel margin */
+    const MASK = (MAX_TILE + 2) * (MAX_TILE + 2);
+    const SCRATCH_BYTES = SAMPLES * 4 * 6 + RIVER_BYTES + CELLS + MASK;
     let scratch = null, riverSpace = null;
     function riverScratch() {
       if (!riverSpace) riverSpace = new Float32Array(MAX_TILE * MAX_TILE);
@@ -341,7 +504,7 @@ window.FB = window.FB || {};
         scratch = {
           height:new Float32Array(SAMPLES), shade:new Float32Array(SAMPLES), snow:new Float32Array(SAMPLES),
           patch:new Float32Array(SAMPLES), depth:new Float32Array(SAMPLES), swell:new Float32Array(SAMPLES),
-          near:new Uint8Array(CELLS)
+          near:new Uint8Array(CELLS), mask:new Uint8Array(MASK)
         };
       }
       return scratch;
@@ -464,9 +627,12 @@ window.FB = window.FB || {};
       const patchOct = octavesFor(3.4, perCell, 4), depthOct = octavesFor(26, perCell, 3);
       const swellOct = octavesFor(3.2, perCell, 2);
 
-      const cx0 = Math.floor(x0) - 1, cy0 = Math.floor(y0) - 1;
-      const cols = Math.ceil(w / s) + 3, rows = Math.ceil(h / s) + 3;
+      /* the shifted points reach up to half a cell past the tile, and the
+         sea bits look one cell further */
+      const cx0 = Math.floor(x0) - 2, cy0 = Math.floor(y0) - 2;
+      const cols = Math.ceil(w / s) + 5, rows = Math.ceil(h / s) + 5;
       const near = markSeaNeighbours(tables, cx0, cy0, cols, rows);
+      const shift = shiftRows(Math.floor(x0) - 1, Math.ceil(w / s) + 3), sd2 = [0, 0];
       function seaBits(cx, cy) {
         const i = cx - cx0, j = cy - cy0;
         return i < 0 || j < 0 || i >= cols || j >= rows ? 0 : near[j * cols + i];
@@ -527,19 +693,38 @@ window.FB = window.FB || {};
       const shoreHalf = look.shoreWidth * ratio / 2, coastPx = look.coastWidth * ratio;
       const edgePx = look.riverEdgeWidth * ratio / 2;
       const hasRivers = rasterRivers(tables, req, edgePx);
+      /* land (1) or sea (0) of every pixel with a one-pixel margin, at the
+         shifted point: a land pixel next to a sea pixel always takes the
+         coast line, however the shift stretches the cells there */
+      const MW = w + 2, mask = sp.mask;
+      for (let my = 0; my < h + 2; my++) {
+        const wy = y0 + (my - 0.5) / s;
+        shift.load(Math.floor(wy));
+        for (let mx = 0; mx < MW; mx++) {
+          const wx = x0 + (mx - 0.5) / s;
+          shift.at(wx, wy, sd2);
+          const cx = clamp(Math.floor(wx + sd2[0]), 0, W - 1), cy = clamp(Math.floor(wy + sd2[1]), 0, H - 1);
+          mask[my * MW + mx] = grid[cy * W + cx] !== 0 ? 1 : 0;
+        }
+      }
       const shallow = look.shallow, open = look.open, deep = look.deep, shoreColor = look.shoreColor;
       const light = look.light, dark = look.shadow, snowColor = look.snow, ink = look.ink;
       const riverColor = look.river, riverEdge = look.riverEdge;
 
       for (let y = 0; y < h; y++) {
-        const wy = y0 + (y + 0.5) / s, cy = clamp(Math.floor(wy), 0, H - 1), fy = wy - cy;
+        const wy = y0 + (y + 0.5) / s;
+        shift.load(Math.floor(wy));
         const sj = ((y / q) | 0) + 1, gv = (y - (sj - 1) * q) / q;
         const hv = clamp(wy * 0.5 - 0.5, 0, HH - 1), hy0 = Math.floor(hv), hy1 = Math.min(HH - 1, hy0 + 1);
         const fv = hv - hy0;
-        const sv = clamp(wy - 0.5, 0, H - 1), sy0 = Math.floor(sv), sy1 = Math.min(H - 1, sy0 + 1);
-        const ev = sv - sy0;
         for (let x = 0; x < w; x++) {
-          const wx = x0 + (x + 0.5) / s, cx = clamp(Math.floor(wx), 0, W - 1), fx = wx - cx;
+          /* land, sea, coast and sea depth follow the shifted point; the
+             terrain, relief and grain stay where they are */
+          const wx = x0 + (x + 0.5) / s;
+          shift.at(wx, wy, sd2);
+          const qx = wx + sd2[0], qy = wy + sd2[1];
+          const cx = clamp(Math.floor(qx), 0, W - 1), fx = qx - cx;
+          const cy = clamp(Math.floor(qy), 0, H - 1), fy = qy - cy;
           const si = ((x / q) | 0) + 1, gu = (x - (si - 1) * q) / q, so = sj * nx + si;
           const k00 = (1 - gu) * (1 - gv), k10 = gu * (1 - gv), k01 = (1 - gu) * gv, k11 = gu * gv;
           const po = y * w + x, o4 = (y * stride + x) * 4;
@@ -565,9 +750,10 @@ window.FB = window.FB || {};
             const sn = snow[so] * k00 + snow[so + 1] * k10 + snow[so + nx] * k01 + snow[so + nx + 1] * k11;
             if (sn > 0) { r += (snowColor[0] - r) * sn; g += (snowColor[1] - g) * sn; b += (snowColor[2] - b) * sn; }
             cls = CLASS.land;
-            const bits = seaBits(cx, cy);
-            if (bits) {
-              const cover = 1 - ease(coastPx - 0.5, coastPx + 0.5, coastDistance(bits, fx, fy) * s);
+            const bits = seaBits(cx, cy), m = (y + 1) * MW + x + 1;
+            const touch = !mask[m - 1] || !mask[m + 1] || !mask[m - MW] || !mask[m + MW];
+            if (bits || touch) {
+              const cover = touch ? 1 : 1 - ease(coastPx - 0.5, coastPx + 0.5, coastDistance(bits, fx, fy) * s);
               if (cover > 0) {
                 const t = cover * look.coastStrength;
                 r += (ink[0] - r) * t; g += (ink[1] - g) * t; b += (ink[2] - b) * t;
@@ -585,7 +771,9 @@ window.FB = window.FB || {};
               }
             }
           } else {
-            const su = clamp(wx - 0.5, 0, W - 1), sx0 = Math.floor(su), sx1 = Math.min(W - 1, sx0 + 1), eu = su - sx0;
+            const sv = clamp(qy - 0.5, 0, H - 1), sy0 = Math.floor(sv), sy1 = Math.min(H - 1, sy0 + 1);
+            const ev = sv - sy0;
+            const su = clamp(qx - 0.5, 0, W - 1), sx0 = Math.floor(su), sx1 = Math.min(W - 1, sx0 + 1), eu = su - sx0;
             const sd = Math.max(0, ((seaD[sy0 * W + sx0] * (1 - eu) + seaD[sy0 * W + sx1] * eu) * (1 - ev) +
               (seaD[sy1 * W + sx0] * (1 - eu) + seaD[sy1 * W + sx1] * eu) * ev) / 4 - 0.5);
             const dp = depth[so] * k00 + depth[so + 1] * k10 + depth[so + nx] * k01 + depth[so + nx + 1] * k11;
@@ -624,16 +812,20 @@ window.FB = window.FB || {};
       const W = tables.W, H = tables.H, grid = tables.grid;
       const edgePx = look.riverEdgeWidth * ratio / 2;
       if (!rasterRivers(tables, req, edgePx)) return 0;
-      const river = riverScratch();
+      const river = riverScratch(), shift = shiftRows(Math.floor(req.x0) - 1, Math.ceil(w / s) + 3), d = [0, 0];
       let count = 0;
       for (let y = 0; y < h; y++) {
-        const cy = clamp(Math.floor(req.y0 + (y + 0.5) / s), 0, H - 1);
+        const wy = req.y0 + (y + 0.5) / s;
+        shift.load(Math.floor(wy));
         for (let x = 0; x < w; x++) {
-          const cx = clamp(Math.floor(req.x0 + (x + 0.5) / s), 0, W - 1), po = y * w + x;
-          const e = river[po];
+          const po = y * w + x, e = river[po];
           let cover = 0;
-          if (e < edgePx + 0.5 && grid[cy * W + cx] !== 0) {
-            cover = Math.round((1 - ease(edgePx - 0.5, edgePx + 0.5, e)) * 255);
+          if (e < edgePx + 0.5) {
+            // on land as the ground paints it: at the shifted point
+            const wx = req.x0 + (x + 0.5) / s;
+            shift.at(wx, wy, d);
+            const cx = clamp(Math.floor(wx + d[0]), 0, W - 1), cy = clamp(Math.floor(wy + d[1]), 0, H - 1);
+            if (grid[cy * W + cx] !== 0) cover = Math.round((1 - ease(edgePx - 0.5, edgePx + 0.5, e)) * 255);
           }
           out[po] = cover;
           if (cover) count++;
@@ -642,14 +834,41 @@ window.FB = window.FB || {};
       return count;
     }
 
+    /* The bounding box of every county in world cells, for n counties of a
+       W by H grid: empty boxes from boundsOf, filled by boundsRows from grid
+       rows from..to. The tile path reads a whole world once, here in the
+       worker or in short main-thread slices, before a change of owner asks
+       which tiles it touches. */
+    function boundsOf(n, W, H) {
+      const b = { minX:new Int32Array(n), maxX:new Int32Array(n), minY:new Int32Array(n), maxY:new Int32Array(n) };
+      for (let i = 0; i < n; i++) { b.minX[i] = W; b.maxX[i] = -1; b.minY[i] = H; b.maxY[i] = -1; }
+      return b;
+    }
+    function boundsRows(b, grid, W, from, to) {
+      const minX = b.minX, maxX = b.maxX, minY = b.minY, maxY = b.maxY;
+      for (let y = from; y < to; y++) {
+        for (let x = 0, k = y * W; x < W; x++, k++) {
+          const v = grid[k];
+          if (!v) continue;
+          const i = v - 1;
+          if (x < minX[i]) minX[i] = x;
+          if (x > maxX[i]) maxX[i] = x;
+          if (y < minY[i]) minY[i] = y;
+          if (y > maxY[i]) maxY[i] = y;
+        }
+      }
+    }
+
     /* drop the scratch space until the next paint */
     function release() { scratch = null; riverSpace = null; }
 
     return {
       CLASS:CLASS, MAX_TILE:MAX_TILE, SCRATCH_BYTES:SCRATCH_BYTES, RIVER_BYTES:RIVER_BYTES,
       scratchBytes:scratchBytes,
+      SHIFT_MAX:SHIFT_WAVE + SHIFT_JITTER,
+      shiftAt:shiftAt, shiftRows:shiftRows, shiftBlock:shiftBlock, drawnAt:drawnAt, drawnCell:drawnCell, drawnPoint:drawnPoint,
       catalogFaults:catalogFaults, compile:compile, prepare:prepare,
-      paintGround:paintGround, riverCover:riverCover, release:release
+      paintGround:paintGround, riverCover:riverCover, boundsOf:boundsOf, boundsRows:boundsRows, release:release
     };
   }
 

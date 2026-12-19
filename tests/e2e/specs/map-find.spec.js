@@ -4,6 +4,8 @@ dependsOnRuntime(__filename, [
   'index.html',
   'js/keys.js',
   'js/mapview.js',
+  'js/map_tiles.js',
+  'js/map_paint.js',
   'js/map_labels.js',
   'js/world.js',
   'js/lordships.js',

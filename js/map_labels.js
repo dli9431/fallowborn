@@ -67,6 +67,11 @@ window.FB = window.FB || {};
   };
   L.realmBands = REALM_BANDS;
 
+  /* The width of a name in a font, measured once and kept: names and fonts
+     are few, and a measure costs a text layout. Keyed by the font string and
+     the text itself, so a new locale, a renamed place or a new pixel ratio
+     (another font size) measures again. Bounded: the table starts over past
+     20,000 entries. The settlement layer of js/mapview.js shares it. */
   function textWidth(ctx, font, text) {
     const table = widths[font] || (widths[font] = Object.create(null));
     let width = table[text];
@@ -83,6 +88,8 @@ window.FB = window.FB || {};
     }
     return width;
   }
+
+  L.textWidth = textWidth;
 
   function realmFont(px) { return Math.round(px) + 'px Georgia'; }
   function countyFont(fs, wasteland) { return (wasteland ? 'italic ' : '') + fs + 'px Georgia'; }
@@ -371,7 +378,9 @@ window.FB = window.FB || {};
     const M = FB.map, dpr = M.dpr, out = [], s = FB.state;
     if (M.playerProv && FB.world.byId[M.playerProv]) {
       const pr = FB.world.byId[M.playerProv];
-      const x = (pr.cx - sx) * z, y = (pr.cy - sy) * z;
+      // where the frame draws the flag: moved with the map's edge shift
+      const at = M.markPoint ? M.markPoint(pr.cx, pr.cy) : [pr.cx, pr.cy];
+      const x = (at[0] - sx) * z, y = (at[1] - sy) * z;
       out.push(M.homeFlagBox(x, y, dpr));
       // the strip below the county centre stays clear as well, as it always has
       out.push([x - 9 * dpr, y + 1 * dpr, x + 9 * dpr, y + 18 * dpr]);
@@ -381,7 +390,8 @@ window.FB = window.FB || {};
       for (let i = 0; i < s.armies.length; i++) {
         const pos = FB.armyWorldPos(s, s.armies[i]);
         if (!pos) continue;
-        const x = (pos[0] - sx) * z, y = (pos[1] - sy) * z;
+        const at = M.markPoint ? M.markPoint(pos[0], pos[1]) : pos;
+        const x = (at[0] - sx) * z, y = (at[1] - sy) * z;
         out.push([x - 0.78 * u, y - 1.1 * u, x + 1.08 * u, y + 0.66 * u]);
       }
     }
