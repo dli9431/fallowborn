@@ -382,12 +382,20 @@ test.describe('map hit testing and overlays with the edge shift', function () {
         return n;
       }
       // each strength of the drawn borders against the edges that should have it
+      function ofStrength(cls) {
+        const tiles = M.countyBorderCache.tiles, own = {};
+        Object.keys(tiles).forEach(function (id) { own[id] = tiles[id][cls]; });
+        return H.tilePaths(own);
+      }
+      // the centre county's own edges towards other held counties, on the given strength
+      function around(cls) {
+        return H.checkStrokes(ofStrength(cls), function (a, b) {
+          return !!a && !!b && (a === index || b === index) && !w.provs[a - 1].wasteland && !w.provs[b - 1].wasteland;
+        }, 80);
+      }
       function strengths(ofCenter) {
-        const tiles = M.countyBorderCache.tiles;
         return [0, 1, 2].map(function (cls) {
-          const own = {};
-          Object.keys(tiles).forEach(function (id) { own[id] = tiles[id][cls]; });
-          return H.checkStrokes(H.tilePaths(own), function (a, b) {
+          return H.checkStrokes(ofStrength(cls), function (a, b) {
             if (!a || !b || w.provs[a - 1].wasteland !== w.provs[b - 1].wasteland) return cls === 2;
             return cls === (a === index || b === index ? ofCenter : 0);
           }, 80);
@@ -402,7 +410,7 @@ test.describe('map hit testing and overlays with the edge shift', function () {
         assign(realms[step[0]], realms[step[1]]);
         const traced = traces();
         out.states.push({ traced:traced, sameCanvas:M.countyBorderCanvas === canvas && M.countyBorderCache.canvas === canvas,
-          strengths:strengths(step[2]) });
+          around:around(step[2]), strengths:strengths(step[2]) });
       });
 
       // the store is bounded: after many other views the first one is traced again, the last one is not
@@ -456,10 +464,9 @@ test.describe('map hit testing and overlays with the edge shift', function () {
         expect(r.farHit, name + ' points far from any edge').toBe(0);
       });
       expect(state.strengths[0].on, label + ' plain county edges').toBeGreaterThan(10);
+      expect(state.around.on, label + ' edges around the changed county').toBeGreaterThan(10);
+      expect(state.around.missed, label + ' edges around the changed county off their strength').toBe(0);
     });
-    expect(result.states[1].strengths[1].on, 'realm strength around the county').toBeGreaterThan(10);
-    expect(result.states[2].strengths[2].on, 'sovereign strength around the county')
-      .toBeGreaterThan(result.states[0].strengths[2].on);
     expect(result.views).toBeGreaterThan(30);
     expect(result.homeFirst, 'new tiles are traced').toBeGreaterThan(0);
     expect(result.homeAgain, 'kept through a change').toBe(0);
