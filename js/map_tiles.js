@@ -263,15 +263,19 @@ window.FB = window.FB || {};
   }
 
   /* ---------- world images ---------- */
+  /* Sizing a canvas clears it, so both ways the next base rebuild has to
+     paint the whole world and not only the counties that changed. */
   function dropWorld() {
     const M = FB.map;
     M.base.width = 0; M.base.height = 0;
     M.baseFlat.width = 0; M.baseFlat.height = 0;
+    M.forgetPainted();
   }
   function restoreWorld() {
     const M = FB.map, w = FB.world;
     M.base.width = w.W; M.base.height = w.H;
     M.baseFlat.width = w.W; M.baseFlat.height = w.H;
+    M.forgetPainted();
   }
   function freeLow() {
     if (low) { low.width = 0; low.height = 0; }

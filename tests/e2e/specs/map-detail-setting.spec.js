@@ -177,8 +177,11 @@ test.describe('map detail on desktop', function () {
           row.canvases = T.canvases().length;
           // an ownership change on the fallback paints the base image as on Simple
           FB.ui.mapDirty();
+          row.rebuilt = H.frame();
+          // choosing Simple after a fallback draws the same map, never a blank one
           T.setDetail('simple');
           row.cleared = T.fallback();
+          row.chosen = H.frame();
           out.rows.push(row);
         });
         T.setDetail('full');
@@ -190,6 +193,8 @@ test.describe('map detail on desktop', function () {
       result.rows.forEach(function (row) {
         expect(row, row.name).toMatchObject({ active:false, reason:'canvas', base:true, canvases:0, cleared:null });
         expect(row.hash, row.name + ': the picture of Simple').toBe(result.simple);
+        expect(row.rebuilt, row.name + ': after an ownership refresh').toBe(result.simple);
+        expect(row.chosen, row.name + ': after choosing Simple').toBe(result.simple);
       });
       expect(result.active).toBe(true);
       expect(result.full.missing).toBe(0);

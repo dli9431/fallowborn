@@ -447,6 +447,7 @@ window.FB = window.FB || {};
      paints the whole world. */
   let painted = null;
   function forgetPainted() { painted = null; }
+  M.forgetPainted = forgetPainted;
 
   /* The final color of every county and the keys its borders compare. */
   function paintInputs() {
