@@ -69,6 +69,39 @@ window.FB = window.FB || {};
       const top = n00 + (n10 - n00) * fx, bottom = n01 + (n11 - n01) * fx;
       return top + (bottom - top) * fy;
     }
+    /* Samples are taken row by row, so one use of the noise mostly stays in
+       the lattice square of the sample before. Each use and octave has a
+       slot that keeps the corner values of its last square; the noise is the
+       same with or without them. */
+    const SLOT = { rolling:0, hills:2, crests:7, patch:14, depth:18, swell:21, woods:23, duneField:26, duneBend:28,
+      fields:30, parish:32, snow:34, all:37 };
+    const heldX = new Int32Array(SLOT.all).fill(-2147483648), heldY = new Int32Array(SLOT.all);
+    const held00 = new Float64Array(SLOT.all), held10 = new Float64Array(SLOT.all);
+    const held01 = new Float64Array(SLOT.all), held11 = new Float64Array(SLOT.all);
+    function hold(slot, ix, iy) {
+      if (heldY[slot] === iy && heldX[slot] === ix - 1) {
+        held00[slot] = held10[slot];
+        held01[slot] = held11[slot];
+      } else {
+        held00[slot] = hash(ix, iy);
+        held01[slot] = hash(ix, iy + 1);
+      }
+      held10[slot] = hash(ix + 1, iy);
+      held11[slot] = hash(ix + 1, iy + 1);
+      heldX[slot] = ix;
+      heldY[slot] = iy;
+    }
+    /* smoothNoise with the corners kept in a slot */
+    function heldNoise(slot, x, y) {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      if (heldX[slot] !== ix || heldY[slot] !== iy) hold(slot, ix, iy);
+      let fx = x - ix, fy = y - iy;
+      fx = fx * fx * (3 - 2 * fx);
+      fy = fy * fy * (3 - 2 * fy);
+      const n00 = held00[slot], n01 = held01[slot];
+      const top = n00 + (held10[slot] - n00) * fx, bottom = n01 + (held11[slot] - n01) * fx;
+      return top + (bottom - top) * fy;
+    }
     /* ---------- the edge shift ----------
        The drawn map moves its coasts and county borders a little off the
        world grid, so they read as drawn lines rather than cell steps: the
@@ -241,16 +274,29 @@ window.FB = window.FB || {};
       }
       return sum / total;
     }
+    /* the same with the corners of every octave kept, from this slot on */
+    function heldOctaves(slot, x, y, count) {
+      let sum = 0, weight = 0.5, total = 0;
+      for (let i = 0; i < count; i++) {
+        sum += weight * heldNoise(slot + i, x, y);
+        total += weight;
+        weight *= 0.5;
+        x = x * 2.03 + 17.1;
+        y = y * 2.03 + 9.7;
+      }
+      return sum / total;
+    }
     const DIR_X = new Float64Array(16), DIR_Y = new Float64Array(16);
     for (let i = 0; i < 16; i++) {
       DIR_X[i] = Math.cos(i * Math.PI / 8 + 0.2);
       DIR_Y[i] = Math.sin(i * Math.PI / 8 + 0.2);
     }
-    /* gradient noise, roughly -0.7 to 0.7 */
-    function slopeNoise(x, y) {
+    /* gradient noise, roughly -0.7 to 0.7, with the corners kept in a slot */
+    function slopeNoise(slot, x, y) {
       const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-      const g00 = (hash(ix, iy) * 16) | 0, g10 = (hash(ix + 1, iy) * 16) | 0;
-      const g01 = (hash(ix, iy + 1) * 16) | 0, g11 = (hash(ix + 1, iy + 1) * 16) | 0;
+      if (heldX[slot] !== ix || heldY[slot] !== iy) hold(slot, ix, iy);
+      const g00 = (held00[slot] * 16) | 0, g10 = (held10[slot] * 16) | 0;
+      const g01 = (held01[slot] * 16) | 0, g11 = (held11[slot] * 16) | 0;
       const a = DIR_X[g00] * fx + DIR_Y[g00] * fy;
       const b = DIR_X[g10] * (fx - 1) + DIR_Y[g10] * fy;
       const c = DIR_X[g01] * fx + DIR_Y[g01] * (fy - 1);
@@ -262,13 +308,13 @@ window.FB = window.FB || {};
     /* mountain crests: folded gradient noise on a warped, turning lattice,
        each finer octave kept mainly where the coarser one is high */
     function crests(x, y, count) {
-      const wx = x + slopeNoise(x * 0.7 + 8, y * 0.7) * 0.9;
-      const wy = y + slopeNoise(x * 0.7, y * 0.7 + 19) * 0.9;
+      const wx = x + slopeNoise(SLOT.crests, x * 0.7 + 8, y * 0.7) * 0.9;
+      const wy = y + slopeNoise(SLOT.crests + 1, x * 0.7, y * 0.7 + 19) * 0.9;
       x = wx * 0.8 - wy * 0.6;
       y = wx * 0.6 + wy * 0.8;
       let sum = 0, weight = 0.5, total = 0, carry = 1;
       for (let i = 0; i < count; i++) {
-        const ridge = clamp(1 - Math.abs(slopeNoise(x, y)) * 2.1, 0, 1);
+        const ridge = clamp(1 - Math.abs(slopeNoise(SLOT.crests + 2 + i, x, y)) * 2.1, 0, 1);
         sum += weight * ridge * carry;
         total += weight;
         carry = clamp(ridge * 1.5, 0.15, 1);
@@ -529,7 +575,7 @@ window.FB = window.FB || {};
     const RIVER_BYTES = MAX_TILE * MAX_TILE * 4;
     /* land or sea of every pixel of a tile and a one-pixel margin */
     const MASK = (MAX_TILE + 2) * (MAX_TILE + 2);
-    const SCRATCH_BYTES = SAMPLES * 4 * 8 +RIVER_BYTES + CELLS + MASK;
+    const SCRATCH_BYTES = SAMPLES * 4 * 8 + RIVER_BYTES + CELLS + MASK;
     let scratch = null, riverSpace = null;
     function riverScratch() {
       if (!riverSpace) riverSpace = new Float32Array(MAX_TILE * MAX_TILE);
@@ -648,15 +694,16 @@ window.FB = window.FB || {};
       if (share <= 0.2) return 0;
       const edge = 0.62 - look.woodCover * 0.36;
       return ease(0.2, 0.75, share) *
-        ease(edge - 0.07, edge + 0.07, octaves(x / look.woodPatch + 40.3, y / look.woodPatch + 11.9, 3));
+        ease(edge - 0.07, edge + 0.07, heldOctaves(SLOT.woods, x / look.woodPatch + 40.3, y / look.woodPatch + 11.9, 3));
     }
     /* Height of the dunes at a world point: long ridges that bend with slow
        noise, each with a gentle windward side and a short steep lee, in
        fields with flat sand between them. */
     function duneAt(look, x, y) {
-      const field = ease(0.34, 0.6, octaves(x / 13 + 70.1, y / 13 + 5.3, 2));
+      const field = ease(0.34, 0.6, heldOctaves(SLOT.duneField, x / 13 + 70.1, y / 13 + 5.3, 2));
       if (field <= 0) return 0;
-      const run = (y * 0.88 + x * 0.36) / look.dunePeriod + octaves(x / 17 + 3.7, y / 17 + 51.2, 2) * look.duneBend;
+      const run = (y * 0.88 + x * 0.36) / look.dunePeriod +
+        heldOctaves(SLOT.duneBend, x / 17 + 3.7, y / 17 + 51.2, 2) * look.duneBend;
       const f = run - Math.floor(run), v = f < 0.7 ? f / 0.7 : (1 - f) / 0.3;
       return v * v * (3 - 2 * v) * field * look.dunes;
     }
@@ -669,8 +716,9 @@ window.FB = window.FB || {};
     const PARISH = 16;
     let furrowAt = 0, plotEdge = 0;
     function fieldAt(look, x, y) {
-      if (octaves(x / 15 + 21.7, y / 15 + 63.1, 2) > 0.24 + look.fieldCover * 0.52) return 0;
-      const bx = x + (smoothNoise(x / 6 + 13.2, y / 6) - 0.5) * 4, by = y + (smoothNoise(x / 6, y / 6 + 47.9) - 0.5) * 4;
+      if (heldOctaves(SLOT.fields, x / 15 + 21.7, y / 15 + 63.1, 2) > 0.24 + look.fieldCover * 0.52) return 0;
+      const bx = x + (heldNoise(SLOT.parish, x / 6 + 13.2, y / 6) - 0.5) * 4;
+      const by = y + (heldNoise(SLOT.parish + 1, x / 6, y / 6 + 47.9) - 0.5) * 4;
       const I = Math.floor(bx / PARISH), J = Math.floor(by / PARISH);
       const turn = (hash(I + 300, J + 700) * 16) | 0, u = x * DIR_X[turn] + y * DIR_Y[turn];
       const v = (y * DIR_X[turn] - x * DIR_Y[turn]) * 2.1;
@@ -884,15 +932,15 @@ window.FB = window.FB || {};
               (mountains[c] * (1 - fu) + mountains[d] * fu) * fv) / 255;
             const hshare = ((hills[a] * (1 - fu) + hills[b] * fu) * (1 - fv) +
               (hills[c] * (1 - fu) + hills[d] * fu) * fv) / 255;
-            let hgt = octaves(wx / 6, wy / 6, 2) * look.rolling;
+            let hgt = heldOctaves(SLOT.rolling, wx / 6, wy / 6, 2) * look.rolling;
             if (mshare > 0.004) hgt += mshare * crests(wx / 7, wy / 7, crestOct) * look.mountains;
-            if (hshare > 0.004) hgt += hshare * octaves(wx / 4, wy / 4, hillOct) * look.hills;
+            if (hshare > 0.004) hgt += hshare * heldOctaves(SLOT.hills, wx / 4, wy / 4, hillOct) * look.hills;
             const grown = ((cover[a] * (1 - fu) + cover[b] * fu) * (1 - fv) +
               (cover[c] * (1 - fu) + cover[d] * fu) * fv) / 127;
             if (grown < -0.02) hgt -= grown * duneAt(look, wx, wy);
             else if (grown > 0.2) wood[o] = woodAt(look, grown, wx, wy) * woodTint;
             height[o] = hgt;
-            patch[o] = (octaves(wx / 3.4 + 90, wy / 3.4, patchOct) - 0.5) * look.patch;
+            patch[o] = (heldOctaves(SLOT.patch, wx / 3.4 + 90, wy / 3.4, patchOct) - 0.5) * look.patch;
             kind = v ? tables.kinds[v - 1] : 0;
             if (kind === KIND.farmland && fieldsIn > 0) {
               /* ploughed plots take the plough color (wood below 0), green
@@ -911,10 +959,11 @@ window.FB = window.FB || {};
             patch[o] = 0;
           }
           snow[o] = mshare > 0.5 ? ease(look.snowFrom, look.snowTo, height[o]) * snowCover
-            : kind === KIND.tundra ? ease(0.5, 0.62, octaves(wx / 5 + 61.3, wy / 5 + 8.4, 3)) * look.tundraSnow * near1 : 0;
+            : kind === KIND.tundra && near1 > 0
+              ? ease(0.5, 0.62, heldOctaves(SLOT.snow, wx / 5 + 61.3, wy / 5 + 8.4, 3)) * look.tundraSnow * near1 : 0;
           if (v === 0 || bits !== 0) {
-            depth[o] = (octaves(wx / 26, wy / 26, depthOct) - 0.5) * look.depthNoise;
-            swell[o] = (octaves(wx / 9 + 5, wy / 3.2, swellOct) - 0.5) * look.swell;
+            depth[o] = (heldOctaves(SLOT.depth, wx / 26, wy / 26, depthOct) - 0.5) * look.depthNoise;
+            swell[o] = (heldOctaves(SLOT.swell, wx / 9 + 5, wy / 3.2, swellOct) - 0.5) * look.swell;
           } else {
             depth[o] = 0;
             swell[o] = 0;
@@ -984,14 +1033,19 @@ window.FB = window.FB || {};
             r = tint[a] * wa + tint[b3] * wb + tint[c] * wc + tint[d] * wd;
             g = tint[a + 1] * wa + tint[b3 + 1] * wb + tint[c + 1] * wc + tint[d + 1] * wd;
             b = tint[a + 2] * wa + tint[b3 + 2] * wb + tint[c + 2] * wc + tint[d + 2] * wd;
-            const rp = ripe[so] * k00 + ripe[so + 1] * k10 + ripe[so + nx] * k01 + ripe[so + nx + 1] * k11;
+            /* with a sample on every pixel there is nothing to blend */
+            let rp = ripe[so], wd2 = wood[so], pt = patch[so], sl = shade[so], sn = snow[so];
+            if (q > 1) {
+              rp = rp * k00 + ripe[so + 1] * k10 + ripe[so + nx] * k01 + ripe[so + nx + 1] * k11;
+              wd2 = wd2 * k00 + wood[so + 1] * k10 + wood[so + nx] * k01 + wood[so + nx + 1] * k11;
+              pt = pt * k00 + patch[so + 1] * k10 + patch[so + nx] * k01 + patch[so + nx + 1] * k11;
+              sl = sl * k00 + shade[so + 1] * k10 + shade[so + nx] * k01 + shade[so + nx + 1] * k11;
+              sn = sn * k00 + snow[so + 1] * k10 + snow[so + nx] * k01 + snow[so + nx + 1] * k11;
+            }
             if (rp > 0) { r += (corn[0] - r) * rp; g += (corn[1] - g) * rp; b += (corn[2] - b) * rp; }
-            const wd2 = wood[so] * k00 + wood[so + 1] * k10 + wood[so + nx] * k01 + wood[so + nx + 1] * k11;
             if (wd2 > 0) { r += (woodColor[0] - r) * wd2; g += (woodColor[1] - g) * wd2; b += (woodColor[2] - b) * wd2; }
             else if (wd2 < 0) { r -= (plough[0] - r) * wd2; g -= (plough[1] - g) * wd2; b -= (plough[2] - b) * wd2; }
-            const pt = patch[so] * k00 + patch[so + 1] * k10 + patch[so + nx] * k01 + patch[so + nx + 1] * k11;
             r += pt; g += pt * 0.92; b += pt * 0.75;
-            const sl = shade[so] * k00 + shade[so + 1] * k10 + shade[so + nx] * k01 + shade[so + nx + 1] * k11;
             if (sl > 0) {
               const t = sl * look.lift;
               r += (light[0] - r) * t; g += (light[1] - g) * t; b += (light[2] - b) * t;
@@ -999,7 +1053,6 @@ window.FB = window.FB || {};
               const t = -sl * look.shade;
               r += (dark[0] - r) * t; g += (dark[1] - g) * t; b += (dark[2] - b) * t;
             }
-            const sn = snow[so] * k00 + snow[so + 1] * k10 + snow[so + nx] * k01 + snow[so + nx + 1] * k11;
             if (sn > 0) { r += (snowColor[0] - r) * sn; g += (snowColor[1] - g) * sn; b += (snowColor[2] - b) * sn; }
             cls = CLASS.land;
             const bits = seaBits(cx, cy), m = (y + 1) * MW + x + 1;
