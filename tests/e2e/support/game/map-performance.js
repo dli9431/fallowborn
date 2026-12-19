@@ -287,6 +287,8 @@ async function measureInPage(input) {
     Object.keys(M.dejureBorderCache || {}).forEach(function (mode) {
       if (M.dejureBorderCache[mode]) add('dejureBorderCache.' + mode + '.canvas', M.dejureBorderCache[mode].canvas);
     });
+    // the weather wash, pen strokes and icon sheets (js/map_overlays.js)
+    if (FB.mapOverlays) FB.mapOverlays.canvases().forEach(function (row) { add(row.name, row.canvas); });
     if (input.tiles) {
       FB.mapTiles.canvases().forEach(function (row) { add(row.name, row.canvas); });
       const T = FB.mapTiles;
@@ -537,8 +539,128 @@ function assertRecorded(report) {
   expect(report.stagedOwnershipChange.counties).toBeGreaterThan(0);
 }
 
+/* Weather and resources on the map (js/map_overlays.js): the same pan with the
+   weather layer off, with it on, and in the Resources view with it on, taken
+   in turn in one campaign so the three share a runner's speed. Then the
+   season changes while the Weather view is shown. Runs in the page.
+   input = { zoom, center, frames, rounds, seasons }. */
+async function measureOverlaysInPage(input) {
+  const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, s = FB.state, originalRender = M.render;
+  function nextFrame() { return new Promise(function (resolve) { requestAnimationFrame(resolve); }); }
+  function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  function round(value) { return Math.round(value * 100) / 100; }
+  let renderMs = 0;
+  M.render = function () {
+    const t0 = performance.now();
+    try { return originalRender.apply(this, arguments); }
+    finally { renderMs += performance.now() - t0; }
+  };
+  const entries = [];
+  const supported = !!(window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+    PerformanceObserver.supportedEntryTypes.indexOf('longtask') >= 0);
+  let observer = null;
+  if (supported) {
+    observer = new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (entry) { entries.push(entry); });
+    });
+    observer.observe({ type:'longtask' });
+  }
+  async function longTasks(act) {
+    await sleep(150);
+    const from = performance.now();
+    await act();
+    const to = performance.now();
+    await sleep(150);
+    return entries.filter(function (entry) { return entry.startTime + entry.duration >= from && entry.startTime <= to; })
+      .map(function (entry) { return round(entry.duration); });
+  }
+  async function idle() {
+    const t0 = performance.now();
+    M.request();
+    await nextFrame(); await nextFrame();
+    while ((!T.idle() || O.pending()) && performance.now() - t0 < 30000) await sleep(20);
+    M.request(); await nextFrame(); await nextFrame();
+    return T.idle() && !O.pending();
+  }
+  const arms = {
+    off:function () { O.setWeatherOn(false); FB.ui.setMapMode('realm'); },
+    on:function () { O.setWeatherOn(true); FB.ui.setMapMode('realm'); },
+    resources:function () { O.setWeatherOn(true); FB.ui.setMapMode('resources'); }
+  };
+  const out = { arms:{}, season:null, settled:true, longTasksSupported:supported };
+  const year = s.date.year, season = s.date.season;
+  try {
+    FB.game.setPaused(true);
+    T.setEnabled(true);
+    const step = 0.05 * Math.min(M.canvas.width, M.canvas.height);
+    for (let r = 0; r < input.rounds; r++) {
+      for (const name of Object.keys(arms)) {
+        const arm = out.arms[name] = out.arms[name] ||
+          { frameMs:[], renderMs:[], longTasksMs:[], paints:0, slices:0, recolors:0 };
+        arms[name]();
+        if (input.zoom === null) M.fitView(); else M.centerOn(input.center, input.zoom, true);
+        out.settled = await idle() && out.settled;
+        const before = { paints:O.stats.paints, slices:O.stats.slices, recolors:O.stats.recolors };
+        arm.longTasksMs = arm.longTasksMs.concat(await longTasks(async function () {
+          let last = await nextFrame();
+          for (let i = 0; i < input.frames; i++) {
+            renderMs = 0;
+            M.panBy(Math.round(Math.cos(i * 0.5) * step), Math.round(Math.sin(i * 0.5) * step));
+            const stamp = await nextFrame();
+            arm.frameMs.push(round(stamp - last)); arm.renderMs.push(round(renderMs));
+            last = stamp;
+          }
+        }));
+        arm.paints += O.stats.paints - before.paints;
+        arm.slices += O.stats.slices - before.slices;
+        arm.recolors += O.stats.recolors - before.recolors;
+        arm.drawn = { strokes:O.stats.strokes, signs:O.stats.signs, icons:O.stats.icons };
+        const rows = O.canvases().map(function (row) {
+          return { name:row.name, bytes:row.canvas.width * row.canvas.height * 4 };
+        });
+        arm.bytes = { retained:T.retainedBytes(), cap:T.capBytes(), overlays:O.bytes(), rows:rows };
+      }
+    }
+    FB.ui.setMapMode('weather');
+    out.settled = await idle() && out.settled;
+    O.stats.slowestSlice = 0;
+    const paints = O.stats.paints, changes = [];
+    for (let i = 0; i < input.seasons; i++) {
+      changes.push(await longTasks(async function () {
+        s.date.season++;
+        if (s.date.season > 3) { s.date.season = 0; s.date.year++; }
+        out.settled = await idle() && out.settled;
+      }));
+    }
+    out.season = { changes:changes, paints:O.stats.paints - paints, slowestSliceMs:round(O.stats.slowestSlice) };
+  } finally {
+    M.render = originalRender;
+    s.date.year = year; s.date.season = season;
+    if (observer) observer.disconnect();
+    arms.on();
+  }
+  return out;
+}
+
+async function measureOverlays(page, zoomKey) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate:CPU_THROTTLE });
+  try {
+    const raw = await page.evaluate(measureOverlaysInPage, { zoom:ZOOMS[zoomKey].zoom, center:CENTER_COUNTY,
+      frames:SAMPLES.pan, rounds:2, seasons:4 });
+    Object.keys(raw.arms).forEach(function (name) {
+      raw.arms[name].frameSummary = summarize(raw.arms[name].frameMs);
+      raw.arms[name].renderSummary = summarize(raw.arms[name].renderMs);
+    });
+    return raw;
+  } finally {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 });
+    await cdp.detach();
+  }
+}
+
 module.exports = { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, SAMPLES, measureMap, buildReport,
-  assertRecorded, summarize };
+  assertRecorded, measureOverlays, summarize };
 module.exports.measureLabels = measureLabels;
 module.exports.buildLabelReport = buildLabelReport;
 module.exports.assertLabelsRecorded = assertLabelsRecorded;

@@ -37315,7 +37315,8 @@ window.FB = window.FB || {};
       '<h4>Mobile navigation</h4>' +
       '<p>On a phone, the browser or device Back control steps out of equipment choices, dialogs, and the Self/Kin drawer. It never undoes a decision that changed the game.</p>' +
       '<h4>Map filters</h4>' +
-      FB.T('<p>The 🗺 button (or <b>R</b>) opens the map filter chooser: <b>realm</b>, <b>mine</b>, <b>liege</b>, <b>de jure {term:duchy.other}</b>, <b>de jure {term:kingdom.other}</b>, and <b>war</b>.</p>') +
+      FB.T('<p>The 🗺 button (or <b>R</b>) opens the map filter chooser: <b>realm</b>, <b>mine</b>, <b>liege</b>, <b>de jure {term:duchy.other}</b>, <b>de jure {term:kingdom.other}</b>, <b>war</b>, <b>weather</b>, <b>resources</b>, and <b>market</b>.</p>') +
+      '<p>' + esc(FB.T('The weather and resources views color each county and show a key; gold marks under a resource count from some to rich. The same panel turns events and the weather overlay on or off over any view. With a keyboard, the letters on its buttons choose while it is open.')) + '</p>' +
       '<h4>War</h4>' +
       FB.T('<p>From baron upward the Deeds tab always shows <b>⚔ Declare war</b>, with the exact reason when it is locked. A county war prefers a bordering <b>de jure right</b> through a {term:duchy}, {term:kingdom}, or {term:empire} you hold, or your one <b>fabricated claim</b> (made through a plot). ') +
       esc(FB.T('Where neither right applies, the picker plainly offers a War of Aggression and requires you to review its escalating political costs and the conquered county’s burden before confirming.')) +

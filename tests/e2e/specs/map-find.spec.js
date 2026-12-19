@@ -15,6 +15,7 @@ dependsOnRuntime(__filename, [
   'js/ui_modals.js',
   'js/ui_panels.js',
   'js/ui_topbar.js',
+  'js/map_overlays.js',
   'css/style.css'
 ]);
 
@@ -33,7 +34,7 @@ test.beforeEach(async function ({ page }, testInfo) {
   });
 });
 
-test('map find location button exists below market lens and opens autocomplete overlay',
+test('map find location button ends the HUD rail and opens autocomplete overlay',
   async function ({ page }) {
     const findBtn = page.locator('#btn-find');
     await expect(findBtn).toBeVisible();
@@ -50,8 +51,6 @@ test('map find location button exists below market lens and opens autocomplete o
       'btn-zoomout',
       'btn-home',
       'btn-mapmode',
-      'btn-marketlens',
-      'btn-events',
       'btn-find'
     ]);
 
@@ -351,8 +350,13 @@ test('Map filter button opens a direct chooser with unavailable modes visible',
     await mapmodeBtn.click();
     await expect(overlay).toBeVisible();
     await expect(mapmodeBtn).toHaveAttribute('aria-expanded', 'true');
-    await expect(overlay.locator('[data-map-mode]')).toHaveCount(6);
-    await expect(overlay.locator('[data-map-mode="market"]')).toHaveCount(0);
+    expect(await overlay.locator('[data-map-mode], [data-map-layer]').evaluateAll(function (options) {
+      return options.map(function (option) {
+        return option.getAttribute('data-map-mode') || 'layer:' + option.getAttribute('data-map-layer');
+      });
+    })).toEqual(['realm', 'mine', 'liege', 'duchy', 'kingdom', 'war', 'weather', 'resources', 'market',
+      'layer:events', 'layer:weather']);
+    await expect(overlay.locator('[data-map-mode="market"]')).toHaveAttribute('aria-pressed', 'false');
     await expect(overlay.locator('[data-map-mode="realm"]')).toHaveAttribute('aria-pressed', 'true');
 
     const hasLiege = await page.evaluate(function () {
@@ -420,7 +424,12 @@ test('Map filter button opens a direct chooser with unavailable modes visible',
     await expect(overlay.locator('[data-map-mode="war"] [data-map-filter-status]'))
       .toHaveText('Active war');
     await page.keyboard.press('End');
-    await expect(overlay.locator('[data-map-mode="war"]')).toBeFocused();
+    await expect(overlay.locator('[data-map-layer="weather"]')).toBeFocused();
+    for (const name of ['events', 'market', 'resources', 'weather', 'war']) {
+      await page.keyboard.press('ArrowUp');
+      await expect(overlay.locator(name === 'events' ? '[data-map-layer="events"]' : '[data-map-mode="' + name + '"]'))
+        .toBeFocused();
+    }
     await page.keyboard.press('Enter');
     await expect(overlay).toBeVisible();
     await expect(mapmodeBtn).toHaveAttribute('title', 'Map filters: War (R)');

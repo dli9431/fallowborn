@@ -65,8 +65,9 @@ Open `index.html` in any modern browser. That's it — no build step, no server,
   have no hotkeys: use Tab and Enter/Space. Search and sort fields keep native keyboard
   behavior. `Space`/`E` play/pause the
   flow of days · `+`/`−` change the speed of days · `F` skips to the next happening ·
-  `V` opens autoresolve settings · `R` opens the map filter chooser (Realm / Mine / Liege /
-  De jure duchies / De jure kingdoms / War) ·
+  `V` opens autoresolve settings · `R` opens the map filter chooser; while it is open
+  `Q W E` / `A S D` / `Z X C` pick Realm / Mine / Liege, De jure duchies / De jure kingdoms / War,
+  Weather / Resources / Market, `Shift+Q` switches events and `Shift+W` the weather overlay ·
   `[` `]` cycle panels · `Esc` menu/back/close ·
   `Tab` moves between buttons.
 - **Mobile / touch:** drag to pan, pinch to zoom, tap provinces. In portrait the map sits

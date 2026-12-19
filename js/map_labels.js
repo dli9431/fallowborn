@@ -373,7 +373,7 @@ window.FB = window.FB || {};
   }
 
   /* Rectangles drawn later in the frame that names keep clear of: the home
-     flag and every host's marker. */
+     flag, every host's marker and the resource icons. */
   function obstacles(sx, sy, z) {
     const M = FB.map, dpr = M.dpr, out = [], s = FB.state;
     if (M.playerProv && FB.world.byId[M.playerProv]) {
@@ -395,7 +395,8 @@ window.FB = window.FB || {};
         out.push([x - 0.78 * u, y - 1.1 * u, x + 1.08 * u, y + 0.66 * u]);
       }
     }
-    return out;
+    // resource icons of this frame, already placed
+    return FB.mapOverlays ? out.concat(FB.mapOverlays.iconBoxes()) : out;
   }
 
   /* Place names as displayed, read once per county until a place name,
@@ -455,6 +456,14 @@ window.FB = window.FB || {};
       }
     }
   }
+
+  /* Whether a rectangle keeps clear of everything the last frame's names were
+     fitted around and of the names themselves. */
+  L.free = function (x0, y0, x1, y1) {
+    const M = FB.map;
+    return !occupancyBlocked(x0, y0, x1, y1) &&
+      !(M._rectCount && M._settlementLabelBlocked && M._settlementLabelBlocked(x0, y0, x1, y1));
+  };
 
   // reusable rectangles for a realm name being tried on a frame
   const realmScratch = [];

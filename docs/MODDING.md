@@ -2651,6 +2651,17 @@ tiled ground takes its terrain tints, wasteland mix and ink from `mapLook`, so a
 recolors it too. `mapGround` is not a mod key yet: a mod that names it is rejected as an
 unsupported top-level key.
 
+`data/map_overlays.js` holds `FBDATA.mapOverlays`, the look of the season's weather and the
+county resources on the map. `weather` has `strength` (0-1, the weight of the county color in
+the Weather view) and `kinds`, one entry per weather kind in the order the key lists them: an
+empty entry for calm weather, else `wash` (a `#rrggbb` color), `land` and `sea` (0-1, its
+strength over each) and optional `strokes` (`rain`, `heavy_rain`, `flakes` or `cracks`).
+`resources` has `strength` (three numbers 0-1 for levels 1 to 3), `none` and `noneStrength`
+for a county without resources, and `rarity`, the resource ids from rarest to most common.
+`FB.mapOverlays.catalogFaults` checks it. The county color of a weather or resource kind is its
+own `tint`. `mapOverlays` is not a mod key yet: a mod that names it is rejected as an
+unsupported top-level key.
+
 ### Adding a realm
 
 ```json
@@ -3040,7 +3051,7 @@ Weather kinds:
 - battleFactors: a unit class id or unit role (data/units.js, for example cav or cavalry) to a multiplier above 0 and at most 4 of that class's battle quality in the county, on top of its terrain factor. A class's own id wins over its role.
 - siteCapacity: water, grazing or launching to a multiplier from 0 to 4 of the renewing capacity of the county's flow and access site resources (siteResourceProfiles). A period's capacity is the profile capacity times the multiplier of the weather on the period's first day, rounded down, and stays fixed for that period; storage keeps its declared size. A unit the kind leaves out keeps its capacity.
 - seaRisk: 0 to 1. Only county resources whose weather is sea read it (County resources).
-- tint: a #rrggbb map colour.
+- tint: the kind's #rrggbb color in the Weather map view and its key.
 
 Any other field is rejected. March, battle and supply read today's weather in the county concerned; scheduled games read the weather of the season their start date falls in. The shipped effects: wet (march 1.35, cavalry, horse archers and missile troops 0.9, harvest 0.85, water 1.2), storms (march 1.15, missile troops 0.85, horse archers 0.9, clears fairWeather), drought (supply use 1.1, harvest 0.75, water and grazing 0.6), fair (harvest 1.05) and hard_frost (sets hardship, clears fairWeather, supply use 1.15, harvest 0.9, water 0.7, grazing 0.5). balance.supplyWinterDrainMult, a number from 1 to 4, is 1.4 so that hard frosts do not count winter twice. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones, naming the shipped weather kinds; weatherKinds is not yet a top-level mod key. A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather row with today's kind and a Forecast row with next season's local season and kind.
 
@@ -3104,10 +3115,11 @@ data/county_resources.js holds FBDATA.countyResources:
 }
 ```
 
-- kinds: resource ids in display order, each with a name (required, localized like other data names). The shipped kinds are grain, timber, wool, horses, salt, iron, wine and fish. A mod cannot add kinds; the table has no mod root. A kind may also carry these effect fields, and no others:
+- kinds: resource ids in display order, each with a name (required, localized like other data names). The shipped kinds are grain, timber, wool, horses, salt, iron, wine and fish. A mod cannot add kinds; the table has no mod root. A kind may also carry these fields, and no others:
   - market: market good id to its production bonus per level, 0 to 1. At each seasonal market update the county's output of that good gains level times the bonus, added to its endowment, technology, building and modifier bonuses before market shocks multiply the total. A good the market goods table lacks is ignored. Shipped: grain 0.04 provisions; timber 0.05 materials; wool 0.05 wares; horses 0.06 transport; salt 0.02 provisions and 0.02 wares; iron 0.06 materials; wine 0.06 luxuries and 0.01 provisions; fish 0.04 provisions.
   - weather: harvest, grazing or sea. The kind's market bonus and riders share are multiplied by the county's weather that season (Weather kinds under Climate zones): harvest by its harvestMult, grazing by its grazing siteCapacity, sea by one less its seaRisk. Without the field the weather does not change the kind. Shipped: grain and wine harvest, wool and horses grazing, fish sea.
   - riders: the share per level, 0 to 1/3, of a mounted man's extra provisions that a host drawing on the county does not use, applied as the pasture of supply traditions is. The total over a county's resources is at most 1. Shipped: horses 0.15.
+  - tint: the kind's #rrggbb color in the Resources map view and its key. A kind without one is grey.
 
   For example, a county with grain at level 2 in a drought (harvestMult 0.75) produces provisions with a bonus of 2 × 0.04 × 0.75 = 0.06. Resource bonuses only add production; market flow between counties still creates and destroys no stock.
 - balance.countyResourceEffectMult: a number from 0 to 1 (shipped 1), settable by a mod's balance like any balance key. It multiplies every kind's market bonus and riders share after weather has scaled them, so 0 turns both off and a county's resources still show on its sheet. With the climate zones below (zones without a weather field have no weather), a mod such as tests/e2e/fixtures/weather-neutral/weather-neutral-mod.json removes every weather and resource effect without touching a result otherwise: `{ "name": "Weather-neutral", "climateZones": { "northern_temperate": { "name": "Northern temperate", "seasons": ["spring", "summer", "autumn", "winter"] } }, "balance": { "countyResourceEffectMult": 0 } }` (the fixture names all six shipped zones). A zone replaced without weather also ends the weather events and the climate episodes there. The fixture also restores three balance values that weather moved by design: supplyWinterDrainMult 1.5 (1.4 shipped, because hard frosts carry hardship), and aiWeatherHoldCost and aiWeatherRouteWeight 0 (an AI host would otherwise hold and route around a hardship winter even without weather). With them the seeded 867 and 1066 ruler seasons reproduce their results from before weather.

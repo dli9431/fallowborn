@@ -431,10 +431,9 @@ window.FB = window.FB || {};
       if (s && focusArt) refreshFocusArt(s);
       return;
     }
-    const gamesButton = $('btn-events');
-    if (gamesButton) gamesButton.classList.toggle('hidden', !FB.systemEnabled(s, 'tournaments'));
     if (UI.isMapFilterOverlayOpen && UI.isMapFilterOverlayOpen() &&
         UI.renderMapFilterOverlay) UI.renderMapFilterOverlay();
+    if (UI.renderMapKey) UI.renderMapKey(); // names the season it shows
     // the fast-forward button's F hotkey badge (desktop only) — rendered every
     // refresh so it holds in both observe and normal modes and in every locale
     $('btn-skip').innerHTML = (FB.isTouch ? '' : '<span class="keyhint">F</span> ') + '▶▶';

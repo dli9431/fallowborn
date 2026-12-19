@@ -169,6 +169,8 @@ window.FB = window.FB || {};
     total += reserveBorders ? Math.max(bytesOf(border), bytesOf(M.canvas)) : bytesOf(border);
     const dejure = M.dejureBorderCache || {};
     Object.keys(dejure).forEach(function (mode) { if (dejure[mode]) total += bytesOf(dejure[mode].canvas); });
+    // the weather wash, pen strokes and icon sheets
+    if (FB.mapOverlays) total += FB.mapOverlays.bytes();
     return total + lookupBytes();
   }
   /* Bytes held now by every retained map canvas, tiles included. */

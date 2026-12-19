@@ -521,12 +521,21 @@ Market legend labels wrap inside their grid cells when the center map column is
 narrow; symbols and labels remain distinct without shrinking the shared text size.
 
 The map HUD exposes a **Map filters** overlay from the 🗺 button or `R`. It presents
-Realm, Mine, Liege, de jure Duchies, de jure Kingdoms, and War as direct choices instead
-of making the player cycle through them. The active choice stays marked; Liege and War
-remain visible but disabled with a short reason when the player is independent or at peace.
+nine views in three rows as direct choices instead of making the player cycle through them:
+Realm, Mine, Liege; de jure Duchies, de jure Kingdoms, War; Weather, Resources, Market. The
+active choice stays marked; Liege and War remain visible but disabled with a short reason
+when the player is independent or at peace, and Weather when no county has weather. Below the
+views, **Show on the map** holds two switches that work over any view: Events (hidden in a
+world without tournaments) and Weather overlay, on by default and kept as a browser-local
+preference.
 Arrow keys move among available choices, Enter applies one, and Escape returns focus to the
-HUD button. Choosing a filter leaves the chooser open, so another view can be selected
-immediately. Map canvas interactions, including panning, keep it open. Close, Escape,
+HUD button. While the chooser is open the shared letter grid belongs to it: `Q W E` /
+`A S D` / `Z X C` pick the views in panel order, `Shift+Q` switches Events and `Shift+W` the
+weather overlay, and no other grid letter reaches Deeds, Network or the pause key. Every
+option carries its key badge on desktop only.
+Choosing a filter leaves the chooser open, so another view can be selected
+immediately; only Market closes it, because the basket picker stands in the same corner.
+Map canvas interactions, including panning, keep it open. Close, Escape,
 the HUD toggle, or an interaction outside both the chooser and canvas dismisses it.
 De jure Duchies and Kingdoms outline every title on the map in pale parchment with a
 dark keyline, while retaining the selected county and title focus.
@@ -544,10 +553,11 @@ start picker, while choosing a settlement also selects its stable birthplace
 slot. Its settlement matches are limited to the slots visible at the bookmark's
 starting development; broader duchy and kingdom results remain map-navigation
 aids rather than silently choosing an arbitrary county.
-The map overlays and Market lens are mutually exclusive so their controls never
-compete for the map corner. Portrait maps reserve enough height to keep the
-eight 44-pixel HUD targets (music, zoom in, zoom out, home, map filters,
-Market lens, Events, find) in one rail; shallow landscape maps use a compact
+The map overlays and the Market basket picker never share the map corner: opening music or
+find leaves the Market view, and the picker waits while Map filters is open. The key of the
+Weather and Resources views gives the corner up to any of them and returns when they close.
+Portrait maps reserve enough height to keep the six 44-pixel HUD targets (music, zoom in,
+zoom out, home, map filters, find) in one rail; shallow landscape maps use a compact
 two-column HUD cluster while preserving the same touch floor.
 
 ### Map look
@@ -579,6 +589,51 @@ changes no county paints nothing. The whole world is painted for a new world, a 
 palette or river list, an image that was replaced, resized or lost by the browser, after the
 tile path was on, and when the boxes together would cover more than half of it. The county
 boxes come from the first whole paint (`FB.provinceBounds` reads the same ones).
+
+### Weather and resources on the map
+
+`js/map_overlays.js` (`FB.mapOverlays`) draws this season's weather and the county resources,
+in both the plain and the tiled map. Its pictures are painted by `js/map_icons.js`
+(`FB.mapIcons`) and its look is data (`FBDATA.mapOverlays`, see MODDING.md). It only reads
+`FB.weatherAt` and `FB.countyResourcesAt`; no simulation, save, timing or random draw depends
+on what is shown.
+
+The **Weather** and **Resources** views replace the realm colors with the tint of each
+county's weather or strongest resource, stronger for a higher level and grey for a county
+with none. Realm borders and names stay, and nothing is shaded around the selected county.
+Every color is paired with a picture: a weather sign or a resource icon with one to three
+gold lozenges for its level. A key in the top left corner of the map lists each color with
+its picture and name, plus the two main effects of each weather, or the levels of resources;
+its × returns to the Realm view. On small screens the key starts folded to one 44-pixel line
+that keeps colors and pictures and drops the names; a tap opens it. The same facts are text on
+the county sheet (its Weather, Forecast and Resources rows).
+
+The **weather overlay** lies under the borders and names. A soft, uneven wash covers each
+front, reaches a little over the sea near storms, and leaves fair land untouched; from a scale
+of 2 CSS pixels per world cell, pen strokes (rain, heavier rain, flakes or cracked ground) stand
+at fixed places of the world inside it. In the Weather, Resources and Market views, where color
+is the key, the wash is left out and the strokes are fainter. Each front has one sign where
+there is room. Signs come last: settlements, hosts, march orders, names, the home flag, map
+buttons and open panels keep their places, and a sign moves to a free place in its front,
+shrinks to three quarters in a narrow one, or is left out.
+
+**Resource icons** stand on the map in the Resources view, and in every view at close zoom
+(zoom 12 and up). Farther out, nearby counties with the same resource share one icon; the
+grouping is worked out in world order for a band of zooms, so panning never changes it. At
+close zoom a county's whole row stands inside it, else a smaller row, else its rarest
+resource, else nothing. Names step aside for icons, and icons give way to hosts and orders.
+
+Cost. The wash is one canvas at a quarter of the world grid each way, painted once a season in
+slices of a few milliseconds between frames while the old one stays up. Nothing is prepared
+during a fast-forward; the next frame after it finds the season that is then current. Panning
+copies finished pictures. Icon sheets are painted once per size, at most eight at a time, and
+the overlay's canvases count against the memory cap of the map tiles. After a lost canvas
+context everything is painted again.
+
+Falling rain and snow is a preview that players cannot switch on:
+`FB.mapOverlays.setMotion(true)` in the console moves at most a few dozen sprites on a desktop
+with the tiled map. It is off by default and never runs on phones, on the plain map, during a
+fast-forward or with reduced motion.
 
 ### Map tiles
 
@@ -629,7 +684,7 @@ ground is painted on the main thread too, in bands of 16 pixel rows that give ex
 of the whole tile, from lookup data built there in one task. Every painting task yields after
 about 6 ms, so no task paints a whole tile at once. One memory cap covers every retained map
 canvas (width times height times 4): the visible canvas, the base, flat and highlight images,
-the border caches and the tiles, together with the ground painter's lookup data and scratch
+the border caches, the weather and resource overlay and the tiles, together with the ground painter's lookup data and scratch
 space on the main thread and the worker's copy of the lookup data, the world grid and its
 scratch space. It is 96 MB on desktop and 32 MB on phones (touch or small
 screens); when a tile does not fit, the tiles farthest from the view are dropped first. On
@@ -1356,8 +1411,8 @@ outcome sheet or result toast reports what changed and the goal line names the n
 so no separate result lesson follows it (the former `first-event-result` tip is retired).
 After First steps the map sequence runs: map controls hand off in order to the **Home**
 button (recenter on the exact home settlement below Count rank, or the home county for
-Counts and above) and **Map filters** (cycle realm, personal,
-liege, de jure, and war views). Continue resumes at the first unread lesson.
+Counts and above) and **Map filters** (choose realm, de jure, war, weather, resource
+and market views, and switch events and the weather overlay). Continue resumes at the first unread lesson.
 A lesson that points at a deed carries that deed id (`revealDeed`). The coachmark opens the
 deed's section again when a queued lesson is finally shown, Deeds keeps that section open on
 rebuild while the lesson is on screen, and a rebuild (including switching **Group Deeds by
@@ -1737,7 +1792,7 @@ Opening a generic sheet snapshots the divider's exact current height. Closing th
 a linked ruler-sheet chain, restores the snapshot so modal focus or mobile browser chrome cannot
 silently shrink the map underneath it.
 Panel-first leaves a small live map strip and hides its dense HUD and overlays until the map is
-expanded again. The map HUD uses two columns while the map is below 324 px so all eight controls
+expanded again. The map HUD uses two columns while the map is below 324 px so all six controls
 retain their 44 px touch targets without forcing the old minimum; dragging into a tall Map-first
 pane returns them to a single right-hand rail. Map overlays and toasts recalculate their clearance
 for the active HUD arrangement. The portrait toast rail remains clipped inside the map; while a

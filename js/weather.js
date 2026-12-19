@@ -488,15 +488,16 @@ window.FB = window.FB || {};
   /* What a weather kind does, as short phrases in a fixed order: march
      days, harvest, supply use, battle quality by unit class, site
      capacity, then the hardship and tournament flags. A kind that changes
-     nothing gives an empty list. */
-  FB.weatherEffectParts = function (state, id) {
+     nothing gives an empty list. options.battle false leaves out battle
+     quality, for a short list. */
+  FB.weatherEffectParts = function (state, id, options) {
     const kind = FB.weatherKind(id);
     const out = [];
     if (!kind) return out;
     if (changed(kind.marchMult)) out.push(FB.T('march {change}', { change:changeText(kind.marchMult) }));
     if (changed(kind.harvestMult)) out.push(FB.T('harvest {change}', { change:changeText(kind.harvestMult) }));
     if (changed(kind.drainMult)) out.push(FB.T('supply use {change}', { change:changeText(kind.drainMult) }));
-    if (plain(kind.battleFactors)) {
+    if (plain(kind.battleFactors) && !(options && options.battle === false)) {
       const classes = FBDATA.unitClasses || {};
       const factors = kind.battleFactors;
       const groups = [], byChange = {};

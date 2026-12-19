@@ -562,17 +562,6 @@
                 &#128506;
               </button>
               <button
-                id="btn-marketlens"
-                class="btn hudbtn"
-                title="Market lens"
-                aria-label="Market lens"
-                data-i18n-title="Market lens"
-                data-i18n-aria-label="Market lens"
-              >
-                &#9878;
-              </button>
-              <button id="btn-events" class="btn hudbtn" title="Events" aria-label="Events" aria-pressed="false" data-i18n-title="Events" data-i18n-aria-label="Events">&#127942;</button>
-              <button
                 id="btn-find"
                 class="btn hudbtn"
                 title="Find location (?)"
@@ -630,6 +619,29 @@
                 <button type="button" class="map-filter-option" data-map-mode="war" aria-pressed="false">
                   <b data-i18n="War">War</b>
                   <small data-map-filter-status data-i18n="At peace">At peace</small>
+                </button>
+                <button type="button" class="map-filter-option" data-map-mode="weather" aria-pressed="false">
+                  <b data-i18n="Weather">Weather</b>
+                  <small data-map-filter-status data-i18n="This season">This season</small>
+                </button>
+                <button type="button" class="map-filter-option" data-map-mode="resources" aria-pressed="false">
+                  <b data-i18n="Resources">Resources</b>
+                  <small data-map-filter-status data-i18n="By county">By county</small>
+                </button>
+                <button type="button" class="map-filter-option" data-map-mode="market" aria-pressed="false">
+                  <b data-i18n="Market">Market</b>
+                  <small data-map-filter-status data-i18n="Local prices">Local prices</small>
+                </button>
+              </div>
+              <div class="map-filter-subhead" id="map-layer-title" data-i18n="Show on the map">Show on the map</div>
+              <div class="map-filter-options map-layer-options" role="group" aria-labelledby="map-layer-title">
+                <button type="button" class="map-filter-option" data-map-layer="events" aria-pressed="false">
+                  <b data-i18n="Events">Events</b>
+                  <small data-map-filter-status data-i18n="Off">Off</small>
+                </button>
+                <button type="button" class="map-filter-option" data-map-layer="weather" aria-pressed="true">
+                  <b data-i18n="Weather overlay">Weather overlay</b>
+                  <small data-map-filter-status data-i18n="On">On</small>
                 </button>
               </div>
             </div>
@@ -790,6 +802,7 @@
               ></div>
             </div>
             <div id="music-controls" class="music-controls hidden" role="region" aria-label="Music controls"></div>
+            <section id="map-key" class="map-key hidden" aria-labelledby="map-key-title"></section>
             <div id="toasts"></div>
           </div>
           <!-- #panels is invisible on desktop (display:contents) and becomes a
@@ -931,6 +944,7 @@
          mod scripts inserted below must also use defer. -->
     <script src="data/map_data.js" defer></script>
     <script src="data/map_look.js" defer></script>
+    <script src="data/map_overlays.js" defer></script>
     <script src="data/counties.js" defer></script>
     <script src="data/cultures.js" defer></script>
     <script src="data/technology.js" defer></script>
@@ -1260,6 +1274,8 @@
     <script src="js/map_labels.js" defer></script>
     <script src="js/map_paint.js" defer></script>
     <script src="js/map_tiles.js" defer></script>
+    <script src="js/map_icons.js" defer></script>
+    <script src="js/map_overlays.js" defer></script>
     <script src="js/action_conditions.js" defer></script>
     <script src="js/events.js" defer></script>
     <script src="js/items.js" defer></script>

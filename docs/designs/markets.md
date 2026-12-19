@@ -528,7 +528,9 @@ blocker shown as the deed's disabled reason.
 
 ### Market lens and sheet
 
-The Market lens has one styled native basket selector. On narrow screens its
+The Market lens is the Market view of the Map filters panel (`R`, then `C`). Choosing it closes
+the panel and opens the lens controls in its place; choosing any other view closes the lens.
+It has one styled native basket selector. On narrow screens its
 label stacks above the selector and Market action; that action row stays paired
 when space permits and wraps into two full-width rows before either label clips.
 The county Market sheet always stacks its label over a full-width disclosure menu.

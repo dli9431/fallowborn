@@ -283,6 +283,14 @@ window.FB = window.FB || {};
 
     if (FB.game && FB.game.pickMode && k === 'Escape') { $('btn-pick-back').click(); return; }
 
+    /* The open Map filters panel takes the letter grid for its views and
+       layers, ahead of Deeds, Network and the pause key. */
+    if (FB.state && !travelOpen() && !raidOpen() && !warOpen() && FB.ui.runMapFilterShortcut &&
+        FB.ui.runMapFilterShortcut(slot, !e.repeat)) {
+      e.preventDefault();
+      return;
+    }
+
     /* Deeds uses stable number keys for its sections, then a compact letter
        grid for actions in the active section. List entries have no shortcuts. */
     const deedsActive = FB.state && $('tab-actions').classList.contains('active');

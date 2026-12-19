@@ -144,9 +144,13 @@ test('Events is an independent keyboard-accessible overlay with exact settlement
     M.marketGood=Object.keys(FBDATA.marketGoods)[0];M.dejureBorderMode='kingdom';M.request();
     return {market:M.marketGood,border:M.dejureBorderMode};
   },id);
-  await page.locator('#btn-events').focus();await page.locator('#btn-events').press('Enter');
-  await expect(page.locator('#btn-events')).toHaveAttribute('aria-pressed','true');
-  await expect(page.locator('#btn-events')).toHaveClass(/(^|\s)on(\s|$)/);
+  const events=page.locator('[data-map-layer="events"]');
+  await page.locator('#btn-mapmode').focus();await page.locator('#btn-mapmode').press('Enter');
+  await expect(events).toHaveAttribute('aria-pressed','false');
+  await events.focus();await events.press('Enter');
+  await expect(events).toHaveAttribute('aria-pressed','true');
+  await expect(events).toContainText('On');
+  await page.keyboard.press('Escape');
   await page.waitForFunction(()=>FB.map.visibleEvents.length>0);
   const after=await page.evaluate(function(id){
     var M=FB.map,e=FB.tournaments.get(FB.state,id),site=FB.world.sitesByProv[e.provinceId].list[e.settlement],marker=M.visibleEvents.filter(v=>v.ids.indexOf(id)>=0)[0];

@@ -572,7 +572,9 @@ your own province focuses your realm, demesne + vassals; a foreign one focuses i
 sovereign's), **Mine** (only your realm), **Liege** (your liege's whole sub-realm),
 **De jure duchies**, **De jure kingdoms** (the historical de jure groupings), and
 **War** (active war participants: outlines the enemy realm in red and your own realm in player focus).
-Market commodity prices are inspected through the separate Market Lens HUD button.
+The **Weather** and **Resources** views color counties by a key, so they group and shade
+nothing and only outline the selected county (ui.md, Weather and resources on the map).
+**Market** shows commodity prices through the Market lens (markets.md).
 Membership walks `FB.liegeChain` over `state.holder` for the realm-based modes.
 
 Every map refresh selects the county again, so the highlight follows conquests.

@@ -32,16 +32,17 @@ FBDATA.countyResources = {
        grazing siteCapacity and 'sea' by one less the seaRisk.
      - riders is the share per level of a mounted man's extra provisions
        that a host drawing on the county does not use, scaled by the same
-       weather (js/logistics.js). Resources have no other military use. */
+       weather (js/logistics.js). Resources have no other military use.
+     - tint (#rrggbb) is the kind's color in the Resources map view. */
   kinds:{
-    grain:{ name:'Grain', market:{ provisions:0.04 }, weather:'harvest' },
-    timber:{ name:'Timber', market:{ materials:0.05 } },
-    wool:{ name:'Wool', market:{ wares:0.05 }, weather:'grazing' },
-    horses:{ name:'Horses', market:{ transport:0.06 }, weather:'grazing', riders:0.15 },
-    salt:{ name:'Salt', market:{ provisions:0.02, wares:0.02 } },
-    iron:{ name:'Iron', market:{ materials:0.06 } },
-    wine:{ name:'Wine', market:{ luxuries:0.06, provisions:0.01 }, weather:'harvest' },
-    fish:{ name:'Fish', market:{ provisions:0.04 }, weather:'sea' }
+    grain:{ name:'Grain', market:{ provisions:0.04 }, weather:'harvest', tint:'#dfc67e' },
+    timber:{ name:'Timber', market:{ materials:0.05 }, tint:'#78965c' },
+    wool:{ name:'Wool', market:{ wares:0.05 }, weather:'grazing', tint:'#efe4cb' },
+    horses:{ name:'Horses', market:{ transport:0.06 }, weather:'grazing', riders:0.15, tint:'#b9764a' },
+    salt:{ name:'Salt', market:{ provisions:0.02, wares:0.02 }, tint:'#b4d7e6' },
+    iron:{ name:'Iron', market:{ materials:0.06 }, tint:'#76818f' },
+    wine:{ name:'Wine', market:{ luxuries:0.06, provisions:0.01 }, weather:'harvest', tint:'#97527c' },
+    fish:{ name:'Fish', market:{ provisions:0.04 }, weather:'sea', tint:'#4f9bb0' }
   },
 
   /* Per terrain, the resources its land yields by development. levelAtDev

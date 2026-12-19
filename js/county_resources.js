@@ -214,8 +214,11 @@ window.FB = window.FB || {};
         def.riders < 0 || def.riders * MAX_LEVEL > 1)) {
       errors.push(label + ' riders must be from 0 to ' + (1 / MAX_LEVEL).toFixed(3) + ' per level.');
     }
+    if (def.tint !== undefined && (typeof def.tint !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(def.tint))) {
+      errors.push(label + ' tint must be a #rrggbb color.');
+    }
     Object.keys(def).forEach(function (key) {
-      if (['name', 'market', 'weather', 'riders'].indexOf(key) < 0) {
+      if (['name', 'market', 'weather', 'riders', 'tint'].indexOf(key) < 0) {
         errors.push(label + ' has unknown field ' + key + '.');
       }
     });

@@ -237,6 +237,11 @@ window.FB = window.FB || {};
     }
     // browsers that do not report it drop canvases while the page is hidden
     if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetPainted);
+    // the weather wash and the icon sheets are painted again in the same cases
+    if (FB.mapOverlays) {
+      M.hilite.addEventListener('contextrestored', FB.mapOverlays.reset);
+      if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', FB.mapOverlays.reset);
+    }
     // the shade of a selection is kept between refreshes in the same way
     M.hilite.addEventListener('contextlost', forgetShade);
     M.hilite.addEventListener('contextrestored', forgetShade);
@@ -434,6 +439,8 @@ window.FB = window.FB || {};
       }
       muted.push(!!(M.mutedOf && M.mutedOf(pr.id)));
     }
+    // the Weather and Resources views put their own colors in place of the realms'
+    if (FB.mapOverlays) FB.mapOverlays.colorCounties(realms, weights);
     return { tints:tints, realms:realms, weights:weights, muted:muted };
   };
 
@@ -1984,6 +1991,14 @@ window.FB = window.FB || {};
     }
   }
 
+  /* New county colors with the same owners, borders and names. */
+  M.recolor = function () {
+    if (!M.canvas || !FB.world) return;
+    if (FB.mapTiles && FB.mapTiles.dropsWorldCanvases()) FB.mapTiles.ownershipChanged();
+    else M.buildBase();
+    M.request();
+  };
+
   /* ---------- render loop ---------- */
   /* Place names changed: measure the labels again and draw once. M.request
      joins the changes of one frame, and of a whole fast-forward burst. */
@@ -2041,6 +2056,8 @@ window.FB = window.FB || {};
   M.render = function () {
     const ctx = M.ctx, el = M.canvas;
     if (!el || !FB.world || !el.width) return;
+    // a new season or changed resources, noticed here and prepared between frames
+    if (FB.mapOverlays) FB.mapOverlays.frame();
     const tiled = !!(FB.mapTiles && FB.mapTiles.active());
     // the tile path paints only the void beyond the world; its tiles cover the rest
     if (!tiled) {
@@ -2082,6 +2099,8 @@ window.FB = window.FB || {};
       }
       ctx.restore();
     }
+    // weather lies on the land, beneath borders, the selection and names
+    if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z);
     if (flatA > 0) drawCloseBorders(ctx, sx, sy, z, flatA);
     // the hilite canvas is fully transparent with nothing selected — skip
     // the world-sized blit on the common (pan/march) frames
@@ -2139,7 +2158,10 @@ window.FB = window.FB || {};
        capitals, then counties by size: js/map_labels.js drops a name that
        does not fit rather than stacking it */
     const titleLabels = dejureLabelLayout(ctx, sx, sy, z);
+    // names step aside for resource icons; weather signs take the room names leave
+    if (FB.mapOverlays) FB.mapOverlays.placeIcons(sx, sy, z);
     if (FB.mapLabels) FB.mapLabels.draw(ctx, sx, sy, z, titleLabels);
+    if (FB.mapOverlays) FB.mapOverlays.over(ctx, sx, sy, z);
     // holy war objectives and temporary occupations sit beneath hosts
     if (FB.state && FB.renderGreatHolyWar) {
       FB.renderGreatHolyWar(ctx, toScreen, z, M.dpr);

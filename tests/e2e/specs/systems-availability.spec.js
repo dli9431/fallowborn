@@ -509,7 +509,9 @@ test('476 availability baseline hides disabled deeds, events and sanctions and o
     expect(result).toEqual(Object.assign({}, baseline476, {
       hiddenDeeds:true, ignored:true, hiddenOption:true, refused:true, calendar:true, pure:true
     }));
-    await expect(page.locator('#btn-events')).toBeVisible();
+    await page.evaluate(function () { FB.ui.setMapFilterOverlay(true); });
+    await expect(page.locator('[data-map-layer="events"]')).toBeVisible();
+    await page.evaluate(function () { FB.ui.setMapFilterOverlay(false); });
     await expect(page.locator('[data-action-id="papacy"]')).toHaveCount(0);
   });
 

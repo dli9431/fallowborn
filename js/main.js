@@ -5408,6 +5408,7 @@ FB.CHANGELOG = [
     musicOfflineAll:false,
     groupDeedsByActionType:false,
     highlightReadyDeeds:false,
+    weatherOverlay:true,
     repeatDeedSectionHotkeys:false,
     actionBindings:{ q:'action:livelihoods' }
   };
@@ -5498,6 +5499,7 @@ FB.CHANGELOG = [
       G.uiPrefs.groupDeedsByActionType =
         !!storedUiPrefs.groupDeedsByActionType;
       G.uiPrefs.highlightReadyDeeds = storedUiPrefs.highlightReadyDeeds === true;
+      G.uiPrefs.weatherOverlay = storedUiPrefs.weatherOverlay !== false;
       G.uiPrefs.repeatDeedSectionHotkeys =
         !!storedUiPrefs.repeatDeedSectionHotkeys;
       if (storedUiPrefs.actionBindings &&

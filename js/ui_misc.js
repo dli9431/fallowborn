@@ -2108,7 +2108,7 @@ window.FB = window.FB || {};
        readable line in that deliberately narrow remainder. */
     const overlays = [
       $('music-controls'), $('map-finder'), $('map-filter-controls'),
-      $('market-lens-controls')
+      $('market-lens-controls'), map.querySelector('.map-key:not(.folded)')
     ];
     let overlay = null;
     for (const candidate of overlays) {
@@ -2135,6 +2135,7 @@ window.FB = window.FB || {};
     box.style.maxHeight = Math.max(0, Math.floor(mapRect.height - top - 10)) + 'px';
   }
   UI.layoutMapToasts = function (immediate) {
+    if (FB.mapOverlays) FB.mapOverlays.layoutChanged();
     if (toastLayoutFrame) window.cancelAnimationFrame(toastLayoutFrame);
     toastLayoutFrame = 0;
     if (immediate) {
@@ -3345,7 +3346,7 @@ window.FB = window.FB || {};
 
   UI.maybeMapFiltersTip = function () {
     return UI.maybeTip('map-filters',
-      '💡 Open Map filters (R on desktop) to choose realms, your lands, your {term:liege}, de jure titles, or wars.',
+      '💡 Open Map filters (R on desktop) to show realms, de jure titles, wars, weather, resources or market prices, and to turn events and the weather overlay on or off.',
       '#btn-mapmode', { noNext:true });
   };
 
@@ -4658,16 +4659,6 @@ window.FB = window.FB || {};
         if (UI.toggleMusicOverlay) UI.toggleMusicOverlay();
       });
     }
-    $('btn-marketlens').addEventListener('click', function () {
-      UI.setMarketLens(!FB.map.marketGood);
-    });
-    $('btn-events').addEventListener('click', function () {
-      if (!FB.systemEnabled(FB.state, 'tournaments')) return;
-      FB.map.eventsOverlay = !FB.map.eventsOverlay;
-      this.setAttribute('aria-pressed', String(FB.map.eventsOverlay));
-      this.classList.toggle('on', FB.map.eventsOverlay);
-      FB.map.request();
-    });
     const btnFind = $('btn-find');
     if (btnFind) {
       btnFind.addEventListener('click', function () {

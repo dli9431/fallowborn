@@ -119,21 +119,23 @@ FBDATA.climateZones = {
      to 4 of the renewing capacity of the county's flow and access site
      resources, fixed for each period by the weather on its first day;
      stores keep their size.
-   - seaRisk (0 to 1) and tint (#rrggbb) are declared for later rules and
-     map layers and read by no rule yet.
+   - seaRisk (0 to 1) lowers the sea resources of the county
+     (data/county_resources.js).
+   - tint (#rrggbb) is the kind's color in the Weather map view and its key;
+     data/map_overlays.js holds the look of the weather overlay.
    A hard frost carries hardship on its own, so its drainMult stays small
    and the hardship multiplier sits below its value before weather. */
 FBDATA.weatherKinds = {
   drought:{ name:'Drought', harvestMult:0.75, drainMult:1.1,
-    siteCapacity:{ water:0.6, grazing:0.6 }, tint:'#c89a4a' },
-  fair:{ name:'Fair', harvestMult:1.05, tint:'#9fbf6a' },
+    siteCapacity:{ water:0.6, grazing:0.6 }, tint:'#cf8d48' },
+  fair:{ name:'Fair', harvestMult:1.05, tint:'#cdd0a4' },
   wet:{ name:'Wet', harvestMult:0.85, marchMult:1.35,
     battleFactors:{ cavalry:0.9, horse_archer:0.9, missile:0.9 },
-    siteCapacity:{ water:1.2 }, tint:'#5f86a8' },
+    siteCapacity:{ water:1.2 }, tint:'#5d9ab8' },
   storms:{ name:'Storms', fairWeather:false, marchMult:1.15, seaRisk:0.2,
-    battleFactors:{ missile:0.85, horse_archer:0.9 }, tint:'#56607a' },
+    battleFactors:{ missile:0.85, horse_archer:0.9 }, tint:'#605c84' },
   hard_frost:{ name:'Hard frost', hardship:true, fairWeather:false, harvestMult:0.9,
-    drainMult:1.15, siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#b8d0e0' }
+    drainMult:1.15, siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#e8f1f5' }
 };
 
 /* Long climate episodes, keyed by id (dust_veil_cold is the cold after the

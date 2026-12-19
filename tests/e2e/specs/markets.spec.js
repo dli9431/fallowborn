@@ -742,7 +742,9 @@ test('Land keeps county-wide market access while settlement sheets omit it',
 test('the Market lens stays contained on compact desktops and tablets',
   async function ({ page }) {
     await page.setViewportSize({ width:1144, height:710 });
-    await page.locator('#btn-marketlens').click();
+    await page.locator('#btn-mapmode').click();
+    await page.locator('[data-map-mode="market"]').click();
+    await expect(page.locator('#map-filter-controls')).toBeHidden();
     await expect(page.locator('#market-lens-controls')).toBeVisible();
 
     async function measure(width, height) {
@@ -828,9 +830,12 @@ test('the Market lens and sheet are keyboard/touch accessible and storage stays 
   async function ({ page }) {
     await page.setViewportSize({ width:390, height:844 });
     await waitForUiRefresh(page);
-    await page.locator('#btn-marketlens').focus();
+    await page.locator('#btn-mapmode').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-map-mode="market"]').focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('#market-lens-controls')).toBeVisible();
+    await expect(page.locator('#btn-mapmode')).toBeFocused();
     await expect(page.locator('#market-lens-good option[value="materials"]'))
       .toHaveText('⚒ Materials');
     await page.locator('#market-lens-good').selectOption('luxuries');

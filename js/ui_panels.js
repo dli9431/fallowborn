@@ -7237,7 +7237,7 @@ window.FB = window.FB || {};
   };
 
   /* ---------- map filters: what a selection highlights ---------- */
-  let mapMode = 'realm'; // realm | mine | liege | duchy | kingdom | war | market
+  let mapMode = 'realm'; // one of FILTER_MAP_MODES
 
   /* is pid held by the player or by one of the player's vassals? */
   function inPlayerRealm(s, pid) {
@@ -7261,6 +7261,8 @@ window.FB = window.FB || {};
     const s = FB.state;
     if (!s) return null;
     if (mapMode === 'market') return 'market:' + pid;
+    // the colors of these views are a key: nothing is shaded
+    if (mapMode === 'weather' || mapMode === 'resources') return null;
     if (mapMode === 'mine') return inPlayerRealm(s, pid) ? 'player' : null;
     if (mapMode === 'liege') return inLiegeRealm(s, pid) ? 'liege' : null;
     // de jure modes: the whole duchy/kingdom lights up, wherever it lies;
@@ -7297,8 +7299,12 @@ window.FB = window.FB || {};
     return null;
   }
 
-  const MAPMODES = { realm: 'Realm', mine: 'Mine', liege: '{Term:liege}', duchy: 'De jure {term:duchy.other}', kingdom: 'De jure {term:kingdom.other}', war: 'War', market: 'Market' };
-  const FILTER_MAP_MODES = ['realm', 'mine', 'liege', 'duchy', 'kingdom', 'war'];
+  const MAPMODES = { realm: 'Realm', mine: 'Mine', liege: '{Term:liege}', duchy: 'De jure {term:duchy.other}', kingdom: 'De jure {term:kingdom.other}', war: 'War',
+    weather: 'Weather', resources: 'Resources', market: 'Market' };
+  // in panel order, which is also the order of the panel's letter keys
+  const FILTER_MAP_MODES = ['realm', 'mine', 'liege', 'duchy', 'kingdom', 'war', 'weather', 'resources', 'market'];
+  const MAP_LAYERS = ['events', 'weather'];
+  const PANEL_OPTIONS = '[data-map-mode], [data-map-layer]';
   let mapFilterOverlayEventsInitialized = false;
 
   function mapFilterModeAvailable(mode) {
@@ -7307,6 +7313,7 @@ window.FB = window.FB || {};
     if (mode === 'liege') return !!s.player.liege;
     if (mode === 'duchy' || mode === 'kingdom') return Object.keys(FB.titleLevels.table(mode)).length > 0;
     if (mode === 'war') return !!(s.player && s.player.war && s.player.war.enemy);
+    if (mode === 'weather') return FB.mapOverlays.hasWeather();
     return FILTER_MAP_MODES.indexOf(mode) >= 0;
   }
 
@@ -7316,8 +7323,31 @@ window.FB = window.FB || {};
     if (mode === 'liege') return mapFilterModeAvailable(mode) ? '{Term:liege}’s realm' : 'No {term:liege}';
     if (mode === 'duchy' || mode === 'kingdom') return mapFilterModeAvailable(mode) ? 'De jure' : 'No title hierarchy';
     if (mode === 'war') return mapFilterModeAvailable(mode) ? 'Active war' : 'At peace';
+    if (mode === 'weather') return mapFilterModeAvailable(mode) ? 'This season' : 'No weather here';
+    if (mode === 'resources') return 'By county';
+    if (mode === 'market') return 'Local prices';
     return '';
   }
+
+  /* ---------- layers shown over any view ---------- */
+  function mapLayerAvailable(layer) {
+    const s = FB.state;
+    if (!s) return false;
+    if (layer === 'events') return FB.systemEnabled(s, 'tournaments');
+    return layer === 'weather' && FB.mapOverlays.hasWeather();
+  }
+  function mapLayerOn(layer) {
+    return layer === 'events' ? !!FB.map.eventsOverlay : FB.mapOverlays.weatherOn();
+  }
+  UI.toggleMapLayer = function (layer) {
+    if (MAP_LAYERS.indexOf(layer) < 0 || !mapLayerAvailable(layer)) return false;
+    if (layer === 'events') {
+      FB.map.eventsOverlay = !FB.map.eventsOverlay;
+      FB.map.request();
+    } else FB.mapOverlays.setWeatherOn(!FB.mapOverlays.weatherOn());
+    UI.renderMapFilterOverlay();
+    return true;
+  };
 
   UI.isMapFilterOverlayOpen = function () {
     const overlay = $('map-filter-controls');
@@ -7327,12 +7357,11 @@ window.FB = window.FB || {};
   function updateMapModeButton() {
     const button = $('btn-mapmode');
     if (!button) return;
-    const filterMode = mapMode === 'market' ? 'realm' : mapMode;
     const open = UI.isMapFilterOverlayOpen();
-    button.classList.toggle('on', open || filterMode !== 'realm');
+    button.classList.toggle('on', open || mapMode !== 'realm');
     button.setAttribute('aria-expanded', open ? 'true' : 'false');
     button.title = FB.T('Map filters: {mode} (R)', {
-      mode:FB.T(MAPMODES[filterMode] || MAPMODES.realm)
+      mode:FB.T(MAPMODES[mapMode] || MAPMODES.realm)
     });
     button.setAttribute('aria-label', button.title);
   }
@@ -7340,7 +7369,6 @@ window.FB = window.FB || {};
   UI.renderMapFilterOverlay = function () {
     const overlay = $('map-filter-controls');
     if (!overlay) return;
-    const filterMode = mapMode === 'market' ? 'realm' : mapMode;
     const options = overlay.querySelectorAll('[data-map-mode]');
     for (let i = 0; i < options.length; i++) {
       const option = options[i];
@@ -7352,10 +7380,48 @@ window.FB = window.FB || {};
       const label = option.querySelector('[data-map-filter-label]');
       if (label) label.textContent = FB.T(label.getAttribute('data-map-filter-label'));
       option.disabled = !available;
-      option.setAttribute('aria-pressed', mode === filterMode ? 'true' : 'false');
+      option.setAttribute('aria-pressed', mode === mapMode ? 'true' : 'false');
       option.title = statusText;
       if (status) status.textContent = statusText;
+      mapOptionKey(option, FILTER_MAP_MODES.indexOf(mode));
     }
+    const layers = overlay.querySelectorAll('[data-map-layer]');
+    for (let i = 0; i < layers.length; i++) {
+      const option = layers[i], layer = option.getAttribute('data-map-layer');
+      const available = mapLayerAvailable(layer), on = available && mapLayerOn(layer);
+      // a world without tournaments has no events to show
+      option.classList.toggle('hidden', layer === 'events' && !available);
+      option.disabled = !available;
+      option.setAttribute('aria-pressed', on ? 'true' : 'false');
+      option.querySelector('[data-map-filter-status]').textContent =
+        available ? FB.T(on ? 'On' : 'Off') : FB.T('No weather here');
+      mapOptionKey(option, FILTER_MAP_MODES.length + MAP_LAYERS.indexOf(layer));
+    }
+  };
+
+  /* The panel's letter keys are the shared Q W E / A S D / Z X C grid in panel
+     order, with Shift for the layers. The badge is added once. */
+  function mapOptionKey(option, slot) {
+    if (option.hasAttribute('aria-keyshortcuts')) return;
+    const letter = 'QWEASDZXC'.charAt(slot % 9);
+    option.setAttribute('aria-keyshortcuts', (slot >= 9 ? 'Shift+' : '') + letter);
+    option.insertAdjacentHTML('beforeend', UI.hintFor(slot));
+  }
+  /* A grid letter pressed while the panel is open goes to the panel, whether
+     or not an option answers to it. */
+  UI.runMapFilterShortcut = function (slot, run) {
+    if (slot < 0 || !UI.isMapFilterOverlayOpen()) return false;
+    if (!run) return true;
+    const layer = MAP_LAYERS[slot - FILTER_MAP_MODES.length];
+    if (layer) UI.toggleMapLayer(layer);
+    else if (FILTER_MAP_MODES[slot] && mapFilterModeAvailable(FILTER_MAP_MODES[slot])) {
+      UI.setMapMode(FILTER_MAP_MODES[slot]);
+    } else return true;
+    const overlay = $('map-filter-controls');
+    if (overlay.contains(document.activeElement)) {
+      overlay.querySelectorAll(PANEL_OPTIONS)[slot].focus();
+    }
+    return true;
   };
 
   UI.setMapFilterOverlay = function (active) {
@@ -7370,12 +7436,13 @@ window.FB = window.FB || {};
       if (UI.setFindOverlay && UI.isFindOverlayOpen && UI.isFindOverlayOpen()) {
         UI.setFindOverlay(false);
       }
-      if (FB.map && FB.map.marketGood && UI.setMarketLens) UI.setMarketLens(false);
     }
     overlay.classList.toggle('hidden', !visible);
+    if (FB.map.marketGood) $('market-lens-controls').classList.toggle('hidden', visible);
     UI.renderMapFilterOverlay();
     updateMapModeButton();
     if (UI.layoutMapToasts) UI.layoutMapToasts();
+    FB.map.request(); // map signs keep clear of the panel
     if (visible) {
       const selected = overlay.querySelector('[data-map-mode][aria-pressed="true"]:not(:disabled)');
       const first = overlay.querySelector('[data-map-mode]:not(:disabled)');
@@ -7415,6 +7482,13 @@ window.FB = window.FB || {};
         UI.setMapMode(option.getAttribute('data-map-mode'));
       });
     }
+    const layers = overlay.querySelectorAll('[data-map-layer]');
+    for (let i = 0; i < layers.length; i++) {
+      const option = layers[i];
+      option.addEventListener('click', function () {
+        UI.toggleMapLayer(option.getAttribute('data-map-layer'));
+      });
+    }
     if (closeButton) {
       closeButton.addEventListener('click', function () {
         UI.setMapFilterOverlay(false);
@@ -7430,7 +7504,7 @@ window.FB = window.FB || {};
       const navigationKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
       if (navigationKeys.indexOf(event.key) < 0) return;
       const available = Array.prototype.filter.call(
-        overlay.querySelectorAll('[data-map-mode]'), function (option) {
+        overlay.querySelectorAll(PANEL_OPTIONS), function (option) {
           return !option.disabled;
         });
       if (!available.length) return;
@@ -7451,11 +7525,114 @@ window.FB = window.FB || {};
     updateMapModeButton();
   };
 
+  /* ---------- the key of the Weather and Resources views ----------
+     On a wide map it lists each color with its picture, name and effects. On
+     a phone it starts folded to one line of colors and pictures; a tap opens
+     the names. Its colors and levels are also text on the county sheet. */
+  let mapKeyOpen = false, mapKeyShown = '';
+  function swatch(group, id, tint) {
+    const box = document.createElement('span');
+    box.className = 'map-key-swatch';
+    box.style.background = tint;
+    box.appendChild(FB.mapIcons.element(group, id, 20));
+    return box;
+  }
+  function mapKeyRow(list, picture, name, effects) {
+    const row = document.createElement('li'), text = document.createElement('span');
+    text.className = 'map-key-name';
+    text.textContent = name;
+    if (effects) {
+      const small = document.createElement('small');
+      small.textContent = effects;
+      text.appendChild(small);
+    }
+    row.appendChild(picture);
+    row.appendChild(text);
+    row.title = name;
+    list.appendChild(row);
+  }
+  function weatherKeyRows(list) {
+    const known = FBDATA.weatherKinds || {}, look = FBDATA.mapOverlays.weather.kinds;
+    const ids = Object.keys(look).filter(function (id) { return !!known[id]; });
+    Object.keys(known).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+    ids.forEach(function (id) {
+      mapKeyRow(list, swatch('weather', id, known[id].tint || FBDATA.mapOverlays.resources.none),
+        FB.weatherKindName(FB.state, id),
+        FB.weatherEffectParts(FB.state, id, { battle:false }).slice(0, 2).join(', '));
+    });
+  }
+  function resourceKeyRows(list, foot) {
+    FB.countyResourceIds().forEach(function (id) {
+      mapKeyRow(list, swatch('resource', id, FB.countyResourceKind(id).tint || FBDATA.mapOverlays.resources.none),
+        FB.countyResourceName(FB.state, id), '');
+    });
+    function note(picture, text) {
+      const item = document.createElement('span');
+      item.appendChild(picture);
+      item.appendChild(document.createTextNode(text));
+      foot.appendChild(item);
+    }
+    const none = document.createElement('i');
+    none.className = 'map-key-none';
+    none.style.background = FBDATA.mapOverlays.resources.none;
+    note(none, FB.T('none'));
+    [FB.T('some'), FB.T('notable'), FB.T('rich')].forEach(function (text, i) {
+      note(FB.mapIcons.levelElement(i + 1), text);
+    });
+  }
+  UI.renderMapKey = function (force) {
+    const key = $('map-key'), s = FB.state;
+    if (!key) return;
+    const shown = !!s && (mapMode === 'weather' || mapMode === 'resources');
+    const stamp = shown ? [mapMode, s.date.year, s.date.season, FB.locale, mapKeyOpen].join('|') : '';
+    if (!force && stamp === mapKeyShown) return;
+    const focused = key.contains(document.activeElement) ? document.activeElement.id : '';
+    mapKeyShown = stamp;
+    key.classList.toggle('hidden', !shown);
+    key.textContent = '';
+    if (shown) {
+      const weather = mapMode === 'weather';
+      key.classList.toggle('map-key-resources', !weather);
+      key.classList.toggle('folded', !mapKeyOpen);
+      const head = document.createElement('div'), list = document.createElement('ul');
+      head.className = 'map-key-head';
+      head.innerHTML = '<b id="map-key-title">' + esc(FB.T(MAPMODES[mapMode])) + '</b><span>' +
+        esc(weather ? FB.T('{season} {year}', { season:FB.seasonName(s.date.season), year:s.date.year })
+          : FB.T('Color: the strongest')) + '</span>' +
+        '<button type="button" class="btn small map-key-close" id="map-key-close" title="' +
+        esc(FB.T('Back to realms')) + '" aria-label="' + esc(FB.T('Back to realms')) + '">✕</button>' +
+        '<button type="button" class="map-key-fold" id="map-key-fold" aria-expanded="' +
+        (mapKeyOpen ? 'true' : 'false') + '" aria-label="' +
+        esc(mapKeyOpen ? FB.T('Hide the names') : FB.T('Show the names')) + '">' +
+        (mapKeyOpen ? '▴' : '▾') + '</button>';
+      key.appendChild(head);
+      key.appendChild(list);
+      if (weather) weatherKeyRows(list);
+      else {
+        const foot = document.createElement('div');
+        foot.className = 'map-key-foot';
+        resourceKeyRows(list, foot);
+        key.appendChild(foot);
+      }
+      $('map-key-close').addEventListener('click', function () {
+        UI.setMapMode('realm');
+        $('btn-mapmode').focus();
+      });
+      $('map-key-fold').addEventListener('click', function () {
+        mapKeyOpen = !mapKeyOpen;
+        UI.renderMapKey();
+      });
+      if (focused && $(focused)) $(focused).focus();
+    }
+    if (UI.layoutMapToasts) UI.layoutMapToasts();
+    FB.map.request(); // map signs keep clear of the key
+  };
+
+  /* The Market view's basket picker stands in the panel's corner, so it waits
+     while the panel is open. */
   function marketLensControls(active) {
     const controls = $('market-lens-controls');
-    const button = $('btn-marketlens');
-    if (controls) controls.classList.toggle('hidden', !active);
-    if (button) button.classList.toggle('on', active);
+    if (controls) controls.classList.toggle('hidden', !active || UI.isMapFilterOverlayOpen());
     if (active && UI.setMusicOverlay) UI.setMusicOverlay(false);
     if (UI.layoutMapToasts) UI.layoutMapToasts();
     const selector = $('market-lens-good');
@@ -7485,6 +7662,7 @@ window.FB = window.FB || {};
   UI.setMarketLens = function (active) {
     if (!FB.state) return;
     mapMode = active === false ? 'realm' : 'market';
+    FB.mapOverlays.setView(null);
     FB.map.setDejureBorders(null);
     if (mapMode === 'market') {
       if (UI.setFindOverlay && UI.isFindOverlayOpen && UI.isFindOverlayOpen()) {
@@ -7494,6 +7672,8 @@ window.FB = window.FB || {};
     }
     marketLensControls(mapMode === 'market');
     updateMapModeButton();
+    UI.renderMapFilterOverlay();
+    UI.renderMapKey();
     const targetPid = FB.map.selected || FB.state.player.provinceId;
     FB.map.select(targetPid, mapGroupOf, mapHighlightColorOf(targetPid));
     FB.map.request();
@@ -7530,11 +7710,19 @@ window.FB = window.FB || {};
       UI.toast(FB.T('🗺 At peace — no active war to show.'));
       return false;
     }
+    if (next === 'weather' && !mapFilterModeAvailable(next)) return false;
+    // the Market view closes the panel and brings up its basket picker
+    if (next === 'market') {
+      UI.setMarketLens(true);
+      return true;
+    }
     mapMode = next;
+    FB.mapOverlays.setView(next);
     FB.map.setDejureBorders(next);
-    marketLensControls(mapMode === 'market');
+    marketLensControls(false);
     updateMapModeButton();
     UI.renderMapFilterOverlay();
+    UI.renderMapKey();
     let toastText = '🗺 Map filter: {mode}';
     let toastParams = { mode: FB.T(MAPMODES[mapMode]) };
     let selectProvId = FB.map.selected || s.player.provinceId;
