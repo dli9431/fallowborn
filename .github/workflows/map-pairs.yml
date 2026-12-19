@@ -20,7 +20,7 @@ on:
         type: number
         default: 3
       cases:
-        description: Space-separated cases (desktop:far ... phone:close, desktop:conquest, phone:conquest, diag:desktop:far ...); empty for the six pan cases and both conquests
+        description: Space-separated cases (desktop:far ... phone:close, desktop:conquest, phone:conquest, simple:desktop:far ... for ownership changes without tiles, diag:desktop:far ...); empty for the six pan cases and both conquests
         type: string
         default: ''
 
@@ -64,7 +64,7 @@ jobs:
           echo "image=mcr.microsoft.com/playwright:v${version}-noble" >> "$GITHUB_OUTPUT"
           list="${CASES:-desktop:far desktop:middle desktop:close phone:far phone:middle phone:close desktop:conquest phone:conquest}"
           for c in $list; do
-            if [[ ! "$c" =~ ^(diag:)?(desktop|phone):(far|middle|close|conquest)$ ]] || [[ "$c" == diag:*:conquest ]]; then
+            if [[ ! "$c" =~ ^((diag|simple):)?(desktop|phone):(far|middle|close|conquest)$ ]] || [[ "$c" == *:*:conquest ]]; then
               echo "Unknown case: $c" >&2; exit 2
             fi
           done
@@ -124,13 +124,18 @@ jobs:
           done
           IFS=: read -r a b c <<< "$CASE"
           diag=0
-          if [ "$a" = diag ]; then diag=1; profile="$b"; zoom="$c"; else profile="$a"; zoom="$b"; fi
+          if [ "$a" = diag ]; then diag=1; fi
+          if [ "$a" = diag ] || [ "$a" = simple ]; then profile="$b"; zoom="$c"; else profile="$a"; zoom="$b"; fi
           if [ "$profile" = desktop ]; then title="desktop 1920 by 1200 at ratio 1"; else title="phone 390 by 844 at ratio 3"; fi
           spec=specs/map-performance.spec.js
           if [ "$diag" = 1 ]; then
             spec=specs/map-frame-diagnostic.spec.js
             grep="$profile $zoom zoom, map tiles"
             export FB_MAP_DIAG=1 FB_MAP_DIAG_CASES="$profile:$zoom"
+          elif [ "$a" = simple ]; then
+            # ownership changes with the tile path off
+            spec=specs/map-simple-conquest.spec.js
+            grep="$title, map tiles off records ownership changes at $zoom zoom"
           elif [ "$zoom" = conquest ]; then
             grep="$title, map tiles on, conquest "
           else
