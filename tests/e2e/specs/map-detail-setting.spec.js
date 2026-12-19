@@ -30,6 +30,8 @@ function installHelpers() {
     /* a still frame at a fixed view, hashed */
     frame:function () {
       M.centerOn(FB.state.player.provinceId, 4, true);
+      // the first frame may ask for new realm name positions; the second draws them
+      M.render();
       if (FB.mapLabels) FB.mapLabels.flush();
       M.render();
       const data = M.ctx.getImageData(0, 0, M.canvas.width, M.canvas.height).data;
