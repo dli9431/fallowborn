@@ -65,6 +65,7 @@ jobs:
           list="${CASES:-desktop:far desktop:middle desktop:close phone:far phone:middle phone:close desktop:conquest phone:conquest}"
           for c in $list; do
             if [[ "$c" =~ ^(ownership|ownershipfix|selection):(desktop|phone):(far|middle|close):[a-z]$ ]]; then continue; fi
+            if [[ "$c" =~ ^selectionfix:(desktop|phone):(far|middle|close):[sf]$ ]]; then continue; fi
             if [ "$c" = selectionplay ]; then continue; fi
             if [[ ! "$c" =~ ^(diag:)?(desktop|phone):(far|middle|close|conquest)$ ]] || [[ "$c" == diag:*:conquest ]]; then
               echo "Unknown case: $c" >&2; exit 2
@@ -176,6 +177,28 @@ jobs:
               ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$arm.log"
               status=${PIPESTATUS[0]}
               echo "map-selection-end {\"order\":$n,\"arm\":\"$arm\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+            exit "$failed"
+          fi
+          if [ "$a" = selectionfix ]; then
+            # the same refreshes with a selected county on both revisions as
+            # they are, without map tiles (s) or with them (f), each in a new
+            # browser, there and back twice
+            mkdir -p "$root/results"
+            export FB_MAP_SELECTION=1 FB_MAP_SELECTION_PAIR=1
+            arm=F0; if [ "$d" = s ]; then arm=S0; fi
+            failed=0; n=0
+            for rev in baseline candidate candidate baseline baseline candidate candidate baseline; do
+              n=$((n + 1))
+              export FB_MAP_SELECTION_ORDER="$n"
+              sha="$BASELINE_SHA"
+              if [ "$rev" = candidate ]; then sha="$CANDIDATE_SHA"; fi
+              echo "map-selection {\"order\":$n,\"arm\":\"$arm\",\"rev\":\"$rev\",\"sha\":\"$sha\"}"
+              cmd=(npx playwright test specs/map-selection-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "$b selection refreshes selection at $c arm $arm:" --reporter=line --output="$root/results/$n-$rev")
+              ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$rev.log"
+              status=${PIPESTATUS[0]}
+              echo "map-selection-end {\"order\":$n,\"rev\":\"$rev\",\"status\":$status}"
               if [ "$status" != 0 ]; then failed=1; fi
             done
             exit "$failed"

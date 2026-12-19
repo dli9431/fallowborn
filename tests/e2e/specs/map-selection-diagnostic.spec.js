@@ -600,7 +600,8 @@ Object.keys(PROFILES).forEach(function (profileKey) {
               });
               report.rapid = await page.evaluate(rapidRefreshes, { changes:RAPID });
               report.pan = await page.evaluate(panSelected);
-              if (way === '0') report.split = await page.evaluate(splitSelection, { repeats:6 });
+              // two revisions compared as they are skip the parts of the older selection
+              if (way === '0' && process.env.FB_MAP_SELECTION_PAIR !== '1') report.split = await page.evaluate(splitSelection, { repeats:6 });
             } finally {
               await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 }).catch(function () {});
               await cdp.detach().catch(function () {});
