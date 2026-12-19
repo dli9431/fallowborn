@@ -166,8 +166,10 @@ test.describe('map detail on desktop', function () {
           try {
             T.setDetail('full');
             T.flush();
-            row.hash = H.frame();
+            M.render();
           } finally { HTMLCanvasElement.prototype.getContext = original; }
+          // read with canvases allowed again, so only the tiles were refused one
+          row.hash = H.frame();
           row.active = T.active(); row.reason = T.fallback();
           row.base = M.base.width === FB.world.W && M.baseFlat.height === FB.world.H;
           row.canvases = T.canvases().length;

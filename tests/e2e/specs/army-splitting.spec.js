@@ -743,13 +743,12 @@ test('ownership badges distinguish controlled hosts from same-color allies at ev
       const ctx = canvas.getContext('2d');
       const originalFill = ctx.fillText;
       const originalDraw = ctx.drawImage;
-      let badges = [];
-      const expected = document.createElement('canvas');
-      expected.width = 48; expected.height = 56;
-      ctx.drawImage = function (image, x, y) {
-        badges.push({ x:x, y:y, matches:image.toDataURL() === expected.toDataURL() });
+      let images = [];
+      ctx.drawImage = function (image) {
+        images.push(image);
         return originalDraw.apply(this, arguments);
       };
+      let shield = null;
       let labels = [];
       ctx.fillText = function (text, x, y) {
         labels.push({ text:text, x:x, y:y });
@@ -759,19 +758,35 @@ test('ownership badges distinguish controlled hosts from same-color allies at ev
       try {
         for (const dpr of [1, 2]) {
           for (const zoom of [0.8, 2, 5]) {
+            const draw = function (dynasty) {
+              s.chars[s.player.charId].dyn = dynasty;
+              labels = [];
+              images = [];
+              FB.renderArmies(ctx, function () { return [400, 400]; }, zoom, dpr);
+            };
+            // the cached cut-off badge at the marker size of this zoom
+            const unit = Math.max(15, 14 + Math.min(8, zoom * 1.25)) * dpr;
+            const cutOff = FB.armyMarkerSprite(unit, { kind:'cutoff' }).canvas;
             // Changing the dynasty must refresh the cached army heraldry.
-            s.chars[s.player.charId].dyn = 'Army crest ' + dpr + ' ' + zoom;
-            FB.drawCrest(expected, s.chars[s.player.charId].dyn);
-            labels = [];
-            badges = [];
-            FB.renderArmies(ctx, function () { return [400, 400]; }, zoom, dpr);
-            const warnings = labels.filter(function (label) { return label.text === '✂'; });
-            results.push({ badges:badges.length, warnings:warnings.length,
-              matchingCrests:badges.every(function (badge) { return badge.matches; }),
+            draw('Army crest before');
+            const hosts = images.filter(function (image) { return image !== cutOff; });
+            shield = hosts.reduce(function (found, image) {
+              return hosts.filter(function (other) { return other === image; }).length === 3 ? image : found;
+            }, null);
+            const before = shield && shield.toDataURL();
+            draw('Army crest after');
+            const after = images.filter(function (image) { return image !== cutOff; });
+            results.push({
+              // yours, the split and the commanded host share one crested shield
+              controlled:shield ? hosts.filter(function (image) { return image === shield; }).length : 0,
+              others:hosts.filter(function (image) { return image !== shield; }).length,
+              sides:s.armies.map(function (army) { return FB.armyMarkerLook(s, army).side; }),
+              warnings:images.filter(function (image) { return image === cutOff; }).length,
+              crestRefreshed:after.length === 4 && after.every(function (image) {
+                return image.toDataURL() !== before;
+              }),
               hasYouLabel:labels.some(function (label) { return label.text === FB.T('You'); }),
-              aboveWarnings:badges.every(function (badge) {
-                return warnings.every(function (warning) { return badge.y < warning.y - 12 * dpr; });
-              }), selected:FB.selectedArmy(s) });
+              selected:FB.selectedArmy(s) });
           }
         }
       } finally {
@@ -782,8 +797,8 @@ test('ownership badges distinguish controlled hosts from same-color allies at ev
     });
     expect(results).toHaveLength(6);
     for (const result of results) {
-      expect(result).toEqual({ badges:3, warnings:4, aboveWarnings:true,
-        hasYouLabel:false, matchingCrests:true, selected:null });
+      expect(result).toEqual({ controlled:3, others:1, sides:['mine', 'mine', 'other', 'mine'],
+        warnings:4, crestRefreshed:true, hasYouLabel:false, selected:null });
     }
   });
 

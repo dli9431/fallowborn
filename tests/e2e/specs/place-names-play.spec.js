@@ -19,6 +19,7 @@ const { test, expect } = require('../support/fixture');
 const { openGame, openTitle, prepareGameContent } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
+const { useSimpleMap } = require('../support/game/map-detail');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const waitsMod = require('../fixtures/authoring/place-names-waits.json');
 const ageingMod = require('../fixtures/authoring/place-names-ageing.json');
@@ -227,6 +228,8 @@ test('each day checks two counties in turn and no boundary phase does the work',
 
 test('labels redraw once for a day’s changes and once after a fast-forward burst', async function ({ page }, info) {
   await startPlay(page, info);
+  // Full detail also draws a frame for each tile it finishes, which would count here
+  await useSimpleMap(page);
   const result = await page.evaluate(async function () {
     const P = window.PLACES, M = FB.map, render = M.render, G = FB.game;
     let drawn = 0;

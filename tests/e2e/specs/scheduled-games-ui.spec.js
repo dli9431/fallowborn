@@ -150,7 +150,9 @@ test('Events is an independent keyboard-accessible overlay with exact settlement
   await page.waitForFunction(()=>FB.map.visibleEvents.length>0);
   const after=await page.evaluate(function(id){
     var M=FB.map,e=FB.tournaments.get(FB.state,id),site=FB.world.sitesByProv[e.provinceId].list[e.settlement],marker=M.visibleEvents.filter(v=>v.ids.indexOf(id)>=0)[0];
-    return {market:M.marketGood,border:M.dejureBorderMode,dx:marker.x-(site.x-M.viewX)*M.zoom,dy:marker.y-(site.y-M.viewY)*M.zoom};
+    // where the map draws the settlement, which the Full detail's edges move a little
+    var at=M.markPoint(site.x,site.y);
+    return {market:M.marketGood,border:M.dejureBorderMode,dx:marker.x-(at[0]-M.viewX)*M.zoom,dy:marker.y-(at[1]-M.viewY)*M.zoom};
   },id);
   expect(after.market).toBe(before.market);expect(after.border).toBe(before.border);expect(after.dx).toBeCloseTo(0);expect(after.dy).toBeCloseTo(0);
 });

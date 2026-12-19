@@ -856,6 +856,8 @@ test.describe('map tile painting off the main thread', function () {
         window.Worker = function () { throw new Error('Workers are disabled here'); };
         try { T.setEnabled(true); }
         finally { window.Worker = Original; }
+        // the game's first view may already have been painted in Full detail
+        window.workerPaintsBefore = T.stats.workerPaints;
         return { mode:T.paintMode(), failures:T.stats.workerFailures, prepareWhere:T.stats.prepareWhere,
           painter:T.painterActive() };
       });
@@ -864,18 +866,21 @@ test.describe('map tile painting off the main thread', function () {
         levels.push(Object.assign({ key:key }, await page.evaluate(paintAndCompare,
           { zoom:ZOOMS[key], center:CENTER, compare:3, limitMs:30000, firstFrame:false })));
       }
+      const workerPaints = await page.evaluate(function () {
+        return FB.mapTiles.stats.workerPaints - window.workerPaintsBefore;
+      });
       // the worker is tried again on request
       await page.evaluate(function () { FB.mapTiles.configure({ worker:null }); });
       const again = await page.evaluate(paintAndCompare,
         { zoom:4, center:CENTER, compare:2, limitMs:30000, firstFrame:false });
       await page.evaluate(function () { FB.mapTiles.setEnabled(false); });
       expect(refused).toEqual({ mode:'sliced', failures:1, prepareWhere:'main', painter:true });
+      expect(workerPaints, 'nothing painted by a worker').toBe(0);
       const levelsSeen = {};
       levels.forEach(function (level) {
         expect(level.mode, level.key + ' paint mode').toBe('sliced');
         expect(level.settled, level.key + ' every wanted tile painted').toBe(true);
         expect(level.frame.missing, level.key + ' no missing tile').toBe(0);
-        expect(level.stats.workerPaints).toBe(0);
         expect(level.stats.bandPaints, level.key + ' ground painted in bands').toBeGreaterThan(0);
         expect(level.rows.length).toBeGreaterThan(0);
         level.rows.forEach(function (row) {
