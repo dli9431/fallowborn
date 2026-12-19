@@ -22,11 +22,17 @@ test.skip(process.env.FB_MAP_SELECTION !== '1', 'Set FB_MAP_SELECTION=1 to follo
 
 const CENTER = 'ravenna', COUNTIES = 12, RAPID = 7;
 const WAYS = { 0:'as the game builds it', K:'kept when unchanged', L:'built when drawn', A:'kept, built when drawn, shade in parts',
-  J:'as A, with the drawn outlines joined into loops (map tiles only)' };
+  J:'as A, with the drawn outlines joined into loops (map tiles only)',
+  G:'as the game builds it, with a getter on the world as the ownership diagnostic has' };
 
 /* Runs in the page: hooks, the changed selection, staged counties. */
 async function prepareSelection(input) {
-  const M = FB.map, T = FB.mapTiles, s = FB.state, w = FB.world, way = input.way;
+  const M = FB.map, T = FB.mapTiles, s = FB.state, w = FB.world;
+  const way = input.way === 'G' ? '0' : input.way;
+  if (input.way === 'G') {
+    const sites = w.sitesRender;
+    Object.defineProperty(w, 'sitesRender', { configurable:true, enumerable:true, get:function () { return sites; } });
+  }
   const groupOf = FB.ui._shared.mapGroupOf, SHADE = [18, 28, 38, 56], FILL_Z = 6;
   const P = window.selectionProbe = { log:[], tasks:[], logging:false };
   const clock = function () { return performance.now(); };

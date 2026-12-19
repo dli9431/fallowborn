@@ -165,6 +165,7 @@ jobs:
             arms="S0 F0 SK FK SL FL SA FA FA SA FL SL FK SK F0 S0"
             if [ "$d" = p ]; then arms="S0 SA FA"; fi # a short trial
             if [ "$d" = j ]; then arms="S0 F0 SA FA FJ FJ FA SA F0 S0"; fi # joined outlines
+            if [ "$d" = g ]; then arms="S0 SG F0 FG FG F0 SG S0"; fi # what a getter on the world costs
             for arm in $arms; do
               n=$((n + 1))
               export FB_MAP_SELECTION_ORDER="$n"
