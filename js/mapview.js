@@ -240,6 +240,8 @@ window.FB = window.FB || {};
     // the shade of a selection is kept between refreshes in the same way
     M.hilite.addEventListener('contextlost', forgetShade);
     M.hilite.addEventListener('contextrestored', forgetShade);
+    // a lost graphics process blanks every canvas, the tiles included
+    if (FB.mapTiles) M.hilite.addEventListener('contextrestored', FB.mapTiles.lost);
     if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetShade);
 
     canvas.addEventListener('pointerdown', onDown);
@@ -248,6 +250,7 @@ window.FB = window.FB || {};
     canvas.addEventListener('pointercancel', onUp);
     canvas.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('resize', function () { M.resize(); M.request(); });
+    if (FB.mapTiles) FB.mapTiles.startDetail();
     M.useWorld();
   };
 
@@ -307,6 +310,7 @@ window.FB = window.FB || {};
        world raster from which to derive a minimum zoom yet. */
     if (!FB.world) return;
     M.minZoom = Math.min(el.width / FB.world.W, el.height / FB.world.H) * 0.85;
+    if (FB.mapTiles) FB.mapTiles.resized();
   };
 
   M.fitView = function () {
@@ -585,6 +589,8 @@ window.FB = window.FB || {};
       FB.mapTiles.ownershipChanged();
       if (FB.mapTiles.dropsWorldCanvases()) { forgetPainted(); M.dirty = true; return; }
     }
+    // tiles that cannot go on give the world images back here, to be painted whole
+    if (FB.mapTiles) FB.mapTiles.settle();
     const p = paintInputs(), changed = changedSincePaint(p);
     if (changed) p.riverBoxes = painted.riverBoxes;
     forgetPainted(); // until the new pixels are in place
@@ -2041,6 +2047,8 @@ window.FB = window.FB || {};
   M.render = function () {
     const ctx = M.ctx, el = M.canvas;
     if (!el || !FB.world || !el.width) return;
+    // tiles that cannot go on (js/map_tiles.js): this frame already draws Simple
+    if (FB.mapTiles && FB.mapTiles.settle()) M.buildBase();
     const tiled = !!(FB.mapTiles && FB.mapTiles.active());
     // the tile path paints only the void beyond the world; its tiles cover the rest
     if (!tiled) {
@@ -2064,8 +2072,8 @@ window.FB = window.FB || {};
     M._lastFrameView = { x:sx, y:sy, z:z, width:el.width, height:el.height };
     const shifted = tiled && M.shifted();
     if (tiled) {
-      // tile path (internal switch, off by default): copies finished tiles only
-      FB.mapTiles.draw(ctx, sx, sy, z, flatA);
+      // Map detail set to Full: copies finished tiles only
+      if (!FB.mapTiles.draw(ctx, sx, sy, z, flatA)) { M._lastFrameView = last; M.render(); return; }
     } else {
       ctx.save();
       ctx.scale(z, z);

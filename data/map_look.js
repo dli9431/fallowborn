@@ -36,6 +36,10 @@
     home:{ cloth:'#f0c04a', pole:'#2c1d12', edge:'#e8d6ac' }
   };
 
+  /* The Map detail setting of a player who never chose one, by kind of
+     device: 'full' or 'simple'. A phone is any touch or small screen. */
+  FBDATA.mapDetail = { desktop:'full', phone:'simple' };
+
   /* Ground of the tiled map (js/map_paint.js): sea depth, shore lines,
      coast, land texture, relief and rivers. The terrain tints and the ink
      above are shared with it. Distances are in world cells unless named

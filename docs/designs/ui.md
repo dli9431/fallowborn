@@ -582,10 +582,25 @@ boxes come from the first whole paint (`FB.provinceBounds` reads the same ones).
 
 ### Map tiles
 
-`js/map_tiles.js` (`FB.mapTiles`) is a second way to draw the map backdrop. It sits behind an
-internal switch, `FB.mapTiles.setEnabled`, which is off by default; players have no setting for
-it yet, and with it off the map draws exactly as described above. With it on, the backdrop is
-painted in 256-pixel tiles at four zoom levels (1, 2, 4 and 8 tile pixels per world cell, the
+`js/map_tiles.js` (`FB.mapTiles`) draws the map backdrop when the Map detail setting is Full;
+on Simple the map draws exactly as described above. The choice is the browser-local
+`mapDetail` preference. A player who never chose one follows `FBDATA.mapDetail`
+(`data/map_look.js`), one value for desktop (Full) and one for phones (Simple; any touch or small
+screen), read when the page loads. The preference stays empty until the player chooses, so a
+changed default reaches everyone who left it alone. `FB.mapTiles.setDetail` stores a choice and
+switches the map at once, with no reload; `FB.mapTiles.setEnabled` is the switch below it, which
+leaves the preference alone.
+
+Full falls back to Simple by itself when the browser refuses a tile canvas, or when the memory
+cap described below cannot hold one screen of tiles. The frame that finds this out already draws
+Simple: the tiles and the worker are freed, and the world images come back. The player's choice
+does not change, and Settings says why Simple is shown. Full is tried again for a new world, when
+the player chooses Simple and then Full, after a reload and, if memory was short, when the map
+gets small enough. Short of that, a zoom whose own level does not fit the cap draws the next
+coarser level, so a very large window gets a softer map and never a partly finished one. When the
+browser reports that it lost its canvases, every tile is painted again.
+
+On Full the backdrop is painted in 256-pixel tiles at four zoom levels (1, 2, 4 and 8 tile pixels per world cell, the
 nearest to the current zoom). Each tile has two layers: a ground layer with the terrain, the sea,
 the coast and the rivers, which changes only with the map look; and a realm layer with the realm
 colors, the birthplace picker's muting and the county borders, which is painted again after
@@ -1762,7 +1777,9 @@ share a brighter ivory main-text default; explanations beneath actions, event ch
 form controls, and compact metadata share a higher-contrast parchment helper-text default.
 Each has a browser-local custom color that applies live without replacing gold accents or
 semantic gain, danger, and warning colors. Settings also owns a dedicated Map section with the
-browser-local realm-map color and fill-opacity controls. They set the
+Map detail choice (Full or Simple, a native select whose hint explains the two or says why Full
+shows as Simple on this device; see Map tiles) and the
+browser-local realm-map color and fill-opacity controls. The latter set the
 focus outline and the independent player realm's displayed political fill without mutating
 saved political state; lowering opacity reveals terrain while keeping the outline clear.
 Its Notifications section also owns the browser-local event-toast navigation preference.

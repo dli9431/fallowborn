@@ -5,7 +5,7 @@ dependsOnRuntime(__filename, [
   'index.html', 'js/mapview.js', 'js/armies.js', 'js/map_tiles.js', 'js/map_paint.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { startHistoricalGame } = require('../support/game/historical-start');
+const { startOnSimpleMap: startHistoricalGame } = require('../support/game/map-detail');
 const { CAMPAIGN_CODE, PROFILES, CPU_THROTTLE, summarize } = require('../support/game/map-performance');
 
 /* Opt-in diagnostic (FB_MAP_OUTLINE=1), never acceptance evidence: how much

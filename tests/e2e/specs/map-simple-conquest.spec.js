@@ -8,7 +8,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 /* Every case opens its own fresh campaign. */
 test.describe.configure({ mode:'parallel' });
-const { startHistoricalGame } = require('../support/game/historical-start');
+const { startOnSimpleMap: startHistoricalGame } = require('../support/game/map-detail');
 const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, summarize } = require('../support/game/map-performance');
 
 /* Ownership changes on the map without tiles (js/mapview.js, FB.map.buildBase),

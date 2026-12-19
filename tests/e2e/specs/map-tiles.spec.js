@@ -6,15 +6,17 @@ dependsOnRuntime(__filename, [
   'js/map_paint.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { startHistoricalGame } = require('../support/game/historical-start');
+const { startOnSimpleMap: startHistoricalGame } = require('../support/game/map-detail');
 const { CAMPAIGN_CODE } = require('../support/game/map-performance');
 
-/* Map tiles (js/map_tiles.js) behind their internal switch: with it on, the
-   tiles fill the view at three zooms, a frame only copies finished tiles,
-   eviction holds the memory cap while panning, a missing tile shows the
-   simple base, phones paint at ratio 2 without the world-sized base and flat
-   images, and with it off the map draws exactly as before. One fixed 476
-   campaign; the game is paused so frames are still. */
+/* Map tiles (js/map_tiles.js), the Full map detail: the tiles fill the view
+   at three zooms, a frame only copies finished tiles, eviction holds the
+   memory cap while panning, a missing tile shows the simple base, phones
+   paint at ratio 2 without the world-sized base and flat images, and back on
+   Simple the map draws exactly as before. The setting itself and its
+   fallbacks are in map-detail-setting.spec.js. Every case starts on Simple
+   and turns the tiles on itself. One fixed 476 campaign; the game is paused
+   so frames are still. */
 
 const CENTER = 'ravenna';
 const ZOOMS = { far:null, middle:4, close:14 };
@@ -193,14 +195,18 @@ test.describe('map tiles on desktop', function () {
         steps.push({ retained:T.usedBytes(), missing:T.stats.frame.missing, tiles:T.tileCount() });
       }
       const evictions = T.stats.evictions - evictionsBefore;
-      // a cap that cannot hold the view: the tiles that do not fit show the simple base
-      T.configure({ capBytes:fixed + screen + 4 * tileOf });
+      // a cap that cannot hold every view of this level: the next coarser level fills the view instead
+      const level = T.levelFor(M.zoom);
+      T.configure({ capBytes:fixed + screen + mostVisible * tileOf - 1 });
       T.flush();
       M.render();
       const tight = { retained:T.usedBytes(), cap:T.capBytes(), frame:Object.assign({}, T.stats.frame),
-        blocked:T.stats.capBlocked };
+        active:T.active(), level:T.levelFor(M.zoom) };
       T.configure({ capBytes:null });
-      return { cap:cap, steps:steps, evictions:evictions, tight:tight, restoredCap:T.capBytes() };
+      T.flush();
+      M.render();
+      return { cap:cap, steps:steps, evictions:evictions, level:level, tight:tight, restoredCap:T.capBytes(),
+        restoredLevel:T.stats.frame.level };
     });
     result.steps.forEach(function (step, i) {
       expect(step.retained, 'pan ' + i + ' retained bytes').toBeLessThanOrEqual(result.cap);
@@ -208,10 +214,12 @@ test.describe('map tiles on desktop', function () {
     });
     expect(result.evictions).toBeGreaterThan(0);
     expect(result.tight.retained).toBeLessThanOrEqual(result.tight.cap);
-    expect(result.tight.frame.missing).toBeGreaterThan(0);
-    expect(result.tight.frame.simple).toBe(result.tight.frame.missing);
-    expect(result.tight.blocked).toBeGreaterThan(0);
+    expect(result.tight.active).toBe(true);
+    expect(result.tight.level).toBe(result.level / 2);
+    expect(result.tight.frame.level).toBe(result.level / 2);
+    expect(result.tight.frame.missing).toBe(0);
     expect(result.restoredCap).toBe(96000000);
+    expect(result.restoredLevel).toBe(result.level);
   });
 
   test('a missing tile shows the simple base', async function ({ page }, testInfo) {
@@ -536,7 +544,7 @@ test.describe('map tiles on desktop', function () {
     });
   });
 
-  test('with the switch off the map draws exactly as before', async function ({ page }, testInfo) {
+  test('back on Simple the map draws exactly as before', async function ({ page }, testInfo) {
     await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
     for (const zoom of [null, 4, 14]) {
       await page.evaluate(viewAt, { zoom:zoom, center:CENTER });

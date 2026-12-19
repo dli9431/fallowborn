@@ -32,9 +32,11 @@
    whole world image; a half-resolution simple base stands in for missing
    tiles.
 
-   The path sits behind an internal switch (FB.mapTiles.setEnabled), off by
-   default. With it off, js/mapview.js draws exactly as before. Pure
-   presentation: no simulation, save or random draw reads or feeds it. */
+   The player turns the path on and off with the Map detail setting: Full
+   draws tiles, Simple the base image of js/mapview.js. Full falls back to
+   Simple by itself when the browser refuses a canvas or the memory cap
+   cannot hold one screen. Pure presentation: no simulation, save or random
+   draw reads or feeds it. */
 window.FB = window.FB || {};
 
 (function () {
@@ -85,7 +87,10 @@ window.FB = window.FB || {};
   let view = null, visible = {}, wanted = [], timer = null, timerLate = false;
   // the tiles of the last plan, kept while a pan stays inside their bounds (layTiles)
   let laid = null;
-  let failed = false;
+  /* why Full shows as Simple: 'canvas' (the browser refused one), 'memory'
+     (the cap cannot hold one screen), or null; settled once the world images
+     are back; shortage is what the cap was short for ({ area, held }) */
+  let failed = null, settled = false, shortage = null;
   /* the ground painter (js/map_paint.js) paints the ground layer unless a
      test turns it off; its RGBA buffer and the river cover of one tile */
   let usePainter = true, paintImg = null, cover = null;
@@ -129,11 +134,15 @@ window.FB = window.FB || {};
     return profileOf().phone && dpr > PHONE_TILE_RATIO ? PHONE_TILE_RATIO / dpr : 1;
   };
   /* The level for a map zoom (canvas pixels per world cell): the nearest
-     power of two of the wanted tile density, within LEVELS. */
+     power of two of the wanted tile density, within LEVELS; the next coarser
+     one when the cap cannot hold a screen of that level, so that a large
+     window shows a softer map rather than one with unfinished tiles. */
   T.levelFor = function (z) {
     const target = z * T.density();
-    const s = Math.pow(2, Math.round(Math.log(Math.max(target, 1e-6)) / Math.LN2));
-    return clampInt(s, LEVELS[0], LEVELS[LEVELS.length - 1]);
+    const s = clampInt(Math.pow(2, Math.round(Math.log(Math.max(target, 1e-6)) / Math.LN2)),
+      LEVELS[0], LEVELS[LEVELS.length - 1]);
+    if (s === LEVELS[0] || !FB.world || !FB.map || !FB.map.canvas) return s;
+    return fixedBytes(true) + screenBytes(FB.map.canvas, s / z, s, 1) <= T.capBytes() ? s : s / 2;
   };
   /* The flat close-zoom look (no grain, no baked borders) once the old
      renderer's cross-fade to its flat image is complete. */
@@ -171,6 +180,24 @@ window.FB = window.FB || {};
     Object.keys(dejure).forEach(function (mode) { if (dejure[mode]) total += bytesOf(dejure[mode].canvas); });
     return total + lookupBytes();
   }
+  /* Bytes of the tiles that cover a canvas at a density in tile pixels per
+     canvas pixel: the fewest that can, plus extra ones on each axis where
+     the view is not aligned to them. No level shows more than its world. */
+  function screenBytes(size, density, level, extra) {
+    const w = FB.world;
+    const across = Math.min(Math.ceil(size.width * density / TILE) + extra, Math.ceil(w.W * level / TILE));
+    const down = Math.min(Math.ceil(size.height * density / TILE) + extra, Math.ceil(w.H * level / TILE));
+    return across * down * TILE * TILE * 4 * 2;
+  }
+  /* Whether the cap holds one screen at every zoom, at the coarser of the
+     two levels a zoom may draw (at most 1 / sqrt(2) tile pixels per wanted
+     one). held is everything outside the tiles that is not sized by the
+     screen. */
+  function screenFits(size, held) {
+    return held + size.width * size.height * 4 * 2 +
+      screenBytes(size, Math.SQRT1_2 * T.density(), LEVELS[LEVELS.length - 1], 0) <= T.capBytes();
+  }
+  function heldBytes() { return fixedBytes(true) - bytesOf(FB.map.canvas) * 2; }
   /* Bytes held now by every retained map canvas, tiles included. */
   T.retainedBytes = function () {
     if (!FB.map || !FB.map.canvas) return 0;
@@ -261,23 +288,106 @@ window.FB = window.FB || {};
     scratch = document.createElement('canvas');
     scratch.width = TILE + 2; scratch.height = TILE + 2;
     scratchCtx = scratch.getContext('2d');
-    if (!scratchCtx) { failed = true; freeScratch(); return false; }
+    if (!scratchCtx) { fail('canvas'); freeScratch(); return false; }
     scratchImg = scratchCtx.createImageData(TILE + 2, TILE + 2);
     return true;
   }
 
-  /* Start over: a new world, or the switch turned. The profile is fixed here
-     so a window resize cannot flip the phone choices mid-campaign. */
+  /* ---------- Full and Simple ---------- */
+  /* The tile path cannot go on: the path is off from here on, and the next
+     frame (or base rebuild) puts the world images back and draws Simple. It
+     is tried again for a new world, when Full is chosen anew and, after a
+     memory shortage, once the map is small enough. T.onChange, when set, is
+     told of every fallback and return (the Settings sheet says why). */
+  T.onChange = null;
+  function tellChange() { if (T.onChange) T.onChange(); }
+  function fail(reason) {
+    if (failed) return;
+    failed = reason;
+    settled = false;
+    shortage = reason === 'memory' ? { area:FB.map.canvas.width * FB.map.canvas.height, held:heldBytes() } : null;
+    FB.map.request();
+    tellChange();
+  }
+  /* Free everything the tiles held after a failure and bring back the world
+     images, still unpainted. True when that happened now, so that the caller
+     rebuilds the base. */
+  T.settle = function () {
+    if (!failed || settled || !FB.world) return false;
+    settled = true;
+    stopWorker();
+    clearTiles();
+    ground = null; realm = null; rivers = null;
+    freeLow();
+    freeScratch();
+    if (FB.mapPaint) FB.mapPaint.release();
+    restoreWorld();
+    return true;
+  };
+  /* The browser dropped its canvases and gives them back blank: paint every
+     tile and the simple base again. */
+  T.lost = function () {
+    if (!T.active() || !ground) return;
+    groundEpoch++;
+    job = null;
+    if (low) low.width = 0;
+    T.ownershipChanged();
+    FB.map.request();
+  };
+  /* The map canvas changed size: Full returns when it fits again. */
+  T.resized = function () {
+    const el = FB.map && FB.map.canvas;
+    if (!T.enabled || failed !== 'memory' || !el || !FB.world || !settled) return;
+    if (el.width * el.height >= shortage.area || !screenFits(el, shortage.held)) return;
+    T.reset();
+    FB.map.buildBase();
+    FB.map.request();
+    tellChange();
+  };
+
+  /* The detail of a player who never chose one: a data value per kind of
+     device (FBDATA.mapDetail), read once so that a window resize does not
+     change the map under the player. */
+  let deviceDetail = null;
+  function defaultDetail() {
+    if (!deviceDetail) {
+      const table = window.FBDATA && FBDATA.mapDetail;
+      deviceDetail = table && table[detectProfile().phone ? 'phone' : 'desktop'] === 'full' ? 'full' : 'simple';
+    }
+    return deviceDetail;
+  }
+  /* The Map detail setting: the player's own choice, else the device's. */
+  T.detail = function () {
+    const prefs = FB.game && FB.game.uiPrefs, own = prefs && prefs.mapDetail;
+    return own === 'full' || own === 'simple' ? own : defaultDetail();
+  };
+  /* Why a map set to Full draws as Simple ('canvas' or 'memory'), or null. */
+  T.fallback = function () { return T.enabled ? failed : null; };
+  /* The setting as the map opens (FB.map.init), before a world is bound. */
+  T.startDetail = function () { T.enabled = T.detail() === 'full'; };
+  /* Choose and remember a detail; the map changes at once. */
+  T.setDetail = function (value) {
+    const game = FB.game, full = value === 'full';
+    if (game && game.uiPrefs) {
+      game.uiPrefs.mapDetail = full ? 'full' : 'simple';
+      if (game.saveUiPrefs) game.saveUiPrefs();
+    }
+    T.setEnabled(full);
+  };
+
+  /* Start over: a new world, or the path turned on or off. The profile is
+     fixed here so a window resize cannot flip the phone choices mid-campaign. */
   T.reset = function () {
     clearTiles();
     ground = null; realm = null; rivers = null; bounds = null; boundsScan = null; boundsGen = -1;
     groundEpoch++; realmEpoch++;
-    failed = false;
+    failed = null; settled = false; shortage = null;
     held = null; lastView = null;
     profile = detectProfile();
     if (T.dropsWorldCanvases()) dropWorld();
   };
 
+  /* Turn the path on or off now, without touching the player's setting. */
   T.setEnabled = function (on) {
     on = !!on;
     if (on === T.enabled) return;
@@ -294,6 +404,7 @@ window.FB = window.FB || {};
     }
     M.buildBase();
     M.request();
+    tellChange();
   };
 
   /* A smaller cap for tests; null restores the profile's cap. painter:false
@@ -568,7 +679,7 @@ window.FB = window.FB || {};
     if (e.w === TILE) d.set(px.subarray(0, e.h * row));
     else for (let y = 0; y < e.h; y++) d.set(px.subarray(y * row, (y + 1) * row), y * TILE * 4);
     const c = e.ground.getContext('2d');
-    if (!c) { failed = true; return; }
+    if (!c) { fail('canvas'); return; }
     c.putImageData(img, 0, 0, 0, 0, e.w, e.h);
     groundDone(e);
     T.stats.groundPaints++;
@@ -782,7 +893,7 @@ window.FB = window.FB || {};
       low = document.createElement('canvas');
       lowCtx = low.getContext('2d');
     }
-    if (!lowCtx) { failed = true; return; }
+    if (!lowCtx) { fail('canvas'); return; }
     if (low.width !== LW) low.width = LW;
     if (low.height !== LH) low.height = LH;
     const tone = FB.map.mutedTone, colors = [];
@@ -937,7 +1048,7 @@ window.FB = window.FB || {};
   /* The finished buffer into the ground layer, with no stretching. */
   function finishGround(e) {
     const c = e.ground.getContext('2d');
-    if (!c) { failed = true; return; }
+    if (!c) { fail('canvas'); return; }
     c.putImageData(paintImage(), 0, 0, 0, 0, e.w, e.h);
   }
   /* Cut the realm layer away where the painted rivers run, so they keep
@@ -984,7 +1095,7 @@ window.FB = window.FB || {};
   function finishCells(e, layer) {
     // the realm layer is painted into a shared tile canvas, then laid over the ground into the view
     const c = layer === 'ground' ? e.ground.getContext('2d') : realmContext();
-    if (!c) { failed = true; return; }
+    if (!c) { fail('canvas'); return; }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
     c.putImageData(scratchImg, 0, 0, 0, 0, e.w, e.h);
@@ -1024,7 +1135,7 @@ window.FB = window.FB || {};
      the realm layer laid over it. */
   function compose(e) {
     const c = e.view.getContext('2d');
-    if (!c) { failed = true; return; }
+    if (!c) { fail('canvas'); return; }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
     c.imageSmoothingEnabled = false;
@@ -1268,6 +1379,7 @@ window.FB = window.FB || {};
           if (job.visible && ready(job.e)) paintedVisible = true;
           job = null;
         }
+        if (failed) return; // the next frame settles it
         if (now() - t0 > budget) { busy = true; break; }
       }
     }
@@ -1297,7 +1409,7 @@ window.FB = window.FB || {};
     plan(M.viewX, M.viewY, M.zoom, T.flatFor(M.zoom));
     trim();
     let painted = 0;
-    wanted.forEach(function (want) { if (paintWanted(want)) painted++; });
+    wanted.forEach(function (want) { if (!failed && paintWanted(want)) painted++; });
     wanted = [];
     return painted;
   };
@@ -1434,10 +1546,13 @@ window.FB = window.FB || {};
      finished tiles, copied; a missing tile shows the simple base, with any
      finished tiles of another level stretched over it. Nothing is painted
      here; missing tiles are queued for the next painting task, except
-     while the player zooms. */
+     while the player zooms. False, with nothing drawn, when the path has to
+     stop here: the frame then draws Simple. */
   T.draw = function (ctx, sx, sy, z, flatA) {
     const M = FB.map;
     if (!ground || !realm) T.ownershipChanged();
+    if (!failed && !screenFits(M.canvas, heldBytes())) fail('memory');
+    if (failed) return false;
     const use = drawLevel(z, flatA >= 1), flat = use.flat;
     const zooming = T.zooming();
     const layout = plan(sx, sy, z, flat, use.s);
@@ -1481,5 +1596,6 @@ window.FB = window.FB || {};
     if (zooming) settleLater(ZOOM_SETTLE_MS);
     else if (rough) settleLater(SETTLE_MS);
     schedule();
+    return true;
   };
 })();

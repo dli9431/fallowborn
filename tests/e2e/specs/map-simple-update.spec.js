@@ -7,7 +7,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 /* Every case opens its own fresh campaign. */
 test.describe.configure({ mode:'parallel' });
-const { startHistoricalGame } = require('../support/game/historical-start');
+const { startOnSimpleMap: startHistoricalGame } = require('../support/game/map-detail');
 const { CAMPAIGN_CODE } = require('../support/game/map-performance');
 
 /* The base and flat images of the map without tiles (js/mapview.js,

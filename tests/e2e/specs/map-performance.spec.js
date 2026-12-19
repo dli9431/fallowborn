@@ -16,7 +16,7 @@ const { test, expect } = require('../support/fixture');
    is measured with one worker per runner: tests.yml mode=map-pairs, which
    alternates two revisions on one runner, or workers=1. */
 test.describe.configure({ mode:'parallel' });
-const { startHistoricalGame } = require('../support/game/historical-start');
+const { startOnSimpleMap: startHistoricalGame } = require('../support/game/map-detail');
 const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, measureMap, buildReport, assertRecorded } =
   require('../support/game/map-performance');
 const { measureLabels, buildLabelReport, assertLabelsRecorded } = require('../support/game/map-performance');
