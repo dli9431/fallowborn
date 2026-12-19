@@ -163,9 +163,24 @@ async function prepareSelection(input) {
   P.counts = function () { return { kept:K.kept, rebuilt:K.rebuilt }; };
 
   const active = way === '0' ? select : changedSelect;
+  // the game's own selection by its parts: the scan of the world between the
+  // new image and the put, the put, and the two smooth traces after it
+  const hc = M.hiliteCtx, newData = hc.createImageData, putData = hc.putImageData;
+  let stamps = null;
+  hc.createImageData = function () { if (stamps) stamps[0] = clock(); return newData.apply(hc, arguments); };
+  hc.putImageData = function () {
+    if (stamps) stamps[1] = clock();
+    try { return putData.apply(hc, arguments); } finally { if (stamps) stamps[2] = clock(); }
+  };
   M.select = function () {
     const at = clock(), kept = K.kept;
-    try { return active.apply(this, arguments); } finally { if (M.selected) note('select', at, { kept:K.kept > kept }); }
+    if (way === '0') stamps = [];
+    try { return active.apply(this, arguments); } finally {
+      const t = stamps;
+      stamps = null;
+      if (M.selected) note('select', at, { kept:K.kept > kept,
+        split:t && t.length === 3 ? [t[0] - at, t[1] - t[0], t[2] - t[1], clock() - t[2]].map(P.round) : null });
+    }
   };
   M.render = function () {
     const at = clock(), built = way === 'L' || way === 'A' ? build() : 0, parts = built ? K.parts : null;
@@ -199,6 +214,11 @@ async function prepareSelection(input) {
       if (d) { out.view++; if (d > out.viewMax) out.viewMax = d; }
     }
     if (shadeDrawn && game.raster) for (let i = 0; i < game.raster.length; i++) if (game.raster[i] !== mine.raster[i]) out.raster++;
+    // the control: the same view without a selection must look different
+    select.call(M, null);
+    const bare = shot();
+    out.control = 0;
+    for (let i = 0; i < game.view.length; i++) if (game.view[i] !== bare.view[i]) out.control++;
     M.select(pid, groupOf, color);
     return out;
   };
@@ -270,6 +290,7 @@ async function pacedRefreshes() {
     const tasks = P.tasks.filter(function (row) { return row.at + row.ms > start; });
     out.push({ kind:kind, settled:settled, build:sum('build'), select:sum('select'),
       kept:log.some(function (row) { return row.kind === 'select' && row.kept; }),
+      split:(log.find(function (row) { return row.kind === 'select'; }) || {}).split || null,
       first:first ? P.round(first.ms) : null, built:first ? P.round(first.built) : null, parts:first && first.parts,
       renders:log.filter(function (row) { return row.kind === 'render'; }).length, shown:P.round(shown),
       gapMax:P.round(Math.max.apply(null, gaps)), tasks:tasks.map(function (row) {
@@ -426,6 +447,11 @@ function splitSelection(input) {
       view(function () {});
       time('first draw of the new image', function () { view(function () { ctx.drawImage(M.hilite, 0, 0); }); });
       time('next draw of the image', function () { view(function () { ctx.drawImage(M.hilite, 0, 0); }); });
+      const left = Math.max(0, Math.floor(M.viewX)), top = Math.max(0, Math.floor(M.viewY));
+      const wide = Math.min(W - left, Math.ceil(copy.width / z) + 2), high = Math.min(H - top, Math.ceil(copy.height / z) + 2);
+      time('draw of the part in view', function () {
+        view(function () { ctx.drawImage(M.hilite, left, top, wide, high, left, top, wide, high); });
+      });
       time('stroke the square outline once', function () {
         view(function () { ctx.lineWidth = 3 / z; ctx.lineCap = 'square'; if (M.groupOutline) ctx.stroke(M.groupOutline); });
       });
@@ -482,6 +508,9 @@ Object.keys(PROFILES).forEach(function (profileKey) {
             expect(report.setup.supported, 'long task observer').toBe(true);
             expect(report.setup.tiles).toBe(mode === 'F');
             expect(report.setup.settled, 'tiles finished').toBe(true);
+            report.paced.checks.forEach(function (row) {
+              expect(row.control, row.at + ' shows the selection').toBeGreaterThan(0);
+            });
             report.paced.steps.forEach(function (row, i) {
               expect(row.first, 'step ' + i + ' ' + row.kind + ' was drawn').not.toBeNull();
               expect(row.settled, 'step ' + i + ' ' + row.kind + ' began at rest').toBe(true);
@@ -508,18 +537,28 @@ function playSeason(input) {
   let shown = groups();
   const rows = [], stops = {};
   let days = 0;
-  for (let guard = 0; days < input.days && guard < input.days * 3; guard++) {
+  // the season is staged as winter, so that it ends in the yearly world tick;
+  // two more world ticks follow directly, then one transfer as the control
+  s.date.season = 3;
+  for (let guard = 0; guard < input.days * 3; guard++) {
     const turn = s.turn;
     calls = 0;
-    G.paused = false;
-    const result = G.passDay({ liveTick:true, deferUi:true });
+    let result = 'day';
+    if (days < input.days) {
+      G.paused = false;
+      result = G.passDay({ liveTick:true, deferUi:true });
+      if (s.turn !== turn) days++;
+    } else if (!stops.tick || stops.tick < 2) { FB.worldTick(s); result = 'tick'; }
+    else if (!stops.control) {
+      const pid = land.find(function (p) { return s.owner[p.id] && s.owner[p.id] !== s.owner[s.player.provinceId]; }).id;
+      FB.transferProvince(s, pid, s.owner[s.player.provinceId]); result = 'control';
+    } else break;
     if (result !== 'day') stops[result] = (stops[result] || 0) + 1;
-    if (s.turn !== turn) days++;
     if (!calls) continue;
     const now = groups(), touched = {};
     let moved = 0;
     now.forEach(function (id, i) { if (id !== shown[i]) { moved++; touched[id] = 1; touched[shown[i]] = 1; } });
-    rows.push({ day:days, calls:calls, moved:moved,
+    rows.push({ day:days, by:result, calls:calls, moved:moved,
       // counties whose selection would look different after this refresh
       changed:now.filter(function (id) { return id != null && touched[id]; }).length });
     shown = now;
@@ -539,6 +578,7 @@ function playSeason(input) {
       const report = await page.evaluate(playSeason, { days:90 });
       fs.writeFileSync(testInfo.outputPath('selection-play.json'), JSON.stringify(report));
       console.log('map-selection-play ' + JSON.stringify({ start:start[1], report:report }));
-      expect(report.days).toBeGreaterThan(0);
+      expect(report.days).toBe(90);
+      expect(report.rows.some(function (row) { return row.by === 'control' && row.moved > 0; }), 'the control was seen').toBe(true);
     });
   });
