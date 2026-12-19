@@ -1422,7 +1422,8 @@ window.FB = window.FB || {};
   /* Province bounds serve every vector outline. Discover all of them in one
      grid pass: the wartime troop overlay may request dozens of previously
      unseen counties in one frame, and scanning the full world once per
-     county made the first low-zoom pan needlessly quadratic. */
+     county made the first low-zoom pan needlessly quadratic. With map tiles
+     on their worker has usually read the same boxes by then. */
   function newProvinceBounds(w) {
     return w.provs.map(function (pr) {
       pr._bounds = { minX:w.W, minY:w.H, maxX:-1, maxY:-1 };
@@ -1437,11 +1438,18 @@ window.FB = window.FB || {};
   }
   function ensureProvinceBounds(w) {
     if (w._provinceBoundsReady) return;
-    const bounds = newProvinceBounds(w);
-    for (let y = 0; y < w.H; y++) {
-      for (let x = 0; x < w.W; x++) {
-        const v = w.grid[y * w.W + x];
-        if (v) widenBounds(bounds[v - 1], x, x, y);
+    const bounds = newProvinceBounds(w), tiles = FB.mapTiles;
+    if (tiles && tiles.countyBox && tiles.countyBox(0)) {
+      bounds.forEach(function (b, i) {
+        const box = tiles.countyBox(i);
+        b.minX = box[0]; b.maxX = box[1]; b.minY = box[2]; b.maxY = box[3];
+      });
+    } else {
+      for (let y = 0; y < w.H; y++) {
+        for (let x = 0; x < w.W; x++) {
+          const v = w.grid[y * w.W + x];
+          if (v) widenBounds(bounds[v - 1], x, x, y);
+        }
       }
     }
     w._provinceBoundsReady = true;
@@ -1597,14 +1605,15 @@ window.FB = window.FB || {};
   };
 
   /* The selection outlines along the drawn edges, built when a shifted
-     frame first needs them. */
+     frame first needs them. Both are closed loops: every frame strokes them,
+     and the same edges as thousands of separate pieces slow a pan. */
   function drawnSelection() {
     if (M.drawnSelection) return M.drawnSelection;
     const pr = FB.world.byId[M.selected];
     if (!pr) return null;
     const b = M.focusGroupActive ? groupBounds() : null;
-    M.drawnSelection = { selected:provinceDrawn(pr, 'outline'),
-      group:b ? drawnOutline(groupMember, b.minX - 1, b.minY - 1, b.maxX + 1, b.maxY + 1) : null };
+    M.drawnSelection = { selected:provinceDrawn(pr, 'shape'),
+      group:b ? drawnShape(groupMember, b.minX - 1, b.minY - 1, b.maxX + 1, b.maxY + 1) : null };
     return M.drawnSelection;
   }
 

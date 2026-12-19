@@ -671,7 +671,8 @@ The outlines around counties with troops, drawn below zoom 1.35, stroke the coun
 drawn shape (`FB.provinceShape`) when tiles are on. It holds the same edges as
 `FB.provinceOutline` joined into a few loops. That outline starts a new line for every half
 cell, and stroking thousands of those on each frame slowed the far view. With tiles off the
-overlay strokes `FB.provinceOutline`.
+overlay strokes `FB.provinceOutline`. The outlines of the selected county and its group are
+closed loops of the drawn edges for the same reason.
 
 The close-zoom county borders are traced from the world grid in blocks of 64 cells. With tiles
 on each block is traced once and its edges are joined into lines between the same two counties,

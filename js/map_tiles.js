@@ -721,7 +721,8 @@ window.FB = window.FB || {};
   }
   T.boundsReady = boundsReady;
   /* A county's box as the tile path holds it, [minX, maxX, minY, maxY] by
-     county index, or null before it is read (tests). */
+     county index, or null before it is read. The outlines of js/mapview.js
+     take their boxes from here when they can. */
   T.countyBox = function (i) {
     if (!bounds || !FB.world || bounds.grid !== FB.world.grid) return null;
     return [bounds.minX[i], bounds.maxX[i], bounds.minY[i], bounds.maxY[i]];

@@ -278,11 +278,20 @@ test.describe('map hit testing and overlays with the edge shift', function () {
       const group = H.checkStrokes([drawn && drawn.group], function (a, b) { return member(a) !== member(b); }, 120);
       // the province outline every overlay uses
       const outline = H.checkStrokes([FB.provinceOutline(center)], function (a, b) { return (a === sel) !== (b === sel); }, 120);
+      // a refresh with the same group keeps both paths, another group does not
+      M.select(center, groupOf);
+      M.render();
+      const kept = M.drawnSelection === drawn;
+      M.select(center, function (pid) { return pid === center ? 'alone' : null; });
+      M.render();
+      const alone = M.drawnSelection, joined = { kept:kept, changed:alone !== drawn && !!alone.group,
+        shape:drawn.selected === FB.provinceShape(center) && alone.selected === drawn.selected };
       M.select(null);
-      return { county:county, dejure:dejure, selected:selected, group:group, outline:outline,
+      return { county:county, dejure:dejure, selected:selected, group:group, outline:outline, joined:joined,
         hasDrawn:!!(drawn && drawn.selected && drawn.group), dejureTiles:dejurePaths.length };
     }, CENTER);
     expect(result.hasDrawn).toBe(true);
+    expect(result.joined).toEqual({ kept:true, changed:true, shape:true });
     expect(result.dejureTiles).toBeGreaterThan(0);
     ['county', 'dejure', 'selected', 'group', 'outline'].forEach(function (name) {
       const r = result[name];
