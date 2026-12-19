@@ -1330,7 +1330,8 @@ nothing changed, counties spread over the world, a change with a county selected
 the world at once. It checks that every staged county changed, and never a speed. Its
 figures are logged as `map-simple-conquest` lines, and the `simple:<size>:<zoom>` cases of
 the `map-pairs` mode run it in matched pairs. The pixels of these updates are held to a
-whole new paint by `map-simple-update.spec.js`, in every browser project.
+whole new paint by `map-simple-update.spec.js`, in Chromium, Firefox and WebKit, since
+browsers differ in how they draw a clipped line.
 
 ### Army logistics and treasury stress save
 
