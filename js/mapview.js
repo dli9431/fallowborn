@@ -231,6 +231,10 @@ window.FB = window.FB || {};
     }
     // browsers that do not report it drop canvases while the page is hidden
     if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetPainted);
+    // the shade of a selection is kept between refreshes in the same way
+    M.hilite.addEventListener('contextlost', forgetShade);
+    M.hilite.addEventListener('contextrestored', forgetShade);
+    if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetShade);
 
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -251,6 +255,7 @@ window.FB = window.FB || {};
     /* flat close-zoom backdrop, same 1:1 raster geometry as the base */
     M.baseFlat.width = FB.world.W; M.baseFlat.height = FB.world.H;
     M.hilite.width = FB.world.W; M.hilite.height = FB.world.H;
+    forgetShade();
     // the tile path (js/map_tiles.js) starts over; while it is on it drops the base and flat images
     if (FB.mapTiles) FB.mapTiles.reset();
     M.selected = null;
@@ -1300,38 +1305,100 @@ window.FB = window.FB || {};
     const bounds = FB.provinceBounds(pid);
     if (!bounds) return null;
     const selectedIndex = pr.idx + 1;
+    pr._pixelOutline = tracePixelOutline(function (v) { return v === selectedIndex; }, bounds);
+    return pr._pixelOutline;
+  }
+
+  /* The cell sides between the members and the rest, inside the bounds of
+     the members. */
+  function tracePixelOutline(member, bounds) {
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid;
     const outline = new Path2D();
     for (let y = bounds.minY; y <= bounds.maxY; y++) {
       for (let x = bounds.minX; x <= bounds.maxX; x++) {
-        const k = y * w.W + x;
-        if (w.grid[k] !== selectedIndex) continue;
-        const l = x > 0 ? w.grid[k - 1] : 0;
-        const r = x + 1 < w.W ? w.grid[k + 1] : 0;
-        const u = y > 0 ? w.grid[k - w.W] : 0;
-        const dn = y + 1 < w.H ? w.grid[k + w.W] : 0;
-        if (l !== selectedIndex) {
+        const k = y * W + x;
+        if (!member(grid[k])) continue;
+        if (!(x > 0 && member(grid[k - 1]))) {
           outline.moveTo(x, y); outline.lineTo(x, y + 1);
         }
-        if (r !== selectedIndex) {
+        if (!(x + 1 < W && member(grid[k + 1]))) {
           outline.moveTo(x + 1, y); outline.lineTo(x + 1, y + 1);
         }
-        if (u !== selectedIndex) {
+        if (!(y > 0 && member(grid[k - W]))) {
           outline.moveTo(x, y); outline.lineTo(x + 1, y);
         }
-        if (dn !== selectedIndex) {
+        if (!(y + 1 < H && member(grid[k + W]))) {
           outline.moveTo(x, y + 1); outline.lineTo(x + 1, y + 1);
         }
       }
     }
-    pr._pixelOutline = outline;
     return outline;
+  }
+
+  /* ---------- the selected county and its group ----------
+     A selection only works out who belongs to the group. The frame that draws
+     it builds the rest: the shade over other land, and the one kind of outline
+     its zoom uses. Every map refresh selects again, so a selection whose
+     county and group are the same keeps what it has. */
+
+  /* The members the shade raster (M.hilite) was painted for, null when it has
+     to be painted whole. The raster outlives its selection: the next one
+     repaints only the counties that joined or left the group. */
+  let shadedMembers = null;
+  function forgetShade() { shadedMembers = null; }
+  function paintShade() {
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid, members = M.focusMembers;
+    const pixel = new Uint32Array(new Uint8Array(FOCUS_SHADE.concat(56)).buffer)[0];
+    let boxes = [], area = 0;
+    if (shadedMembers) {
+      for (let i = 0; i < members.length; i++) {
+        const b = members[i] !== shadedMembers[i] && FB.provinceBounds(w.provs[i].id);
+        if (b) { boxes.push(b); area += (b.maxX - b.minX + 1) * (b.maxY - b.minY + 1); }
+      }
+    }
+    if (!shadedMembers || area > W * H / 2) boxes = [{ minX:0, minY:0, maxX:W - 1, maxY:H - 1 }];
+    boxes.forEach(function (b) {
+      const img = M.hiliteCtx.createImageData(b.maxX - b.minX + 1, b.maxY - b.minY + 1);
+      const px = new Uint32Array(img.data.buffer);
+      for (let y = b.minY, o = 0; y <= b.maxY; y++) {
+        for (let k = y * W + b.minX, end = y * W + b.maxX; k <= end; k++, o++) {
+          const v = grid[k];
+          if (v && !members[v - 1]) px[o] = pixel;
+        }
+      }
+      M.hiliteCtx.putImageData(img, b.minX, b.minY);
+    });
+    shadedMembers = members;
+  }
+
+  function groupMember(v) { return !!(v && M.focusMembers[v - 1]); }
+  function groupBounds() {
+    const w = FB.world, box = { minX:w.W, minY:w.H, maxX:-1, maxY:-1 };
+    M.focusMembers.forEach(function (member, i) {
+      const b = member && FB.provinceBounds(w.provs[i].id);
+      if (!b) return;
+      widenBounds(box, b.minX, b.maxX, b.minY);
+      widenBounds(box, b.minX, b.maxX, b.maxY);
+    });
+    return box.maxX >= 0 ? box : null;
+  }
+  /* Build the outlines a frame strokes if they are missing: the pixel-edge
+     pair, or the smoothed pair of the close-zoom band. */
+  function ensureSelectionOutlines(smooth) {
+    if (smooth) {
+      if (!M.selectedOutlineSmooth) M.selectedOutlineSmooth = FB.provinceOutline(M.selected);
+    } else if (!M.selectedOutline) M.selectedOutline = provincePixelOutline(M.selected);
+    if (!M.focusGroupActive || (smooth ? M.groupOutlineSmooth : M.groupOutline)) return;
+    const b = groupBounds();
+    if (!b) return;
+    if (smooth) M.groupOutlineSmooth = traceSmoothOutline(groupMember, b.minX, b.minY, b.maxX, b.maxY);
+    else M.groupOutline = tracePixelOutline(groupMember, b);
   }
 
   M.selectProvince = function (provId, highlightColor) {
     M.selected = provId;
     M.highlightColor = (typeof highlightColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(highlightColor))
       ? highlightColor.toLowerCase() : null;
-    M.hiliteCtx.clearRect(0, 0, M.hilite.width, M.hilite.height);
     M.focusMembers = null;
     M.focusGroupActive = false;
     M.groupOutline = null;
@@ -1342,106 +1409,27 @@ window.FB = window.FB || {};
   };
 
   M.select = function (provId, groupOf, highlightColor) {
-    M.selected = provId;
+    const w = FB.world, pr = provId ? w.byId[provId] : null;
     M.highlightColor = (typeof highlightColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(highlightColor))
       ? highlightColor.toLowerCase() : null;
     if (!groupOf) groupOf = M.ownerOf;
-    const hc = M.hiliteCtx;
-    hc.clearRect(0, 0, M.hilite.width, M.hilite.height);
-    M.focusMembers = null;
-    M.focusGroupActive = false;
-    M.groupOutline = null;
-    M.selectedOutline = null;
-    M.groupOutlineSmooth = null;
-    M.selectedOutlineSmooth = null;
-    if (provId) {
-      const w = FB.world, pr = w.byId[provId];
-      if (pr) {
-        // realm membership by province index (wastelands and unowned stay out)
-        const own = groupOf ? groupOf(provId) : null;
-        const inRealm = [];
-        for (let i = 0; i < w.provs.length; i++) {
-          const p2 = w.provs[i];
-          inRealm.push(own != null && !p2.wasteland && groupOf(p2.id) === own);
-        }
-        M.focusMembers = inRealm;
-        M.focusGroupActive = own != null;
-        const groupOutline = new Path2D();
-        const selectedOutline = new Path2D();
-        /* bounding boxes confine the smoothed-contour scans below */
-        let selMinX = w.W, selMinY = w.H, selMaxX = -1, selMaxY = -1;
-        let grpMinX = w.W, grpMinY = w.H, grpMaxX = -1, grpMaxY = -1;
-        const img = hc.createImageData(w.W, w.H);
-        const d = img.data;
-        for (let y = 0; y < w.H; y++) {
-          for (let x = 0; x < w.W; x++) {
-            const k = y * w.W + x, v = w.grid[k];
-            if (!v) continue;
-            const sel = v === pr.idx + 1;
-            const realm = inRealm[v - 1];
-            const o = k * 4;
-            if (M.focusGroupActive && !realm) {
-              d[o] = FOCUS_SHADE[0]; d[o + 1] = FOCUS_SHADE[1];
-              d[o + 2] = FOCUS_SHADE[2]; d[o + 3] = 56;
-            }
-            const l = x > 0 ? w.grid[k - 1] : 0;
-            const r = x + 1 < w.W ? w.grid[k + 1] : 0;
-            const u = y > 0 ? w.grid[k - w.W] : 0;
-            const dn = y + 1 < w.H ? w.grid[k + w.W] : 0;
-            if (realm) {
-              if (x < grpMinX) grpMinX = x;
-              if (x > grpMaxX) grpMaxX = x;
-              if (y < grpMinY) grpMinY = y;
-              if (y > grpMaxY) grpMaxY = y;
-              if (!(l && inRealm[l - 1])) {
-                groupOutline.moveTo(x, y); groupOutline.lineTo(x, y + 1);
-              }
-              if (!(r && inRealm[r - 1])) {
-                groupOutline.moveTo(x + 1, y); groupOutline.lineTo(x + 1, y + 1);
-              }
-              if (!(u && inRealm[u - 1])) {
-                groupOutline.moveTo(x, y); groupOutline.lineTo(x + 1, y);
-              }
-              if (!(dn && inRealm[dn - 1])) {
-                groupOutline.moveTo(x, y + 1); groupOutline.lineTo(x + 1, y + 1);
-              }
-            }
-            if (sel) {
-              if (x < selMinX) selMinX = x;
-              if (x > selMaxX) selMaxX = x;
-              if (y < selMinY) selMinY = y;
-              if (y > selMaxY) selMaxY = y;
-              const selectedIndex = pr.idx + 1;
-              if (l !== selectedIndex) {
-                selectedOutline.moveTo(x, y); selectedOutline.lineTo(x, y + 1);
-              }
-              if (r !== selectedIndex) {
-                selectedOutline.moveTo(x + 1, y);
-                selectedOutline.lineTo(x + 1, y + 1);
-              }
-              if (u !== selectedIndex) {
-                selectedOutline.moveTo(x, y); selectedOutline.lineTo(x + 1, y);
-              }
-              if (dn !== selectedIndex) {
-                selectedOutline.moveTo(x, y + 1);
-                selectedOutline.lineTo(x + 1, y + 1);
-              }
-            }
-          }
-        }
-        hc.putImageData(img, 0, 0);
-        M.groupOutline = M.focusGroupActive ? groupOutline : null;
-        M.selectedOutline = selectedOutline;
-        // the close-zoom band strokes these smoothed contours instead
-        const selectedIndex = pr.idx + 1;
-        M.selectedOutlineSmooth = traceSmoothOutline(function (v) {
-          return v === selectedIndex;
-        }, selMinX, selMinY, selMaxX, selMaxY);
-        M.groupOutlineSmooth = M.focusGroupActive
-          ? traceSmoothOutline(function (v) { return !!(v && inRealm[v - 1]); },
-              grpMinX, grpMinY, grpMaxX, grpMaxY)
-          : null;
-      }
+    // realm membership by province index (wastelands and unowned stay out)
+    const own = pr && groupOf ? groupOf(provId) : null;
+    const active = own != null;
+    const members = pr ? w.provs.map(function (p) {
+      return active && !p.wasteland && groupOf(p.id) === own;
+    }) : null;
+    const before = M.focusMembers;
+    const same = !!(members && before) && M.selected === provId && M.focusGroupActive === active &&
+      before.length === members.length && members.every(function (member, i) { return member === before[i]; });
+    M.selected = provId;
+    if (!same) {
+      M.focusMembers = members;
+      M.focusGroupActive = active;
+      M.groupOutline = null;
+      M.selectedOutline = null;
+      M.groupOutlineSmooth = null;
+      M.selectedOutlineSmooth = null;
     }
     M.request();
   };
@@ -1722,17 +1710,18 @@ window.FB = window.FB || {};
       ctx.save();
       ctx.scale(M.zoom, M.zoom);
       ctx.translate(-sx, -sy);
-      if (M.focusGroupActive) ctx.drawImage(M.hilite, 0, 0);
+      if (M.focusGroupActive) {
+        if (shadedMembers !== M.focusMembers) paintShade();
+        ctx.drawImage(M.hilite, 0, 0);
+      }
       const focusColor = M.focusColor();
       /* close zoom strokes the smoothed contours so the highlight lies
          exactly on the vector border lines; lower zooms keep the crisp
          pixel-edge outlines that match the unsmoothed raster */
       const smooth = flatA > 0;
-      strokeFocusPath(ctx,
-        smooth ? (M.groupOutlineSmooth || M.groupOutline) : M.groupOutline,
-        focusColor, 1.35, M.zoom);
-      strokeFocusPath(ctx,
-        smooth ? (M.selectedOutlineSmooth || M.selectedOutline) : M.selectedOutline,
+      ensureSelectionOutlines(smooth);
+      strokeFocusPath(ctx, smooth ? M.groupOutlineSmooth : M.groupOutline, focusColor, 1.35, M.zoom);
+      strokeFocusPath(ctx, smooth ? M.selectedOutlineSmooth : M.selectedOutline,
         lighterFocusColor(focusColor), 2, M.zoom);
       ctx.restore();
     }

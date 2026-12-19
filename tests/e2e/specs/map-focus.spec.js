@@ -43,6 +43,9 @@ test('map focus preserves member colors and shades only land outside the group',
       FB.map.select(home, function (pid) {
         return pid === home ? 'test-focus' : null;
       });
+      // the frame that draws a selection builds its shade and outlines
+      FB.map.fitView();
+      FB.map.render();
       const insidePoint = firstPixel(selected.idx);
       const outsidePoint = firstPixel(outsideIndex);
       const inside = Array.prototype.slice.call(FB.map.hiliteCtx.getImageData(
