@@ -57,8 +57,9 @@ window.FB = window.FB || {};
   /* Most and fewest rows of tile pixels in one band of the main-thread
      ground painter (multiples of every level's sample step), and the rows in
      one band of a cell layer (the realm layer, and the plain ground). The
-     painter's bands start small, while the browser has yet to compile it,
-     then grow or shrink with the time the last one took. */
+     painter's bands start small on every tile, since the first ones of a
+     level are the slowest, then grow or shrink with the time the last one
+     took. */
   const BAND_ROWS = 16, LEAST_ROWS = 4, CELL_ROWS = 16;
   let bandRows = LEAST_ROWS;
   /* A worker silent for this long is given up for the main-thread slices. */
@@ -1245,6 +1246,7 @@ window.FB = window.FB || {};
     const e = claim(want);
     if (!e) return null;
     const layer = need.ground && !workerOn() ? 'ground' : 'realm';
+    bandRows = LEAST_ROWS;
     return { key:want.key, e:e, visible:want.visible, layer:layer, row:0,
       epoch:layer === 'ground' ? groundEpoch : realmEpoch };
   }
