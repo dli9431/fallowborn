@@ -16,6 +16,7 @@ const { test, expect } = require('../support/fixture');
    is measured with one worker per runner: tests.yml mode=map-pairs, which
    alternates two revisions on one runner, or workers=1. */
 test.describe.configure({ mode:'parallel' });
+const { openTitle } = require('../support/game/navigation');
 const { startOnSimpleMap: startHistoricalGame } = require('../support/game/map-detail');
 const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, measureMap, buildReport, assertRecorded } =
   require('../support/game/map-performance');
@@ -36,6 +37,58 @@ const { measureLabels, buildLabelReport, assertLabelsRecorded } = require('../su
    Chromium: other engines skip. */
 test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
   'The map baseline is measured in Chromium.');
+
+/* Runs in the page: the time to paint whole ground tiles of a small world
+   that has only one terrain, for every terrain and for ground without any,
+   at the three closer tile levels. */
+function terrainPaintTimes(samples) {
+  const P = FB.mapPaint, W = 160, H = 160, look = P.compile(FBDATA.mapGround, FBDATA.mapLook.ink);
+  const px = new Uint8ClampedArray(256 * 256 * 4), rows = [];
+  const kinds = Object.assign({ plain:0 }, P.KIND);
+  Object.keys(kinds).forEach(function (name) {
+    const grid = new Uint16Array(W * H);
+    grid.fill(1);
+    const tables = P.prepare({ W:W, H:H, grid:grid, tints:new Uint8Array([200, 190, 150]),
+      relief:new Uint8Array([kinds[name]]), rivers:[], fallback:[200, 190, 150], firY:-1e6 }, look);
+    [2, 4, 8].forEach(function (s) {
+      const times = [];
+      for (let i = 0; i <= samples; i++) {
+        const t0 = performance.now();
+        P.paintGround(tables, { s:s, x0:16, y0:16, w:256, h:256, ratio:1 }, px, 256);
+        // the first paint warms the code up
+        if (i) times.push(performance.now() - t0);
+      }
+      rows.push({ terrain:name, level:s, times:times });
+    });
+  });
+  P.release();
+  return rows;
+}
+
+test('records the ground paint time of every terrain, CPU throttled ' + CPU_THROTTLE + 'x', async function ({ page }, testInfo) {
+  await openTitle(page, testInfo);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate:CPU_THROTTLE });
+  let rows;
+  try { rows = await page.evaluate(terrainPaintTimes, 5); }
+  finally {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 });
+    await cdp.detach();
+  }
+  const digest = {};
+  rows.forEach(function (row) {
+    const sum = summarize(row.times);
+    (digest[row.terrain] = digest[row.terrain] || {})[row.level] = { median:sum.median, p95:sum.p95 };
+  });
+  await testInfo.attach('map-terrain-paint.json', { contentType:'application/json',
+    body:Buffer.from(JSON.stringify(rows, null, 2)) });
+  console.log('map-terrain-paint ' + JSON.stringify(digest));
+  expect(Object.keys(digest).length).toBe(9);
+  rows.forEach(function (row) {
+    expect(row.times.length).toBe(5);
+    row.times.forEach(function (ms) { expect(Number.isFinite(ms) && ms >= 0).toBe(true); });
+  });
+});
 
 Object.keys(PROFILES).forEach(function (profileKey) {
   const profile = PROFILES[profileKey];

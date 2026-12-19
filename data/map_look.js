@@ -41,7 +41,7 @@
   FBDATA.mapDetail = { desktop:'full', phone:'simple' };
 
   /* Ground of the tiled map (js/map_paint.js): sea depth, shore lines,
-     coast, land texture, relief and rivers. The terrain tints and the ink
+     coast, land texture, relief, rivers and what stands on each terrain. The terrain tints and the ink
      above are shared with it. Distances are in world cells unless named
      as CSS pixels; FB.mapPaint.catalogFaults checks the table. */
   FBDATA.mapGround = {
@@ -62,11 +62,39 @@
        brightness spread of large mottled patches; grain: per-pixel speckle */
     land:{ soften:2, patch:24, grain:5 },
     /* height of mountain crests, hill swells and gentle rolling ground;
-       slope light (gain, farGain when a cell is under 1.6 CSS pixels) lifts
-       lit slopes toward light and turns others toward shadow; snow covers
-       mountain heights between snowFrom and snowTo */
-    relief:{ mountains:2.9, hills:1.5, rolling:0.3, gain:0.42, farGain:0.24, light:'#fff8e2', lift:0.34,
-      shadow:'#3e3034', shade:0.5, snow:'#faf8f2', snowFrom:2, snowTo:2.7, snowStrength:0.4 },
+       slope light (farGain while a cell is under 1.3 CSS pixels, rising to
+       gain at 2.6) lifts lit slopes toward light and turns others toward
+       shadow; snow covers mountain heights between snowFrom and snowTo; rock
+       is the bare stone mixed into mountain ground */
+    relief:{ mountains:2.9, hills:1.5, rolling:0.3, gain:0.62, farGain:0.16, light:'#fff8e2', lift:0.46,
+      shadow:'#3e3034', shade:0.55, snow:'#faf8f2', snowFrom:1.6, snowTo:2.4, snowStrength:0.7,
+      rock:'#b3a89a', rockStrength:0.35 },
+    /* woods in forest counties: a darker ground color in patches about patch
+       cells across, cover of the county wooded (0 to 1). Trees stand on the
+       wooded patches once a cell is treesFrom CSS pixels wide, at least
+       spacing CSS pixels apart on average and size CSS pixels in radius, with
+       a crown lit toward crownLight, an edge line and a shadow. The realm
+       color is laid over them, so they are darker here than on the map */
+    woods:{ color:'#5f7a4c', strength:0.4, patch:6, cover:0.5, treesFrom:2.4, spacing:7.5, size:2.5,
+      crown:'#2c4a1c', crownLight:'#6d9440', edge:'#0c1408', shadow:0.42 },
+    /* sand dunes in desert counties: ridge height, the distance between
+       ridges in world cells and how far slow noise bends them */
+    dunes:{ height:0.85, period:4.5, bend:3.6 },
+    /* firs stand for round trees in woods north of this latitude, and on the
+       lower slopes of mountains everywhere (slopes: how much of them) */
+    firs:{ north:53, slopes:0.5, crown:'#1c3a2a', crownLight:'#4f7a58' },
+    /* farmland: strips about plot world cells long, in patches over cover of
+       the land: ploughed, ripe or green as the woods, by strength, with
+       furrows of that brightness spread along them. The colors are strong
+       because the realm color is laid over them. copse: how many small
+       groups of trees hills have */
+    fields:{ plough:'#75492a', ripe:'#f8d468', strength:0.62, furrow:34, plot:7, cover:0.66, copse:0.28 },
+    /* grass tufts on the steppe; cover and size as for the woods */
+    steppe:{ grass:'#4a4312', strength:0.8, cover:0.55, size:2.4 },
+    /* pools and reeds in marshes */
+    marsh:{ water:'#0a6a9c', reeds:'#26330f', strength:0.9, cover:0.75, size:2.6 },
+    /* bare stones and patches of snow (its strength) on the tundra */
+    tundra:{ stone:'#4c4b4c', stoneLight:'#a8a7a4', cover:0.5, size:2, snow:0.6 },
     /* river color with a dark edge edgeWidth CSS pixels wide; width scales
        the line, which grows downstream; meander moves the course by up to
        that many cells */

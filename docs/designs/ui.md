@@ -611,18 +611,27 @@ The ground layer is painted by `js/map_paint.js` (`FB.mapPaint`), which works on
 typed arrays only and touches no page element, so it also runs off the main thread. Terrain
 tints (`FBDATA.mapLook.terrain` with the wasteland mix) blend softly into each other over a few
 cells, with large mottled patches and a fine grain. Hills and mountains get relief shading lit
-from the upper left, mountain crests carry snow, and gentle rolling ground gives all land a faint
-shade. The sea runs from a pale shallow band along the coast through open water to deep water
+from the upper left, mountain crests carry snow over bare rock, and gentle rolling ground gives all
+land a faint shade. Relief is soft at the farthest zoom and comes up toward the middle one.
+Every terrain has its own ground, read from the county's terrain: wooded patches with round trees
+in forests (firs north of a set latitude and on the lower slopes of mountains), small groups of
+trees on hills, strips of ripe, green and ploughed land with furrows on farmland, grass tufts on
+the steppe, pools and reeds in marshes, stones and patches of snow on the tundra, and dunes in
+deserts. From the middle zoom in, trees, tufts, pools and stones stand at fixed world places, at
+least a set number of CSS pixels apart, so zooming in only adds more between them and they go on
+across tile edges; farther out they are left out. They stay off the shore and the rivers, and
+farmland has no trees, so it is never taken for woods. The sea runs from a pale shallow band along the coast through open water to deep water
 farther out, with a slow swell and pale shore lines (three by default) parallel to the coast, placed at
 fixed screen distances. A dark ink line runs along the land side of every coast; it follows the
 shifted county grid described below, so the realm layer, selection and hit testing keep the
 same coastline.
 Rivers wind gently, grow wider downstream, have a dark edge and show only on land; the realm
 layer is cut away under them so they keep their color under a realm's wash. Colors, depth bands,
-relief, shore lines and rivers come from `FBDATA.mapGround` in `data/map_look.js`. The painter
-keeps its lookup data as single bytes: the distance from the coast at full resolution and the
-blended terrain tint and the mountain and hill shares at half resolution, about 2.3 bytes per
-world cell with the rivers. The lookup data and the painter's fixed scratch space count against the memory cap
+relief, shore lines, rivers and the marks of each terrain come from `FBDATA.mapGround` in
+`data/map_look.js`. The painter keeps its lookup data as single bytes: the distance from the coast
+at full resolution, the blended terrain tint, the mountain and hill shares and the forest or
+desert share at half resolution, and one terrain per county, about 2.5 bytes per world cell with
+the rivers. The lookup data and the painter's fixed scratch space count against the memory cap
 below. When the ground table fails its checks, the ground keeps the plain look of the base
 image, and the two layers together then give the base image's colors.
 

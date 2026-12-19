@@ -2647,7 +2647,9 @@ The same file also holds `FBDATA.mapDetail`, the Map detail (`full` or `simple`)
 never chose one, for `desktop` and for `phone`, and `FBDATA.mapGround`, the ground of the Full
 map (see "Map tiles" in `docs/designs/ui.md`): the `sea` depth colors and bands,
 the `shore` lines, the `coast` ink line, the `land` blend, patches and grain, the `relief`
-heights, light, shadow and snow, and the `rivers`. `FB.mapPaint.catalogFaults` checks it. The
+heights, light, shadow, snow and bare rock, the `rivers`, and what stands on each terrain:
+`woods`, `firs`, `fields` (farmland), `steppe`, `marsh`, `tundra` and `dunes` (desert).
+`FB.mapPaint.catalogFaults` checks it. The
 tiled ground takes its terrain tints, wasteland mix and ink from `mapLook`, so a `mapLook` mod
 recolors it too. Neither is a mod key: a mod that names one is rejected as an unsupported
 top-level key.
