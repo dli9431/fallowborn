@@ -165,7 +165,7 @@ window.FB = window.FB || {};
     const M = FB.map;
     let total = bytesOf(M.canvas) + bytesOf(M.base) + bytesOf(M.baseFlat) + bytesOf(M.hilite) +
       bytesOf(scratch) + bytesOf(realmTile) + bytesOf(low);
-    const border = M.countyBorderCache && M.countyBorderCache.canvas;
+    const border = M.countyBorderCanvas;
     total += reserveBorders ? Math.max(bytesOf(border), bytesOf(M.canvas)) : bytesOf(border);
     const dejure = M.dejureBorderCache || {};
     Object.keys(dejure).forEach(function (mode) { if (dejure[mode]) total += bytesOf(dejure[mode].canvas); });

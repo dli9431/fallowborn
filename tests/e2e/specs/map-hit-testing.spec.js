@@ -360,6 +360,118 @@ test.describe('map hit testing and overlays with the edge shift', function () {
     expect(result.plain.seen, 'tiles off: each county twice, as its outline').toEqual(twice('outline'));
   });
 
+  test('close county borders keep their traced lines through ownership changes with tiles on', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(installProbe);
+    const result = await page.evaluate(function (center) {
+      const H = window.hitProbe, M = FB.map, T = FB.mapTiles, P = FB.mapPaint, w = FB.world, s = FB.state;
+      const realms = Object.keys(s.realms).sort().filter(function (id) { return id !== 'player' && s.realms[id].alive; });
+      const index = w.byId[center].idx + 1;
+      // one realm holds every county; the centre county gets the given owner and holder
+      function assign(owner, holder) {
+        M.setOwnerFns(function (pid) { return pid === center ? owner : realms[0]; }, M.colorOf, M.capitals,
+          function (pid) { return pid === center ? holder : realms[0]; }, M.colorOpacityOf);
+        M.buildBase();
+      }
+      // how often one frame traces edges: each trace places its points through one shift block
+      function traces() {
+        const block = P.shiftBlock;
+        let n = 0;
+        P.shiftBlock = function () { n++; return block.apply(P, arguments); };
+        try { M.render(); } finally { P.shiftBlock = block; }
+        return n;
+      }
+      // each strength of the drawn borders against the edges that should have it
+      function strengths(ofCenter) {
+        const tiles = M.countyBorderCache.tiles;
+        return [0, 1, 2].map(function (cls) {
+          const own = {};
+          Object.keys(tiles).forEach(function (id) { own[id] = tiles[id][cls]; });
+          return H.checkStrokes(H.tilePaths(own), function (a, b) {
+            if (!a || !b || w.provs[a - 1].wasteland !== w.provs[b - 1].wasteland) return cls === 2;
+            return cls === (a === index || b === index ? ofCenter : 0);
+          }, 80);
+        });
+      }
+      const out = { realms:realms.length, states:[] };
+      M.select(null);
+      assign(realms[0], realms[0]);
+      H.show(center, 14);
+      const canvas = M.countyBorderCanvas;
+      [[0, 0, 0], [0, 1, 1], [1, 1, 2], [0, 0, 0]].forEach(function (step) {
+        assign(realms[step[0]], realms[step[1]]);
+        const traced = traces();
+        out.states.push({ traced:traced, sameCanvas:M.countyBorderCanvas === canvas && M.countyBorderCache.canvas === canvas,
+          strengths:strengths(step[2]) });
+      });
+
+      // the store is bounded: after many other views the first one is traced again, the last one is not
+      M.centerOn(center, 8, true);
+      const home = { x:M.viewX, y:M.viewY };
+      out.homeFirst = traces();
+      out.homeAgain = (assign(realms[0], realms[0]), traces());
+      let last = null;
+      out.views = 0;
+      for (let y = 0; y < 7; y++) {
+        for (let x = 0; x < 8; x++) {
+          const view = { x:x * 128 + 8, y:y * 128 + 8 };
+          if (Math.abs(view.x - home.x) < 256 && Math.abs(view.y - home.y) < 256) continue;
+          M.viewX = view.x; M.viewY = view.y;
+          M.render();
+          last = view; out.views++;
+        }
+      }
+      assign(realms[0], realms[0]);
+      M.viewX = last.x; M.viewY = last.y;
+      out.lastAgain = traces();
+      M.viewX = home.x; M.viewY = home.y;
+      out.homeDropped = traces();
+
+      // a change away from the close band lets the canvas go
+      M.fitView();
+      assign(realms[0], realms[0]);
+      out.farCanvas = M.countyBorderCanvas === null;
+
+      // without tiles the borders are the grid's own and nothing is kept
+      T.setEnabled(false);
+      M.centerOn(center, 14, true);
+      out.plainTraces = traces();
+      const plain = M.countyBorderCanvas;
+      out.plainShifted = M.countyBorderCache.shifted;
+      assign(realms[0], realms[0]);
+      out.plainDropped = M.countyBorderCanvas === null;
+      M.render();
+      out.plainNew = !!M.countyBorderCanvas && M.countyBorderCanvas !== plain;
+      return out;
+    }, CENTER);
+    expect(result.realms).toBeGreaterThan(1);
+    result.states.forEach(function (state, i) {
+      const label = 'change ' + i;
+      expect(state.traced, label + ' reads no edges from the grid').toBe(0);
+      expect(state.sameCanvas, label + ' paints the same canvas').toBe(true);
+      state.strengths.forEach(function (r, cls) {
+        const name = label + ' strength ' + cls;
+        expect(r.missed, name + ' edge points off the stroke').toBe(0);
+        expect(r.offHit, name + ' edges of another strength').toBe(0);
+        expect(r.farHit, name + ' points far from any edge').toBe(0);
+      });
+      expect(state.strengths[0].on, label + ' plain county edges').toBeGreaterThan(10);
+    });
+    expect(result.states[1].strengths[1].on, 'realm strength around the county').toBeGreaterThan(10);
+    expect(result.states[2].strengths[2].on, 'sovereign strength around the county')
+      .toBeGreaterThan(result.states[0].strengths[2].on);
+    expect(result.views).toBeGreaterThan(30);
+    expect(result.homeFirst, 'new tiles are traced').toBeGreaterThan(0);
+    expect(result.homeAgain, 'kept through a change').toBe(0);
+    expect(result.lastAgain, 'the last view is kept').toBe(0);
+    expect(result.homeDropped, 'the oldest view was dropped').toBeGreaterThan(0);
+    expect(result.farCanvas, 'no canvas kept away from the close band').toBe(true);
+    expect(result.plainTraces, 'tiles off: no drawn edges').toBe(0);
+    expect(result.plainShifted).toBe(false);
+    expect(result.plainDropped, 'tiles off: the canvas goes with the change').toBe(true);
+    expect(result.plainNew).toBe(true);
+  });
+
   test('the focus shade and the market colors fill the drawn county shapes', async function ({ page }, testInfo) {
     await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
     await page.evaluate(installProbe);

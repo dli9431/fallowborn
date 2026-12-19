@@ -673,6 +673,13 @@ drawn shape (`FB.provinceShape`) when tiles are on. It holds the same edges as
 cell, and stroking thousands of those on each frame slowed the far view. With tiles off the
 overlay strokes `FB.provinceOutline`.
 
+The close-zoom county borders are traced from the world grid in blocks of 64 cells. With tiles
+on each block is traced once and its edges are joined into lines between the same two counties,
+which the map keeps until another world is loaded (64 blocks, or one screen when that is more;
+the least recently used go first). An ownership or color change only sorts the kept lines by
+border strength again and repaints the same canvas, so the new strengths show in the next frame
+without reading the grid. With tiles off the borders are traced again after every change.
+
 While zooming, the tiles already present are stretched to the new zoom and no tile is painted;
 the level matching the new zoom is chosen and painted once the zoom has been still for 200 ms,
 and the view sharpens tile by tile. A tile missing at the current level is filled from a

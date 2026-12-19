@@ -176,7 +176,7 @@ window.FB = window.FB || {};
     groupOutlineSmooth: null, selectedOutlineSmooth: null,
     highlightColor: null,
     dejureBorderMode: null, dejureBorderCache: {},
-    countyBorderCache: null,
+    countyBorderCache: null, countyBorderCanvas: null,
     onTap: null, dirty: true,
     marketGood: null,
     eventsOverlay: false, visibleEvents: [],
@@ -270,6 +270,7 @@ window.FB = window.FB || {};
     M.dejureBorderMode = null;
     M.dejureBorderCache = {};
     M.countyBorderCache = null;
+    M.countyBorderCanvas = null;
     M.warTargets = null;
     M.warSelected = null;
     M.warTargetMap = null;
@@ -356,7 +357,7 @@ window.FB = window.FB || {};
      birthplace picker uses it for counties a beginning does not offer; any
      other caller omits it, which clears the muting. */
   M.setOwnerFns = function (ownerOf, colorOf, capitals, holderOf, colorOpacityOf, mutedOf) {
-    M.countyBorderCache = null;
+    dropCountyBorders();
     M.ownerOf = ownerOf; M.colorOf = colorOf; M.capitals = capitals || [];
     M.mutedOf = typeof mutedOf === 'function' ? mutedOf : null;
     /* lookup for the per-label capital star; rebuilt with the capitals list */
@@ -425,7 +426,7 @@ window.FB = window.FB || {};
   };
 
   M.buildBase = function () {
-    M.countyBorderCache = null;
+    dropCountyBorders();
     if (FB.mapLabels) FB.mapLabels.invalidate();
     const w = FB.world, W = w.W, H = w.H;
     /* the tile path repaints its realm layer instead; it keeps no
@@ -744,26 +745,93 @@ window.FB = window.FB || {};
     return layout;
   }
 
-  /* With the edge shift, the county borders of one spatial tile run along
-     the drawn edges, graduated as below. */
-  function shiftedBorderTile(cache, tx, ty) {
-    const id = tx + ':' + ty;
-    if (cache.tiles[id]) return cache.tiles[id];
-    const w = FB.world, owners = cache.keys[0], holders = cache.keys[1];
+  /* With the edge shift, the drawn county edges of one spatial tile joined
+     into lines, each between the same two counties: [{ u, v, points }], the
+     county values on either side (0 for sea) and x, y pairs in world units.
+     The world grid fixes them, so they outlive ownership changes; only the
+     strength of a line depends on who holds its counties. The least recently
+     used tiles are dropped beyond KEPT_BORDER_TILES, or beyond one screen
+     when the view needs more. */
+  const KEPT_BORDER_TILES = 64;
+  let borderLines = new Map(), borderLinesGrid = null, borderTilesShown = 0;
+  function keptBorderLines(tx, ty) {
+    const w = FB.world, id = tx + ':' + ty;
+    if (borderLinesGrid !== w.grid) { borderLines = new Map(); borderLinesGrid = w.grid; }
+    let lines = borderLines.get(id);
+    if (lines) borderLines.delete(id); // put back below as the newest
+    else lines = traceBorderLines(tx, ty);
+    borderLines.set(id, lines);
+    const most = Math.max(KEPT_BORDER_TILES, borderTilesShown);
+    while (borderLines.size > most) borderLines.delete(borderLines.keys().next().value);
+    return lines;
+  }
+  function traceBorderLines(tx, ty) {
+    const w = FB.world, lines = [], pairs = new Map();
     const gx0 = Math.max(1, tx * DEJURE_TILE_SIZE), gy0 = Math.max(1, ty * DEJURE_TILE_SIZE);
     const gx1 = Math.min(w.W - 1, (tx + 1) * DEJURE_TILE_SIZE - 1);
     const gy1 = Math.min(w.H - 1, (ty + 1) * DEJURE_TILE_SIZE - 1);
-    const paths = [new Path2D(), new Path2D(), new Path2D()];
-    if (gx1 >= gx0 && gy1 >= gy0) {
-      const place = drawnPlacer(gx0, gy0, gx1, gy1);
-      drawnEdges(gx0, gy0, gx1, gy1, function (x0, y0, x1, y1, u, v) {
-        const cls = !u || !v ? 2 : holders[u - 1] === holders[v - 1] ? 0 : owners[u - 1] === owners[v - 1] ? 1 : 2;
-        const p = place(x0, y0), q = place(x1, y1);
-        paths[cls].moveTo(p[0], p[1]); paths[cls].lineTo(q[0], q[1]);
-      });
+    if (gx1 < gx0 || gy1 < gy0) return lines;
+    const place = drawnPlacer(gx0, gy0, gx1, gy1);
+    drawnEdges(gx0, gy0, gx1, gy1, function (x0, y0, x1, y1, a, b) {
+      const u = Math.min(a, b), v = Math.max(a, b), key = u * 65536 + v;
+      let pair = pairs.get(key);
+      if (!pair) { pair = { u:u, v:v, segs:[] }; pairs.set(key, pair); }
+      pair.segs.push(x0, y0, x1, y1);
+    });
+    function pointKey(x, y) { return (x * 2 + 8) * 65536 + (y * 2 + 8); }
+    pairs.forEach(function (pair) {
+      const segs = pair.segs, n = segs.length / 4, used = new Uint8Array(n), ends = new Map();
+      for (let i = 0; i < n * 2; i++) {
+        const key = pointKey(segs[i * 2], segs[i * 2 + 1]), list = ends.get(key);
+        if (list) list.push(i >> 1); else ends.set(key, [i >> 1]);
+      }
+      // one line from the point (x, y) of edge i, as far as unused edges lead on
+      function follow(i, x, y) {
+        const points = [];
+        let p = place(x, y);
+        points.push(p[0], p[1]);
+        while (i >= 0) {
+          used[i] = 1;
+          const far = segs[i * 4] === x && segs[i * 4 + 1] === y ? 2 : 0;
+          x = segs[i * 4 + far]; y = segs[i * 4 + far + 1];
+          p = place(x, y);
+          points.push(p[0], p[1]);
+          const list = ends.get(pointKey(x, y));
+          i = -1;
+          for (let k = 0; k < list.length; k++) if (!used[list[k]]) { i = list[k]; break; }
+        }
+        lines.push({ u:pair.u, v:pair.v, points:new Float32Array(points) });
+      }
+      // lines with a loose end start there; what is left runs in loops
+      for (let i = 0; i < n * 2; i++) {
+        const x = segs[i * 2], y = segs[i * 2 + 1];
+        if (!used[i >> 1] && ends.get(pointKey(x, y)).length === 1) follow(i >> 1, x, y);
+      }
+      for (let i = 0; i < n; i++) if (!used[i]) follow(i, segs[i * 4], segs[i * 4 + 1]);
+    });
+    return lines;
+  }
+  /* With the edge shift, the county borders of one spatial tile, graduated
+     as below. */
+  function shiftedBorderTile(cache, tx, ty) {
+    const id = tx + ':' + ty;
+    if (cache.tiles[id]) return cache.tiles[id];
+    const owners = cache.keys[0], holders = cache.keys[1];
+    const paths = [new Path2D(), new Path2D(), new Path2D()], lines = keptBorderLines(tx, ty);
+    for (let i = 0; i < lines.length; i++) {
+      const u = lines[i].u, v = lines[i].v, points = lines[i].points;
+      const path = paths[!u || !v ? 2 : holders[u - 1] === holders[v - 1] ? 0 : owners[u - 1] === owners[v - 1] ? 1 : 2];
+      path.moveTo(points[0], points[1]);
+      for (let k = 2; k < points.length; k += 2) path.lineTo(points[k], points[k + 1]);
     }
     cache.tiles[id] = paths;
     return paths;
+  }
+  /* Forget the close-zoom borders after an ownership change. With map tiles
+     on and the borders in view, the canvas stays for the next frame. */
+  function dropCountyBorders() {
+    M.countyBorderCache = null;
+    if (M.zoom < SITE_Z_MID || !M.shifted()) M.countyBorderCanvas = null;
   }
 
   function countyBorderTile(cache, tx, ty) {
@@ -832,6 +900,7 @@ window.FB = window.FB || {};
       Math.floor((sx + width / z + 2) / DEJURE_TILE_SIZE));
     const ty1 = Math.min(Math.floor((FB.world.H - 1) / DEJURE_TILE_SIZE),
       Math.floor((sy + height / z + 2) / DEJURE_TILE_SIZE));
+    borderTilesShown = Math.max(0, tx1 - tx0 + 1) * Math.max(0, ty1 - ty0 + 1);
     paint.lineWidth = 1.2 / z;
     paint.lineJoin = 'round'; paint.lineCap = 'round';
     for (let cls = 0; cls < 3; cls++) {
@@ -847,7 +916,8 @@ window.FB = window.FB || {};
     const shifted = M.shifted();
     if (M.countyBorderCache && M.countyBorderCache.shifted !== shifted) M.countyBorderCache = null;
     if (!M.countyBorderCache) {
-      const canvas = document.createElement('canvas');
+      const canvas = M.countyBorderCanvas || document.createElement('canvas');
+      M.countyBorderCanvas = canvas;
       M.countyBorderCache = { keys:ownerHolderKeys(), tiles:{}, canvas:canvas,
         ctx:canvas.getContext('2d'), view:null, shifted:shifted };
     }
