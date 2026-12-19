@@ -82,6 +82,20 @@ async function measureInPage(input) {
     try { return originalBuild.apply(this, arguments); }
     finally { builds.push(performance.now() - t0); }
   };
+  /* The share of each frame's render spent copying the backdrop (the tile
+     path's draw) and drawing names, to tell them from the rest. */
+  const parts = { tiles:0, labels:0 };
+  const tileApi = FB.mapTiles, labelApi = FB.mapLabels;
+  const originalTileDraw = tileApi && tileApi.draw, originalLabelDraw = labelApi && labelApi.draw;
+  function timed(original, key) {
+    return function () {
+      const t0 = performance.now();
+      try { return original.apply(this, arguments); }
+      finally { parts[key] += performance.now() - t0; }
+    };
+  }
+  if (originalTileDraw) tileApi.draw = timed(originalTileDraw, 'tiles');
+  if (originalLabelDraw) labelApi.draw = timed(originalLabelDraw, 'labels');
 
   function observeLongTasks() {
     const entries = [];
@@ -132,18 +146,24 @@ async function measureInPage(input) {
     await settleAtZoom();
     if (input.tiles) FB.mapTiles.stats.sliceMaxMs = 0;
     const watcher = observeLongTasks();
-    const frameMs = [], renderMs = [];
+    const frameMs = [], renderMs = [], tileDrawMs = [], labelMs = [], roughFrames = [];
+    const slicesBefore = input.tiles ? FB.mapTiles.stats.slices : 0;
     let last = await nextFrame();
     const callsBefore = renderLog.calls;
     for (let i = 0; i < count; i++) {
-      renderLog.sum = 0;
+      renderLog.sum = 0; parts.tiles = 0; parts.labels = 0;
       act(i);
       const stamp = await nextFrame();
       frameMs.push(round(stamp - last)); renderMs.push(round(renderLog.sum));
+      tileDrawMs.push(round(parts.tiles)); labelMs.push(round(parts.labels));
+      if (input.tiles) roughFrames.push(!!(FB.mapTiles.stats.frame && FB.mapTiles.stats.frame.rough));
       last = stamp;
     }
     const longTasks = await watcher.stop();
     return { frameMs:frameMs, renderMs:renderMs, renders:renderLog.calls - callsBefore,
+      tileDrawMs:tileDrawMs, labelMs:labelMs,
+      roughFrames:roughFrames.filter(Boolean).length,
+      tileSlices:input.tiles ? FB.mapTiles.stats.slices - slicesBefore : null,
       longTasks:longTasks, tileSliceMaxMs:input.tiles ? round(FB.mapTiles.stats.sliceMaxMs) : null };
   }
 
@@ -249,6 +269,8 @@ async function measureInPage(input) {
       counties:FB.world.provs.length };
   } finally {
     M.render = originalRender; M.buildBase = originalBuild; renderLog.onRender = null;
+    if (originalTileDraw) tileApi.draw = originalTileDraw;
+    if (originalLabelDraw) labelApi.draw = originalLabelDraw;
   }
   return out;
 }
@@ -416,6 +438,15 @@ function buildReport(raw, context) {
         note:'sample 0 follows the first frames of the session and carries cold caches' }
     },
     longTasks:{ pan:lt(raw.pan), zoom:lt(raw.zoomFrames), buildBase:lt(raw.build), firstMap:lt(raw.firstMap) },
+    /* where the render time of a pan or zoom frame goes: the backdrop copy
+       and the names; with tiles, frames copied without smoothing while the
+       view moved and the painting tasks that ran during the phase */
+    frameParts:{
+      pan:{ tileDrawMs:summarize(raw.pan.tileDrawMs || []), labelMs:summarize(raw.pan.labelMs || []),
+        roughFrames:raw.pan.roughFrames, tileSlices:raw.pan.tileSlices },
+      zoom:{ tileDrawMs:summarize(raw.zoomFrames.tileDrawMs || []), labelMs:summarize(raw.zoomFrames.labelMs || []),
+        roughFrames:raw.zoomFrames.roughFrames, tileSlices:raw.zoomFrames.tileSlices }
+    },
     canvases:{ list:canvases, retainedBytes:sum(retained), visibleBytes:sum(canvases.filter(function (row) { return row.visible; })),
       totalBytes:sum(canvases) }
   };

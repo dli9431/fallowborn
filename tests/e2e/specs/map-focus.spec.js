@@ -4,6 +4,8 @@ dependsOnRuntime(__filename, [
   'data/actions.js',
   'js/actions.js',
   'js/mapview.js',
+  'js/map_tiles.js',
+  'js/map_paint.js',
   'js/ui_panels.js',
   'js/ui_topbar.js',
   'css/style.css'

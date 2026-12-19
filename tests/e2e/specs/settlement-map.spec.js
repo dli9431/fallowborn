@@ -5,6 +5,8 @@ dependsOnRuntime(__filename, [
   'js/treasury.js',
   'js/actions.js',
   'js/mapview.js',
+  'js/map_tiles.js',
+  'js/map_paint.js',
   'js/travel.js',
   'js/ui_misc.js',
   'js/ui_modals.js',

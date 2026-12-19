@@ -434,10 +434,11 @@ test.describe('map tiles on desktop', function () {
             P.paintGround(tables, Object.assign({ classes:classes }, req), px, req.w);
             const land = new Uint8Array(n);
             for (let y = 0; y < req.h; y++) {
-              const cy = Math.floor(req.y0 + (y + 0.5) / s);
+              const wy = req.y0 + (y + 0.5) / s;
               for (let x = 0; x < req.w; x++) {
-                const cx = Math.floor(req.x0 + (x + 0.5) / s), i = y * req.w + x, c = classes[i];
-                const isLand = grid[cy * W + cx] !== 0;
+                const wx = req.x0 + (x + 0.5) / s, i = y * req.w + x, c = classes[i];
+                // land or sea of the drawn map: the county grid moved by the shared edge shift
+                const isLand = P.drawnCell(grid, W, w.H, wx, wy) !== 0;
                 land[i] = isLand ? 1 : 0;
                 row.pixels++;
                 if (c === C.coast) {
