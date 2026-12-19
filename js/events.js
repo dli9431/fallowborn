@@ -6443,6 +6443,7 @@ window.FB = window.FB || {};
     if (!state || !state.player || state.player.tier !== 0) return null;
     const p = state.player;
     if (p.tenure && p.tenure.status === 'active') {
+      if (FB.syncSerfTenureHome(state, 'legacy_repair')) return p.tenure;
       normalizeSerfTenure(state, p.tenure);
       return p.tenure;
     }
@@ -7422,6 +7423,37 @@ window.FB = window.FB || {};
     return newTenure;
   };
 
+  /* Tenure binds a household to one exact home. Every freedom route refuses a
+     tenure that names another home, so a serf household that has moved needs
+     a new one. Also repairs saves whose household moved without it. Reads
+     only the saved home and consumes no RNG. */
+  FB.syncSerfTenureHome = function (state, formedBy) {
+    const tenure = FB.activeSerfTenure(state);
+    if (!tenure || state.player.travel) return false;
+    const p = state.player;
+    const home = serfFreedomHome(state);
+    if (!home.provinceId || (tenure.provinceId === home.provinceId &&
+        tenure.settlement === home.settlementIndex)) return false;
+    const sites = FB.world && FB.world.sitesByProv &&
+      FB.world.sitesByProv[home.provinceId];
+    if (sites && sites.list && !sites.list[home.settlementIndex]) {
+      p.homeSettlement = 0;
+    }
+    return !!FB.replaceSerfTenure(state, formedBy || 'legacy_repair',
+      'forced_relocation');
+  };
+
+  /* Call after a move has changed player.provinceId. The former settlement
+     slot means nothing in the new county, so the household starts at its
+     main settlement under the new county's lord. */
+  FB.relocateSerfHousehold = function (state) {
+    const tenure = FB.activeSerfTenure(state);
+    if (!tenure || tenure.provinceId === state.player.provinceId) return false;
+    state.player.homeSettlement = 0;
+    if (FB.syncHomeCountyLord) FB.syncHomeCountyLord(state);
+    return FB.syncSerfTenureHome(state, 'forced_settlement');
+  };
+
   FB.tenureText = function (state, charId, kind, id, def, field, keyFields) {
     if (!def) return '';
     if (keyFields) {
@@ -7757,6 +7789,8 @@ window.FB = window.FB || {};
 
     if (!state.player.tenure || state.player.tenure.status !== 'active') {
       FB.ensureSerfTenure(state, 'legacy_repair');
+    } else {
+      FB.syncSerfTenureHome(state, 'legacy_repair');
     }
     const tenure = FB.activeSerfTenure(state);
     if (!tenure || typeof tenure !== 'object' || !tenure.archetypeId || !Array.isArray(tenure.duties) || !tenure.provinceId) return;
@@ -8067,11 +8101,19 @@ window.FB = window.FB || {};
     };
   };
 
+  /* The one lord who can authorize freedom. Quotes, offers and the resolver
+     all read this, so a route shown as ready cannot name a different lord. */
   function serfFreedomLord(state) {
+    if (FB.homeCountyAuthority) {
+      const authority = FB.homeCountyAuthority(state);
+      return authority.characterId && authority.characterId !== state.player.charId
+        ? state.chars[authority.characterId] : null;
+    }
     const id = state && state.roles && state.roles.lord;
     const lord = id && state.chars && state.chars[id];
     return lord && !lord.dead ? lord : null;
   }
+  FB.serfFreedomLord = serfFreedomLord;
 
   function serfFreedomHome(state) {
     const p = state.player;
@@ -12989,6 +13031,7 @@ window.FB = window.FB || {};
       FB.changePlayerLiege(state,
         p.tier >= 3 && rid && rid !== 'player' ? rid : null,
         'travel:permanent_move');
+      FB.relocateSerfHousehold(state);
       if (FB.invalidateGuildMonopolies) FB.invalidateGuildMonopolies(state);
       if (FB.enterpriseList) FB.enterpriseList(state);
       if (FB.localFolkArrive) FB.localFolkArrive(state, dest);

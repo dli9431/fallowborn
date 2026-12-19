@@ -6,12 +6,15 @@ dependsOnRuntime(__filename, [
   'data/actions.js',
   'data/economy.js',
   'data/events_peasant.js',
+  'data/events_world.js',
   'data/map_data.js',
   'data/technology.js',
   'js/actions.js',
   'js/lordships.js',
   'js/events.js',
   'js/i18n.js',
+  'js/intrigue.js',
+  'js/justice.js',
   'js/main.js',
   'js/messages.js',
   'js/model.js',
@@ -1258,6 +1261,115 @@ for (const width of [320, 390, 1440]) {
   });
 }
 
+
+for (const route of ['pestilence', 'debt', 'exile']) {
+  test('a serf household moved by ' + route + ' is bound to its new home and can buy freedom',
+    async function ({ page }) {
+      const moved = await page.evaluate(function (route) {
+        const s = FB.state, p = s.player;
+        const origin = p.provinceId, formerTenure = p.tenure;
+        p.homeSettlement = 1;
+        formerTenure.settlement = 1;
+        if (route === 'pestilence') {
+          const flee = FB.eventById('pestilence_rages').options.filter(function (option) {
+            return option.effects && option.effects.moveRandom;
+          })[0];
+          FB.applyEffects(s, flee.effects, {});
+        } else if (route === 'debt') {
+          FB.fns.bondage_flee(s);
+        } else {
+          const rulerRealm = FB.settlementCountyHolder(s, origin);
+          const ruler = FB.realmRulerCharacterSnapshot(s, rulerRealm) ||
+            FB.materializeRealmRuler(s, rulerRealm);
+          FB.captureIntrigue(s, ruler.id, p.charId, 'judicial', rulerRealm);
+          FB.justiceApplyPunishment(s, ruler.id, p.charId, 'exile');
+          FB.fns.justice_submit(s, { justiceId:s.justice.pending.id });
+        }
+        p.gold = 10000;
+        const lord = { kind:'character', id:FB.serfFreedomLord(s).id };
+        FB.adjustStanding(s, lord, 0 - FB.standingOf(s, lord), 'test:new_lord');
+        return {
+          moved:p.provinceId !== origin, tier:p.tier,
+          formerStatus:formerTenure.status,
+          status:p.tenure.status, formedBy:p.tenure.formedBy,
+          prior:p.tenure.priorClosure.provinceId === origin,
+          bound:p.tenure.provinceId === p.provinceId,
+          settlement:[p.homeSettlement, p.tenure.settlement],
+          purchase:FB.freedomPurchaseStatus(s).ready
+        };
+      }, route);
+      expect(moved).toEqual({
+        moved:true, tier:0, formerStatus:'closed', status:'active',
+        formedBy:'forced_settlement', prior:true, bound:true,
+        settlement:[0, 0], purchase:true
+      });
+    });
+}
+
+test('a save with a tenure left in the former county is repaired and its family can buy freedom',
+  async function ({ page }) {
+    const state = await page.evaluate(function () {
+      const s = FB.state, p = s.player;
+      const origin = p.provinceId;
+      /* The shape older builds saved: the household moved, its tenure did not. */
+      const destination = Object.keys(FB.world.adj[origin]).sort().filter(function (id) {
+        return !FB.world.byId[id].wasteland && FB.settlementCountyHolder(s, id);
+      })[0];
+      p.provinceId = destination;
+      const lord = { kind:'character', id:FB.syncHomeCountyLord(s).id };
+      FB.adjustStanding(s, lord, 0 - FB.standingOf(s, lord), 'test:new_lord');
+      p.gold = 1552;
+      const blocked = FB.freedomPurchaseStatus(s);
+      const petition = FB.freedomPetitionStatus(s);
+      const stale = { ready:blocked.ready, reason:blocked.reason,
+        sameReason:petition.reason === blocked.reason,
+        needsStanding:!!petition.needsStanding };
+      const rng = JSON.stringify(FB.getRngState());
+      const synced = FB.syncSerfTenureHome(JSON.parse(JSON.stringify(s)), 'legacy_repair');
+      const rngStable = rng === JSON.stringify(FB.getRngState());
+      FB.save.restore(FB.save.parseExport(FB.save.exportState()));
+      const after = FB.state.player;
+      FB.ui.showFreedomPurchase();
+      return { stale:stale, synced:synced, rngStable:rngStable,
+        bound:after.tenure.provinceId === destination,
+        formedBy:after.tenure.formedBy, turn:FB.state.turn,
+        price:FB.freedomPurchasePrice(FB.state) };
+    });
+    expect(state.stale).toEqual({
+      ready:false, reason:'No active customary tenure binds this household.',
+      sameReason:true, needsStanding:false
+    });
+    expect(state.synced).toBe(true);
+    expect(state.rngStable).toBe(true);
+    expect(state.bound).toBe(true);
+    expect(state.formedBy).toBe('legacy_repair');
+
+    await expect(page.locator('[data-freedom-purchase-status]')).toHaveText('Ready to purchase.');
+    await page.locator('#freedom-purchase-confirm').click();
+    await waitForUiRefresh(page);
+    const bought = await page.evaluate(function () {
+      const s = FB.state;
+      return { tier:s.player.tier, turn:s.turn,
+        route:s.player.familyFreedom.first.route,
+        price:s.player.familyFreedom.first.price };
+    });
+    expect(bought).toEqual({ tier:1, turn:state.turn + 1, route:'purchase', price:state.price });
+  });
+
+test('the purchase resolver uses the reigning county lord when the cached role is missing',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const s = FB.state;
+      const lord = FB.getRole(s, 'lord', true);
+      s.player.gold = 10000;
+      delete s.roles.lord;
+      const ready = FB.freedomPurchaseStatus(s).ready;
+      const resolved = FB.resolveSerfFreedom(s, { route:'purchase' }, {});
+      return { ready:ready, sameLord:!!resolved && resolved.lordId === lord.id,
+        tier:s.player.tier };
+    });
+    expect(result).toEqual({ ready:true, sameLord:true, tier:1 });
+  });
 
 test('purchased freedom earns gratitude only once from each newly freed relative', async function ({ page }) {
   const result = await page.evaluate(function () {

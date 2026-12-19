@@ -2071,7 +2071,10 @@ window.FB = window.FB || {};
       out.reason = FB.T('Return home before purchasing freedom.');
       return out;
     }
-    if (!FB.activeSerfTenure || !FB.activeSerfTenure(state)) {
+    const tenure = FB.activeSerfTenure && FB.activeSerfTenure(state);
+    const home = freedomHome(state);
+    if (!tenure || tenure.provinceId !== home.provinceId ||
+        tenure.settlement !== home.settlementIndex) {
       out.reason = FB.T('No active customary tenure binds this household.');
       return out;
     }
@@ -2263,14 +2266,7 @@ window.FB = window.FB || {};
   };
 
   function freedomCurrentLord(state) {
-    if (FB.homeCountyAuthority) {
-      const authority = FB.homeCountyAuthority(state);
-      return authority.characterId && authority.characterId !== state.player.charId
-        ? state.chars[authority.characterId] : null;
-    }
-    const id = state && state.roles && state.roles.lord;
-    const lord = id && state.chars && state.chars[id];
-    return lord && !lord.dead ? lord : null;
+    return FB.serfFreedomLord(state);
   }
 
   function freedomTermAtStanding(standing) {
@@ -2493,6 +2489,7 @@ window.FB = window.FB || {};
       return out;
     }
     if (out.standing < out.threshold && !out.invitation) {
+      out.needsStanding = true;
       out.reason = FB.T('Requires +{standing} Standing with the current lord.', {
         standing:out.threshold
       });
