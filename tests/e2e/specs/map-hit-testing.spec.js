@@ -2,7 +2,7 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'js/map_tiles.js', 'js/mapview.js', 'js/map_paint.js', 'js/map_labels.js',
-  'js/market.js', 'js/travel.js', 'js/tournaments.js', 'js/ui_misc.js', 'js/util.js',
+  'js/armies.js', 'js/market.js', 'js/travel.js', 'js/tournaments.js', 'js/ui_misc.js', 'js/util.js',
   'data/map_look.js', 'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -293,6 +293,71 @@ test.describe('map hit testing and overlays with the edge shift', function () {
       if (name !== 'county') expect(r.offHit, name + ' edges without a line stroked').toBe(0);
     });
     expect(result.dejure.off, 'edges inside a duchy').toBeGreaterThan(0);
+  });
+
+  test('troop county outlines at far zoom stroke the joined drawn shape with tiles on', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(installProbe);
+    const result = await page.evaluate(function (center) {
+      const H = window.hitProbe, M = FB.map, T = FB.mapTiles, w = FB.world, s = FB.state;
+      H.show(center, 14);
+      // the joined shape runs along the drawn edges of its county and no other edge
+      const index = w.byId[center].idx + 1;
+      const edges = H.checkStrokes([FB.provinceShape(center)], function (a, b) { return (a === index) !== (b === index); }, 120);
+
+      // one host in the centre county and in two of its neighbours
+      const pids = [center].concat(Object.keys(w.adj[center]).sort().filter(function (id) {
+        return w.byId[id] && !w.byId[id].wasteland;
+      }).slice(0, 2));
+      const realm = Object.keys(s.realms).sort().find(function (id) { return id !== 'player' && s.realms[id].alive; });
+      FB.selectArmy(null);
+      s.armies = pids.map(function (pid, i) {
+        return { id:'outline-host-' + i, realm:realm, at:pid, from:pid, men:400, size:400,
+          units:{ levy:400 }, path:[], moveLeft:0, supply:100 };
+      });
+      // the paths one frame strokes, told apart by county and kind
+      function strokes(view) {
+        view();
+        if (T.active()) T.flush();
+        const kinds = new Map();
+        pids.forEach(function (pid) {
+          const shape = FB.provinceShape(pid);
+          if (shape) kinds.set(shape, 'shape ' + pid);
+          kinds.set(FB.provinceOutline(pid), 'outline ' + pid);
+        });
+        const seen = {}, ctx = M.ctx;
+        ctx.stroke = function (path) {
+          const kind = kinds.get(path);
+          if (kind) seen[kind] = (seen[kind] || 0) + 1;
+          return CanvasRenderingContext2D.prototype.stroke.apply(ctx, arguments);
+        };
+        try { M.render(); } finally { delete ctx.stroke; }
+        return { zoom:M.zoom, seen:seen };
+      }
+      const far = function () { M.fitView(); };
+      const tiles = strokes(far);
+      const nearer = strokes(function () { M.centerOn(center, 1.4, true); });
+      T.setEnabled(false);
+      const plain = strokes(far);
+      return { pids:pids, edges:edges, tiles:tiles, nearer:nearer, plain:plain, shapeWithoutTiles:FB.provinceShape(center) };
+    }, CENTER);
+    expect(result.edges.on, 'edge points checked').toBeGreaterThan(10);
+    expect(result.edges.moved, 'edge points off the grid lines').toBeGreaterThan(0);
+    expect(result.edges.missed, 'drawn edge points off the stroke').toBe(0);
+    expect(result.edges.farHit, 'points far from any edge on the stroke').toBe(0);
+    expect(result.edges.offHit, 'other edges stroked').toBe(0);
+    expect(result.pids.length).toBe(3);
+    const twice = function (kind) {
+      const out = {};
+      result.pids.forEach(function (pid) { out[kind + ' ' + pid] = 2; });
+      return out;
+    };
+    expect(result.tiles.zoom).toBeLessThan(1.35);
+    expect(result.tiles.seen, 'tiles on: each county twice, as a joined shape').toEqual(twice('shape'));
+    expect(result.nearer.seen, 'no troop county outline from zoom 1.35').toEqual({});
+    expect(result.plain.zoom).toBeLessThan(1.35);
+    expect(result.shapeWithoutTiles).toBeNull();
+    expect(result.plain.seen, 'tiles off: each county twice, as its outline').toEqual(twice('outline'));
   });
 
   test('the focus shade and the market colors fill the drawn county shapes', async function ({ page }, testInfo) {

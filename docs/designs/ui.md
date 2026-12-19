@@ -667,6 +667,12 @@ travel routes, market routes and tournament markers are placed at the drawn poin
 grid point (`FB.map.markPoint`), so a marker sits in the county it belongs to; below it the
 shift is under a pixel. With tiles off nothing is shifted.
 
+The outlines around counties with troops, drawn below zoom 1.35, stroke the county's closed
+drawn shape (`FB.provinceShape`) when tiles are on. It holds the same edges as
+`FB.provinceOutline` joined into a few loops. That outline starts a new line for every half
+cell, and stroking thousands of those on each frame slowed the far view. With tiles off the
+overlay strokes `FB.provinceOutline`.
+
 While zooming, the tiles already present are stretched to the new zoom and no tile is painted;
 the level matching the new zoom is chosen and painted once the zoom has been still for 200 ms,
 and the view sharpens tile by tile. A tile missing at the current level is filled from a
