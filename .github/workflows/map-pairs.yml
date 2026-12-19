@@ -20,7 +20,7 @@ on:
         type: number
         default: 3
       cases:
-        description: Space-separated cases (desktop:far ... phone:close, desktop:conquest, phone:conquest, diag:desktop:far ...); empty for the six pan cases and both conquests
+        description: Space-separated cases (desktop:far ... phone:close, desktop:conquest, phone:conquest, diag:desktop:far ..., arms:phone:far for the five far presentations of the baseline); empty for the six pan cases and both conquests
         type: string
         default: ''
 
@@ -64,6 +64,7 @@ jobs:
           echo "image=mcr.microsoft.com/playwright:v${version}-noble" >> "$GITHUB_OUTPUT"
           list="${CASES:-desktop:far desktop:middle desktop:close phone:far phone:middle phone:close desktop:conquest phone:conquest}"
           for c in $list; do
+            if [ "$c" = arms:phone:far ]; then continue; fi
             if [[ ! "$c" =~ ^(diag:)?(desktop|phone):(far|middle|close|conquest)$ ]] || [[ "$c" == diag:*:conquest ]]; then
               echo "Unknown case: $c" >&2; exit 2
             fi
@@ -123,6 +124,24 @@ jobs:
             cp -a "$root/tooling/tests/e2e" "$root/$rev/tests/e2e"
           done
           IFS=: read -r a b c <<< "$CASE"
+          if [ "$a" = arms ]; then
+            # five ways of drawing the phone far view of one game revision
+            # (the baseline), each in a new browser, there and back
+            mkdir -p "$root/results"
+            export FB_MAP_FAR=1
+            failed=0; n=0
+            for arm in O T R P C C P R T O; do
+              n=$((n + 1))
+              export FB_MAP_FAR_ORDER="$n" FB_MAP_FAR_PASS=$(( n <= 5 ? 1 : 2 ))
+              echo "map-arm {\"order\":$n,\"arm\":\"$arm\",\"sha\":\"$BASELINE_SHA\"}"
+              cmd=(npx playwright test specs/map-far-presentation.spec.js --project=chromium-served --workers=1 --retries=0 --grep "far arm $arm:" --reporter=line --output="$root/results/$n-$arm")
+              ( cd "$root/baseline/tests/e2e" && timeout --signal=INT --kill-after=30s 600s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$arm.log"
+              status=${PIPESTATUS[0]}
+              echo "map-arm-end {\"order\":$n,\"arm\":\"$arm\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+            exit "$failed"
+          fi
           diag=0
           if [ "$a" = diag ]; then diag=1; profile="$b"; zoom="$c"; else profile="$a"; zoom="$b"; fi
           if [ "$profile" = desktop ]; then title="desktop 1920 by 1200 at ratio 1"; else title="phone 390 by 844 at ratio 3"; fi
