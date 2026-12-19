@@ -5,7 +5,8 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'data/bookmark_church_rulers.js', 'data/bookmark_manifest.js', 'data/government_powers_church.js',
   'data/ecclesiastical_profiles.js', 'data/religious_activities.js', 'data/bookmark_1096_mainz.js', 'data/bookmark_1096_pilgrim.js',
-  'data/bookmark_1204_terrain.js', 'data/bookmark_1241_core_starts.js', 'js/bookmark_sources.js', 'js/institutions.js',
+  'data/bookmark_1204_terrain.js', 'data/bookmark_1241_core_starts.js', 'data/realm_names_starts.js',
+  'js/bookmark_sources.js', 'js/institutions.js',
   'js/government_church_lands.js', 'js/government_ecclesiastical.js', 'js/ecclesiastical_validation.js',
   'js/ecclesiastical_strategies.js', 'js/local_office_appointments.js', 'js/story_household_refuge.js', 'js/authority.js',
   'js/treasury.js', 'js/model.js', 'js/world.js', 'js/mods.js', 'js/save.js', 'js/main.js'
@@ -131,10 +132,14 @@ Object.keys(DATES).forEach(function (id) {
         const s = FB.state, now = FB.bookmark(input.id), before = FB.bookmark(input.id, input.prior);
         const ids = input.rulers.map(function (row) { return row[0]; }), counties = input.rulers.map(function (row) { return row[1]; });
         function others(world) { return JSON.stringify(world.provinces.filter(function (p) { return counties.indexOf(p.id) < 0; })); }
+        // Only a date's fresh revision has the newer realm names (data/realm_names_starts.js).
+        function nameless(realms) {
+          return JSON.stringify(realms.map(function (realm) { const row = Object.assign({}, realm); delete row.name; return row; }));
+        }
         const stamp = JSON.stringify([s, FBDATA.bookmarks[input.id]]), rng = FB.getRngState(), uid = FB.getUidCounter();
         const out = { revision:s.start.revision, faults:FB.validateBookmark(now), old:FB.validateBookmark(before),
-          // Nothing else about the date changes.
-          rest:[others(now) === others(before), JSON.stringify(now.realms.slice(0, before.realms.length)) === JSON.stringify(before.realms),
+          // Nothing else about the date changes but those names.
+          rest:[others(now) === others(before), nameless(now.realms.slice(0, before.realms.length)) === nameless(before.realms),
             now.realms.slice(before.realms.length).map(function (realm) { return realm.id; })],
           lords:input.rulers.map(function (row) { return s.holder[row[4]]; }) };
         out.stands = ids.map(CHURCH.stands);

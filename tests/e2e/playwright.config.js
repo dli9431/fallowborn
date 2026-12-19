@@ -36,6 +36,7 @@ const compatibilityProjectTests = [
   '**/boot.spec.js',
   '**/holywar-accessibility.spec.js',
   '**/journeys.spec.js',
+  '**/map-simple-update.spec.js',
   '**/save-v4-integration.spec.js',
   '**/title-id-migration.spec.js',
   '**/indexeddb-storage.spec.js'

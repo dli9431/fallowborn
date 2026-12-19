@@ -575,6 +575,15 @@ sovereign's), **Mine** (only your realm), **Liege** (your liege's whole sub-real
 Market commodity prices are inspected through the separate Market Lens HUD button.
 Membership walks `FB.liegeChain` over `state.holder` for the realm-based modes.
 
+Every map refresh selects the county again, so the highlight follows conquests.
+`FB.map.select` only works out the members and keeps everything it has when the county and its
+group are the same; a new accent color never rebuilds anything. The frame that draws a changed
+selection builds the rest: the outline variant its zoom strokes, and the shade raster, repainted
+only over the counties that joined or left the group (whole when they cover more than half the
+world, after a new world, or after the browser dropped the image). Read the outlines and the
+raster (`groupOutline`, `selectedOutline`, their `Smooth` variants and `hilite`) after a frame,
+not straight after the call. `focusMembers` and `focusGroupActive` are set at once.
+
 ## County population & lightweight demographics
 
 Each inhabited county tracks an integer civilian population record in `state.population.counties[pid]` (`js/population.js`).

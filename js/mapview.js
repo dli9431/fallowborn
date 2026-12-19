@@ -176,7 +176,7 @@ window.FB = window.FB || {};
     groupOutlineSmooth: null, selectedOutlineSmooth: null,
     highlightColor: null,
     dejureBorderMode: null, dejureBorderCache: {},
-    countyBorderCache: null,
+    countyBorderCache: null, countyBorderCanvas: null,
     onTap: null, dirty: true,
     marketGood: null,
     eventsOverlay: false, visibleEvents: [],
@@ -230,6 +230,17 @@ window.FB = window.FB || {};
     M.baseFlatCtx = M.baseFlat.getContext('2d');
     M.hilite = document.createElement('canvas');
     M.hiliteCtx = M.hilite.getContext('2d');
+    // a canvas the browser dropped comes back blank: paint the whole world next time
+    for (const image of [M.base, M.baseFlat]) {
+      image.addEventListener('contextlost', forgetPainted);
+      image.addEventListener('contextrestored', forgetPainted);
+    }
+    // browsers that do not report it drop canvases while the page is hidden
+    if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetPainted);
+    // the shade of a selection is kept between refreshes in the same way
+    M.hilite.addEventListener('contextlost', forgetShade);
+    M.hilite.addEventListener('contextrestored', forgetShade);
+    if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetShade);
 
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -245,10 +256,12 @@ window.FB = window.FB || {};
      loading another date in one session cannot stack pointer handlers. */
   M.useWorld = function () {
     if (!M.canvas || !FB.world) return;
+    forgetPainted();
     M.base.width = FB.world.W; M.base.height = FB.world.H;
     /* flat close-zoom backdrop, same 1:1 raster geometry as the base */
     M.baseFlat.width = FB.world.W; M.baseFlat.height = FB.world.H;
     M.hilite.width = FB.world.W; M.hilite.height = FB.world.H;
+    forgetShade();
     // the tile path (js/map_tiles.js) starts over; while it is on it drops the base and flat images
     if (FB.mapTiles) FB.mapTiles.reset();
     M.selected = null;
@@ -264,12 +277,12 @@ window.FB = window.FB || {};
     M.selectedOutline = null;
     M.groupOutlineSmooth = null;
     M.selectedOutlineSmooth = null;
-    M.selectionInfo = null;
     M.drawnSelection = null;
     M.highlightColor = null;
     M.dejureBorderMode = null;
     M.dejureBorderCache = {};
     M.countyBorderCache = null;
+    M.countyBorderCanvas = null;
     M.warTargets = null;
     M.warSelected = null;
     M.warTargetMap = null;
@@ -356,7 +369,7 @@ window.FB = window.FB || {};
      birthplace picker uses it for counties a beginning does not offer; any
      other caller omits it, which clears the muting. */
   M.setOwnerFns = function (ownerOf, colorOf, capitals, holderOf, colorOpacityOf, mutedOf) {
-    M.countyBorderCache = null;
+    dropCountyBorders();
     M.ownerOf = ownerOf; M.colorOf = colorOf; M.capitals = capitals || [];
     M.mutedOf = typeof mutedOf === 'function' ? mutedOf : null;
     /* lookup for the per-label capital star; rebuilt with the capitals list */
@@ -424,50 +437,204 @@ window.FB = window.FB || {};
     return { tints:tints, realms:realms, weights:weights, muted:muted };
   };
 
-  M.buildBase = function () {
-    M.countyBorderCache = null;
-    if (FB.mapLabels) FB.mapLabels.invalidate();
-    const w = FB.world, W = w.W, H = w.H;
-    /* the tile path repaints its realm layer instead; it keeps no
-       world-sized base or flat image, so nothing more is baked */
-    if (FB.mapTiles && FB.mapTiles.active()) {
-      FB.mapTiles.ownershipChanged();
-      if (FB.mapTiles.dropsWorldCanvases()) { M.dirty = true; return; }
-    }
-    const img = M.baseCtx.createImageData(W, H);
-    const d = img.data;
-    /* flat sibling blitted in the close-zoom band instead: identical county
-       and sea colors with no per-pixel noise and no baked borders, so the
-       magnified backdrop reads as a clean flat wash under the crisp vector
-       border pass (drawCloseBorders), never as blurred raster blocks */
-    const flatImg = M.baseFlatCtx.createImageData(W, H);
-    const fd = flatImg.data;
-    // precompute per-province color
-    const colors = [], keys = ownerHolderKeys(), owners = keys[0], holders = keys[1];
+  /* What the base and flat images show: the world, palette, rivers and
+     canvases they were painted from, and every county's final color, owner
+     and holder. Null when their pixels are unknown, so the next rebuild
+     paints the whole world. */
+  let painted = null;
+  function forgetPainted() { painted = null; }
+
+  /* The final color of every county and the keys its borders compare. */
+  function paintInputs() {
+    const w = FB.world, keys = ownerHolderKeys(), colors = [];
     /* palette from data/map_look.js, compiled once per rebuild */
     const look = mapLook.current(true);
-    const seaTop = look.seaTop, seaBot = look.seaBottom;
-    const seaShift = look.seaShift, seaGrain = look.seaGrain;
-    const landGrain = look.landGrain, landBase = 1 - landGrain / 2;
-    const inkR = look.ink[0], inkG = look.ink[1], inkB = look.ink[2];
-    const fDemesne = look.borders.demesne, fRealm = look.borders.realm;
-    const fSovereign = look.borders.sovereign, fCoast = look.borders.coast;
-    const layers = M.countyLayers(owners, look);
+    const layers = M.countyLayers(keys[0], look);
     for (let i = 0; i < w.provs.length; i++) {
       let col = layers.realms[i]
         ? FB.mix(layers.realms[i], layers.tints[i], 1 - layers.weights[i]) : layers.tints[i];
       if (layers.muted[i]) col = FB.mix(col, MUTED_COUNTY, MUTED_STRENGTH);
       colors.push(col);
     }
-    for (let y = 0; y < H; y++) {
+    return { world:w, grid:w.grid, base:M.base, flat:M.baseFlat,
+      look:look, stamp:JSON.stringify(look.source),
+      rivers:(FB.activeGeography && FB.activeGeography.rivers) || null, riverBoxes:null,
+      owners:keys[0], holders:keys[1], colors:colors };
+  }
+
+  /* The counties that look different from what the images show, or null when
+     the images cannot be patched and the whole world has to be painted. */
+  function changedSincePaint(p) {
+    const was = painted;
+    if (!was || was.world !== p.world || was.grid !== p.grid || was.base !== p.base || was.flat !== p.flat ||
+        was.stamp !== p.stamp || was.rivers !== p.rivers || was.colors.length !== p.colors.length) return null;
+    if (p.base.width !== p.world.W || p.base.height !== p.world.H ||
+        p.flat.width !== p.world.W || p.flat.height !== p.world.H) return null;
+    if ((M.baseCtx.isContextLost && M.baseCtx.isContextLost()) ||
+        (M.baseFlatCtx.isContextLost && M.baseFlatCtx.isContextLost())) return null;
+    const list = [];
+    for (let i = 0; i < p.colors.length; i++) {
+      const a = was.colors[i], b = p.colors[i];
+      if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] ||
+          was.owners[i] !== p.owners[i] || was.holders[i] !== p.holders[i]) list.push(i);
+    }
+    return list;
+  }
+
+  /* The rectangles [x, y, width, height] to paint for these counties: each
+     county's box and one cell to the left and above, whose borders look at
+     it. Boxes are joined where one box costs no more than the two. Null when
+     together they would cover more than half of the world. */
+  function changedRects(w, list) {
+    ensureProvinceBounds(w);
+    const rects = [];
+    for (let n = 0; n < list.length; n++) {
+      const b = w.provs[list[n]]._bounds;
+      if (b.maxX < b.minX) continue;
+      let x0 = Math.max(0, b.minX - 1), y0 = Math.max(0, b.minY - 1), x1 = b.maxX + 1, y1 = b.maxY + 1;
+      for (let i = 0; i < rects.length; i++) {
+        const q = rects[i];
+        const ux0 = Math.min(x0, q[0]), uy0 = Math.min(y0, q[1]);
+        const ux1 = Math.max(x1, q[0] + q[2]), uy1 = Math.max(y1, q[1] + q[3]);
+        if ((ux1 - ux0) * (uy1 - uy0) > (x1 - x0) * (y1 - y0) + q[2] * q[3]) continue;
+        x0 = ux0; y0 = uy0; x1 = ux1; y1 = uy1;
+        rects.splice(i, 1);
+        i = -1; // the larger box may take in an earlier one
+      }
+      rects.push([x0, y0, x1 - x0, y1 - y0]);
+    }
+    let cells = 0;
+    for (let i = 0; i < rects.length; i++) cells += rects[i][2] * rects[i][3];
+    return cells > w.W * w.H / 2 ? null : rects;
+  }
+
+  function strokeRivers(target, p) {
+    target.strokeStyle = 'rgba(60,110,160,0.75)';
+    target.lineWidth = 1.2;
+    target.lineJoin = 'round';
+    // the box of every stretch between two points, with room for the line's width
+    const boxes = [];
+    for (const rv of (p.rivers || [])) {
+      let px = 0, py = 0;
+      target.beginPath();
+      for (let i = 0; i < rv.length; i += 2) {
+        const x = FB.lonToX(rv[i]), y = FB.latToY(rv[i + 1]);
+        if (i === 0) target.moveTo(x, y);
+        else {
+          target.lineTo(x, y);
+          boxes.push([Math.min(px, x) - 2, Math.min(py, y) - 2, Math.max(px, x) + 2, Math.max(py, y) + 2]);
+        }
+        px = x; py = y;
+      }
+      target.stroke();
+    }
+    p.riverBoxes = boxes;
+  }
+  function meetsRiver(rect, boxes) {
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (b[0] < rect[0] + rect[2] && b[2] > rect[0] && b[1] < rect[1] + rect[3] && b[3] > rect[1]) return true;
+    }
+    return false;
+  }
+
+  /* Paint only these rectangles of the two images. Where one meets a river,
+     its cells go to a temporary world-sized canvas, the rivers are stroked
+     whole there and the rectangle is copied back: a stroke clipped to the
+     rectangle comes out slightly different in some browsers. The temporary
+     canvas is freed at once. False when it cannot be made. */
+  function paintRects(p, rects) {
+    const dry = [], wet = [];
+    for (let i = 0; i < rects.length; i++) (meetsRiver(rects[i], p.riverBoxes) ? wet : dry).push(rects[i]);
+    let scratch = null, sc = null;
+    if (wet.length) {
+      scratch = document.createElement('canvas');
+      scratch.width = p.world.W; scratch.height = p.world.H;
+      sc = scratch.getContext('2d');
+      if (!sc) return false;
+    }
+    for (const q of dry) {
+      const cells = paintCells(p, q[0], q[1], q[2], q[3], null);
+      M.baseCtx.putImageData(cells.base, q[0], q[1]);
+      M.baseFlatCtx.putImageData(cells.flat, q[0], q[1]);
+    }
+    if (wet.length) {
+      const cells = wet.map(function (q) { return paintCells(p, q[0], q[1], q[2], q[3], null); });
+      const copy = function (key, target) {
+        wet.forEach(function (q, i) { sc.putImageData(cells[i][key], q[0], q[1]); });
+        strokeRivers(sc, p);
+        for (const q of wet) target.drawImage(scratch, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]);
+      };
+      copy('base', M.baseCtx);
+      copy('flat', M.baseFlatCtx);
+      scratch.width = 0; scratch.height = 0;
+    }
+    return true;
+  }
+
+  /* An ownership, color or muting change: paints the counties that differ
+     from what the images show, or the whole world when they cannot be
+     patched. Both ways give the same pixels, in the same call. */
+  M.buildBase = function () {
+    dropCountyBorders();
+    if (FB.mapLabels) FB.mapLabels.invalidate();
+    const w = FB.world, W = w.W, H = w.H;
+    /* the tile path repaints its realm layer instead; it keeps no
+       world-sized base or flat image, so nothing more is baked */
+    if (FB.mapTiles && FB.mapTiles.active()) {
+      FB.mapTiles.ownershipChanged();
+      if (FB.mapTiles.dropsWorldCanvases()) { forgetPainted(); M.dirty = true; return; }
+    }
+    const p = paintInputs(), changed = changedSincePaint(p);
+    if (changed) p.riverBoxes = painted.riverBoxes;
+    forgetPainted(); // until the new pixels are in place
+    const rects = changed ? changedRects(w, changed) : null;
+    if (!rects || !paintRects(p, rects)) {
+      const cells = paintCells(p, 0, 0, W, H, w._provinceBoundsReady ? null : newProvinceBounds(w));
+      w._provinceBoundsReady = true;
+      M.baseCtx.putImageData(cells.base, 0, 0);
+      M.baseFlatCtx.putImageData(cells.flat, 0, 0);
+      // rivers on both copies
+      strokeRivers(M.baseCtx, p);
+      strokeRivers(M.baseFlatCtx, p);
+    }
+    painted = p;
+    M.dirty = true;
+  };
+
+  /* The cells of one rectangle of the world as two images: the base, and its
+     flat sibling blitted in the close-zoom band instead: identical county
+     and sea colors with no per-pixel noise and no baked borders, so the
+     magnified backdrop reads as a clean flat wash under the crisp vector
+     border pass (drawCloseBorders), never as blurred raster blocks. With
+     bounds (a whole paint), the box of every county is noted on the way. */
+  function paintCells(p, left, top, width, height, bounds) {
+    const w = p.world, W = w.W, H = w.H;
+    const img = M.baseCtx.createImageData(width, height), d = img.data;
+    const flatImg = M.baseFlatCtx.createImageData(width, height), fd = flatImg.data;
+    const look = p.look, colors = p.colors, owners = p.owners, holders = p.holders;
+    const seaTop = look.seaTop, seaBot = look.seaBottom;
+    const seaShift = look.seaShift, seaGrain = look.seaGrain;
+    const landGrain = look.landGrain, landBase = 1 - landGrain / 2;
+    const inkR = look.ink[0], inkG = look.ink[1], inkB = look.ink[2];
+    const fDemesne = look.borders.demesne, fRealm = look.borders.realm;
+    const fSovereign = look.borders.sovereign, fCoast = look.borders.coast;
+    const right = left + width, bottom = top + height;
+    let o = 0;
+    for (let y = top; y < bottom; y++) {
+      let run = 0, runX = 0; // the county of the cells since runX
       const seaT = y / H;
       const seaR = seaTop[0] + (seaBot[0] - seaTop[0]) * seaT;
       const seaG = seaTop[1] + (seaBot[1] - seaTop[1]) * seaT;
       const seaB = seaTop[2] + (seaBot[2] - seaTop[2]) * seaT;
-      for (let x = 0; x < W; x++) {
-        const k = (y * W + x), o = k * 4;
+      for (let x = left; x < right; x++, o += 4) {
+        const k = y * W + x;
         const v = w.grid[k];
         let r, g, b;
+        if (v !== run && bounds) {
+          if (run) widenBounds(bounds[run - 1], runX, x - 1, y);
+          run = v; runX = x;
+        }
         if (!v) {
           r = seaR; g = seaG; b = seaB;
           fd[o] = r; fd[o + 1] = g; fd[o + 2] = b; fd[o + 3] = 255;
@@ -496,25 +663,10 @@ window.FB = window.FB || {};
         }
         d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
       }
+      if (run && bounds) widenBounds(bounds[run - 1], runX, right - 1, y);
     }
-    M.baseCtx.putImageData(img, 0, 0);
-    M.baseFlatCtx.putImageData(flatImg, 0, 0);
-    // rivers on both copies
-    for (const target of [M.baseCtx, M.baseFlatCtx]) {
-      target.strokeStyle = 'rgba(60,110,160,0.75)';
-      target.lineWidth = 1.2;
-      target.lineJoin = 'round';
-      for (const rv of ((FB.activeGeography && FB.activeGeography.rivers) || [])) {
-        target.beginPath();
-        for (let i = 0; i < rv.length; i += 2) {
-          const x = FB.lonToX(rv[i]), y = FB.latToY(rv[i + 1]);
-          if (i === 0) target.moveTo(x, y); else target.lineTo(x, y);
-        }
-        target.stroke();
-      }
-    }
-    M.dirty = true;
-  };
+    return { base:img, flat:flatImg };
+  }
 
   /* Close-zoom borders (zoom >= SITE_Z_MID): the flat backdrop bakes no
      border pixels, so county boundaries are stroked as anti-aliased vectors
@@ -744,26 +896,93 @@ window.FB = window.FB || {};
     return layout;
   }
 
-  /* With the edge shift, the county borders of one spatial tile run along
-     the drawn edges, graduated as below. */
-  function shiftedBorderTile(cache, tx, ty) {
-    const id = tx + ':' + ty;
-    if (cache.tiles[id]) return cache.tiles[id];
-    const w = FB.world, owners = cache.keys[0], holders = cache.keys[1];
+  /* With the edge shift, the drawn county edges of one spatial tile joined
+     into lines, each between the same two counties: [{ u, v, points }], the
+     county values on either side (0 for sea) and x, y pairs in world units.
+     The world grid fixes them, so they outlive ownership changes; only the
+     strength of a line depends on who holds its counties. The least recently
+     used tiles are dropped beyond KEPT_BORDER_TILES, or beyond one screen
+     when the view needs more. */
+  const KEPT_BORDER_TILES = 64;
+  let borderLines = new Map(), borderLinesGrid = null, borderTilesShown = 0;
+  function keptBorderLines(tx, ty) {
+    const w = FB.world, id = tx + ':' + ty;
+    if (borderLinesGrid !== w.grid) { borderLines = new Map(); borderLinesGrid = w.grid; }
+    let lines = borderLines.get(id);
+    if (lines) borderLines.delete(id); // put back below as the newest
+    else lines = traceBorderLines(tx, ty);
+    borderLines.set(id, lines);
+    const most = Math.max(KEPT_BORDER_TILES, borderTilesShown);
+    while (borderLines.size > most) borderLines.delete(borderLines.keys().next().value);
+    return lines;
+  }
+  function traceBorderLines(tx, ty) {
+    const w = FB.world, lines = [], pairs = new Map();
     const gx0 = Math.max(1, tx * DEJURE_TILE_SIZE), gy0 = Math.max(1, ty * DEJURE_TILE_SIZE);
     const gx1 = Math.min(w.W - 1, (tx + 1) * DEJURE_TILE_SIZE - 1);
     const gy1 = Math.min(w.H - 1, (ty + 1) * DEJURE_TILE_SIZE - 1);
-    const paths = [new Path2D(), new Path2D(), new Path2D()];
-    if (gx1 >= gx0 && gy1 >= gy0) {
-      const place = drawnPlacer(gx0, gy0, gx1, gy1);
-      drawnEdges(gx0, gy0, gx1, gy1, function (x0, y0, x1, y1, u, v) {
-        const cls = !u || !v ? 2 : holders[u - 1] === holders[v - 1] ? 0 : owners[u - 1] === owners[v - 1] ? 1 : 2;
-        const p = place(x0, y0), q = place(x1, y1);
-        paths[cls].moveTo(p[0], p[1]); paths[cls].lineTo(q[0], q[1]);
-      });
+    if (gx1 < gx0 || gy1 < gy0) return lines;
+    const place = drawnPlacer(gx0, gy0, gx1, gy1);
+    drawnEdges(gx0, gy0, gx1, gy1, function (x0, y0, x1, y1, a, b) {
+      const u = Math.min(a, b), v = Math.max(a, b), key = u * 65536 + v;
+      let pair = pairs.get(key);
+      if (!pair) { pair = { u:u, v:v, segs:[] }; pairs.set(key, pair); }
+      pair.segs.push(x0, y0, x1, y1);
+    });
+    function pointKey(x, y) { return (x * 2 + 8) * 65536 + (y * 2 + 8); }
+    pairs.forEach(function (pair) {
+      const segs = pair.segs, n = segs.length / 4, used = new Uint8Array(n), ends = new Map();
+      for (let i = 0; i < n * 2; i++) {
+        const key = pointKey(segs[i * 2], segs[i * 2 + 1]), list = ends.get(key);
+        if (list) list.push(i >> 1); else ends.set(key, [i >> 1]);
+      }
+      // one line from the point (x, y) of edge i, as far as unused edges lead on
+      function follow(i, x, y) {
+        const points = [];
+        let p = place(x, y);
+        points.push(p[0], p[1]);
+        while (i >= 0) {
+          used[i] = 1;
+          const far = segs[i * 4] === x && segs[i * 4 + 1] === y ? 2 : 0;
+          x = segs[i * 4 + far]; y = segs[i * 4 + far + 1];
+          p = place(x, y);
+          points.push(p[0], p[1]);
+          const list = ends.get(pointKey(x, y));
+          i = -1;
+          for (let k = 0; k < list.length; k++) if (!used[list[k]]) { i = list[k]; break; }
+        }
+        lines.push({ u:pair.u, v:pair.v, points:new Float32Array(points) });
+      }
+      // lines with a loose end start there; what is left runs in loops
+      for (let i = 0; i < n * 2; i++) {
+        const x = segs[i * 2], y = segs[i * 2 + 1];
+        if (!used[i >> 1] && ends.get(pointKey(x, y)).length === 1) follow(i >> 1, x, y);
+      }
+      for (let i = 0; i < n; i++) if (!used[i]) follow(i, segs[i * 4], segs[i * 4 + 1]);
+    });
+    return lines;
+  }
+  /* With the edge shift, the county borders of one spatial tile, graduated
+     as below. */
+  function shiftedBorderTile(cache, tx, ty) {
+    const id = tx + ':' + ty;
+    if (cache.tiles[id]) return cache.tiles[id];
+    const owners = cache.keys[0], holders = cache.keys[1];
+    const paths = [new Path2D(), new Path2D(), new Path2D()], lines = keptBorderLines(tx, ty);
+    for (let i = 0; i < lines.length; i++) {
+      const u = lines[i].u, v = lines[i].v, points = lines[i].points;
+      const path = paths[!u || !v ? 2 : holders[u - 1] === holders[v - 1] ? 0 : owners[u - 1] === owners[v - 1] ? 1 : 2];
+      path.moveTo(points[0], points[1]);
+      for (let k = 2; k < points.length; k += 2) path.lineTo(points[k], points[k + 1]);
     }
     cache.tiles[id] = paths;
     return paths;
+  }
+  /* Forget the close-zoom borders after an ownership change. With map tiles
+     on and the borders in view, the canvas stays for the next frame. */
+  function dropCountyBorders() {
+    M.countyBorderCache = null;
+    if (M.zoom < SITE_Z_MID || !M.shifted()) M.countyBorderCanvas = null;
   }
 
   function countyBorderTile(cache, tx, ty) {
@@ -832,6 +1051,7 @@ window.FB = window.FB || {};
       Math.floor((sx + width / z + 2) / DEJURE_TILE_SIZE));
     const ty1 = Math.min(Math.floor((FB.world.H - 1) / DEJURE_TILE_SIZE),
       Math.floor((sy + height / z + 2) / DEJURE_TILE_SIZE));
+    borderTilesShown = Math.max(0, tx1 - tx0 + 1) * Math.max(0, ty1 - ty0 + 1);
     paint.lineWidth = 1.2 / z;
     paint.lineJoin = 'round'; paint.lineCap = 'round';
     for (let cls = 0; cls < 3; cls++) {
@@ -847,7 +1067,8 @@ window.FB = window.FB || {};
     const shifted = M.shifted();
     if (M.countyBorderCache && M.countyBorderCache.shifted !== shifted) M.countyBorderCache = null;
     if (!M.countyBorderCache) {
-      const canvas = document.createElement('canvas');
+      const canvas = M.countyBorderCanvas || document.createElement('canvas');
+      M.countyBorderCanvas = canvas;
       M.countyBorderCache = { keys:ownerHolderKeys(), tiles:{}, canvas:canvas,
         ctx:canvas.getContext('2d'), view:null, shifted:shifted };
     }
@@ -1346,26 +1567,35 @@ window.FB = window.FB || {};
   /* Province bounds serve every vector outline. Discover all of them in one
      grid pass: the wartime troop overlay may request dozens of previously
      unseen counties in one frame, and scanning the full world once per
-     county made the first low-zoom pan needlessly quadratic. */
+     county made the first low-zoom pan needlessly quadratic. The first
+     whole paint of the base image notes them on its own pass (paintCells),
+     and with map tiles on their worker has usually read the same boxes. */
+  function newProvinceBounds(w) {
+    return w.provs.map(function (pr) {
+      pr._bounds = { minX:w.W, minY:w.H, maxX:-1, maxY:-1 };
+      return pr._bounds;
+    });
+  }
+  function widenBounds(bounds, x0, x1, y) {
+    if (x0 < bounds.minX) bounds.minX = x0;
+    if (x1 > bounds.maxX) bounds.maxX = x1;
+    if (y < bounds.minY) bounds.minY = y;
+    if (y > bounds.maxY) bounds.maxY = y;
+  }
   function ensureProvinceBounds(w) {
     if (w._provinceBoundsReady) return;
-    const byIndex = {};
-    for (const pr of w.provs) {
-      pr._bounds = {
-        minX:w.W, minY:w.H, maxX:-1, maxY:-1
-      };
-      byIndex[pr.idx] = pr;
-    }
-    for (let y = 0; y < w.H; y++) {
-      for (let x = 0; x < w.W; x++) {
-        const pidx = w.grid[y * w.W + x] - 1;
-        const pr = byIndex[pidx];
-        if (!pr) continue;
-        const bounds = pr._bounds;
-        if (x < bounds.minX) bounds.minX = x;
-        if (x > bounds.maxX) bounds.maxX = x;
-        if (y < bounds.minY) bounds.minY = y;
-        if (y > bounds.maxY) bounds.maxY = y;
+    const bounds = newProvinceBounds(w), tiles = FB.mapTiles;
+    if (tiles && tiles.countyBox && tiles.countyBox(0)) {
+      bounds.forEach(function (b, i) {
+        const box = tiles.countyBox(i);
+        b.minX = box[0]; b.maxX = box[1]; b.minY = box[2]; b.maxY = box[3];
+      });
+    } else {
+      for (let y = 0; y < w.H; y++) {
+        for (let x = 0; x < w.W; x++) {
+          const v = w.grid[y * w.W + x];
+          if (v) widenBounds(bounds[v - 1], x, x, y);
+        }
       }
     }
     w._provinceBoundsReady = true;
@@ -1415,171 +1645,147 @@ window.FB = window.FB || {};
     const bounds = FB.provinceBounds(pid);
     if (!bounds) return null;
     const selectedIndex = pr.idx + 1;
+    pr._pixelOutline = tracePixelOutline(function (v) { return v === selectedIndex; }, bounds);
+    return pr._pixelOutline;
+  }
+
+  /* The cell sides between the members and the rest, inside the bounds of
+     the members. */
+  function tracePixelOutline(member, bounds) {
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid;
     const outline = new Path2D();
     for (let y = bounds.minY; y <= bounds.maxY; y++) {
       for (let x = bounds.minX; x <= bounds.maxX; x++) {
-        const k = y * w.W + x;
-        if (w.grid[k] !== selectedIndex) continue;
-        const l = x > 0 ? w.grid[k - 1] : 0;
-        const r = x + 1 < w.W ? w.grid[k + 1] : 0;
-        const u = y > 0 ? w.grid[k - w.W] : 0;
-        const dn = y + 1 < w.H ? w.grid[k + w.W] : 0;
-        if (l !== selectedIndex) {
+        const k = y * W + x;
+        if (!member(grid[k])) continue;
+        if (!(x > 0 && member(grid[k - 1]))) {
           outline.moveTo(x, y); outline.lineTo(x, y + 1);
         }
-        if (r !== selectedIndex) {
+        if (!(x + 1 < W && member(grid[k + 1]))) {
           outline.moveTo(x + 1, y); outline.lineTo(x + 1, y + 1);
         }
-        if (u !== selectedIndex) {
+        if (!(y > 0 && member(grid[k - W]))) {
           outline.moveTo(x, y); outline.lineTo(x + 1, y);
         }
-        if (dn !== selectedIndex) {
+        if (!(y + 1 < H && member(grid[k + W]))) {
           outline.moveTo(x, y + 1); outline.lineTo(x + 1, y + 1);
         }
       }
     }
-    pr._pixelOutline = outline;
     return outline;
+  }
+
+  /* ---------- the selected county and its group ----------
+     A selection only works out who belongs to the group. The frame that draws
+     it builds the rest: the shade over other land, and the one kind of outline
+     its zoom uses. Every map refresh selects again, so a selection whose
+     county and group are the same keeps what it has. */
+
+  /* The members the shade raster (M.hilite) was painted for, null when it has
+     to be painted whole. The raster outlives its selection: the next one
+     repaints only the counties that joined or left the group. */
+  let shadedMembers = null;
+  function forgetShade() { shadedMembers = null; }
+  function paintShade() {
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid, members = M.focusMembers;
+    const pixel = new Uint32Array(new Uint8Array(FOCUS_SHADE.concat(56)).buffer)[0];
+    let boxes = [], area = 0;
+    if (shadedMembers) {
+      for (let i = 0; i < members.length; i++) {
+        const b = members[i] !== shadedMembers[i] && FB.provinceBounds(w.provs[i].id);
+        if (b) { boxes.push(b); area += (b.maxX - b.minX + 1) * (b.maxY - b.minY + 1); }
+      }
+    }
+    if (!shadedMembers || area > W * H / 2) boxes = [{ minX:0, minY:0, maxX:W - 1, maxY:H - 1 }];
+    boxes.forEach(function (b) {
+      const img = M.hiliteCtx.createImageData(b.maxX - b.minX + 1, b.maxY - b.minY + 1);
+      const px = new Uint32Array(img.data.buffer);
+      for (let y = b.minY, o = 0; y <= b.maxY; y++) {
+        for (let k = y * W + b.minX, end = y * W + b.maxX; k <= end; k++, o++) {
+          const v = grid[k];
+          if (v && !members[v - 1]) px[o] = pixel;
+        }
+      }
+      M.hiliteCtx.putImageData(img, b.minX, b.minY);
+    });
+    shadedMembers = members;
+  }
+
+  function groupMember(v) { return !!(v && M.focusMembers[v - 1]); }
+  function groupBounds() {
+    const w = FB.world, box = { minX:w.W, minY:w.H, maxX:-1, maxY:-1 };
+    M.focusMembers.forEach(function (member, i) {
+      const b = member && FB.provinceBounds(w.provs[i].id);
+      if (!b) return;
+      widenBounds(box, b.minX, b.maxX, b.minY);
+      widenBounds(box, b.minX, b.maxX, b.maxY);
+    });
+    return box.maxX >= 0 ? box : null;
+  }
+  /* Build the outlines a frame strokes if they are missing: the pixel-edge
+     pair, or the smoothed pair of the close-zoom band. */
+  function ensureSelectionOutlines(smooth) {
+    if (smooth) {
+      if (!M.selectedOutlineSmooth) M.selectedOutlineSmooth = FB.provinceOutline(M.selected);
+    } else if (!M.selectedOutline) M.selectedOutline = provincePixelOutline(M.selected);
+    if (!M.focusGroupActive || (smooth ? M.groupOutlineSmooth : M.groupOutline)) return;
+    const b = groupBounds();
+    if (!b) return;
+    if (smooth) M.groupOutlineSmooth = traceSmoothOutline(groupMember, b.minX, b.minY, b.maxX, b.maxY);
+    else M.groupOutline = tracePixelOutline(groupMember, b);
   }
 
   M.selectProvince = function (provId, highlightColor) {
     M.selected = provId;
     M.highlightColor = (typeof highlightColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(highlightColor))
       ? highlightColor.toLowerCase() : null;
-    M.hiliteCtx.clearRect(0, 0, M.hilite.width, M.hilite.height);
     M.focusMembers = null;
     M.focusGroupActive = false;
     M.groupOutline = null;
     M.groupOutlineSmooth = null;
     M.selectedOutline = provId ? provincePixelOutline(provId) : null;
-    const pr = provId && FB.world.byId[provId];
-    M.selectionInfo = pr ? { index:pr.idx + 1, inRealm:null, box:FB.provinceBounds(provId), groupBox:null } : null;
     M.drawnSelection = null;
+    const pr = provId && FB.world.byId[provId];
     M.selectedOutlineSmooth = pr ? provinceSmoothOutline(pr) : null;
     M.request();
   };
 
   /* The selection outlines along the drawn edges, built when a shifted
-     frame first needs them. */
+     frame first needs them. Both are closed loops: every frame strokes them,
+     and the same edges as thousands of separate pieces slow a pan. */
   function drawnSelection() {
-    const info = M.selectionInfo;
-    if (!info || !info.box) return null;
-    if (M.drawnSelection && M.drawnSelection.info === info) return M.drawnSelection;
-    const b = info.box, g = info.groupBox, inRealm = info.inRealm;
-    M.drawnSelection = { info:info,
-      selected:drawnOutline(function (v) { return v === info.index; }, b.minX - 1, b.minY - 1, b.maxX + 1, b.maxY + 1),
-      group:M.focusGroupActive && g && inRealm ? drawnOutline(function (v) { return !!(v && inRealm[v - 1]); },
-        g.minX - 1, g.minY - 1, g.maxX + 1, g.maxY + 1) : null };
+    if (M.drawnSelection) return M.drawnSelection;
+    const pr = FB.world.byId[M.selected];
+    if (!pr) return null;
+    const b = M.focusGroupActive ? groupBounds() : null;
+    M.drawnSelection = { selected:provinceDrawn(pr, 'shape'),
+      group:b ? drawnShape(groupMember, b.minX - 1, b.minY - 1, b.maxX + 1, b.maxY + 1) : null };
     return M.drawnSelection;
   }
 
   M.select = function (provId, groupOf, highlightColor) {
-    M.selected = provId;
+    const w = FB.world, pr = provId ? w.byId[provId] : null;
     M.highlightColor = (typeof highlightColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(highlightColor))
       ? highlightColor.toLowerCase() : null;
     if (!groupOf) groupOf = M.ownerOf;
-    const hc = M.hiliteCtx;
-    hc.clearRect(0, 0, M.hilite.width, M.hilite.height);
-    M.focusMembers = null;
-    M.focusGroupActive = false;
-    M.groupOutline = null;
-    M.selectedOutline = null;
-    M.groupOutlineSmooth = null;
-    M.selectedOutlineSmooth = null;
-    M.selectionInfo = null;
-    M.drawnSelection = null;
-    if (provId) {
-      const w = FB.world, pr = w.byId[provId];
-      if (pr) {
-        // realm membership by province index (wastelands and unowned stay out)
-        const own = groupOf ? groupOf(provId) : null;
-        const inRealm = [];
-        for (let i = 0; i < w.provs.length; i++) {
-          const p2 = w.provs[i];
-          inRealm.push(own != null && !p2.wasteland && groupOf(p2.id) === own);
-        }
-        M.focusMembers = inRealm;
-        M.focusGroupActive = own != null;
-        const groupOutline = new Path2D();
-        const selectedOutline = new Path2D();
-        /* bounding boxes confine the smoothed-contour scans below */
-        let selMinX = w.W, selMinY = w.H, selMaxX = -1, selMaxY = -1;
-        let grpMinX = w.W, grpMinY = w.H, grpMaxX = -1, grpMaxY = -1;
-        const img = hc.createImageData(w.W, w.H);
-        const d = img.data;
-        for (let y = 0; y < w.H; y++) {
-          for (let x = 0; x < w.W; x++) {
-            const k = y * w.W + x, v = w.grid[k];
-            if (!v) continue;
-            const sel = v === pr.idx + 1;
-            const realm = inRealm[v - 1];
-            const o = k * 4;
-            if (M.focusGroupActive && !realm) {
-              d[o] = FOCUS_SHADE[0]; d[o + 1] = FOCUS_SHADE[1];
-              d[o + 2] = FOCUS_SHADE[2]; d[o + 3] = 56;
-            }
-            const l = x > 0 ? w.grid[k - 1] : 0;
-            const r = x + 1 < w.W ? w.grid[k + 1] : 0;
-            const u = y > 0 ? w.grid[k - w.W] : 0;
-            const dn = y + 1 < w.H ? w.grid[k + w.W] : 0;
-            if (realm) {
-              if (x < grpMinX) grpMinX = x;
-              if (x > grpMaxX) grpMaxX = x;
-              if (y < grpMinY) grpMinY = y;
-              if (y > grpMaxY) grpMaxY = y;
-              if (!(l && inRealm[l - 1])) {
-                groupOutline.moveTo(x, y); groupOutline.lineTo(x, y + 1);
-              }
-              if (!(r && inRealm[r - 1])) {
-                groupOutline.moveTo(x + 1, y); groupOutline.lineTo(x + 1, y + 1);
-              }
-              if (!(u && inRealm[u - 1])) {
-                groupOutline.moveTo(x, y); groupOutline.lineTo(x + 1, y);
-              }
-              if (!(dn && inRealm[dn - 1])) {
-                groupOutline.moveTo(x, y + 1); groupOutline.lineTo(x + 1, y + 1);
-              }
-            }
-            if (sel) {
-              if (x < selMinX) selMinX = x;
-              if (x > selMaxX) selMaxX = x;
-              if (y < selMinY) selMinY = y;
-              if (y > selMaxY) selMaxY = y;
-              const selectedIndex = pr.idx + 1;
-              if (l !== selectedIndex) {
-                selectedOutline.moveTo(x, y); selectedOutline.lineTo(x, y + 1);
-              }
-              if (r !== selectedIndex) {
-                selectedOutline.moveTo(x + 1, y);
-                selectedOutline.lineTo(x + 1, y + 1);
-              }
-              if (u !== selectedIndex) {
-                selectedOutline.moveTo(x, y); selectedOutline.lineTo(x + 1, y);
-              }
-              if (dn !== selectedIndex) {
-                selectedOutline.moveTo(x, y + 1);
-                selectedOutline.lineTo(x + 1, y + 1);
-              }
-            }
-          }
-        }
-        hc.putImageData(img, 0, 0);
-        M.groupOutline = M.focusGroupActive ? groupOutline : null;
-        M.selectedOutline = selectedOutline;
-        // the close-zoom band strokes these smoothed contours instead
-        const selectedIndex = pr.idx + 1;
-        M.selectedOutlineSmooth = traceSmoothOutline(function (v) {
-          return v === selectedIndex;
-        }, selMinX, selMinY, selMaxX, selMaxY);
-        M.groupOutlineSmooth = M.focusGroupActive
-          ? traceSmoothOutline(function (v) { return !!(v && inRealm[v - 1]); },
-              grpMinX, grpMinY, grpMaxX, grpMaxY)
-          : null;
-        // what the drawn-edge outlines are built from when tiles are on
-        M.selectionInfo = { index:selectedIndex, inRealm:inRealm,
-          box:selMaxX >= 0 ? { minX:selMinX, minY:selMinY, maxX:selMaxX, maxY:selMaxY } : null,
-          groupBox:grpMaxX >= 0 ? { minX:grpMinX, minY:grpMinY, maxX:grpMaxX, maxY:grpMaxY } : null };
-      }
+    // realm membership by province index (wastelands and unowned stay out)
+    const own = pr && groupOf ? groupOf(provId) : null;
+    const active = own != null;
+    const members = pr ? w.provs.map(function (p) {
+      return active && !p.wasteland && groupOf(p.id) === own;
+    }) : null;
+    const before = M.focusMembers;
+    const same = !!(members && before) && M.selected === provId && M.focusGroupActive === active &&
+      before.length === members.length && members.every(function (member, i) { return member === before[i]; });
+    M.selected = provId;
+    if (!same) {
+      M.focusMembers = members;
+      M.focusGroupActive = active;
+      M.groupOutline = null;
+      M.selectedOutline = null;
+      M.groupOutlineSmooth = null;
+      M.selectedOutlineSmooth = null;
+      M.drawnSelection = null;
     }
     M.request();
   };
@@ -1716,9 +1922,12 @@ window.FB = window.FB || {};
         if (detail) {
           let seatDrawn = false;
           const fs = Math.round(settlementLabelCssPx(rank) * dpr);
-          ctx.font = fs + 'px Georgia';
+          const font = fs + 'px Georgia';
+          // the current name, measured through the label module's bounded width cache
           const name = FB.settlementDisplayName(FB.state, site.pid, site.index);
-          const tw = ctx.measureText(name).width;
+          let tw;
+          if (FB.mapLabels && FB.mapLabels.textWidth) tw = FB.mapLabels.textWidth(ctx, font, name);
+          else { ctx.font = font; tw = ctx.measureText(name).width; }
           const lx = scrX;
           const gap = half ? half + 5 * u : (rank === 2 ? 9.5 : 8.5) * dpr;
           for (let pos = 0; pos < 2; pos++) {
@@ -1731,6 +1940,8 @@ window.FB = window.FB || {};
             const rr = M._labelRects[M._rectCount++];
             rr[0] = rx0; rr[1] = ry0; rr[2] = rx1; rr[3] = ry1;
             indexLabelRect(rr);
+            // the font is set only for a name that is drawn, and only when the context lacks it
+            if (ctx.font !== font) ctx.font = font;
             ctx.lineWidth = 3 * dpr;
             ctx.strokeStyle = focused ? look.labelHalo : look.labelHaloDim;
             ctx.fillStyle = focused ? look.labelInk : look.labelInkDim;
@@ -1886,7 +2097,10 @@ window.FB = window.FB || {};
       ctx.save();
       ctx.scale(M.zoom, M.zoom);
       ctx.translate(-sx, -sy);
-      if (M.focusGroupActive && !drawnShade) ctx.drawImage(M.hilite, 0, 0);
+      if (M.focusGroupActive && !drawnShade) {
+        if (shadedMembers !== M.focusMembers) paintShade();
+        ctx.drawImage(M.hilite, 0, 0);
+      }
       const focusColor = M.focusColor();
       /* close zoom strokes the smoothed contours so the highlight lies
          exactly on the vector border lines; lower zooms keep the crisp
@@ -1894,11 +2108,10 @@ window.FB = window.FB || {};
          edge shift both follow the drawn edges */
       const smooth = flatA > 0;
       const drawn = shifted ? drawnSelection() : null;
-      strokeFocusPath(ctx,
-        drawn ? drawn.group : smooth ? (M.groupOutlineSmooth || M.groupOutline) : M.groupOutline,
+      if (!drawn) ensureSelectionOutlines(smooth);
+      strokeFocusPath(ctx, drawn ? drawn.group : smooth ? M.groupOutlineSmooth : M.groupOutline,
         focusColor, 1.35, M.zoom);
-      strokeFocusPath(ctx,
-        drawn ? drawn.selected : smooth ? (M.selectedOutlineSmooth || M.selectedOutline) : M.selectedOutline,
+      strokeFocusPath(ctx, drawn ? drawn.selected : smooth ? M.selectedOutlineSmooth : M.selectedOutline,
         lighterFocusColor(focusColor), 2, M.zoom);
       ctx.restore();
     }

@@ -567,6 +567,19 @@ drawn flag (a pole with a swallow-tailed cloth) standing just below the county c
 `FB.map.homeFlagBox` gives the rectangle that names keep clear of, together with the strip
 below the centre that the earlier glyph held. Hit targets and keyboard behavior did not change.
 
+`FB.map.buildBase` remembers what the two images show: the world, the palette, the rivers and
+each county's final color, owner and holder. After a conquest it paints again only the boxes
+of the counties that differ, each one cell wider to the left and above, because a cell's border
+looks at the cells to its right and below. The same cell painter serves a part and the whole,
+so an update gives exactly the pixels of a whole new paint, in the same step as before: the
+next frame shows the new colors. Where a box meets a river, the rivers are drawn whole on a
+temporary world-sized canvas, freed right after, and only the box is copied from it, since
+a stroke cut off by a clip comes out slightly different in some browsers. A refresh that
+changes no county paints nothing. The whole world is painted for a new world, a changed
+palette or river list, an image that was replaced, resized or lost by the browser, after the
+tile path was on, and when the boxes together would cover more than half of it. The county
+boxes come from the first whole paint (`FB.provinceBounds` reads the same ones).
+
 ### Map tiles
 
 `js/map_tiles.js` (`FB.mapTiles`) is a second way to draw the map backdrop. It sits behind an
@@ -635,7 +648,12 @@ colors in the same step, so a touched tile shows the right political colors at o
 its fine detail follows. A rebuild that changes nothing paints nothing. Changes that arrive
 before the painting is done are joined: a tile still waiting stays waiting, and the next
 change is compared with the colors last asked for. A change spread over more than a quarter of
-the counties, or a new map look, paints every tile again. During a fast-forward the map
+the counties, or a new map look, paints every tile again. Which tiles a change touches is found
+through each county's bounding box in world cells, read from the whole grid once per world
+before any change needs it: taken from the boxes the county outlines already read, else read by
+the worker once it has no ground left to paint, or without the worker by the main thread in the
+same short slices once no tile is waiting, never while the view moves. A change that arrives
+before that read has finished completes it in its own task. During a fast-forward the map
 refresh is deferred as before (`UI.mapDirty` and `UI.fastForwardFinished`), so the whole
 fast-forward is one comparison afterwards, and tile painting tasks do not run until it ends.
 
@@ -661,6 +679,20 @@ so they follow the drawn edges directly. From zoom 1.5 settlements, armies, war 
 travel routes, market routes and tournament markers are placed at the drawn point of their
 grid point (`FB.map.markPoint`), so a marker sits in the county it belongs to; below it the
 shift is under a pixel. With tiles off nothing is shifted.
+
+The outlines around counties with troops, drawn below zoom 1.35, stroke the county's closed
+drawn shape (`FB.provinceShape`) when tiles are on. It holds the same edges as
+`FB.provinceOutline` joined into a few loops. That outline starts a new line for every half
+cell, and stroking thousands of those on each frame slowed the far view. With tiles off the
+overlay strokes `FB.provinceOutline`. The outlines of the selected county and its group are
+closed loops of the drawn edges for the same reason.
+
+The close-zoom county borders are traced from the world grid in blocks of 64 cells. With tiles
+on each block is traced once and its edges are joined into lines between the same two counties,
+which the map keeps until another world is loaded (64 blocks, or one screen when that is more;
+the least recently used go first). An ownership or color change only sorts the kept lines by
+border strength again and repaints the same canvas, so the new strengths show in the next frame
+without reading the grid. With tiles off the borders are traced again after every change.
 
 While zooming, the tiles already present are stretched to the new zoom and no tile is painted;
 the level matching the new zoom is chosen and painted once the zoom has been still for 200 ms,

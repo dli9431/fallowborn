@@ -773,8 +773,9 @@ Workflows live in `.github/workflows/`:
   also upload their `test-results` folders (error contexts, screenshots, traces) as
   `results-<label>-<shard>`. Example: `gh workflow run tests.yml --ref main -f target=476
   -f mode=specs -f specs="specs/boot.spec.js specs/determinism.spec.js"`.
-- `nightly.yml`: daily from `main` and by hand. The full suite on `476` and `dev` in rolling-all
-  mode (see Complete rolling suite), then season timing on `476`.
+- `nightly.yml`: daily from `main` and by hand. Season timing on `476` on every run. The full
+  suite on `476` and `dev` in rolling-all mode (see Complete rolling suite) runs only when
+  dispatched by hand with `suite=true`.
 - `e2e.yml`: the reusable check, sharded Playwright run (blob reporter), and merge job. The merge
   job writes a job summary with totals, failed cases grouped by cause, timed out, flaky, over budget
   and unfinished cases, skip counts by declared reason and the slowest spec files (see Merged report
@@ -1323,6 +1324,15 @@ The assertions only check that each figure was recorded (sample counts, finite
 values, a long task observer, the canvas inventory and the requested pixel ratio).
 No timing is held to a limit, so a slow runner never fails the spec. The medians
 and 95th percentiles from the attachments become the baseline for the map limits.
+
+`map-simple-conquest.spec.js` does the same for ownership changes with map tiles off: the
+first change of a session, later ones, the return to the old owners, a refresh with
+nothing changed, counties spread over the world, a change with a county selected and half
+the world at once. It checks that every staged county changed, and never a speed. Its
+figures are logged as `map-simple-conquest` lines, and the `simple:<size>:<zoom>` cases of
+the `map-pairs` mode run it in matched pairs. The pixels of these updates are held to a
+whole new paint by `map-simple-update.spec.js`, in Chromium, Firefox and WebKit, since
+browsers differ in how they draw a clipped line.
 
 ### Army logistics and treasury stress save
 

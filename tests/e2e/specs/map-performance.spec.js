@@ -11,7 +11,10 @@ dependsOnRuntime(__filename, [
 ]);
 const { test, expect } = require('../support/fixture');
 /* Every case opens its own fresh campaign, so the cases may run in separate
-   shards; CI runs one worker per shard, so no two measurements share a CPU. */
+   shards. An ordinary run gives each shard two workers, so two cases can
+   share a runner's CPU and their timings are not acceptance evidence. Speed
+   is measured with one worker per runner: tests.yml mode=map-pairs, which
+   alternates two revisions on one runner, or workers=1. */
 test.describe.configure({ mode:'parallel' });
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, measureMap, buildReport, assertRecorded } =
@@ -57,6 +60,7 @@ Object.keys(PROFILES).forEach(function (profileKey) {
           Object.keys(report.longTasks).forEach(function (key) {
             digest.longTasks[key] = { count:report.longTasks[key].count, summary:report.longTasks[key].summary };
           });
+          digest.frameParts = report.frameParts;
           testInfo.annotations.push({ type:'map-performance', description:JSON.stringify(digest) });
           console.log('map-performance ' + JSON.stringify(digest));
           assertRecorded(report);
@@ -284,14 +288,22 @@ async function conquestInPage(input) {
     observer.observe({ type:'longtask' });
   }
   const builds = [], renders = [];
+  // when each rebuild and render ran, to tell what a long task overlapped
+  const buildSpans = [], renderSpans = [];
   const originalRender = M.render, originalBuild = M.buildBase;
   M.render = function () {
     const t0 = performance.now();
-    try { return originalRender.apply(this, arguments); } finally { renders.push(performance.now() - t0); }
+    try { return originalRender.apply(this, arguments); } finally {
+      const t1 = performance.now();
+      renders.push(t1 - t0); renderSpans.push([t0, t1]);
+    }
   };
   M.buildBase = function () {
     const t0 = performance.now();
-    try { return originalBuild.apply(this, arguments); } finally { builds.push(performance.now() - t0); }
+    try { return originalBuild.apply(this, arguments); } finally {
+      const t1 = performance.now();
+      builds.push(t1 - t0); buildSpans.push([t0, t1]);
+    }
   };
   const out = { supported:supported, samples:[], notes:[] };
   try {
@@ -317,6 +329,12 @@ async function conquestInPage(input) {
     const held = {};
     moved.forEach(function (id) { held[id] = s.holder ? s.holder[id] : undefined; });
     out.tileCount = T.tileCount();
+    /* the county bounds are read before the first change, so no sample reads
+       the grid itself (null on a revision older than that read, measured
+       through this spec in matched pairs) */
+    out.bounds = typeof T.stats.boundsChangeReads !== 'number' ? null :
+      { where:T.stats.boundsWhere, ms:T.stats.boundsMs === null ? null : round(T.stats.boundsMs),
+        readsBefore:T.stats.boundsChangeReads };
     try {
       for (let i = 0; i < input.samples; i++) {
         const target = i % 2 === 0 ? other : from;
@@ -338,7 +356,9 @@ async function conquestInPage(input) {
           }
           if (T.idle()) { idleMs = performance.now() - start; break; }
         }
-        out.samples.push({ start:start, end:performance.now(), buildMs:round(builds[before.builds] === undefined ? -1 : builds[before.builds]),
+        out.samples.push({ start:start, end:performance.now(),
+          buildAt:buildSpans[before.builds] ? round(buildSpans[before.builds][0] - start) : null,
+          buildMs:round(builds[before.builds] === undefined ? -1 : builds[before.builds]),
           renderMaxMs:round(renders.reduce(function (a, b) { return Math.max(a, b); }, 0)),
           sliceMaxMs:round(T.stats.sliceMaxMs), visibleMs:visibleMs === null ? null : round(visibleMs),
           idleMs:idleMs === null ? null : round(idleMs), change:change,
@@ -347,16 +367,41 @@ async function conquestInPage(input) {
     } finally {
       moved.forEach(function (id) { s.owner[id] = from; if (s.holder) s.holder[id] = held[id]; });
     }
+    if (out.bounds) out.bounds.changeReads = T.stats.boundsChangeReads - out.bounds.readsBefore;
+    // putting the counties back is one more ownership change; it is followed and reported, not sampled
+    const cleanupStart = performance.now();
     UI.mapDirty(); await frame(); await frame();
     t0 = performance.now();
     while (!T.idle() && performance.now() - t0 < 25000) await sleep(20);
+    const cleanupEnd = performance.now();
     // long task entries are delivered after the task ends
     await sleep(200);
     if (observer) { observer.takeRecords().forEach(function (entry) { entries.push({ at:entry.startTime, ms:entry.duration }); }); observer.disconnect(); }
+    const overlaps = function (spans, e) {
+      return spans.some(function (span) { return span[0] < e.at + e.ms && span[1] > e.at; });
+    };
+    /* The rule's windows are unchanged: a sample from its change until 50 ms
+       after it settled. Samples follow each other at once, so those windows
+       overlap; each long task is listed once, under the sample whose change
+       came last before it, with its start, what it overlapped, and whether
+       it fell after the last sample, in the put-back change. */
+    const first = out.samples.length ? out.samples[0].start : cleanupStart;
+    out.longTaskEntries = [];
+    entries.forEach(function (e) {
+      const ruled = out.samples.some(function (sample) { return e.at >= sample.start && e.at <= sample.end + 50; });
+      let index = -1;
+      out.samples.forEach(function (sample, i) { if (e.at >= sample.start) index = i; });
+      if (!ruled && !(e.at >= cleanupStart && e.at <= cleanupEnd + 50)) return;
+      out.longTaskEntries.push({ at:round(e.at - first), ms:round(e.ms), sample:index, ruled:ruled,
+        cleanup:e.at >= cleanupStart, build:overlaps(buildSpans, e), render:overlaps(renderSpans, e) });
+    });
     out.samples.forEach(function (sample) {
       sample.longTasks = entries.filter(function (e) { return e.at >= sample.start && e.at <= sample.end + 50; })
         .map(function (e) { return round(e.ms); });
     });
+    out.cleanup = { ms:round(cleanupEnd - cleanupStart),
+      longTasks:entries.filter(function (e) { return e.at >= cleanupStart && e.at <= cleanupEnd + 50; })
+        .map(function (e) { return round(e.ms); }) };
     out.countiesMoved = moved.length;
     out.view = { dpr:M.dpr, canvasWidth:M.canvas.width, canvasHeight:M.canvas.height, zoom:round(M.zoom),
       level:T.levelFor(M.zoom) };
@@ -386,8 +431,8 @@ Object.keys(PROFILES).forEach(function (profileKey) {
           await cdp.send('Emulation.setCPUThrottlingRate', { rate:1 });
           await cdp.detach();
         }
-        const longTasks = [];
-        raw.samples.forEach(function (sample) { sample.longTasks.forEach(function (ms) { longTasks.push(ms); }); });
+        // every long task inside a sample's window, each listed once
+        const longTasks = raw.longTaskEntries.filter(function (e) { return e.ruled; }).map(function (e) { return e.ms; });
         const report = { project:testInfo.project.name, profile:profileKey, cpuThrottle:CPU_THROTTLE,
           counties:raw.countiesMoved, tileCount:raw.tileCount, view:raw.view, longTaskObserver:raw.supported,
           buildMs:summarize(raw.samples.map(function (sample) { return sample.buildMs; })),
@@ -397,12 +442,15 @@ Object.keys(PROFILES).forEach(function (profileKey) {
             .filter(function (value) { return value !== null; })),
           idleMs:summarize(raw.samples.map(function (sample) { return sample.idleMs; })
             .filter(function (value) { return value !== null; })),
-          longTasks:longTasks, samples:raw.samples };
+          longTasks:longTasks, longTaskEntries:raw.longTaskEntries, cleanup:raw.cleanup, bounds:raw.bounds,
+          samples:raw.samples };
         await testInfo.attach('map-conquest-tiles-' + profileKey + '.json', { contentType:'application/json',
           body:Buffer.from(JSON.stringify(report, null, 2)) });
         const digest = { profile:profileKey, tileCount:raw.tileCount, counties:raw.countiesMoved,
           buildMs:report.buildMs, sliceMaxMs:report.sliceMaxMs, renderMaxMs:report.renderMaxMs,
           visibleMs:report.visibleMs, idleMs:report.idleMs, longTasks:longTasks,
+          longTaskEntries:raw.longTaskEntries, cleanup:raw.cleanup, bounds:raw.bounds,
+          builds:raw.samples.map(function (sample) { return [sample.buildAt, sample.buildMs]; }),
           touched:raw.samples.map(function (sample) { return sample.change && sample.change.stale; }),
           kept:raw.samples.map(function (sample) { return sample.change && sample.change.kept; }) };
         testInfo.annotations.push({ type:'map-conquest-tiles', description:JSON.stringify(digest) });
@@ -411,6 +459,10 @@ Object.keys(PROFILES).forEach(function (profileKey) {
         expect(raw.startedIdle, 'tiles finished before the change').toBe(true);
         expect(raw.tileCount).toBeGreaterThan(0);
         expect(raw.samples.length).toBe(CONQUEST_SAMPLES);
+        if (raw.bounds) {
+          expect(raw.bounds.where, 'county bounds read before the first change').not.toBeNull();
+          expect(raw.bounds.changeReads, 'no conquest reads the grid for county bounds').toBe(0);
+        }
         raw.samples.forEach(function (sample, i) {
           expect(sample.buildMs, 'sample ' + i + ' rebuilt the map').toBeGreaterThanOrEqual(0);
           expect(sample.idleMs, 'sample ' + i + ' finished painting').not.toBeNull();

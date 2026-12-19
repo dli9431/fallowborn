@@ -69,7 +69,8 @@ window.FB = window.FB || {};
        last drawn frame */
     stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null, prepareMs:null,
       prepareWhere:null, workerPaints:0, workerMs:null, bandPaints:0, workerFailures:0,
-      slices:0, sliceMaxMs:0, change:null }
+      slices:0, sliceMaxMs:0, change:null, planLayouts:0, planReuses:0,
+      boundsWhere:null, boundsMs:null, boundsChangeReads:0 }
   };
   FB.mapTiles = T;
 
@@ -82,6 +83,8 @@ window.FB = window.FB || {};
   let ground = null, realm = null, rivers = null, bounds = null;
   let groundEpoch = 0, realmEpoch = 0;
   let view = null, visible = {}, wanted = [], timer = null, timerLate = false;
+  // the tiles of the last plan, kept while a pan stays inside their bounds (layTiles)
+  let laid = null;
   let failed = false;
   /* the ground painter (js/map_paint.js) paints the ground layer unless a
      test turns it off; its RGBA buffer and the river cover of one tile */
@@ -91,6 +94,10 @@ window.FB = window.FB || {};
      every new ground; job is the main-thread tile being painted in bands */
   let useWorker = true, worker = null, workerFailed = false, workerGen = -1, workerBytes = 0;
   let inflight = null, watchdog = null, tablesGen = 0, nextId = 0, job = null;
+  /* the county bounds: the ground generation whose worker is reading them,
+     one whose worker could not, and a main-thread read under way
+     ({ grid, row, ms, b }) */
+  let boundsGen = -1, workerBoundsFailed = -1, boundsScan = null;
 
   function bytesOf(canvas) { return canvas ? canvas.width * canvas.height * 4 : 0; }
   function clampInt(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -147,7 +154,7 @@ window.FB = window.FB || {};
   function clearTiles() {
     Object.keys(entries).forEach(function (key) { freeEntry(entries[key]); });
     entries = {}; entryCount = 0; tileBytes = 0;
-    visible = {}; wanted = []; view = null; job = null;
+    visible = {}; wanted = []; view = null; job = null; laid = null;
     if (timer) { clearTimeout(timer); timer = null; }
   }
   /* Canvases outside the tiles: the visible canvas, the world images, the
@@ -158,7 +165,7 @@ window.FB = window.FB || {};
     const M = FB.map;
     let total = bytesOf(M.canvas) + bytesOf(M.base) + bytesOf(M.baseFlat) + bytesOf(M.hilite) +
       bytesOf(scratch) + bytesOf(realmTile) + bytesOf(low);
-    const border = M.countyBorderCache && M.countyBorderCache.canvas;
+    const border = M.countyBorderCanvas;
     total += reserveBorders ? Math.max(bytesOf(border), bytesOf(M.canvas)) : bytesOf(border);
     const dejure = M.dejureBorderCache || {};
     Object.keys(dejure).forEach(function (mode) { if (dejure[mode]) total += bytesOf(dejure[mode].canvas); });
@@ -263,7 +270,7 @@ window.FB = window.FB || {};
      so a window resize cannot flip the phone choices mid-campaign. */
   T.reset = function () {
     clearTiles();
-    ground = null; realm = null; rivers = null; bounds = null;
+    ground = null; realm = null; rivers = null; bounds = null; boundsScan = null; boundsGen = -1;
     groundEpoch++; realmEpoch++;
     failed = false;
     held = null; lastView = null;
@@ -328,11 +335,12 @@ window.FB = window.FB || {};
     return workerOn() ? 'worker' : 'sliced';
   };
   /* Nothing left to paint for the current view: no wanted tile, no band
-     job, no worker layer and no lookup tables on their way. */
+     job, no worker layer, no lookup tables on their way and no county
+     bounds still to read. */
   T.idle = function () {
     if (!T.active()) return true;
     scan();
-    return !wanted.length && !job && !inflight && !waitingForTables();
+    return !wanted.length && !job && !inflight && !waitingForTables() && (!ground || boundsReady());
   };
 
   function riverPath() {
@@ -402,6 +410,14 @@ window.FB = window.FB || {};
       '        held:tables.bytes + m.input.grid.byteLength + P.SCRATCH_BYTES });',
       '      return;',
       '    }',
+      '    if (m.type === "bounds") {',
+      '      if (!tables || m.gen !== gen) { postMessage({ type:"bounds", gen:m.gen, none:true }); return; }',
+      '      var t2 = clock(), B = P.boundsOf(m.n, tables.W, tables.H);',
+      '      P.boundsRows(B, tables.grid, tables.W, 0, tables.H);',
+      '      postMessage({ type:"bounds", gen:gen, ms:clock() - t2, minX:B.minX, maxX:B.maxX, minY:B.minY, maxY:B.maxY },',
+      '        [B.minX.buffer, B.maxX.buffer, B.minY.buffer, B.maxY.buffer]);',
+      '      return;',
+      '    }',
       '    if (m.type === "paint") {',
       '      if (!tables || m.gen !== gen) { postMessage({ type:"tile", gen:m.gen, id:m.id, pixels:null }); return; }',
       '      var t1 = clock(), px = new Uint8ClampedArray(m.req.w * m.req.h * 4);',
@@ -448,7 +464,7 @@ window.FB = window.FB || {};
   function stopWorker() {
     clearWatch();
     if (worker) worker.terminate();
-    worker = null; inflight = null; workerGen = -1; workerBytes = 0;
+    worker = null; inflight = null; workerGen = -1; workerBytes = 0; boundsGen = -1;
   }
   /* The browser refused the worker, or it failed or went silent: the rest
      is painted in main-thread slices, from tables built there. */
@@ -469,13 +485,34 @@ window.FB = window.FB || {};
     if (!startWorker()) return false;
     workerGen = -1; workerBytes = 0;
     const P = FB.mapPaint;
+    boundsGen = -1;
     return post({ type:'prepare', gen:ground.gen, input:P.worldInput(ground.world, ground.tints),
       look:ground.paintLook });
+  }
+  /* With no ground left to paint, ask the worker for the county bounds of
+     the grid it holds, so reading them never delays a tile. */
+  function askBounds() {
+    if (!workerOn() || workerGen !== ground.gen || boundsGen === ground.gen || boundsReady()) return;
+    boundsGen = ground.gen;
+    if (!post({ type:'bounds', gen:ground.gen, n:ground.world.provs.length })) boundsGen = -1;
   }
   function workerMessage(event) {
     const m = event.data || {};
     clearWatch();
     if (m.type === 'error') { giveUpWorker(); return; }
+    if (m.type === 'bounds') {
+      // a reply for an older ground or world is dropped; its grid may be gone
+      if (!m.none && ground && m.gen === ground.gen && m.gen === boundsGen && ground.world === FB.world &&
+          !boundsReady()) {
+        takeBounds(ground.world.grid, m, 'worker', m.ms);
+      }
+      // the worker could not read this ground's grid: the main thread reads it in slices
+      if (ground && m.gen === ground.gen && m.gen === boundsGen && !boundsReady()) workerBoundsFailed = ground.gen;
+      if (m.gen === boundsGen) boundsGen = -1;
+      rewatch();
+      schedule();
+      return;
+    }
     if (m.type === 'tables') {
       if (!ground || m.gen !== ground.gen) { rewatch(); return; }
       workerGen = m.gen; workerBytes = m.held;
@@ -506,14 +543,16 @@ window.FB = window.FB || {};
   }
   /* Keep the watchdog on while the worker owes an answer. */
   function rewatch() {
-    if (worker && (inflight || (ground && ground.painter && workerGen !== ground.gen))) watch();
+    if (worker && (inflight || (ground && ground.painter && workerGen !== ground.gen) ||
+        (ground && boundsGen === ground.gen))) watch();
   }
   /* Give the worker the nearest wanted tile whose ground it can paint. */
   function feedWorker() {
-    if (inflight || !workerOn() || workerGen !== ground.gen) return;
+    if (inflight || !ground || !T.active() || !workerOn() || workerGen !== ground.gen) return;
+    if (FB.game && FB.game.fastForwarding) return;
     for (let guard = 0; guard < 64; guard++) {
       const want = scan().worker;
-      if (!want) return;
+      if (!want) { askBounds(); return; }
       const e = claim(want);
       if (!e) continue;
       const id = ++nextId;
@@ -617,28 +656,77 @@ window.FB = window.FB || {};
     }
     return { flags:flags, list:list };
   }
-  /* The bounding box of every county in world cells, from one pass over the
-     grid, kept for the world it was read from. */
-  function countyBounds() {
-    const w = FB.world, grid = w.grid;
-    if (bounds && bounds.grid === grid) return bounds;
-    const n = w.provs.length, W = w.W, H = w.H;
-    const minX = new Int32Array(n), maxX = new Int32Array(n), minY = new Int32Array(n), maxY = new Int32Array(n);
-    for (let i = 0; i < n; i++) { minX[i] = W; maxX[i] = -1; minY[i] = H; maxY[i] = -1; }
-    for (let y = 0; y < H; y++) {
-      for (let x = 0, k = y * W; x < W; x++, k++) {
-        const v = grid[k];
-        if (!v) continue;
-        const i = v - 1;
-        if (x < minX[i]) minX[i] = x;
-        if (x > maxX[i]) maxX[i] = x;
-        if (y < minY[i]) minY[i] = y;
-        if (y > maxY[i]) maxY[i] = y;
+  /* ---------- county bounds ---------- */
+  /* The bounding box of every county in world cells, kept for the grid it
+     was read from. A whole grid is read once, before the first change of
+     owner needs it: taken from the outline boxes of js/mapview.js when they
+     were read already, else by the tile worker once it has no ground left
+     to paint, or, without the worker, in main-thread slices of BOUNDS_ROWS
+     rows once no tile is waiting to be painted. A change that comes before
+     any of these has finished reads the rest of the grid itself
+     (stats.boundsChangeReads). */
+  const BOUNDS_ROWS = 32;
+  function boundsReady() {
+    const w = FB.world;
+    if (!w) return false;
+    if (bounds && bounds.grid === w.grid) return true;
+    // the outlines of js/mapview.js may have read the same boxes already
+    if (w._provinceBoundsReady) {
+      const P = FB.mapPaint, b = P.boundsOf(w.provs.length, w.W, w.H);
+      for (const pr of w.provs) {
+        const box = pr._bounds;
+        if (!box) return false;
+        b.minX[pr.idx] = box.minX; b.maxX[pr.idx] = box.maxX; b.minY[pr.idx] = box.minY; b.maxY[pr.idx] = box.maxY;
       }
+      takeBounds(w.grid, b, 'outlines', 0);
+      return true;
     }
-    bounds = { grid:grid, minX:minX, maxX:maxX, minY:minY, maxY:maxY };
+    return false;
+  }
+  function takeBounds(grid, b, where, ms) {
+    bounds = { grid:grid, minX:b.minX, maxX:b.maxX, minY:b.minY, maxY:b.maxY };
+    boundsScan = null;
+    T.stats.boundsWhere = where;
+    T.stats.boundsMs = ms;
+  }
+  /* The main thread still has to read the bounds: none for this grid yet,
+     and no worker that reads them once it has no ground to paint. */
+  function boundsOwed() {
+    if (!T.active() || !ground || boundsReady()) return false;
+    return !(workerOn() && workerBoundsFailed !== ground.gen);
+  }
+  /* Read grid rows into the bounds until the clock passes the deadline
+     (none: to the end), going on from an earlier read of the same grid. */
+  function readBounds(deadline, where) {
+    const P = FB.mapPaint, w = FB.world, W = w.W, H = w.H, grid = w.grid;
+    if (!boundsScan || boundsScan.grid !== grid) {
+      boundsScan = { grid:grid, row:0, ms:0, b:P.boundsOf(w.provs.length, W, H) };
+    }
+    const read = boundsScan, t0 = now();
+    while (read.row < H) {
+      const to = Math.min(H, read.row + BOUNDS_ROWS);
+      P.boundsRows(read.b, grid, W, read.row, to);
+      read.row = to;
+      if (deadline !== null && now() >= deadline) break;
+    }
+    read.ms += now() - t0;
+    if (read.row >= H) takeBounds(grid, read.b, where, read.ms);
+  }
+  function countyBounds() {
+    if (!boundsReady()) {
+      T.stats.boundsChangeReads++;
+      readBounds(null, 'change');
+    }
     return bounds;
   }
+  T.boundsReady = boundsReady;
+  /* A county's box as the tile path holds it, [minX, maxX, minY, maxY] by
+     county index, or null before it is read. The outlines of js/mapview.js
+     take their boxes from here when they can. */
+  T.countyBox = function (i) {
+    if (!bounds || !FB.world || bounds.grid !== FB.world.grid) return null;
+    return [bounds.minX[i], bounds.maxX[i], bounds.minY[i], bounds.maxY[i]];
+  };
   /* Whether a tile's realm layer reads a changed county: a county cell in
      the tile, or up to two cells beyond it (a pixel reads the grid up to
      half a cell away through the edge shift, its border looks one cell to
@@ -1093,6 +1181,32 @@ window.FB = window.FB || {};
 
   function tileKey(s, flat, tx, ty) { return s + (flat ? 'f' : 'g') + ':' + tx + ':' + ty; }
 
+  /* The tiles of the last plan: the visible ones and the ring around them,
+     with their keys and world cells. A pan inside the same tile bounds
+     keeps them; another level, look, bounds or world lays them out again.
+     They hold no canvas: whether a tile is finished, how far it is from the
+     view and the painting order are worked out on every plan. */
+  function layTiles(w, s, flat, tx0, ty0, tx1, ty1, maxTx, maxTy) {
+    if (laid && laid.world === w && laid.W === w.W && laid.H === w.H && laid.s === s && laid.flat === flat &&
+        laid.tx0 === tx0 && laid.ty0 === ty0 && laid.tx1 === tx1 && laid.ty1 === ty1) {
+      T.stats.planReuses++;
+      return laid;
+    }
+    const ring = [], tiles = [], seen = {};
+    for (let ty = Math.max(0, ty0 - 1); ty <= Math.min(maxTy, ty1 + 1); ty++) {
+      for (let tx = Math.max(0, tx0 - 1); tx <= Math.min(maxTx, tx1 + 1); tx++) {
+        const inView = tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1;
+        const t = { key:tileKey(s, flat, tx, ty), tx:tx, ty:ty, inView:inView, geo:geometry(s, tx, ty) };
+        ring.push(t);
+        if (inView) { seen[t.key] = true; tiles.push(t); }
+      }
+    }
+    T.stats.planLayouts++;
+    laid = { world:w, W:w.W, H:w.H, s:s, flat:flat, tx0:tx0, ty0:ty0, tx1:tx1, ty1:ty1,
+      ring:ring, tiles:tiles, visible:seen };
+    return laid;
+  }
+
   /* Work out the tiles of a view: the visible ones, and the wanted ones
      still to paint (visible first, then one ring around for panning),
      nearest first; at the zoom's own level unless a level is given. */
@@ -1104,27 +1218,22 @@ window.FB = window.FB || {};
     const tx0 = Math.max(0, Math.floor(sx / span)), ty0 = Math.max(0, Math.floor(sy / span));
     const tx1 = Math.min(maxTx, Math.floor(vx1 / span)), ty1 = Math.min(maxTy, Math.floor(vy1 / span));
     view = { s:s, flat:flat, cx:(sx + vx1) / 2, cy:(sy + vy1) / 2 };
-    visible = {};
+    const layout = layTiles(w, s, flat, tx0, ty0, tx1, ty1, maxTx, maxTy);
+    visible = layout.visible;
     wanted = [];
-    const tiles = [];
-    for (let ty = Math.max(0, ty0 - 1); ty <= Math.min(maxTy, ty1 + 1); ty++) {
-      for (let tx = Math.max(0, tx0 - 1); tx <= Math.min(maxTx, tx1 + 1); tx++) {
-        const inView = tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1;
-        const key = tileKey(s, flat, tx, ty);
-        if (inView) { visible[key] = true; tiles.push({ key:key, tx:tx, ty:ty }); }
-        if (!ready(entries[key])) {
-          const dist = distanceOf(s, flat, tx, ty);
-          wanted.push({ key:key, s:s, flat:flat, tx:tx, ty:ty, visible:inView, dist:dist,
-            d:(inView ? 0 : 1e8) + dist });
-        }
-      }
+    for (const t of layout.ring) {
+      if (ready(entries[t.key])) continue;
+      const dist = distanceOf(s, flat, t.tx, t.ty);
+      wanted.push({ key:t.key, s:s, flat:flat, tx:t.tx, ty:t.ty, visible:t.inView, dist:dist,
+        d:(t.inView ? 0 : 1e8) + dist });
     }
     wanted.sort(function (a, b) { return a.d - b.d; });
-    return { s:s, span:span, tiles:tiles };
+    return { s:s, span:span, tiles:layout.tiles };
   }
 
   function schedule() {
-    if (!wanted.length && !job) return;
+    // nothing for the main thread: an idle worker may still read the county bounds
+    if (!wanted.length && !job && !boundsOwed()) { feedWorker(); return; }
     if (timer) {
       // a task put off while the view moves runs now for a tile in view
       if (!timerLate || !wanted.some(function (want) { return want.visible; })) return;
@@ -1162,13 +1271,20 @@ window.FB = window.FB || {};
         if (now() - t0 > budget) { busy = true; break; }
       }
     }
+    /* with no tile left for the main thread, the rest of the slice reads
+       county bounds the worker is not reading; never while the view moves */
+    let reading = false;
+    if (!busy && !waiting && !job && boundsOwed()) {
+      if (moving) waiting = true;
+      else { readBounds(t0 + budget, 'slices'); reading = boundsOwed(); }
+    }
     feedWorker();
     const ms = now() - t0;
     T.stats.slices++;
     if (ms > T.stats.sliceMaxMs) T.stats.sliceMaxMs = ms;
     if (paintedVisible) FB.map.request();
     if (waiting && !busy) { timer = setTimeout(slice, SETTLE_MS); timerLate = true; return; }
-    if (job || busy || scan().main) schedule();
+    if (job || busy || reading || scan().main) schedule();
   }
 
   /* Paint every wanted tile of the current view now, within the cap. Tests
@@ -1337,7 +1453,7 @@ window.FB = window.FB || {};
     fillVoid(ctx, sx, sy, z);
     if (rough) ctx.imageSmoothingEnabled = false;
     for (const t of layout.tiles) {
-      const geo = geometry(layout.s, t.tx, t.ty);
+      const geo = t.geo;
       const X0 = Math.round((geo.x0 - sx) * z), Y0 = Math.round((geo.y0 - sy) * z);
       const X1 = Math.round((geo.x0 + geo.cw - sx) * z), Y1 = Math.round((geo.y0 + geo.ch - sy) * z);
       if (X1 <= X0 || Y1 <= Y0) continue;

@@ -309,7 +309,9 @@ the archetype is chosen again. The same terms stay as they are, without a messag
 terms are shown beside the old ones in `serf_dues_looked_at` and then replace them in the
 same record. A due never falls before the old one would have, and agreed payments,
 accepted freedom offers and freedom agreements carry over. A household that moved to
-another county owes nothing until that review. A freedom offer not yet accepted still
+another county owes nothing until that review. It also cannot buy or petition for freedom
+until then, and both screens say so: they check the same home and the same lord
+(`FB.serfFreedomLord`) as the resolver. A freedom offer not yet accepted still
 lapses when the lord changes or the household moves.
 
 Scheduled event context additively carries the exact tenure archetype, province,

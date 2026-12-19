@@ -29,7 +29,7 @@ on:
       mode:
         description: Changed tests, all tests, selected specs, explicit shard groups, or the complete rolling suite (rolling-all)
         type: choice
-        options: [changed, all, specs, groups, regression-gate, rolling, rolling-plan, rolling-all]
+        options: [changed, all, specs, groups, regression-gate, rolling, rolling-plan, rolling-all, map-pairs]
         default: changed
       specs:
         description: Spec paths relative to tests/e2e, or a JSON array of file lists for groups mode
@@ -50,6 +50,14 @@ on:
         description: Playwright workers per shard; 0 uses the mode default (2, or 1 for rolling-all, which accepts 1 or 2)
         type: number
         default: 0
+      pairs:
+        description: map-pairs only, matched pairs per case (1 to 9); base is the baseline and target the candidate
+        type: number
+        default: 3
+      cases:
+        description: map-pairs only, space-separated cases (empty for the six pan cases and both conquests)
+        type: string
+        default: ''
       request_id:
         description: Caller's id, shown in the run name
         type: string
@@ -92,8 +100,18 @@ jobs:
       # Only rolling-all takes the dispatch workers input; the rest stay on one.
       workers: ${{ fromJSON(format('{0}', inputs.mode == 'rolling-all' && inputs.workers > 0 && inputs.workers || 1)) }}
       bounded: ${{ inputs.mode != 'rolling-all' }}
+  # Map speed: baseline (base) and candidate (target) alternating on one
+  # runner per case, one Playwright worker; see map-pairs.yml.
+  map-pairs:
+    if: ${{ inputs.mode == 'map-pairs' }}
+    uses: ./.github/workflows/map-pairs.yml
+    with:
+      baseline: ${{ inputs.base }}
+      candidate: ${{ inputs.target || github.sha }}
+      pairs: ${{ fromJSON(format('{0}', inputs.pairs || 3)) }}
+      cases: ${{ inputs.cases || '' }}
   tests:
-    if: ${{ inputs.mode != 'regression-gate' && !startsWith(inputs.mode, 'rolling') }}
+    if: ${{ inputs.mode != 'regression-gate' && !startsWith(inputs.mode, 'rolling') && inputs.mode != 'map-pairs' }}
     uses: ./.github/workflows/e2e.yml
     with:
       ref: ${{ inputs.target || github.sha }}

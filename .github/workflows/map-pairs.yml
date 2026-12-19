@@ -1,0 +1,169 @@
+# Map speed in matched pairs. Each case gets its own runner, which runs the
+# map performance spec for that case on the baseline and the candidate game
+# in turn (baseline first in odd pairs, candidate first in even pairs), one
+# Playwright worker and nothing else on the machine. Both revisions are
+# measured with the same test tooling, the dispatch commit's tests/e2e, so
+# only the game files differ. With FB_MAP_DIAG cases it runs the opt-in frame
+# diagnostic instead, once per revision, and keeps its traces.
+name: Map speed pairs
+
+on:
+  workflow_call:
+    inputs:
+      baseline:
+        required: true
+        type: string
+      candidate:
+        required: true
+        type: string
+      pairs:
+        type: number
+        default: 3
+      cases:
+        description: Space-separated cases (desktop:far ... phone:close, desktop:conquest, phone:conquest, simple:desktop:far ... for ownership changes without tiles, diag:desktop:far ...); empty for the six pan cases and both conquests
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  revisions:
+    runs-on: ubuntu-latest
+    outputs:
+      baseline: ${{ steps.pin.outputs.baseline }}
+      candidate: ${{ steps.pin.outputs.candidate }}
+      image: ${{ steps.pin.outputs.image }}
+      cases: ${{ steps.pin.outputs.cases }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: tooling
+          persist-credentials: false
+          sparse-checkout: tests/e2e/package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.baseline }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.candidate }}
+          path: candidate
+          persist-credentials: false
+      - id: pin
+        env:
+          CASES: ${{ inputs.cases }}
+          PAIRS: ${{ inputs.pairs }}
+        run: |
+          if [[ ! "$PAIRS" =~ ^[1-9]$ ]]; then echo "pairs must be 1 to 9" >&2; exit 2; fi
+          echo "baseline=$(git -C baseline rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "candidate=$(git -C candidate rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          version=$(node -p 'require("./tooling/tests/e2e/package.json").devDependencies["@playwright/test"]')
+          echo "image=mcr.microsoft.com/playwright:v${version}-noble" >> "$GITHUB_OUTPUT"
+          list="${CASES:-desktop:far desktop:middle desktop:close phone:far phone:middle phone:close desktop:conquest phone:conquest}"
+          for c in $list; do
+            if [[ ! "$c" =~ ^((diag|simple):)?(desktop|phone):(far|middle|close|conquest)$ ]] || [[ "$c" == *:*:conquest ]]; then
+              echo "Unknown case: $c" >&2; exit 2
+            fi
+          done
+          echo "cases=$(printf '%s\n' $list | jq -Rsc 'split("\n") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+
+  measure:
+    needs: revisions
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ needs.revisions.outputs.image }}
+      options: --user pwuser --init --shm-size=1g
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(needs.revisions.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: tooling
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.revisions.outputs.baseline }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.revisions.outputs.candidate }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+        working-directory: tooling/tests/e2e
+      - name: Measure alternating pairs on this runner
+        env:
+          CASE: ${{ matrix.case }}
+          PAIRS: ${{ inputs.pairs }}
+          BASELINE_SHA: ${{ needs.revisions.outputs.baseline }}
+          CANDIDATE_SHA: ${{ needs.revisions.outputs.candidate }}
+        run: |
+          # every pair runs even when a run fails; the step fails at the end
+          set +e -uo pipefail
+          root="$GITHUB_WORKSPACE"
+          for dir in tooling baseline candidate; do git config --global --add safe.directory "$root/$dir"; done
+          echo "map-pair-machine {\"cores\":$(nproc),\"cpu\":\"$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)\",\"runner\":\"${RUNNER_NAME:-}\"}"
+          # the same tests/e2e, dependencies included, beside each revision's game files
+          for rev in baseline candidate; do
+            rm -rf "$root/$rev/tests/e2e"
+            cp -a "$root/tooling/tests/e2e" "$root/$rev/tests/e2e"
+          done
+          IFS=: read -r a b c <<< "$CASE"
+          diag=0
+          if [ "$a" = diag ]; then diag=1; fi
+          if [ "$a" = diag ] || [ "$a" = simple ]; then profile="$b"; zoom="$c"; else profile="$a"; zoom="$b"; fi
+          if [ "$profile" = desktop ]; then title="desktop 1920 by 1200 at ratio 1"; else title="phone 390 by 844 at ratio 3"; fi
+          spec=specs/map-performance.spec.js
+          if [ "$diag" = 1 ]; then
+            spec=specs/map-frame-diagnostic.spec.js
+            grep="$profile $zoom zoom, map tiles"
+            export FB_MAP_DIAG=1 FB_MAP_DIAG_CASES="$profile:$zoom"
+          elif [ "$a" = simple ]; then
+            # ownership changes with the tile path off
+            spec=specs/map-simple-conquest.spec.js
+            grep="$title, map tiles off records ownership changes at $zoom zoom"
+          elif [ "$zoom" = conquest ]; then
+            grep="$title, map tiles on, conquest "
+          else
+            # the case with the tile path on, and the old renderer as the same runner's reference
+            grep="$title(, map tiles on)? records map timings and canvas bytes (with map tiles )?at $zoom zoom"
+          fi
+          pairs="$PAIRS"
+          if [ "$diag" = 1 ]; then pairs=1; fi
+          failed=0
+          mkdir -p "$root/results"
+          for i in $(seq 1 "$pairs"); do
+            if (( i % 2 )); then order="baseline candidate"; else order="candidate baseline"; fi
+            for rev in $order; do
+              sha="$BASELINE_SHA"; if [ "$rev" = candidate ]; then sha="$CANDIDATE_SHA"; fi
+              echo "map-pair {\"case\":\"$CASE\",\"pair\":$i,\"rev\":\"$rev\",\"sha\":\"$sha\"}"
+              cmd=(npx playwright test "$spec" --project=chromium-served --workers=1 --retries=0 --grep "$grep" --reporter=line --output="$root/results/$rev-$i")
+              echo "map-pair-command ${cmd[*]}"
+              ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 1200s "${cmd[@]}" ) 2>&1 | tee "$root/results/$rev-$i.log"
+              status=${PIPESTATUS[0]}
+              echo "map-pair-end {\"case\":\"$CASE\",\"pair\":$i,\"rev\":\"$rev\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: map-pairs-${{ strategy.job-index }}
+          path: results/
+          retention-days: 30
+          if-no-files-found: ignore

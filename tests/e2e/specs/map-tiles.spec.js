@@ -117,6 +117,55 @@ test.describe('map tiles on desktop', function () {
     expect(levels[1]).toBeLessThan(levels[2]);
   });
 
+  test('a pan inside the same tile bounds reuses the tile plan and still finds a missing tile', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(viewAt, { zoom:4, center:CENTER });
+    const result = await page.evaluate(function () {
+      const T = FB.mapTiles, M = FB.map;
+      T.setEnabled(true);
+      T.flush();
+      M.render();
+      const span = T.TILE / T.levelFor(M.zoom);
+      // move to just inside the top left of a tile, so a small pan keeps the tile bounds
+      M.viewX = Math.floor(M.viewX / span) * span + 1;
+      M.viewY = Math.floor(M.viewY / span) * span + 1;
+      M.render();
+      const keys = T.visibleKeys();
+      const layouts = T.stats.planLayouts, reuses = T.stats.planReuses;
+      M.viewX += 0.5; M.viewY += 0.5;
+      M.render();
+      const same = { layouts:T.stats.planLayouts - layouts, reuses:T.stats.planReuses - reuses,
+        keys:T.visibleKeys(), frame:Object.assign({}, T.stats.frame) };
+      // readiness is checked on every frame: a dropped tile shows as missing on a reused plan
+      T.drop(keys[0]);
+      M.viewX += 0.5;
+      M.render();
+      const dropped = { frame:Object.assign({}, T.stats.frame), reuses:T.stats.planReuses - reuses,
+        has:T.has(keys[0]) };
+      T.flush();
+      M.render();
+      const refilled = Object.assign({}, T.stats.frame);
+      // a pan across a tile edge lays the tiles out again
+      const before = T.stats.planLayouts;
+      M.viewX += span;
+      M.render();
+      const crossed = { layouts:T.stats.planLayouts - before, keys:T.visibleKeys() };
+      T.setEnabled(false);
+      return { keys:keys, same:same, dropped:dropped, refilled:refilled, crossed:crossed };
+    });
+    expect(result.same.layouts).toBe(0);
+    expect(result.same.reuses).toBe(1);
+    expect(result.same.keys).toEqual(result.keys);
+    expect(result.same.frame.missing).toBe(0);
+    expect(result.same.frame.drawn).toBe(result.same.frame.visible);
+    expect(result.dropped.reuses).toBe(2);
+    expect(result.dropped.has).toBe(false);
+    expect(result.dropped.frame.missing, 'the dropped tile is missing on a reused plan').toBe(1);
+    expect(result.refilled.missing).toBe(0);
+    expect(result.crossed.layouts).toBe(1);
+    expect(result.crossed.keys).not.toEqual(result.keys);
+  });
+
   test('eviction holds the memory cap while panning', async function ({ page }, testInfo) {
     await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
     await page.evaluate(viewAt, { zoom:4, center:CENTER });
@@ -1255,4 +1304,128 @@ test.describe('map tiles after a conquest', function () {
     expect(result.paintsAfter).toBe(result.expectedAfter);
     await page.evaluate(function () { FB.mapTiles.configure({ painter:null }); FB.mapTiles.setEnabled(false); });
   });
+});
+
+/* Runs in the page: installs window.boundsFaults, which gives the county
+   boxes the tile path holds that differ from a fresh read of the grid, and
+   how many it holds. */
+function installBoundsFaults() {
+  window.boundsFaults = function () {
+    const T = FB.mapTiles, w = FB.world, n = w.provs.length;
+    const want = [];
+    for (let i = 0; i < n; i++) want.push([w.W, -1, w.H, -1]);
+    for (let y = 0; y < w.H; y++) {
+      for (let x = 0; x < w.W; x++) {
+        const v = w.grid[y * w.W + x];
+        if (!v) continue;
+        const b = want[v - 1];
+        if (x < b[0]) b[0] = x;
+        if (x > b[1]) b[1] = x;
+        if (y < b[2]) b[2] = y;
+        if (y > b[3]) b[3] = y;
+      }
+    }
+    let held = 0, faults = 0;
+    for (let i = 0; i < n; i++) {
+      const box = T.countyBox(i);
+      if (!box) continue;
+      held++;
+      if (box.join() !== want[i].join()) faults++;
+    }
+    return { held:held, counties:n, faults:faults };
+  };
+  return true;
+}
+
+test.describe('map tile county bounds', function () {
+  test.use({ viewport:{ width:1280, height:800 }, deviceScaleFactor:1 });
+
+  test('county bounds are read before the first conquest, in the worker or in idle slices, and a conquest reads no grid',
+    async function ({ page }, testInfo) {
+      await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+      await page.evaluate(viewAt, { zoom:4, center:CENTER });
+      await page.evaluate(installConquestHelpers);
+      await page.evaluate(installBoundsFaults);
+      const result = await page.evaluate(async function (center) {
+        const T = FB.mapTiles, M = FB.map, w = FB.world, C = window.conquest, boundsFaults = window.boundsFaults;
+        const pick = C.pick(center, 3);
+        // a conquest and its put-back, and whether either read the grid itself
+        function conquer() {
+          const reads = T.stats.boundsChangeReads;
+          C.give(pick.moved, pick.other);
+          M.buildBase();
+          const change = Object.assign({}, T.stats.change);
+          C.give(pick.moved, pick.from);
+          M.buildBase();
+          return { change:change, changeReads:T.stats.boundsChangeReads - reads };
+        }
+        // one way of reading the bounds, from a world whose outlines have not read them
+        async function run(worker) {
+          T.setEnabled(false);
+          T.configure({ worker:worker });
+          delete w._provinceBoundsReady;
+          T.stats.sliceMaxMs = 0;
+          T.setEnabled(true);
+          M.centerOn(pick.moved[0], 4, true);
+          const out = { idle:await C.idle(30000), mode:T.paintMode(), where:T.stats.boundsWhere,
+            outlines:!!w._provinceBoundsReady, sliceMaxMs:T.stats.sliceMaxMs };
+          out.boxes = boundsFaults();
+          out.conquest = conquer();
+          return out;
+        }
+        const out = { moved:pick.moved.length, other:!!pick.other };
+        try {
+          out.worker = await run(null);
+          out.sliced = await run(false);
+          // a change before the worker has answered reads the rest itself; the late reply is dropped
+          T.setEnabled(false);
+          T.configure({ worker:null });
+          delete w._provinceBoundsReady;
+          T.setEnabled(true);
+          const reads = T.stats.boundsChangeReads;
+          C.give(pick.moved, pick.other);
+          M.buildBase();
+          out.early = { ready:T.boundsReady(), counties:T.stats.change && T.stats.change.counties,
+            changeReads:T.stats.boundsChangeReads - reads, where:T.stats.boundsWhere,
+            outlines:!!w._provinceBoundsReady };
+          C.give(pick.moved, pick.from);
+          M.buildBase();
+          out.early.idle = await C.idle(30000);
+          out.early.whereAfter = T.stats.boundsWhere;
+          out.early.boxes = boundsFaults();
+        } finally {
+          T.configure({ worker:null });
+          T.setEnabled(false);
+        }
+        return out;
+      }, CENTER);
+      expect(result.moved).toBe(3);
+      expect(result.other).toBe(true);
+      [['worker', result.worker, 'worker'], ['sliced', result.sliced, 'slices']].forEach(function (row) {
+        const name = row[0], run = row[1];
+        expect(run.mode, name + ' paint mode').toBe(name);
+        expect(run.idle, name + ' settled with the bounds read').toBe(true);
+        // read by the tile path's own way, unless the map's outlines had read the same boxes meanwhile
+        if (run.outlines) expect([row[2], 'outlines'], name).toContain(run.where);
+        else expect(run.where, name + ' read by').toBe(row[2]);
+        expect(run.boxes.held, name + ' every county has a box').toBe(run.boxes.counties);
+        expect(run.boxes.faults, name + ' boxes match the grid').toBe(0);
+        expect(run.sliceMaxMs, name + ' longest painting task').toBeLessThan(50);
+        expect(run.conquest.change.counties, name + ' conquest compared').toBe(3);
+        expect(run.conquest.change.stale, name + ' conquest touched tiles').toBeGreaterThan(0);
+        expect(run.conquest.change.kept, name + ' conquest kept tiles').toBeGreaterThan(0);
+        expect(run.conquest.changeReads, name + ' a conquest reads no grid').toBe(0);
+      });
+      // the early change has its bounds at once and still compares only the moved counties
+      expect(result.early.ready).toBe(true);
+      expect(result.early.counties).toBe(3);
+      if (!result.early.outlines) {
+        expect(result.early.changeReads).toBe(1);
+        expect(result.early.where).toBe('change');
+        expect(result.early.whereAfter, 'the worker reply after the change is dropped').toBe('change');
+      }
+      expect(result.early.idle).toBe(true);
+      expect(result.early.boxes.faults).toBe(0);
+      expect(result.early.boxes.held).toBe(result.early.boxes.counties);
+    });
 });

@@ -6066,7 +6066,10 @@ window.FB = window.FB || {};
             bounds.minX > viewMaxX + viewMargin ||
             bounds.maxY < sy - viewMargin ||
             bounds.minY > viewMaxY + viewMargin)) continue;
-        const path = FB.provinceOutline(pid);
+        /* With map tiles on, the county's closed drawn shape: the same edges
+           as its outline in a few loops, far quicker to stroke than the
+           outline's thousands of separate segments. */
+        const path = (FB.provinceShape && FB.provinceShape(pid)) || FB.provinceOutline(pid);
         if (!path) continue;
         const hostsInProv = byProv[pid];
         let hasPlayer = false, hasHostile = false;
