@@ -1113,22 +1113,27 @@ test('zoom tiers control settlement hit targets and visibility',
     expect(detailed.smoothing).toBe(true);
     expect(detailed.flatBase).toBe(true);
 
-    /* a selection keeps both outline variants: the pixel-edge staircase for
-       ordinary zooms and the smoothed contour that coincides with the vector
-       borders in the close-zoom band */
+    /* a frame builds the outline variant its zoom strokes: the smoothed
+       contour that coincides with the vector borders in the close-zoom band,
+       the pixel-edge staircase at ordinary zooms */
     const outlines = await page.evaluate(function () {
-      FB.map.select('roma');
-      return {
-        stair:!!FB.map.selectedOutline,
-        smooth:!!FB.map.selectedOutlineSmooth,
-        groupStair:!!FB.map.groupOutline,
-        groupSmooth:!!FB.map.groupOutlineSmooth
-      };
+      const M = FB.map, zoom = M.zoom;
+      function built() {
+        M.render();
+        return {
+          stair:!!M.selectedOutline, smooth:!!M.selectedOutlineSmooth,
+          groupStair:!!M.groupOutline, groupSmooth:!!M.groupOutlineSmooth
+        };
+      }
+      M.select('roma');
+      const close = built();
+      M.zoom = 4;
+      const ordinary = built();
+      M.zoom = zoom;
+      return { close:close, ordinary:ordinary };
     });
-    expect(outlines.stair).toBe(true);
-    expect(outlines.smooth).toBe(true);
-    expect(outlines.groupStair).toBe(true);
-    expect(outlines.groupSmooth).toBe(true);
+    expect(outlines.close).toEqual({ stair:false, smooth:true, groupStair:false, groupSmooth:true });
+    expect(outlines.ordinary).toEqual({ stair:true, smooth:true, groupStair:true, groupSmooth:true });
 
     /* intermediate zoom (>= 6): county heads and authored cities only, shape
        markers with no emblem hit sizing and no name labels (labels live only
