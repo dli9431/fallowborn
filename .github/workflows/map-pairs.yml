@@ -20,7 +20,7 @@ on:
         type: number
         default: 3
       cases:
-        description: Space-separated cases (desktop:far ... phone:close, desktop:conquest, phone:conquest, simple:desktop:far ... for ownership changes without tiles, diag:desktop:far ..., arms:phone:far for the five far presentations of the baseline, outline:phone:a for its troop county outlines, the letter telling runners apart); empty for the six pan cases and both conquests
+        description: Space-separated cases (desktop:far ... phone:close, desktop:conquest, phone:conquest, simple:desktop:far ... for ownership changes without tiles, diag:desktop:far ..., and the opt-in diagnostics listed under Map performance baseline in docs/TESTS.md); empty for the six pan cases and both conquests
         type: string
         default: ''
 
@@ -65,6 +65,9 @@ jobs:
           list="${CASES:-desktop:far desktop:middle desktop:close phone:far phone:middle phone:close desktop:conquest phone:conquest}"
           for c in $list; do
             if [ "$c" = arms:phone:far ] || [[ "$c" =~ ^outline:(desktop|phone):[a-z]$ ]]; then continue; fi
+            if [[ "$c" =~ ^(ownership|ownershipfix|selection):(desktop|phone):(far|middle|close):[a-z]$ ]]; then continue; fi
+            if [[ "$c" =~ ^selectionfix:(desktop|phone):(far|middle|close):[sf]$ ]]; then continue; fi
+            if [ "$c" = selectionplay ]; then continue; fi
             if [[ ! "$c" =~ ^((diag|simple):)?(desktop|phone):(far|middle|close|conquest)$ ]] || [[ "$c" == *:*:conquest ]]; then
               echo "Unknown case: $c" >&2; exit 2
             fi
@@ -123,7 +126,7 @@ jobs:
             rm -rf "$root/$rev/tests/e2e"
             cp -a "$root/tooling/tests/e2e" "$root/$rev/tests/e2e"
           done
-          IFS=: read -r a b c <<< "$CASE"
+          IFS=: read -r a b c d <<< "$CASE"
           if [ "$a" = arms ]; then
             # five ways of drawing the phone far view of one game revision
             # (the baseline), each in a new browser, there and back
@@ -157,6 +160,103 @@ jobs:
               ( cd "$root/baseline/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$arm.log"
               status=${PIPESTATUS[0]}
               echo "map-outline-end {\"order\":$n,\"arm\":\"$arm\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+            exit "$failed"
+          fi
+          if [ "$a" = ownership ]; then
+            # ownership changes at one zoom: the baseline's map tiles in every
+            # arm, and the candidate's map without tiles as arm S, each arm in
+            # a new browser, there and back
+            mkdir -p "$root/results"
+            export FB_MAP_OWNERSHIP=1
+            failed=0; n=0
+            if [ "$c" = middle ]; then arms="S F FN FQ FQ FN F S"; else arms="S F FN FQ FB FBQ FBQ FB FQ FN F S"; fi
+            for arm in $arms; do
+              n=$((n + 1))
+              export FB_MAP_OWNERSHIP_ORDER="$n"
+              rev=baseline; sha="$BASELINE_SHA"
+              if [ "$arm" = S ]; then rev=candidate; sha="$CANDIDATE_SHA"; fi
+              echo "map-ownership {\"order\":$n,\"arm\":\"$arm\",\"sha\":\"$sha\"}"
+              cmd=(npx playwright test specs/map-ownership-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "$b ownership changes ownership at $c arm $arm:" --reporter=line --output="$root/results/$n-$arm")
+              ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$arm.log"
+              status=${PIPESTATUS[0]}
+              echo "map-ownership-end {\"order\":$n,\"arm\":\"$arm\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+            exit "$failed"
+          fi
+          if [ "$a" = selectionplay ]; then
+            # how often a season's map refreshes change a selection
+            mkdir -p "$root/results"
+            export FB_MAP_SELECTION=1
+            cmd=(npx playwright test specs/map-selection-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "selection in play" --reporter=line --output="$root/results/play")
+            ( cd "$root/candidate/tests/e2e" && timeout --signal=INT --kill-after=30s 900s "${cmd[@]}" ) 2>&1 | tee "$root/results/play.log"
+            exit "${PIPESTATUS[0]}"
+          fi
+          if [ "$a" = selection ]; then
+            # refreshes with a selected county at one zoom: the baseline's map
+            # with tiles (F arms) and the candidate's without (S arms), each
+            # arm in a new browser, there and back
+            mkdir -p "$root/results"
+            export FB_MAP_SELECTION=1
+            failed=0; n=0
+            arms="S0 F0 SK FK SL FL SA FA FA SA FL SL FK SK F0 S0"
+            if [ "$d" = p ]; then arms="S0 SA FA"; fi # a short trial
+            if [ "$d" = j ]; then arms="S0 F0 SA FA FJ FJ FA SA F0 S0"; fi # joined outlines
+            if [ "$d" = g ]; then arms="S0 SG F0 FG FG F0 SG S0"; fi # what a getter on the world costs
+            for arm in $arms; do
+              n=$((n + 1))
+              export FB_MAP_SELECTION_ORDER="$n"
+              rev=baseline; sha="$BASELINE_SHA"
+              if [ "${arm:0:1}" = S ]; then rev=candidate; sha="$CANDIDATE_SHA"; fi
+              echo "map-selection {\"order\":$n,\"arm\":\"$arm\",\"sha\":\"$sha\"}"
+              cmd=(npx playwright test specs/map-selection-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "$b selection refreshes selection at $c arm $arm:" --reporter=line --output="$root/results/$n-$arm")
+              ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$arm.log"
+              status=${PIPESTATUS[0]}
+              echo "map-selection-end {\"order\":$n,\"arm\":\"$arm\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+            exit "$failed"
+          fi
+          if [ "$a" = selectionfix ]; then
+            # the same refreshes with a selected county on both revisions as
+            # they are, without map tiles (s) or with them (f), each in a new
+            # browser, there and back twice
+            mkdir -p "$root/results"
+            export FB_MAP_SELECTION=1 FB_MAP_SELECTION_PAIR=1
+            arm=F0; if [ "$d" = s ]; then arm=S0; fi
+            failed=0; n=0
+            for rev in baseline candidate candidate baseline baseline candidate candidate baseline; do
+              n=$((n + 1))
+              export FB_MAP_SELECTION_ORDER="$n"
+              sha="$BASELINE_SHA"
+              if [ "$rev" = candidate ]; then sha="$CANDIDATE_SHA"; fi
+              echo "map-selection {\"order\":$n,\"arm\":\"$arm\",\"rev\":\"$rev\",\"sha\":\"$sha\"}"
+              cmd=(npx playwright test specs/map-selection-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "$b selection refreshes selection at $c arm $arm:" --reporter=line --output="$root/results/$n-$rev")
+              ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$rev.log"
+              status=${PIPESTATUS[0]}
+              echo "map-selection-end {\"order\":$n,\"rev\":\"$rev\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+            exit "$failed"
+          fi
+          if [ "$a" = ownershipfix ]; then
+            # the same ownership changes on both revisions' map tiles as they
+            # are (arm F), each in a new browser, there and back twice
+            mkdir -p "$root/results"
+            export FB_MAP_OWNERSHIP=1
+            failed=0; n=0
+            for rev in baseline candidate candidate baseline baseline candidate candidate baseline; do
+              n=$((n + 1))
+              export FB_MAP_OWNERSHIP_ORDER="$n"
+              sha="$BASELINE_SHA"
+              if [ "$rev" = candidate ]; then sha="$CANDIDATE_SHA"; fi
+              echo "map-ownership {\"order\":$n,\"rev\":\"$rev\",\"sha\":\"$sha\"}"
+              cmd=(npx playwright test specs/map-ownership-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "$b ownership changes ownership at $c arm F:" --reporter=line --output="$root/results/$n-$rev")
+              ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$rev.log"
+              status=${PIPESTATUS[0]}
+              echo "map-ownership-end {\"order\":$n,\"rev\":\"$rev\",\"status\":$status}"
               if [ "$status" != 0 ]; then failed=1; fi
             done
             exit "$failed"

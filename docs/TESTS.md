@@ -1334,6 +1334,21 @@ the `map-pairs` mode run it in matched pairs. The pixels of these updates are he
 whole new paint by `map-simple-update.spec.js`, in Chromium, Firefox and WebKit, since
 browsers differ in how they draw a clipped line.
 
+Four further diagnostics are skipped unless `map-pairs` turns them on, and never count as
+acceptance evidence. They compare arms that alter only the page, each in a new browser, in
+there-and-back order on one runner. `arms:phone:far` (`map-far-presentation.spec.js`) draws
+the baseline's phone far map in five ways. `outline:<size>:<letter>`
+(`map-far-outline.spec.js`) swaps the baseline's outlines around counties with troops.
+`ownership:<size>:<zoom>:<letter>` (`map-ownership-diagnostic.spec.js`) follows ownership
+changes phase by phase, and `selection:<size>:<zoom>:<letter>`
+(`map-selection-diagnostic.spec.js`) does so for map refreshes with a selected county; both
+take the arms with map tiles from the baseline and those without from the candidate. The
+letter tells runners apart; for `selection`, `p`, `j` and `g` pick a shorter set of arms.
+`ownershipfix:<size>:<zoom>:<letter>` and `selectionfix:<size>:<zoom>:<s or f>` run the
+unaltered game on both revisions instead, and `selectionplay` counts how often a season
+changes a selection. Some arms imitate changes the game has since made (joined outlines,
+kept borders and a kept selection), so compare those against a revision from before them.
+
 ### Army logistics and treasury stress save
 
 `saves/logistics-stress-save.txt` is an owner-local FBS1 export,
