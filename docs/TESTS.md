@@ -1348,6 +1348,8 @@ letter tells runners apart; for `selection`, `p`, `j` and `g` pick a shorter set
 unaltered game on both revisions instead, and `selectionplay` counts how often a season
 changes a selection. Some arms imitate changes the game has since made (joined outlines,
 kept borders and a kept selection), so compare those against a revision from before them.
+The `outline` case needs a baseline older than d800529c: from there on the map with tiles
+draws these outlines from `FB.provinceShape`, which the case does not swap, and it fails.
 
 ### Army logistics and treasury stress save
 
