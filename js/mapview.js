@@ -1086,7 +1086,8 @@ window.FB = window.FB || {};
      on and the borders in view, the canvas stays for the next frame. */
   function dropCountyBorders() {
     M.countyBorderCache = null;
-    ground = null; // it has the old borders, on this canvas
+    // the kept ground has the old borders, on this canvas; the next frame is drawn without one
+    ground = null; restFrames = 0;
     if (M.zoom < SITE_Z_MID || !M.shifted()) M.countyBorderCanvas = null;
   }
 
@@ -1238,21 +1239,21 @@ window.FB = window.FB || {};
      copies it. The picture is anchored to the land at sx, sy: a point lies x,
      y whole pixels from there, at x, y modulo the canvas size on the canvas,
      so what leaves on one side makes room on the other and nothing is moved.
-     have is the box painted so far. It uses the canvas of the border picture,
-     which a frame drawn from it does not need. In a pan the picture follows
-     the view in whole pixels and its tiles are copied without smoothing; at
-     rest it is exact.
+     have is the box painted so far, seen the one on the screen. It uses the
+     canvas of the border picture, which a frame drawn from it does not need.
+     At rest the picture is exact. A pan goes on with it, follows the view in
+     whole pixels and adds tiles copied without smoothing.
      The browser copies a whole canvas that was shown before it is drawn on
-     again. So on a desktop with room under the memory cap the picture of a
-     pan has a margin, and a little more than needed is painted ahead: most
-     frames then draw nothing on it. Without the margin a pan keeps its ground
-     only where that is dear to draw: with the borders of close zoom, or the
-     smoothed world image of Simple far out. */
+     again. So where the memory cap has room the canvas has a margin, and what
+     a pan is about to uncover is painted between the frames, which then only
+     copy. Without the margin a pan keeps its ground only where that is dear
+     to draw: with the borders of close zoom, or the smoothed world image of
+     Simple far out. */
   const REST_MS = 160;
-  const GROUND_MARGIN = 128, GROUND_AHEAD = 48; // CSS pixels
-  let ground = null, restTimer = null, restFrames = 0, panMargin = 0;
+  const GROUND_MARGIN = 192, GROUND_MARGIN_PHONE = 64; // CSS pixels
+  let ground = null, restTimer = null, restFrames = 0, aheadTimer = null, groundMargin = 0;
   M.keepGround = true; // off, every frame draws its backdrop whole
-  M.groundStats = { frames:0, whole:0, parts:0 };
+  M.groundStats = { frames:0, whole:0, parts:0, ahead:0 };
   /* Forget both pictures of the shared canvas. */
   function dropGround() {
     ground = null;
@@ -1269,13 +1270,13 @@ window.FB = window.FB || {};
     const T = FB.mapTiles;
     if (!T || (FB.mapOverlays && FB.mapOverlays.motionRuns())) return null;
     if (tiled && T.zooming()) return null;
-    if (moved && !(ground && ground.use === 'pan' && ground.keys[1] === z)) {
-      const m = Math.round(GROUND_MARGIN * M.dpr);
-      panMargin = !T.isPhone() && T.roomFor(z, (M.canvas.width + m * 2) * (M.canvas.height + m * 2) * 4) ? m : 0;
+    if (!ground || ground.keys[0] !== z) {
+      const m = Math.round((T.isPhone() ? GROUND_MARGIN_PHONE : GROUND_MARGIN) * M.dpr);
+      groundMargin = T.roomFor(z, (M.canvas.width + m * 2) * (M.canvas.height + m * 2) * 4) ? m : 0;
     }
-    if (moved && !panMargin && flatA <= 0 && (tiled || z >= 2)) return null;
+    if (moved && !groundMargin && flatA <= 0 && (tiled || z >= 2)) return null;
     // Simple needs no border canvas at these zooms: only where there is room for one
-    if (!tiled && flatA <= 0 && !panMargin && !T.roomFor(z, M.canvas.width * M.canvas.height * 4)) return null;
+    if (!tiled && flatA <= 0 && !groundMargin && !T.roomFor(z, M.canvas.width * M.canvas.height * 4)) return null;
     return moved ? 'pan' : 'rest';
   }
   /* A frame that does not use the kept ground gives back what its canvas has
@@ -1289,8 +1290,8 @@ window.FB = window.FB || {};
     M.countyBorderCache = null; M.countyBorderCanvas = null;
   }
   /* Everything a kept ground shows beside the finished tiles, to compare. */
-  function groundKeys(use, z, tiled, borders) {
-    return [use, z, M.canvas.width, M.canvas.height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
+  function groundKeys(z, tiled, borders) {
+    return [z, M.canvas.width, M.canvas.height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
       borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys(z, tiled) : []);
   }
   function keysDiffer(a, b) { return a.some(function (key, i) { return key !== b[i]; }); }
@@ -1311,15 +1312,16 @@ window.FB = window.FB || {};
   const GROUND_BANDS = 6;
   M.groundSteps = function () {
     const g = ground, z = M.zoom, T = FB.mapTiles, tiled = !!(T && T.active());
-    if (!g || g.use !== 'rest' || !M.canvas || g.sx !== M.viewX || g.sy !== M.viewY || g.keys[1] !== z ||
-        g.keys[2] !== M.canvas.width || g.keys[3] !== M.canvas.height || g.keys[4] !== tiled ||
+    if (!g || g.use !== 'rest' || !M.canvas || g.sx !== M.viewX || g.sy !== M.viewY || g.keys[0] !== z ||
+        g.keys[1] !== M.canvas.width || g.keys[2] !== M.canvas.height || g.keys[3] !== tiled ||
         g.canvas !== M.countyBorderCanvas) return [];
     const flatA = flatShare(z), borders = flatA > 0 ? countyBorders() : null;
-    const keys = groundKeys('rest', z, tiled, borders), rows = Math.ceil(g.height / GROUND_BANDS), steps = [];
+    const width = M.canvas.width, height = M.canvas.height; // at rest the picture has the screen alone
+    const keys = groundKeys(z, tiled, borders), rows = Math.ceil(height / GROUND_BANDS), steps = [];
     if (!keysDiffer(g.keys, keys)) return [];
     g.keys = keys; g.due = [];
-    for (let y = 0; y < g.height; y += rows) {
-      g.due.push([0, y, g.width, Math.min(g.height, y + rows)]);
+    for (let y = 0; y < height; y += rows) {
+      g.due.push([0, y, width, Math.min(height, y + rows)]);
       steps.push(function () {
         if (ground !== g || !g.due.length || M.zoom !== z || M.viewX !== g.sx || M.viewY !== g.sy) return;
         paintGround(g, g.due.shift(), z, flatA, tiled, borders);
@@ -1334,11 +1336,11 @@ window.FB = window.FB || {};
   function drawGround(ctx, sx, sy, z, flatA, tiled, use) {
     const width = M.canvas.width, height = M.canvas.height, canvas = borderCanvas(), resting = use === 'rest';
     const borders = flatA > 0 ? countyBorders() : null;
-    const keys = groundKeys(use, z, tiled, borders);
+    const keys = groundKeys(z, tiled, borders);
     let g = ground, x = 0, y = 0; // the view's left top corner in the picture
     let whole = !g || g.canvas !== canvas || keysDiffer(g.keys, keys);
     if (resting) {
-      if (!whole) whole = g.sx !== sx || g.sy !== sy;
+      if (!whole) whole = g.use !== 'rest' || g.sx !== sx || g.sy !== sy;
       if (tiled && (!FB.mapTiles.draw(ctx, sx, sy, z, flatA, true) || FB.mapTiles.stats.frame.missing)) {
         ground = null; restFrames = 0;
         return false;
@@ -1352,15 +1354,17 @@ window.FB = window.FB || {};
       if (tiled && !FB.mapTiles.draw(ctx, sx, sy, z, flatA, true)) { ground = null; return false; }
     }
     if (whole) {
-      const m = resting ? 0 : panMargin;
+      const m = groundMargin;
       if (canvas.width !== width + m * 2) canvas.width = width + m * 2;
       if (canvas.height !== height + m * 2) canvas.height = height + m * 2;
       dropGround();
       ground = g = { canvas:canvas, ctx:canvas.getContext('2d'), keys:keys, use:use, sx:sx, sy:sy,
-        width:canvas.width, height:canvas.height, have:[0, 0, width, height], level:null, tiles:null, due:[], late:[] };
+        width:canvas.width, height:canvas.height, margin:m, have:[0, 0, width, height], seen:[0, 0, width, height],
+        level:null, tiles:null, due:[], late:[] };
       x = y = 0;
     }
-    const seen = [x, y, x + width, y + height];
+    const seen = [x, y, x + width, y + height], was = g.seen;
+    g.seen = seen; g.use = use;
     let parts = whole ? [] : uncovered(g, seen);
     if (tiled) {
       const changed = FB.mapTiles.changedBoxes(g, g.sx, g.sy, z, g.have, seen);
@@ -1370,6 +1374,8 @@ window.FB = window.FB || {};
     if (whole) { g.have = seen.slice(); parts = [seen]; g.late = []; }
     else parts = parts.concat(g.due);
     g.due = [];
+    // what waited for a resting frame is painted before the picture moves on
+    if (!resting && g.late.length) { parts = parts.concat(g.late); g.late = []; }
     for (let i = 0; i < parts.length; i++) paintGround(g, parts[i], z, flatA, tiled, borders);
     M.groundStats.frames++; M.groundStats.parts += parts.length;
     if (whole) M.groundStats.whole++;
@@ -1380,6 +1386,10 @@ window.FB = window.FB || {};
       ctx.drawImage(canvas, x0 + ox, y0 + oy, x1 - x0, y1 - y0, x0 - x, y0 - y, x1 - x0, y1 - y0);
     });
     ctx.imageSmoothingEnabled = smooth;
+    if (!resting && g.margin && !aheadTimer) {
+      g.from = was;
+      if (aheadOf(g)) aheadTimer = setTimeout(function () { aheadTimer = null; paintAhead(g, z, flatA, tiled); }, 0);
+    }
     // a view that came to rest between pixels is drawn once more, exactly
     if (restTimer) { clearTimeout(restTimer); restTimer = null; }
     if (Math.abs((sx - g.sx) * z - x) > 0.01 || Math.abs((sy - g.sy) * z - y) > 0.01) {
@@ -1387,19 +1397,46 @@ window.FB = window.FB || {};
     }
     return true;
   }
-  /* The strips to paint so that the picture covers the box seen, with some
-     more ahead where it has a margin; what no longer fits is let go. */
-  function uncovered(g, seen) {
+  /* The box a pan that came from the box g.from should find painted: the margin
+     on the sides it moves to, once half of it is used up. Null while enough is. */
+  function aheadOf(g) {
+    const box = g.seen.slice(), was = g.from;
+    let more = false;
+    for (let a = 0; a < 2; a++) {
+      const b = a + 2;
+      if (box[a] > was[a] && g.have[b] - box[b] < g.margin / 2) { box[b] += g.margin; more = true; }
+      else if (box[a] < was[a] && box[a] - g.have[a] < g.margin / 2) { box[a] -= g.margin; more = true; }
+    }
+    return more ? box : null;
+  }
+  /* Between two frames of a pan: what the next ones will uncover. */
+  function paintAhead(g, z, flatA, tiled) {
+    if (ground !== g || g.use !== 'pan' || M.zoom !== z || g.canvas !== M.countyBorderCanvas) return;
+    const borders = flatA > 0 ? countyBorders() : null, box = aheadOf(g);
+    if (!box || keysDiffer(g.keys, groundKeys(z, tiled, borders))) return;
+    let parts = uncovered(g, box);
+    if (tiled) {
+      const changed = FB.mapTiles.changedBoxes(g, g.sx, g.sy, z, g.have, g.seen);
+      if (!changed) { ground = null; return; }
+      parts = parts.concat(changed);
+    }
+    if (!parts.length) return;
+    for (let i = 0; i < parts.length; i++) paintGround(g, parts[i], z, flatA, tiled, borders);
+    M.groundStats.ahead += parts.length;
+    M.settleCanvas(g.canvas);
+  }
+  /* The strips to paint so that the picture covers a box; what no longer fits
+     on its canvas is let go. */
+  function uncovered(g, box) {
     const have = g.have, strips = [];
     for (let a = 0; a < 2; a++) {
       const b = a + 2, size = a ? g.height : g.width;
-      const ahead = size > seen[b] - seen[a] ? Math.round(GROUND_AHEAD * M.dpr) : 0;
       let from = 0, to = 0;
-      if (seen[b] > have[b]) {
-        from = have[b]; to = Math.min(seen[b] + ahead, seen[a] + size);
+      if (box[b] > have[b]) {
+        from = have[b]; to = box[b];
         have[b] = to; have[a] = Math.max(have[a], to - size);
-      } else if (seen[a] < have[a]) {
-        to = have[a]; from = Math.max(seen[a] - ahead, seen[b] - size);
+      } else if (box[a] < have[a]) {
+        to = have[a]; from = box[a];
         have[a] = from; have[b] = Math.min(have[b], from + size);
       } else continue;
       strips.push(a ? [have[0], from, have[2], to] : [from, have[1], to, have[3]]);
@@ -1436,8 +1473,11 @@ window.FB = window.FB || {};
       }
     }
   }
-  function paintGround(g, box, z, flatA, tiled, borders) {
-    const c = g.ctx, sx = g.sx, sy = g.sy;
+  function paintGround(g, area, z, flatA, tiled, borders) {
+    const c = g.ctx, sx = g.sx, sy = g.sy, have = g.have;
+    // only what the picture still has: the rest of the canvas is another place now
+    const box = [Math.max(area[0], have[0]), Math.max(area[1], have[1]), Math.min(area[2], have[2]), Math.min(area[3], have[3])];
+    if (box[2] <= box[0] || box[3] <= box[1]) return;
     const lines = borders ? borderPart(borders, sx, sy, z, box) : null;
     eachWrap(g, box, function (ox, oy, x0, y0, x1, y1) {
       const part = [x0, y0, x1, y1];

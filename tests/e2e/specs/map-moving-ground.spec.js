@@ -65,29 +65,36 @@ function prepare() {
 test('a pan drawn from the kept ground shows what whole frames show', async function ({ page }, testInfo) {
   await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
   await page.evaluate(prepare);
-  const result = await page.evaluate(function () {
-    const M = FB.map, H = window.groundCheck, g = M.groundStats;
-    const steps = [[40, 0], [0, 36], [-64, 25], [31, -80], [120, 90], [-7, 3]];
-    return [[false, 7], [false, 14], [true, 1.2], [true, 7], [true, 14]].map(function (row) {
+  const result = await page.evaluate(async function () {
+    const M = FB.map, T = FB.mapTiles, H = window.groundCheck, g = M.groundStats, rows = [];
+    const steps = [[40, 0], [0, 36], [-64, 25], [31, -80], [60, 40], [120, 90], [-7, 3]];
+    M.request = function () {}; // the frames are drawn here alone
+    for (const row of [[false, 7], [false, 14], [true, 1.2], [true, 7], [true, 14]]) {
       H.show(row[0], row[1]);
       const x = M.viewX, y = M.viewY, frames = [];
-      function pan(keep, each) {
+      async function pan(keep, each) {
         M.viewX = x; M.viewY = y; M.render();
-        steps.forEach(function (step, i) { M.panBy(step[0], step[1]); H.frame(keep); each(i); });
+        for (let i = 0; i < steps.length; i++) {
+          M.panBy(steps[i][0], steps[i][1]); H.frame(keep); each(i);
+          await new Promise(function (resolve) { setTimeout(resolve, 5); }); // what is painted between frames
+        }
       }
-      pan(false, function () { frames.push(H.pixels()); });
-      const before = [g.frames, g.whole];
+      await pan(false, function () { frames.push(H.pixels()); });
+      const before = [g.frames, g.whole, g.ahead];
       let most = 0;
-      pan(true, function (i) { most = Math.max(most, H.differing(H.pixels(), frames[i], true)); });
-      return { view:row.join(' '), kept:g.frames - before[0], whole:g.whole - before[1], most:most,
-        strokes:FB.mapOverlays.stats.strokes, shared:M.countyBorderCanvas.width === M.canvas.width };
-    });
+      await pan(true, function (i) { most = Math.max(most, H.differing(H.pixels(), frames[i], true)); });
+      rows.push({ view:row.join(' '), kept:g.frames - before[0], whole:g.whole - before[1], ahead:g.ahead - before[2], most:most,
+        strokes:FB.mapOverlays.stats.strokes, margin:M.countyBorderCanvas.width > M.canvas.width, spare:T.capBytes() - T.usedBytes() });
+    }
+    return rows;
   });
   result.forEach(function (row) {
-    expect(row.kept, row.view + ': frames from the kept ground').toBe(6);
+    expect(row.kept, row.view + ': frames from the kept ground').toBe(7);
     expect(row.whole, row.view + ': drawn whole once').toBe(1);
+    expect(row.margin, row.view + ': the picture has a margin').toBe(true);
+    expect(row.ahead, row.view + ': strips painted between frames').toBeGreaterThan(2);
     expect(row.most, row.view + ': largest share of differing pixels').toBeLessThan(0.004);
-    expect(row.shared).toBe(true);
+    expect(row.spare, row.view + ': bytes left under the cap').toBeGreaterThanOrEqual(0);
   });
   expect(result[1].strokes, 'strokes were part of the comparison').toBeGreaterThan(0);
 });
@@ -166,6 +173,7 @@ test('a resting view keeps its ground exactly and repaints what changed', async 
       d.season = (season + 1) % 4;
       O.frame(); O.finish();
       if (!view[0]) T.flush();
+      for (let i = 0; i < 12; i++) H.frame(true); // the changed tiles come in over a few frames
       compare(name + ' in another season');
       d.season = season;
       O.frame(); O.finish();
@@ -238,14 +246,14 @@ test('the kept ground follows a pan in whole pixels and a rest is drawn exactly'
     H.show(true, 14);
     const bytes = FB.mapTiles.retainedBytes(), before = g.frames;
     for (let i = 0; i < 5; i++) { M.panBy(10.3, 4.4); H.frame(true); }
-    const moving = H.pixels(), panBytes = FB.mapTiles.retainedBytes(), kept = g.frames - before;
+    const moving = H.pixels(), kept = g.frames - before;
     await wait(600);
     const rest = H.pixels();
     M.render();
-    return { kept:kept, grown:panBytes - bytes, moving:H.differing(moving, H.pixels()), rest:H.differing(rest, H.pixels()) };
+    return { kept:kept, grown:FB.mapTiles.retainedBytes() - bytes, moving:H.differing(moving, H.pixels()), rest:H.differing(rest, H.pixels()) };
   });
   expect(result.kept).toBe(5);
-  expect(result.grown, 'no canvas beyond the border picture').toBe(0);
+  expect(result.grown, 'the margin is given back with the kept ground').toBe(0);
   expect(result.rest).toBe(0);
   expect(result.moving, 'between pixels the picture is off by less than one').toBeLessThan(0.2);
 });
