@@ -315,13 +315,14 @@ window.FB = window.FB || {};
       }
     });
     // the strokes and signs of the view as it stands, so the first frame only draws them
+    steps.push(function () { strokesAround(s); });
     steps.push(function () {
-      const M = FB.map;
-      if (M.zoom / M.dpr >= STROKE_FROM) eachStroke(s, M.viewX, M.viewY, M.zoom, null, function () {});
-    });
-    steps.push(function () {
-      const M = FB.map, k = M.zoom / M.dpr;
-      signFronts(s, signClass(k), k);
+      const M = FB.map, k = M.zoom / M.dpr, cls = signClass(k), ready = {};
+      signFronts(s, cls, k).list.forEach(function (front) {
+        if (ready[front.id]) return;
+        ready[front.id] = true;
+        FB.mapIcons.draw(null, 'weather', front.id, 0, 0, SIGN_PX[cls] * M.dpr, M.dpr);
+      });
     });
     // the one paint of the season; the previous wash stays up until here
     steps.push(function () {
@@ -386,22 +387,22 @@ window.FB = window.FB || {};
      the frame that shows them, so that the frame stays short. */
   function afterSeason() {
     const M = FB.map;
+    let steps = [];
     if (O.view === 'weather') {
-      const steps = M.ownerOf ? M.recolorSteps() : null;
-      if (!steps) return [recolor];
-      O.stats.recolors++;
-      return steps;
+      steps = M.ownerOf ? M.recolorSteps() : null;
+      if (steps) O.stats.recolors++; else steps = [recolor];
+    } else if (washed() && !(FB.mapTiles && FB.mapTiles.active())) {
+      steps.push(function () {
+        const source = M.simpleImage(), shown = source ? O.backdrop(source) : null;
+        if (shown && shown !== source) M.settleCanvas(shown);
+      });
     }
-    if (!washed() || (FB.mapTiles && FB.mapTiles.active())) return [];
-    return [function () {
-      const source = M.simpleImage(), shown = source ? O.backdrop(source) : null;
-      if (!shown || shown === source) return;
-      // a browser paints a canvas when it is first copied: that is here
-      const copy = document.createElement('canvas');
-      copy.width = copy.height = 1;
-      const c = copy.getContext('2d');
-      if (c) c.drawImage(shown, 0, 0, 1, 1, 0, 0, 1, 1);
-    }];
+    // at last the kept ground of a resting view, once no other step is left
+    steps.push(function last() {
+      if (steps.length) steps.push(last);
+      else M.groundSteps().forEach(function (step) { steps.push(step); });
+    });
+    return steps;
   }
   O.pending = function () { return !!job || later.length > 0; };
   /* Prepare the current season now instead of in slices. */
@@ -575,6 +576,28 @@ window.FB = window.FB || {};
         }
       }
     }
+  }
+  /* Find the strokes of the view and half a screen around it, so that a pan
+     meets none it has to look for, and make their sheets ready. */
+  function strokesAround(s) {
+    const M = FB.map, w = M.canvas.width, h = M.canvas.height, dpr = M.dpr, styles = {};
+    if (M.zoom / dpr < STROKE_FROM) return;
+    eachStroke(s, M.viewX, M.viewY, M.zoom, [-w / 2, -h / 2, w * 1.5, h * 1.5], function (x, y, style) {
+      if (!styles[style]) { styles[style] = true; strokeSheet(style, dpr); }
+    });
+  }
+  let aroundTimer = null, aroundView = '';
+  function lookAround() {
+    const M = FB.map;
+    if (!season || M.viewMoved || !M.inFrame || aroundTimer !== null) return;
+    const view = [season.serial, M.zoom, Math.round(M.viewX), Math.round(M.viewY)].join(':');
+    if (view === aroundView) return;
+    aroundTimer = setTimeout(function () {
+      aroundTimer = null;
+      if (!live() || !weatherShown() || !sameWorld(season) || (FB.game && FB.game.fastForwarding)) return;
+      aroundView = view;
+      strokesAround(season);
+    }, 0);
   }
   function strokeSheet(style, dpr) { return FB.mapIcons.strokes(style, dpr, keyedView() ? 0.5 : 0.85); }
   function stampStroke(ctx, x, y, sheet, variant, dpr) {
@@ -1031,8 +1054,13 @@ window.FB = window.FB || {};
         const px = size * sizes[n], h = px / 2 + 1.5 * dpr;
         const need = (SIGN_PX[cls] * sizes[n] * (n ? 0.36 : 0.5) + (n || !cls ? 0 : 5)) / (CELL * k);
         if (front.depth < need) continue;
-        const places = signPlaces(front, fronts.step, SIGN_PX[cls] * 0.35 / k);
-        for (let p = 0; p < places.length; p++) {
+        // its own place first; the others are only looked for once that one is taken
+        let places = front.places || [front];
+        for (let p = 0; p < places.length || !front.places; p++) {
+          if (p === places.length) {
+            places = signPlaces(front, fronts.step, SIGN_PX[cls] * 0.35 / k);
+            if (p === places.length) break;
+          }
           if (places[p].depth < need) break;
           const x = (places[p].x - sx) * z, y = (places[p].y - sy) * z;
           // a sign that has to move stays on the screen
@@ -1056,6 +1084,7 @@ window.FB = window.FB || {};
     if (!live()) { O.stats.icons = O.stats.signs = 0; return; }
     paintIcons(ctx);
     paintSigns(ctx, sx, sy, z);
+    if (weatherShown()) lookAround();
   };
 
   /* ---------- memory ---------- */

@@ -1204,6 +1204,7 @@ window.FB = window.FB || {};
         tiles.push((cache.shifted ? shiftedBorders : gridBorders)(cache, tx, ty, x0, y0, x1, y1));
       }
     }
+    if (box[2] - box[0] >= M.canvas.width && box[3] - box[1] >= M.canvas.height) borderTilesShown = tiles.length;
     return tiles;
   }
   function strokeBorderPart(paint, tiles, sx, sy, z) {
@@ -1275,16 +1276,63 @@ window.FB = window.FB || {};
     return moved ? 'pan' : 'rest';
   }
   function wrap(value, size) { return ((value % size) + size) % size; }
-  /* Draw a frame's ground from the kept picture. False when the tile path has
-     to stop here, with nothing drawn. */
-  function drawGround(ctx, sx, sy, z, flatA, tiled, use) {
-    const width = M.canvas.width, height = M.canvas.height, canvas = borderCanvas();
-    const borders = flatA > 0 ? countyBorders() : null;
-    const keys = [use, z, width, height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
+  /* Everything a kept ground shows beside the finished tiles, to compare. */
+  function groundKeys(use, z, tiled, borders) {
+    return [use, z, M.canvas.width, M.canvas.height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
       borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys(z, tiled) : []);
+  }
+  function keysDiffer(a, b) { return a.some(function (key, i) { return key !== b[i]; }); }
+  /* A browser paints a canvas when it is first copied after a change. This
+     makes it do so now, in the task that drew on it, not in the next frame. */
+  let settling = null;
+  M.settleCanvas = function (canvas) {
+    if (!settling) {
+      const one = document.createElement('canvas');
+      one.width = one.height = 1;
+      settling = one.getContext('2d');
+    }
+    if (settling) settling.drawImage(canvas, 0, 0, 1, 1, 0, 0, 1, 1);
+  };
+  /* The kept ground of a resting view painted again in bands of rows, as a
+     list of short steps, before the frame that shows a new season. Empty when
+     there is none or nothing changed; a frame in between finishes the rest. */
+  const GROUND_BANDS = 6;
+  M.groundSteps = function () {
+    const g = ground, z = M.zoom, T = FB.mapTiles, tiled = !!(T && T.active());
+    if (!g || g.use !== 'rest' || !M.canvas || g.sx !== M.viewX || g.sy !== M.viewY || g.keys[1] !== z ||
+        g.keys[2] !== M.canvas.width || g.keys[3] !== M.canvas.height || g.keys[4] !== tiled ||
+        g.canvas !== M.countyBorderCanvas) return [];
+    const flatA = flatShare(z), borders = flatA > 0 ? countyBorders() : null;
+    const keys = groundKeys('rest', z, tiled, borders), rows = Math.ceil(g.canvas.height / GROUND_BANDS), steps = [];
+    if (!keysDiffer(g.keys, keys)) return [];
+    g.keys = keys; g.due = [];
+    for (let y = 0; y < g.canvas.height; y += rows) {
+      g.due.push([0, y, g.canvas.width, Math.min(g.canvas.height, y + rows)]);
+      steps.push(function () {
+        if (ground !== g || !g.due.length || M.zoom !== z || M.viewX !== g.sx || M.viewY !== g.sy) return;
+        paintGround(g, g.due.shift(), z, flatA, tiled, borders);
+        M.settleCanvas(g.canvas);
+      });
+    }
+    return steps;
+  };
+  /* Draw a frame's ground from the kept picture. False with nothing drawn when
+     the frame has to draw it directly: the tile path has to stop, or a resting
+     view changed altogether, so that a copy would only be extra work. */
+  function drawGround(ctx, sx, sy, z, flatA, tiled, use) {
+    const width = M.canvas.width, height = M.canvas.height, canvas = borderCanvas(), resting = use === 'rest';
+    const borders = flatA > 0 ? countyBorders() : null;
+    const keys = groundKeys(use, z, tiled, borders);
     let g = ground, dx = 0, dy = 0;
-    let whole = !g || g.canvas !== canvas || g.keys.some(function (key, i) { return key !== keys[i]; });
-    if (!whole && use === 'rest') whole = g.sx !== sx || g.sy !== sy;
+    let whole = !g || g.canvas !== canvas || keysDiffer(g.keys, keys);
+    if (resting) {
+      if (!whole) whole = g.sx !== sx || g.sy !== sy;
+      if (tiled && (!FB.mapTiles.draw(ctx, sx, sy, z, flatA, true) || FB.mapTiles.stats.frame.missing)) {
+        ground = null; restFrames = 0;
+        return false;
+      }
+      if (whole && g) { ground = null; restFrames = 1; return false; }
+    }
     else if (!whole) {
       dx = Math.round((sx - g.sx) * z); dy = Math.round((sy - g.sy) * z);
       whole = Math.abs(dx) >= width || Math.abs(dy) >= height;
@@ -1294,7 +1342,7 @@ window.FB = window.FB || {};
       if (canvas.height !== height) canvas.height = height;
       dropGround();
       ground = g = { canvas:canvas, ctx:canvas.getContext('2d'), keys:keys, use:use, sx:sx, sy:sy, left:0, top:0,
-        level:null, tiles:null };
+        level:null, tiles:null, due:[] };
       dx = dy = 0;
     } else {
       g.sx += dx / z; g.sy += dy / z;
@@ -1302,16 +1350,18 @@ window.FB = window.FB || {};
     }
     let parts = [];
     if (tiled) {
-      if (!FB.mapTiles.draw(ctx, g.sx, g.sy, z, flatA, g)) { ground = null; return false; }
+      if (!resting && !FB.mapTiles.draw(ctx, g.sx, g.sy, z, flatA, true)) { ground = null; return false; }
       const changed = FB.mapTiles.changedBoxes(g, g.sx, g.sy, z);
       if (changed) parts = changed; else whole = true;
     }
     if (whole) parts = [[0, 0, width, height]];
     else {
+      parts = parts.concat(g.due);
       if (dx) parts.push(dx > 0 ? [width - dx, 0, width, height] : [0, 0, -dx, height]);
       if (dy) parts.push([dx < 0 ? -dx : 0, dy > 0 ? height - dy : 0, dx > 0 ? width - dx : width, dy > 0 ? height : -dy]);
     }
-    for (let i = 0; i < parts.length; i++) paintGround(g, parts[i], z, flatA, tiled, borders, whole);
+    g.due = [];
+    for (let i = 0; i < parts.length; i++) paintGround(g, parts[i], z, flatA, tiled, borders);
     M.groundStats.frames++; M.groundStats.parts += parts.length;
     if (whole) M.groundStats.whole++;
 
@@ -1341,9 +1391,9 @@ window.FB = window.FB || {};
       }
     }
   }
-  function paintGround(g, box, z, flatA, tiled, borders, whole) {
+  function paintGround(g, box, z, flatA, tiled, borders) {
     const c = g.ctx, sx = g.sx, sy = g.sy;
-    const lines = borders && !whole ? borderPart(borders, sx, sy, z, box) : null;
+    const lines = borders ? borderPart(borders, sx, sy, z, box) : null;
     eachWrap(g, box, function (ox, oy, x0, y0, x1, y1) {
       const part = [x0, y0, x1, y1];
       c.save();
@@ -1359,27 +1409,25 @@ window.FB = window.FB || {};
       if (FB.mapOverlays) FB.mapOverlays.under(c, sx, sy, z, !tiled && flatA > 0 && flatA < 1, part);
       if (borders) {
         c.globalAlpha = flatA;
-        if (whole) {
-          c.scale(z, z); c.translate(-sx, -sy);
-          strokeCloseBorders(c, borders, sx, sy, z, g.canvas.width, g.canvas.height);
-        } else strokeBorderPart(c, lines, sx, sy, z);
+        strokeBorderPart(c, lines, sx, sy, z);
       }
       c.restore();
     });
   }
 
   function drawCloseBorders(ctx, sx, sy, z, alpha) {
-    const cache = countyBorders(), shifted = cache.shifted, width = M.canvas.width, height = M.canvas.height;
+    const cache = countyBorders(), width = M.canvas.width, height = M.canvas.height;
     const view = cache.view;
     const fresh = !view || view.x !== sx || view.y !== sy || view.z !== z ||
         view.width !== width || view.height !== height;
-    if (fresh && shifted && M.viewMoved) {
-      /* the tile path, while the view moves: the lines go straight onto
-         the map, sparing a screen-sized clear and copy per frame; the
-         cache is filled again once the view is still */
+    if (fresh && M.viewMoved) {
+      /* while the view zooms the lines go straight onto the map, sparing a
+         screen-sized clear and copy per frame, and only the pieces in view:
+         whole tiles reach far beyond it, and stroking a line costs as much
+         outside the screen as inside; the cache is filled again once the
+         view is still */
       ctx.save(); ctx.globalAlpha = alpha;
-      ctx.scale(z, z); ctx.translate(-sx, -sy);
-      strokeCloseBorders(ctx, cache, sx, sy, z, width, height);
+      strokeBorderPart(ctx, borderPart(cache, sx, sy, z, [0, 0, width, height]), sx, sy, z);
       ctx.restore();
       cache.view = null;
     } else {
@@ -2365,6 +2413,8 @@ window.FB = window.FB || {};
     M.viewY = axis(M.viewY, vh, FB.world.H);
   }
 
+  /* How far the flat close-zoom image covers the other one at a zoom. */
+  function flatShare(z) { return z >= SITE_Z_MID ? FB.clamp((z - SITE_Z_MID) / 2, 0, 1) : 0; }
   /* Without tiles: the world image of the zoom, magnified. */
   function drawSimpleBackdrop(ctx, sx, sy, z, flatA) {
     ctx.save();
@@ -2400,7 +2450,7 @@ window.FB = window.FB || {};
        blocks; ordinary zooms keep the crisp pixel raster */
     const z = M.zoom;
     const sx = M.viewX, sy = M.viewY;
-    const flatA = z >= SITE_Z_MID ? FB.clamp((z - SITE_Z_MID) / 2, 0, 1) : 0;
+    const flatA = flatShare(z);
     ctx.imageSmoothingEnabled = flatA > 0 ? true : z < 2;
     /* a frame whose view differs from the last one strokes its border
        lines straight onto the map instead of caching them for still frames */
@@ -2409,14 +2459,12 @@ window.FB = window.FB || {};
       last.width !== el.width || last.height !== el.height);
     M._lastFrameView = { x:sx, y:sy, z:z, width:el.width, height:el.height };
     const shifted = tiled && M.shifted();
-    const kept = groundUse(last, z, flatA, tiled);
-    if (kept) {
-      // the ground is kept: only what a pan uncovered and what changed is drawn
-      if (!drawGround(ctx, sx, sy, z, flatA, tiled, kept)) { M._lastFrameView = last; M.render(); return; }
-    } else if (tiled) {
+    // where the ground is kept, only what a pan uncovered and what changed is drawn
+    const use = groundUse(last, z, flatA, tiled), kept = !!use && drawGround(ctx, sx, sy, z, flatA, tiled, use);
+    if (!kept && tiled) {
       // Map detail set to Full: copies finished tiles only, with the void beyond the world
       if (!FB.mapTiles.draw(ctx, sx, sy, z, flatA)) { M._lastFrameView = last; M.render(); return; }
-    } else {
+    } else if (!kept) {
       ctx.fillStyle = mapLook.current().seaVoid;
       ctx.fillRect(0, 0, el.width, el.height);
       drawSimpleBackdrop(ctx, sx, sy, z, flatA);

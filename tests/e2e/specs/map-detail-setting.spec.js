@@ -158,7 +158,8 @@ test.describe('map detail on desktop', function () {
         const refused = {
           // the half-resolution stand-in asks for its context before it is sized
           standIn:function (c) { return c.width === 300 && c.height === 150; },
-          scratch:function (c) { return c.width === 258; },
+          // the one that makes the painter's images is a single pixel
+          scratch:function (c) { return c.width === 1 && c.height === 1; },
           tile:function (c) { return c.width === 256; }
         };
         Object.keys(refused).forEach(function (name) {

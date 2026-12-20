@@ -61,7 +61,8 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
   const result = await page.evaluate(function () {
     const M = FB.map, H = window.groundCheck, g = M.groundStats;
     const steps = [[40, 0], [0, 36], [-64, 25], [31, -80], [120, 90], [-7, 3]];
-    return [[false, 7], [false, 14], [true, 1.2], [true, 7], [true, 14]].map(function (row) {
+    // zooms at which hardly any sample lies exactly between two pixels of a tile
+    return [[false, 7.3], [false, 14.3], [true, 1.2], [true, 7.3], [true, 14.3]].map(function (row) {
       H.show(row[0], row[1]);
       const x = M.viewX, y = M.viewY, frames = [];
       function pan(keep, each) {
@@ -79,7 +80,6 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
   result.forEach(function (row) {
     expect(row.kept, row.view + ': frames from the kept ground').toBe(6);
     expect(row.whole, row.view + ': drawn whole once').toBe(1);
-    // unsmoothed copies may pick the other one of two pixels where a sample lies between them
     expect(row.most, row.view + ': largest share of differing pixels').toBeLessThan(0.01);
     expect(row.shared).toBe(true);
   });

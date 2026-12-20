@@ -307,7 +307,8 @@ window.FB = window.FB || {};
     return sheet;
   }
   /* Copy a picture, centred on x, y, at px device pixels. An unknown resource
-     shows the sack; an unknown weather kind shows nothing. */
+     shows the sack; an unknown weather kind shows nothing. Without a context
+     it is only made ready. */
   I.draw = function (ctx, group, id, x, y, px, dpr) {
     atRatio(dpr);
     px = Math.round(px);
@@ -320,7 +321,7 @@ window.FB = window.FB || {};
       paintCell(sheet.ctx, GROUPS[group].art[id], px, at * full);
       sheet.ctx.restore();
     }
-    ctx.drawImage(sheet.canvas, at * full, 0, full, full,
+    if (ctx) ctx.drawImage(sheet.canvas, at * full, 0, full, full,
       Math.round(x - full / 2), Math.round(y - full / 2), full, full);
   };
 
