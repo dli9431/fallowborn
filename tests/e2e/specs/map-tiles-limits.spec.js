@@ -26,7 +26,7 @@ function installHelpers() {
     return h >>> 0;
   }
   const H = window.limitProbe = {
-    changes:0,
+    changes:0, idle:false,
     view:function (z, x, y) { M.zoom = z; M.viewX = x; M.viewY = y; },
     /* Wait until nothing is left to paint and draw; a frame may still ask
        for other tiles or give up, so this is repeated a few times. */
@@ -36,8 +36,10 @@ function installHelpers() {
         M.request();
         await frame();
         while (!T.idle() && performance.now() - t0 < 40000) await sleep(20);
+        // read before the frame, which asks again for ring tiles the cap has no room for
+        H.idle = T.idle();
         M.render();
-        if (!T.active() || (T.idle() && !T.stats.frame.missing)) break;
+        if (!T.active() || (H.idle && !T.stats.frame.missing)) break;
       }
       return H.state();
     },
@@ -45,7 +47,7 @@ function installHelpers() {
       const f = T.stats.frame, on = T.active();
       const tiles = T.canvases().filter(function (row) { return /^mapTiles\.\d/.test(row.name); });
       return { full:on, reason:T.fallback(), detail:T.detail(), saved:FB.game.uiPrefs.mapDetail,
-        idle:T.idle(), level:on ? f.level : null, missing:on ? f.missing : null,
+        idle:H.idle, level:on ? f.level : null, missing:on ? f.missing : null,
         visible:on ? f.visible : null, withinCap:!on || T.usedBytes() <= T.capBytes(),
         counted:T.tileBytes() === tiles.reduce(function (sum, row) {
           return sum + row.canvas.width * row.canvas.height * 4;
@@ -95,9 +97,9 @@ function installHelpers() {
       T.setEnabled(false);
       H.view(z, x, y);
       T.setEnabled(true);
-      const state = await H.settle();
+      await H.settle();
       H.changes = 0;
-      return state;
+      return H.state();
     },
     /* The page's device pixel ratio, as a browser zoom or another screen changes it. */
     ratio:function (value) {
