@@ -217,6 +217,32 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         relaid:true, groundKept:true, tilesChanged:true, tilePans:0, again:0, restored:true });
     });
 
+  test('switching to the tiled map while the plain picture is painted in steps leaves nothing unfinished',
+    async function ({ page }) {
+      const left = await page.evaluate(async function () {
+        const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, enabled = T.enabled, out = [];
+        function wait() { return new Promise(function (resolve) { setTimeout(resolve, 0); }); }
+        try {
+          for (let turns = 1; turns < 6; turns++) {
+            T.setEnabled(false);
+            M.centerOn('ravenna', 4, true);
+            O.finish();
+            M.forgetPainted();
+            M.buildBase(); // the whole world image again, so its copy is painted again
+            M.inFrame = true;
+            try { M.render(); } finally { M.inFrame = false; }
+            const begun = O.pending();
+            for (let i = 0; i < turns; i++) await wait();
+            T.setEnabled(true);
+            for (let i = 0; i < 100 && O.pending(); i++) await wait();
+            out.push([begun, O.pending()]);
+          }
+          return out;
+        } finally { T.setEnabled(enabled); }
+      });
+      expect(left).toEqual([1, 2, 3, 4, 5].map(function () { return [true, false]; }));
+    });
+
   test('the open Map filters panel owns the letter grid and gives it back to Deeds when closed',
     async function ({ page }) {
       await page.locator('[data-tab="actions"]').click();

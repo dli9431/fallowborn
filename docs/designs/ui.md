@@ -630,9 +630,11 @@ during a fast-forward; the next frame after it finds the season that is then cur
 the wash over the screen in every frame would double the cost of a frame, so it is laid into the
 pictures a frame copies: into the finished view of each map tile, whose realm layer is laid again
 when the season's weather there changes (the new wash shows at once when every tile in view has
-it), or, without tiles, into one kept copy of the world image
-(only while the two world images cross-fade is it drawn in the frame). Panning copies finished
-pictures. Icon sheets are painted once per size, at most eight at a time. Pen strokes are painted
+it), or, without tiles, into one kept copy of the world image, painted in bands of rows in tasks of
+its own (the wash is drawn in the frame only until that copy is ready and while the two world images
+cross-fade). The new colors of the Weather view are computed in bands in the same way, and the
+kept ground described under Map tiles is repainted piece by piece, all before the frame that shows the
+new season. Panning copies finished pictures. Icon sheets are painted once per size, at most eight at a time. Pen strokes are painted
 at the size and strength they are copied at, because a faded or scaled copy costs far more. The
 search for free icon places at close zoom tries a limited number of places in one animation
 frame, fewer while the view moves, and goes on in the next. All of
@@ -722,7 +724,7 @@ ground is painted on the main thread too, in bands of 4 to 16 pixel rows, sized 
 of the whole tile, from lookup data built there in one task. Every painting task yields after
 about 6 ms, so no task paints a whole tile at once. One memory cap covers every retained map
 canvas (width times height times 4): the visible canvas, the base, flat and highlight images,
-the border caches, the weather and resource overlay and the tiles, together with the ground painter's lookup data and scratch
+the border caches or the kept ground, the weather and resource overlay and the tiles, together with the ground painter's lookup data and scratch
 space on the main thread and the worker's copy of the lookup data, the world grid and its
 scratch space. It is 96 MB on desktop and 32 MB on phones (touch or small
 screens); when a tile does not fit, the tiles farthest from the view are dropped first. On
@@ -790,12 +792,27 @@ the least recently used go first). An ownership or color change only sorts the k
 border strength again and repaints the same canvas, so the new strengths show in the next frame
 without reading the grid. With tiles off the borders are traced again after every change.
 
+With either Map detail setting, while the view pans at one zoom or rests, the **kept ground**
+(`js/mapview.js`) holds one picture of everything that stands still on the land: the backdrop with
+the weather, the pen strokes and the county borders. A frame paints only the strip a pan uncovered
+and the tiles that changed, then copies the picture. It wraps around on a sheet of separate
+pieces (512 pixels wide, 256 on phones), because a browser copies a whole canvas that was shown
+before it is drawn on again. Where the memory cap has room without a coarser tile level, the sheet
+reaches 192 CSS pixels beyond the screen on each side (64 on phones), and what a pan is about to
+uncover is painted in a task between frames once half of that is used up. Without the margin a pan
+keeps its ground only at close zoom and for the smoothed world image far out. A pan follows the
+view in whole pixels; at rest the picture is drawn once more, exactly. Anything it shows that
+changes (`groundKeys`) makes the next frame draw directly. `FB.map.keepGround = false` in the
+console draws every frame whole, to compare. The sheet and the cached picture of the county
+borders share one allowance under the cap: only one of them has pixels at a time.
+
 While zooming, the tiles already present are stretched to the new zoom and no tile is painted;
 the level matching the new zoom is chosen and painted once the zoom has been still for 200 ms,
 and the view sharpens tile by tile. A tile missing at the current level is filled from a
 finished tile of another level, stretched, before falling back to the simple base. While the
 view moves in an animation frame, tiles are copied without smoothing and the county and de jure
-borders are stroked directly instead of through their caches; a smooth frame follows 150 ms
+borders are stroked directly instead of through their caches, the county borders only as far as
+they lie in view; a smooth frame follows 150 ms
 after the view stops. Only the area outside the world is cleared before the tiles are copied.
 While the view moves, painting tasks yield after about 3 ms and only visible tiles are painted;
 the ring around the view waits until the view is still.

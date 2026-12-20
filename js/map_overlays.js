@@ -556,7 +556,9 @@ window.FB = window.FB || {};
     const own = simple, id = washId, paints = basePaints, steps = [];
     function step(work) {
       steps.push(function () {
-        if (simple === own && washId === id && basePaints === paints && washed() && live()) work();
+        // switched to map tiles in between, the world images are gone
+        if (simple === own && source.width === own.canvas.width && source.height === own.canvas.height &&
+            washId === id && basePaints === paints && washed() && live()) work();
       });
     }
     // not up to date until the last band is painted
