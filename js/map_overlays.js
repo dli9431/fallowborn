@@ -196,14 +196,14 @@ window.FB = window.FB || {};
   };
 
   /* ---------- the season: wash, weather field and front depth ---------- */
-  let season = null, job = null, timer = null, wash = null;
+  let season = null, job = null, timer = null, wash = null, recolorNext = false;
 
   function sameWorld(s) { return !!s && s.world === FB.world && s.state === FB.state; }
   function isCurrent(s) {
     return sameWorld(s) && s.year === FB.state.date.year && s.season === FB.state.date.season;
   }
   function stopJob() {
-    job = null;
+    job = null; recolorNext = false;
     if (timer !== null) { clearTimeout(timer); timer = null; }
   }
   /* Forget everything prepared: another campaign, or canvases the browser
@@ -342,6 +342,11 @@ window.FB = window.FB || {};
   }
   function slice() {
     timer = null;
+    if (recolorNext) {
+      recolorNext = false;
+      if (O.view === 'weather') recolor();
+      return;
+    }
     if (!job) return;
     if (!live() || !sameWorld(job) || (FB.game && FB.game.fastForwarding)) {
       // the next frame that may prepare one starts over with the season it finds
@@ -358,16 +363,17 @@ window.FB = window.FB || {};
     job = null;
     O.stats.paints++;
     syncWash();
-    if (O.view === 'weather') recolor();
+    // new county colors are a task of their own, so the two stay short
+    if (O.view === 'weather') { recolorNext = true; timer = setTimeout(slice, 0); }
     FB.map.request();
   }
-  O.pending = function () { return !!job; };
+  O.pending = function () { return !!job || recolorNext; };
   /* Prepare the current season now instead of in slices. */
   O.finish = function () {
     if (!live()) return;
     if (!isCurrent(season) && !isCurrent(job)) startSeason();
     if (timer !== null) { clearTimeout(timer); timer = null; }
-    while (job) { slice(); if (timer !== null) { clearTimeout(timer); timer = null; } }
+    while (job || recolorNext) { slice(); if (timer !== null) { clearTimeout(timer); timer = null; } }
   };
   /* Called at the start of every frame: notices a new season and changed
      resources. Paints nothing. */

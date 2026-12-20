@@ -264,7 +264,7 @@ Object.keys(PROFILES).forEach(function (profileKey) {
 
 /* Weather and resources on the map (js/map_overlays.js): the same pan with the
    weather layer off, on, and on over the Resources view, in turn in one
-   campaign, then four season changes in the Weather view. The timings are
+   campaign, then two season changes each in the Realm and Weather views. The timings are
    recorded for comparison; the assertions pin the behavior: a moving view
    prepares and recolors nothing, each season is painted once, and the
    overlay canvases count toward the map cap. */
@@ -284,7 +284,7 @@ Object.keys(PROFILES).forEach(function (profileKey) {
         await testInfo.attach(name + '.json', { contentType:'application/json',
           body:Buffer.from(JSON.stringify(raw, null, 2)) });
         const digest = { project:testInfo.project.name, profile:profileKey, zoom:zoomKey, ratio:profile.ratio,
-          cpuThrottle:CPU_THROTTLE, arms:{}, season:raw.season };
+          cpuThrottle:CPU_THROTTLE, arms:{}, seasons:raw.seasons };
         Object.keys(raw.arms).forEach(function (key) {
           const arm = raw.arms[key];
           digest.arms[key] = { render:arm.renderSummary, frame:arm.frameSummary, longTasksMs:arm.longTasksMs,
@@ -306,8 +306,8 @@ Object.keys(PROFILES).forEach(function (profileKey) {
         });
         expect([raw.arms.off.drawn.strokes, raw.arms.off.drawn.signs]).toEqual([0, 0]);
         expect(raw.arms.resources.drawn.icons).toBeGreaterThan(0);
-        expect(raw.season.changes.length).toBe(4);
-        expect(raw.season.paints, 'one paint for each season').toBe(4);
+        expect(raw.seasons.map(function (row) { return [row.view, row.paints]; }), 'one paint for each season')
+          .toEqual([['on', 1], ['on', 1], ['weather', 1], ['weather', 1]]);
       });
     });
   });

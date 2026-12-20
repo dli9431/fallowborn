@@ -542,22 +542,26 @@ function assertRecorded(report) {
 /* Weather and resources on the map (js/map_overlays.js): the same pan with the
    weather layer off, with it on, and in the Resources view with it on, taken
    in turn in one campaign so the three share a runner's speed. Then the
-   season changes while the Weather view is shown. Runs in the page.
-   input = { zoom, center, frames, rounds, seasons }. */
-async function measureOverlaysInPage(input) {
+   season changes in the Realm view and in the Weather view. Installed in the
+   page as window.e2eOverlays and driven by measureOverlays, which throttles
+   the CPU only while something is measured. input = { zoom, center, frames }. */
+function installOverlayMeasure(input) {
   const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, s = FB.state, originalRender = M.render;
   function nextFrame() { return new Promise(function (resolve) { requestAnimationFrame(resolve); }); }
   function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
   function round(value) { return Math.round(value * 100) / 100; }
-  let renderMs = 0;
+  let renderMs = 0, renderMaxMs = 0;
   M.render = function () {
     const t0 = performance.now();
     try { return originalRender.apply(this, arguments); }
-    finally { renderMs += performance.now() - t0; }
+    finally {
+      const ms = performance.now() - t0;
+      renderMs += ms; renderMaxMs = Math.max(renderMaxMs, ms);
+    }
   };
-  const entries = [];
   const supported = !!(window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
     PerformanceObserver.supportedEntryTypes.indexOf('longtask') >= 0);
+  const entries = [];
   let observer = null;
   if (supported) {
     observer = new PerformanceObserver(function (list) {
@@ -588,67 +592,86 @@ async function measureOverlaysInPage(input) {
     on:function () { O.setWeatherOn(true); FB.ui.setMapMode('realm'); },
     resources:function () { O.setWeatherOn(true); FB.ui.setMapMode('resources'); }
   };
-  const out = { arms:{}, season:null, unsettled:[], longTasksSupported:supported };
+  const out = { arms:{}, seasons:[], unsettled:[], longTasksSupported:supported };
   const year = s.date.year, season = s.date.season;
-  try {
-    FB.game.setPaused(true);
-    T.setEnabled(true);
-    const step = 0.05 * Math.min(M.canvas.width, M.canvas.height);
-    for (let r = 0; r < input.rounds; r++) {
-      for (const name of Object.keys(arms)) {
-        const arm = out.arms[name] = out.arms[name] ||
-          { frameMs:[], renderMs:[], longTasksMs:[], paints:0, slices:0, recolors:0 };
-        arms[name]();
-        if (input.zoom === null) M.fitView(); else M.centerOn(input.center, input.zoom, true);
-        await idle(name);
-        const before = { paints:O.stats.paints, slices:O.stats.slices, recolors:O.stats.recolors };
-        arm.longTasksMs = arm.longTasksMs.concat(await longTasks(async function () {
-          let last = await nextFrame();
-          for (let i = 0; i < input.frames; i++) {
-            renderMs = 0;
-            M.panBy(Math.round(Math.cos(i * 0.5) * step), Math.round(Math.sin(i * 0.5) * step));
-            const stamp = await nextFrame();
-            arm.frameMs.push(round(stamp - last)); arm.renderMs.push(round(renderMs));
-            last = stamp;
-          }
-        }));
-        arm.paints += O.stats.paints - before.paints;
-        arm.slices += O.stats.slices - before.slices;
-        arm.recolors += O.stats.recolors - before.recolors;
-        arm.drawn = { strokes:O.stats.strokes, signs:O.stats.signs, icons:O.stats.icons };
-        const rows = O.canvases().map(function (row) {
-          return { name:row.name, bytes:row.canvas.width * row.canvas.height * 4 };
-        });
-        arm.bytes = { retained:T.retainedBytes(), cap:T.capBytes(), overlays:O.bytes(), rows:rows };
-      }
-    }
-    FB.ui.setMapMode('weather');
-    await idle('weather view');
-    O.stats.slowestSlice = 0;
-    const paints = O.stats.paints, changes = [];
-    for (let i = 0; i < input.seasons; i++) {
-      changes.push(await longTasks(async function () {
+  FB.game.setPaused(true);
+  T.setEnabled(true);
+  const step = 0.05 * Math.min(M.canvas.width, M.canvas.height);
+  window.e2eOverlays = {
+    // choose an arm and wait for its finished tiles
+    prepare:async function (name) {
+      if (name === 'weather') { O.setWeatherOn(true); FB.ui.setMapMode('weather'); } else arms[name]();
+      if (input.zoom === null) M.fitView(); else M.centerOn(input.center, input.zoom, true);
+      await idle(name);
+    },
+    pan:async function (name) {
+      const arm = out.arms[name] = out.arms[name] ||
+        { frameMs:[], renderMs:[], longTasksMs:[], paints:0, slices:0, recolors:0 };
+      const before = { paints:O.stats.paints, slices:O.stats.slices, recolors:O.stats.recolors };
+      arm.longTasksMs = arm.longTasksMs.concat(await longTasks(async function () {
+        let last = await nextFrame();
+        for (let i = 0; i < input.frames; i++) {
+          renderMs = 0;
+          M.panBy(Math.round(Math.cos(i * 0.5) * step), Math.round(Math.sin(i * 0.5) * step));
+          const stamp = await nextFrame();
+          arm.frameMs.push(round(stamp - last)); arm.renderMs.push(round(renderMs));
+          last = stamp;
+        }
+      }));
+      arm.paints += O.stats.paints - before.paints;
+      arm.slices += O.stats.slices - before.slices;
+      arm.recolors += O.stats.recolors - before.recolors;
+      arm.drawn = { strokes:O.stats.strokes, signs:O.stats.signs, icons:O.stats.icons };
+      const rows = O.canvases().map(function (row) {
+        return { name:row.name, bytes:row.canvas.width * row.canvas.height * 4 };
+      });
+      arm.bytes = { retained:T.retainedBytes(), cap:T.capBytes(), overlays:O.bytes(), rows:rows };
+    },
+    // the next season, followed until its weather and every tile are finished
+    season:async function (view) {
+      const paints = O.stats.paints, realmPaints = T.stats.realmPaints, t0 = performance.now();
+      O.stats.slowestSlice = 0; T.stats.sliceMaxMs = 0; renderMaxMs = 0;
+      const tasks = await longTasks(async function () {
         s.date.season++;
         if (s.date.season > 3) { s.date.season = 0; s.date.year++; }
-        await idle('season');
-      }));
+        await idle('season in ' + view);
+      });
+      out.seasons.push({ view:view, longTasksMs:tasks, paints:O.stats.paints - paints,
+        tiles:T.stats.realmPaints - realmPaints, weatherSliceMs:round(O.stats.slowestSlice),
+        tileSliceMs:round(T.stats.sliceMaxMs), renderMs:round(renderMaxMs), wallMs:round(performance.now() - t0) });
+    },
+    close:function () {
+      M.render = originalRender;
+      s.date.year = year; s.date.season = season;
+      if (observer) observer.disconnect();
+      arms.on();
+      delete window.e2eOverlays;
+      return out;
     }
-    out.season = { changes:changes, paints:O.stats.paints - paints, slowestSliceMs:round(O.stats.slowestSlice) };
-  } finally {
-    M.render = originalRender;
-    s.date.year = year; s.date.season = season;
-    if (observer) observer.disconnect();
-    arms.on();
-  }
-  return out;
+  };
 }
 
 async function measureOverlays(page, zoomKey) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate:CPU_THROTTLE });
+  function throttle(rate) { return cdp.send('Emulation.setCPUThrottlingRate', { rate:rate }); }
+  async function measured(method, name) {
+    await throttle(CPU_THROTTLE);
+    await page.evaluate(function (call) { return window.e2eOverlays[call[0]](call[1]); }, [method, name]);
+    await throttle(1);
+  }
+  function prepare(name) { return page.evaluate(function (arm) { return window.e2eOverlays.prepare(arm); }, name); }
   try {
-    const raw = await page.evaluate(measureOverlaysInPage, { zoom:ZOOMS[zoomKey].zoom, center:CENTER_COUNTY,
-      frames:SAMPLES.pan, rounds:2, seasons:4 });
+    await page.evaluate(installOverlayMeasure, { zoom:ZOOMS[zoomKey].zoom, center:CENTER_COUNTY, frames:SAMPLES.pan });
+    for (const name of ['off', 'on', 'resources', 'off', 'on', 'resources']) {
+      await prepare(name);
+      await measured('pan', name);
+    }
+    for (const name of ['on', 'weather']) {
+      await prepare(name);
+      await measured('season', name);
+      await measured('season', name);
+    }
+    const raw = await page.evaluate(function () { return window.e2eOverlays.close(); });
     Object.keys(raw.arms).forEach(function (name) {
       raw.arms[name].frameSummary = summarize(raw.arms[name].frameMs);
       raw.arms[name].renderSummary = summarize(raw.arms[name].renderMs);

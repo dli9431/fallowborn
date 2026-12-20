@@ -69,6 +69,8 @@ test.describe('map tiles on desktop', function () {
 
   test('tiles fill the view at three zooms and a frame only copies finished tiles', async function ({ page }, testInfo) {
     await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    // the samples compare the ground: resource icons follow each renderer's own county edges
+    await page.evaluate(function () { FB.mapOverlays.placeIcons = function () {}; });
     const levels = [];
     for (const key of Object.keys(ZOOMS)) {
       await page.evaluate(viewAt, { zoom:ZOOMS[key], center:CENTER });
