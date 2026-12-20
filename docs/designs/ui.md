@@ -637,7 +637,8 @@ kept ground described under Map tiles is repainted piece by piece, all before th
 new season. Panning copies finished pictures. Icon sheets are painted once per size, at most eight at a time. Pen strokes are painted
 at the size and strength they are copied at, because a faded or scaled copy costs far more. The
 search for free icon places at close zoom tries a limited number of places in one animation
-frame, fewer while the view moves, and goes on in the next. All of
+frame, fewer while the view pans and none while it zooms, and goes on in the next, or once a moving
+view rests. All of
 the overlay's canvases count against the memory cap of the map tiles, so on a dense phone screen
 the weather can make the tiles one level coarser; switched off, it holds no canvases and is
 prepared again when switched on. After a lost canvas context everything is painted again.

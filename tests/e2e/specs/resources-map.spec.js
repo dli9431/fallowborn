@@ -166,9 +166,10 @@ describeSharedPage('county resources on the map', sharedBoot, function () {
           M.panBy(120, 40);
           out.moving = Math.max(out.moving, await frame());
         }
+        // it goes on a moment after the last movement: wait longer than that
         let still = 0, frames = 0;
-        while (still < 3 && frames++ < 120) still = await frame() ? 0 : still + 1;
-        out.ended = still === 3;
+        while (still < 20 && frames++ < 160) still = await frame() ? 0 : still + 1;
+        out.ended = still === 20;
         // a direct render of the same view finds nothing more to search
         const before = O.stats.tries, shown = O.iconBoxes().length;
         M.render();
@@ -182,6 +183,38 @@ describeSharedPage('county resources on the map', sharedBoot, function () {
       expect(result.moving).toBeLessThanOrEqual(200);
       expect(result.most).toBeLessThanOrEqual(3000);
       expect([result.ended, result.again, result.same, result.icons]).toEqual([true, 0, true, true]);
+    });
+
+  test('an unfinished search asks for no frame while the view moves, and tries no place while it zooms',
+    async function ({ page }) {
+      const rows = await page.evaluate(function (zoom) {
+        const M = FB.map, O = FB.mapOverlays, request = M.request, rows = [];
+        FB.ui.setMapMode('resources');
+        M.centerOn(FB.state.player.provinceId, zoom, true);
+        O.finish();
+        M.request = function () { asked++; };
+        let asked = 0;
+        function frame(name) {
+          const before = O.stats.tries;
+          asked = 0;
+          M.inFrame = true;
+          try { M.render(); } finally { M.inFrame = false; }
+          rows.push([name, M.viewMoved, O.stats.tries > before, asked > 0]);
+        }
+        try {
+          // far enough for counties without a place yet
+          M.viewX += M.canvas.width * 2 / M.zoom;
+          frame('pan');
+          M.zoom *= 1.2;
+          frame('zoom');
+          frame('rest');
+        } finally { M.request = request; M.request(); }
+        return rows;
+      }, ZOOMS.close);
+      expect(rows.map(function (row) { return row.slice(0, 3); }))
+        .toEqual([['pan', true, true], ['zoom', true, false], ['rest', false, true]]);
+      expect(rows[0][3], 'a frame asked for by a pan').toBe(false);
+      expect(rows[1][3], 'a frame asked for by a zoom').toBe(false);
     });
 
   test('the other views show icons only at close zoom',

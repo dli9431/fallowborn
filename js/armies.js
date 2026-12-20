@@ -5785,18 +5785,39 @@ window.FB = window.FB || {};
 
   FB.armyMarkerCacheClear = function () { markerCache.clear(); };
 
-  /* inputs the side rules share across a frame's hosts */
-  function markerLookEnv(state) {
-    const commandedIds = Object.create(null);
-    let commandedHost = null;
+  /* The other realms' hosts the player commands: their ids, and the first of
+     them. Asking that of every host is a search through offices and contracts,
+     so the frames of one movement of the map share an answer for at most
+     COMMAND_MS. A still frame and any other caller ask again, and so does the
+     next frame after a day, a host or an appointment changed. */
+  const COMMAND_MS = 250;
+  let commanded = null;
+  FB.commandedHosts = function (state) {
+    const M = FB.map, player = state.player, authority = state.authority || {}, date = state.date || {};
+    const at = window.performance && performance.now ? performance.now() : Date.now();
+    const key = [state, state.armies, state.armies.length, armyRenderRevision, state.turn, date.year, date.season, date.day,
+      FB.realmStateRevision ? FB.realmStateRevision() : 0, player.charId, player.militaryCommand,
+      authority.appointments, (authority.appointments || []).length,
+      authority.contracts, (authority.contracts || []).length];
+    if (M && M.inFrame && M.viewMoved && commanded && at - commanded.at < COMMAND_MS &&
+        key.every(function (value, i) { return value === commanded.key[i]; })) return commanded;
+    const ids = Object.create(null);
+    let first = null;
     for (const host of state.armies) {
       if (host.realm !== 'player' && FB.playerControlsHost(state, host)) {
-        commandedIds[host.id] = true;
-        if (!commandedHost) commandedHost = host;
+        ids[host.id] = true;
+        if (!first) first = host;
       }
     }
+    commanded = { key:key, at:at, ids:ids, first:first };
+    return commanded;
+  };
+
+  /* inputs the side rules share across a frame's hosts */
+  function markerLookEnv(state) {
+    const hosts = FB.commandedHosts(state);
     return {
-      commandedIds:commandedIds, commandedHost:commandedHost,
+      commandedIds:hosts.ids, commandedHost:hosts.first,
       playerGreatCamp:FB.playerGreatHolyWarCamp
         ? FB.playerGreatHolyWarCamp(state) : null,
       greatCampByRealm:{}

@@ -101,6 +101,45 @@ test('a host marker shows its side by shape, its size by spears and riders by pe
     expect(result.pure).toBe(true);
   });
 
+test('the frames of one movement share which hosts the player commands, until anything about it changes',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const s = FB.state, home = s.player.provinceId, M = FB.map, controls = FB.playerControlsHost;
+      const other = Object.keys(s.realms).find(function (id) { return id !== 'player' && s.realms[id].alive; });
+      s.armies = ['a', 'b'].map(function (id) {
+        return { id:id, realm:other, at:home, from:home, men:400, size:400, units:{ levy:400 },
+          path:[], moveLeft:0, supply:100 };
+      });
+      let asked = 0, given = 'a';
+      FB.playerControlsHost = function (state, host) { asked++; return host.id === given; };
+      // which hosts count as commanded, and how many were asked about
+      function ask(moving) {
+        const before = asked;
+        M.inFrame = M.viewMoved = moving;
+        const row = FB.commandedHosts(s);
+        return [Object.keys(row.ids).join(), row.first ? row.first.id : null, asked - before];
+      }
+      try {
+        const out = { first:ask(true), moving:ask(true) };
+        given = 'b';
+        out.still = ask(false);
+        out.again = ask(true);
+        given = 'a';
+        s.date.day++;
+        out.nextDay = ask(true);
+        s.date.day--;
+        s.armies = s.armies.slice(1);
+        out.hosts = ask(true);
+        given = 'b';
+        s.player.militaryCommand = { hostId:'b' };
+        out.appointed = ask(true);
+        return out;
+      } finally { FB.playerControlsHost = controls; M.inFrame = M.viewMoved = false; }
+    });
+    expect(result).toEqual({ first:['a', 'a', 2], moving:['a', 'a', 0], still:['b', 'b', 2], again:['b', 'b', 0],
+      nextDay:['a', 'a', 2], hosts:['', null, 1], appointed:['b', 'b', 1] });
+  });
+
 test('battle and cut-off warnings are drawn badges and stay out of the shield',
   async function ({ page }) {
     const result = await page.evaluate(function () {

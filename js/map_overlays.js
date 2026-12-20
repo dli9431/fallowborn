@@ -42,7 +42,7 @@ window.FB = window.FB || {};
   const ICON_REACH = [62, 50]; // far and middle: one icon per resource within this
   const ICON_GAP = 30;         // and between icons of different resources
   // icon places tried per animation frame while the view moves, and once it rests
-  const MOVING_TRIES = 100, RESTING_TRIES = 1500;
+  const MOVING_TRIES = 100, RESTING_TRIES = 1500, RESTING_MS = 150;
   const SHIFT_MOST = 1;        // more world cells than the edge shift moves a point (js/map_paint.js)
   const MOTION_MS = 50, MOTION_SPRITES = 36;
 
@@ -655,9 +655,14 @@ window.FB = window.FB || {};
   }
   function strokeSheet(style, dpr) { return FB.mapIcons.strokes(style, dpr, keyedView() ? 0.5 : 0.85); }
   function stampStroke(ctx, x, y, sheet, variant, dpr) {
-    const full = Math.round(FB.mapIcons.STROKE_SIZE * dpr);
-    ctx.drawImage(sheet.canvas, variant * sheet.size, 0, sheet.size, sheet.size,
-      Math.round(x - full / 2), Math.round(y - full / 2), full, full);
+    const full = Math.round(FB.mapIcons.STROKE_SIZE * dpr), left = Math.round(x - full / 2), top = Math.round(y - full / 2);
+    if (full !== sheet.size) {
+      ctx.drawImage(sheet.canvas, variant * sheet.size, 0, sheet.size, sheet.size, left, top, full, full);
+      return;
+    }
+    // only the part that has ink: an empty pixel costs as much to copy
+    const q = sheet.ink[variant];
+    ctx.drawImage(sheet.canvas, variant * sheet.size + q[0], q[1], q[2], q[3], left + q[0], top + q[1], q[2], q[3]);
   }
   /* bare: the frame's backdrop carries no wash, so it is laid here. With a box
      only the groups that reach into it are drawn; O.stats.strokes counts the
@@ -766,12 +771,12 @@ window.FB = window.FB || {};
       if (x1 > 0 && y1 > 0 && x0 < width && y0 < height) out.push([x0, y0, x1, y1]);
     }
     const u = Math.max(15, 14 + Math.min(8, z * 1.25)) * dpr, enemy = s.player.war && s.player.war.enemy;
-    const hosts = s.armies || [];
+    const hosts = s.armies || [], commanded = hosts.length ? FB.commandedHosts(s).ids : null;
     for (let i = 0; i < hosts.length; i++) {
       const a = hosts[i], pos = FB.armyWorldPos(s, a);
       if (!pos) continue;
       const marches = !!a.path && !!a.path.length &&
-        (a.realm === 'player' || a.realm === enemy || FB.playerControlsHost(s, a));
+        (a.realm === 'player' || a.realm === enemy || !!commanded[a.id]);
       if (!marches && !nearView(pos[0], pos[1], sx, sy, z, u * 2)) continue;
       let from = toScreen(pos[0], pos[1], sx, sy, z);
       add(from[0] - u * 0.95, from[1] - u * 1.6, from[0] + u * 1.1, from[1] + u * 1.3);
@@ -862,6 +867,7 @@ window.FB = window.FB || {};
      Placed before the names, which step aside for them, and after hosts,
      marches, settlements and their names, which come first. */
   let icons = [], picked = null, spots = {}, spotsShifted = false, triesLeft = 0, unfinished = false;
+  let placedZoom = 0, restingTimer = null;
   O.iconBoxes = function () { return icons; };
 
   /* Zoomed out, neighbors with the same resource share one icon. The choice
@@ -924,11 +930,18 @@ window.FB = window.FB || {};
     if (close) {
       // places found along the plain edges are not kept for the shifted ones, or the reverse
       if (spotsShifted !== !!M.markShift) { spots = {}; spotsShifted = !!M.markShift; }
-      triesLeft = M.viewMoved ? MOVING_TRIES : M.inFrame ? RESTING_TRIES : Infinity;
+      // no place is looked for while the player zooms: the next step moves it again
+      const zooming = M.viewMoved && z !== placedZoom;
+      placedZoom = z;
+      triesLeft = zooming ? 0 : M.viewMoved ? MOVING_TRIES : M.inFrame ? RESTING_TRIES : Infinity;
       unfinished = false;
       placeClose(sx, sy, z, half, open, accept);
-      // what is left of a search goes on in the next frame
-      if (unfinished) M.request();
+      /* What is left of a search goes on in the next frame, or once the view
+         rests: a frame of its own between two movements would cost a smooth
+         copy of the whole map. */
+      if (restingTimer) { clearTimeout(restingTimer); restingTimer = null; }
+      if (unfinished && !M.viewMoved) M.request();
+      else if (unfinished) restingTimer = setTimeout(function () { restingTimer = null; M.request(); }, RESTING_MS);
       return;
     }
     spots = {};

@@ -371,6 +371,20 @@ window.FB = window.FB || {};
     }
     return list;
   }
+  /* The box [x, y, width, height] of one painted group's ink, in pixels of a
+     group size pixels wide. */
+  function inkBox(style, variant, size) {
+    const def = STROKES[style], k = size / STROKE_SIZE;
+    const list = spots(sequence(def.seed + variant + 1), def.spots[0], def.spots[1]);
+    const box = [size, size, 0, 0];
+    list.forEach(function (p) {
+      for (let a = 0; a < 2; a++) {
+        box[a] = Math.max(0, Math.min(box[a], Math.floor((p[a] - def.reach[a]) * k) - 1));
+        box[a + 2] = Math.min(size, Math.max(box[a + 2], Math.ceil((p[a] + def.reach[a]) * k) + 1));
+      }
+    });
+    return [box[0], box[1], box[2] - box[0], box[3] - box[1]];
+  }
   // each stroke is laid twice: a pale edge first, then the ink
   function rain(c, next, count, gap, long, passes) {
     for (const p of spots(next, count, gap)) {
@@ -385,14 +399,16 @@ window.FB = window.FB || {};
     }
   }
   const STROKES = {
-    rain:{ seed:30, paint:function (c, next) {
-      rain(c, next, 9, 14, 7.5, [['rgba(240,247,248,0.55)', 2.3], ['rgba(28,74,104,0.78)', 1.25]]);
+    /* spots: how many marks a group has, and how far apart; reach: how far the
+       ink of one goes from its spot at most, to each side and up and down */
+    rain:{ seed:30, spots:[9, 14], reach:[4, 7], paint:function (c, next) {
+      rain(c, next, this.spots[0], this.spots[1], 7.5, [['rgba(240,247,248,0.55)', 2.3], ['rgba(28,74,104,0.78)', 1.25]]);
     } },
-    heavy_rain:{ seed:60, paint:function (c, next) {
-      rain(c, next, 12, 12, 10, [['rgba(226,236,242,0.5)', 2.5], ['rgba(24,28,48,0.82)', 1.5]]);
+    heavy_rain:{ seed:60, spots:[12, 12], reach:[4, 8], paint:function (c, next) {
+      rain(c, next, this.spots[0], this.spots[1], 10, [['rgba(226,236,242,0.5)', 2.5], ['rgba(24,28,48,0.82)', 1.5]]);
     } },
-    flakes:{ seed:100, paint:function (c, next) {
-      for (const p of spots(next, 8, 15)) {
+    flakes:{ seed:100, spots:[8, 15], reach:[6, 6], paint:function (c, next) {
+      for (const p of spots(next, this.spots[0], this.spots[1])) {
         const r = 2 + next() * 2.2, turn = next();
         for (const pass of [['rgba(64,104,130,0.6)', 2.5], ['rgba(255,255,255,0.98)', 1.25]]) {
           c.strokeStyle = pass[0]; c.lineWidth = pass[1];
@@ -405,8 +421,8 @@ window.FB = window.FB || {};
         }
       }
     } },
-    cracks:{ seed:70, paint:function (c, next) {
-      for (const p of spots(next, 4, 24)) {
+    cracks:{ seed:70, spots:[4, 24], reach:[11, 12], paint:function (c, next) {
+      for (const p of spots(next, this.spots[0], this.spots[1])) {
         const turn = next() * 6.28;
         for (const pass of [['rgba(255,232,180,0.6)', 1.4, 1], ['rgba(92,48,18,0.78)', 1.2, 0]]) {
           c.strokeStyle = pass[0]; c.lineWidth = pass[1];
@@ -424,7 +440,8 @@ window.FB = window.FB || {};
   };
   I.strokeStyles = function () { return Object.keys(STROKES); };
   /* The sheet of one stroke style, its variants side by side:
-     { canvas, size }, size being one group's width in the sheet. The strength
+     { canvas, size, ink }, size being one group's width in the sheet and ink
+     the box of each variant that is not empty. The strength
      (an opacity) is painted in, and the sheet has the size it is copied at: a
      copy that is neither faded nor scaled costs a frame far less. Sheets of
      one strength are kept at a time. */
@@ -448,7 +465,9 @@ window.FB = window.FB || {};
       c.globalCompositeOperation = 'destination-in';
       c.fillStyle = 'rgba(0,0,0,' + strength + ')';
       c.fillRect(0, 0, canvas.width, canvas.height);
-      strokes[style] = { canvas:canvas, size:size };
+      const ink = [];
+      for (let v = 0; v < STROKE_VARIANTS; v++) ink.push(inkBox(style, v, size));
+      strokes[style] = { canvas:canvas, size:size, ink:ink };
     }
     return strokes[style];
   };
