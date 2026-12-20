@@ -179,7 +179,7 @@ describeSharedPage('county resources on the map', sharedBoot, function () {
       }, ZOOMS.close);
       // one render, or two when a frame was already on its way
       expect(result.moving).toBeGreaterThan(0);
-      expect(result.moving).toBeLessThanOrEqual(400);
+      expect(result.moving).toBeLessThanOrEqual(200);
       expect(result.most).toBeLessThanOrEqual(3000);
       expect([result.ended, result.again, result.same, result.icons]).toEqual([true, 0, true, true]);
     });

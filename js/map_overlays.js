@@ -42,7 +42,8 @@ window.FB = window.FB || {};
   const ICON_REACH = [62, 50]; // far and middle: one icon per resource within this
   const ICON_GAP = 30;         // and between icons of different resources
   // icon places tried per animation frame while the view moves, and once it rests
-  const MOVING_TRIES = 200, RESTING_TRIES = 1500;
+  const MOVING_TRIES = 100, RESTING_TRIES = 1500;
+  const SHIFT_MOST = 1;        // more world cells than the edge shift moves a point (js/map_paint.js)
   const MOTION_MS = 50, MOTION_SPRITES = 36;
 
   const O = { view:null, motion:false,
@@ -388,6 +389,7 @@ window.FB = window.FB || {};
   /* Called at the start of every frame: notices a new season and changed
      resources. Paints nothing. */
   O.frame = function () {
+    marks = null;
     // the tiles carry the wash themselves
     if (simple && FB.mapTiles && FB.mapTiles.active()) dropSimple();
     if (!live()) { showWash(0); return; }
@@ -613,9 +615,23 @@ window.FB = window.FB || {};
     const p = FB.map.markPoint(wx, wy);
     return [(p[0] - sx) * z, (p[1] - sy) * z];
   }
+  /* Whether a grid point may be drawn within m pixels of the view. Asked before
+     its drawn position is worked out: most counties and hosts are elsewhere,
+     and the edge shift moves a point by less than SHIFT_MOST cells. */
+  function nearView(wx, wy, sx, sy, z, m) {
+    const x = (wx - sx) * z, y = (wy - sy) * z, canvas = FB.map.canvas;
+    m += SHIFT_MOST * z;
+    return x >= -m && y >= -m && x <= canvas.width + m && y <= canvas.height + m;
+  }
   /* Hosts with their tags, the marches drawn on the map, the home flag and
-     last frame's event markers, where they are in view. */
+     last frame's event markers, where they are in view. Worked out once a
+     frame, for the icons and then the signs. */
+  let marks = null;
   function markBoxes(sx, sy, z) {
+    if (!marks) marks = findMarks(sx, sy, z);
+    return marks.slice();
+  }
+  function findMarks(sx, sy, z) {
     const M = FB.map, s = FB.state, dpr = M.dpr, out = [], width = M.canvas.width, height = M.canvas.height;
     function add(x0, y0, x1, y1) {
       if (x1 > 0 && y1 > 0 && x0 < width && y0 < height) out.push([x0, y0, x1, y1]);
@@ -625,10 +641,12 @@ window.FB = window.FB || {};
     for (let i = 0; i < hosts.length; i++) {
       const a = hosts[i], pos = FB.armyWorldPos(s, a);
       if (!pos) continue;
+      const marches = !!a.path && !!a.path.length &&
+        (a.realm === 'player' || a.realm === enemy || FB.playerControlsHost(s, a));
+      if (!marches && !nearView(pos[0], pos[1], sx, sy, z, u * 2)) continue;
       let from = toScreen(pos[0], pos[1], sx, sy, z);
       add(from[0] - u * 0.95, from[1] - u * 1.6, from[0] + u * 1.1, from[1] + u * 1.3);
-      if (!a.path || !a.path.length ||
-          !(a.realm === 'player' || a.realm === enemy || FB.playerControlsHost(s, a))) continue;
+      if (!marches) continue;
       for (let n = 0; n < a.path.length; n++) {
         const pr = FB.world.byId[a.path[n]];
         if (!pr) continue;
@@ -785,7 +803,9 @@ window.FB = window.FB || {};
     spots = {};
     const rise = Math.round(10 * dpr + Math.min(4, z)), list = pickRows(k);
     for (let i = 0; i < list.length; i++) {
-      const row = list[i], c = toScreen(row.pr.cx, row.pr.cy, sx, sy, z), m = 60 * dpr;
+      const row = list[i], m = 60 * dpr;
+      if (!nearView(row.pr.cx, row.pr.cy, sx, sy, z, m)) continue;
+      const c = toScreen(row.pr.cx, row.pr.cy, sx, sy, z);
       if (c[0] < -m || c[1] < -m || c[0] > width + m || c[1] > height + m) continue;
       const shown = row.list.slice(0, k < 2 ? 1 : 2), w = half * shown.length;
       // over the county's name, under it, or beside it
@@ -807,7 +827,9 @@ window.FB = window.FB || {};
     const M = FB.map, dpr = M.dpr, tail = 7 * dpr, all = resourceRows(), width = M.canvas.width, height = M.canvas.height;
     const state = [sx, sy, z, M._rectCount].join(':');
     for (let i = 0; i < all.list.length; i++) {
-      const row = all.list[i], pr = row.pr, c = toScreen(pr.cx, pr.cy, sx, sy, z), m = 200 * dpr;
+      const row = all.list[i], pr = row.pr, m = 200 * dpr;
+      if (!nearView(pr.cx, pr.cy, sx, sy, z, m)) continue;
+      const c = toScreen(pr.cx, pr.cy, sx, sy, z);
       if (c[0] < -m || c[1] < -m || c[0] > width + m || c[1] > height + m) continue;
       const forms = [[row.list.slice(0, 3), 1], [row.list.slice(0, 3), 0.8], [row.list.slice(0, 1), 0.8]];
       const fits = function (x, y, form) {
