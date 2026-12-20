@@ -387,6 +387,8 @@ window.FB = window.FB || {};
   /* Called at the start of every frame: notices a new season and changed
      resources. Paints nothing. */
   O.frame = function () {
+    // the tiles carry the wash themselves
+    if (simple && FB.mapTiles && FB.mapTiles.active()) dropSimple();
     if (!live()) { showWash(0); return; }
     if (FB.game && FB.game.fastForwarding) return;
     if (weatherShown() && !isCurrent(season) && !isCurrent(job)) startSeason();

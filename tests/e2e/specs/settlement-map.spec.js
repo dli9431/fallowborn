@@ -32,6 +32,7 @@ const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { waitForUiRefresh } = require('../support/game/ui');
 const { describeSharedPage, isSharedPage } = require('../support/shared-page');
+const { useSimpleMap } = require('../support/game/map-detail');
 
 async function startGame(page, testInfo) {
   await openGame(page, testInfo);
@@ -1060,6 +1061,8 @@ test('Home shows settlement detail through Count rank and retains the wider view
 test('zoom tiers control settlement hit targets and visibility',
   async function ({ page }, testInfo) {
     await startGame(page, testInfo);
+    // the flat backdrop and the two outline variants belong to Simple detail
+    await useSimpleMap(page);
     await page.evaluate(function () { FB.game.setPaused(true); });
 
     /* strategic zoom: no settlement hit targets at all — the layer only

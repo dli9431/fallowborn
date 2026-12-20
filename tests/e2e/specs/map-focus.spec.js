@@ -15,9 +15,12 @@ const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { waitForUiRefresh } = require('../support/game/ui');
+const { useSimpleMap } = require('../support/game/map-detail');
 
+// the cases read the shade and base images, which only Simple detail paints
 test.beforeEach(async function ({ page }, testInfo) {
   await openTitle(page, testInfo);
+  await useSimpleMap(page);
   await startDeterministicGame(page);
 });
 

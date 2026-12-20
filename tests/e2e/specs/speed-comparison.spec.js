@@ -210,7 +210,7 @@ test('Nightly converts numeric call inputs, preserves ordinary jobs and offers a
   expect(nightly).toContain("repeats: ${{ fromJSON(format('{0}', inputs.comparison_repeats || 3)) }}");
   expect(nightly).toContain("seasons: ${{ fromJSON(format('{0}', inputs.seasons || 4)) }}");
   expect(nightly).toContain('subjects: ${{ inputs.comparison_subjects');
-  expect(nightly).toContain("github.event_name == 'schedule' || inputs.suite");
+  expect(nightly).toContain("github.event_name == 'workflow_dispatch' && inputs.suite");
   expect(nightly).toContain("github.event_name == 'schedule' || inputs.timing");
   expect(nightly).toContain('uses: ./.github/workflows/e2e.yml');
   expect(nightly).toContain('      mode: rolling-all\n      projects: all\n      workers: 1\n      bounded: false');

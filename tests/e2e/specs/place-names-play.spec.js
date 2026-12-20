@@ -19,6 +19,7 @@ const { test, expect } = require('../support/fixture');
 const { openGame, openTitle, prepareGameContent } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
+const { useSimpleMap } = require('../support/game/map-detail');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const waitsMod = require('../fixtures/authoring/place-names-waits.json');
 const ageingMod = require('../fixtures/authoring/place-names-ageing.json');
@@ -227,9 +228,18 @@ test('each day checks two counties in turn and no boundary phase does the work',
 
 test('labels redraw once for a day’s changes and once after a fast-forward burst', async function ({ page }, info) {
   await startPlay(page, info);
+  // Full detail also draws a frame for each tile it finishes, which would count here
+  await useSimpleMap(page);
   const result = await page.evaluate(async function () {
     const P = window.PLACES, M = FB.map, render = M.render, G = FB.game;
-    let drawn = 0;
+    let drawn = 0, searches = 0;
+    /* Frames drawn since the last count, less the one that shows a finished
+       search for realm name positions, which runs in a task of its own. */
+    function redraws() {
+      const deferred = FB.mapLabels.stats.deferred, count = drawn - (deferred - searches);
+      drawn = 0; searches = deferred;
+      return count;
+    }
     function frames(count) {
       return new Promise(function (resolve) {
         function next() { if (count-- <= 0) resolve(); else requestAnimationFrame(next); }
@@ -244,18 +254,19 @@ test('labels redraw once for a day’s changes and once after a fast-forward bur
     M.render = function () { drawn++; return render.apply(this, arguments); };
     const out = {};
     try {
+      redraws();
       await frames(4);
-      out.idle = drawn;
+      out.idle = redraws();
       P.nearlyDone('toledo', 25); P.nearlyDone('sevilla', 25);
       P.days(2);
       await frames(4);
-      out.day = drawn;
+      out.day = redraws();
       out.names = counties.map(function (id) { return FB.world.byId[id].name; });
       counties.forEach(function (id) { P.rule(id, 'cordoba'); });
       P.rule('cordoba', 'asturias');
       P.days(1);
       await frames(4);
-      drawn = 0;
+      redraws();
       G.fastForwarding = true;
       P.nearlyDone('cordoba', 25); P.days(2);
       await frames(2);
@@ -263,11 +274,11 @@ test('labels redraw once for a day’s changes and once after a fast-forward bur
       await frames(2);
       P.nearlyDone('sevilla', 5); P.days(2);
       await frames(2);
-      out.during = drawn;
+      out.during = redraws();
       G.fastForwarding = false;
       M.flushFastForwardRender();
       await frames(4);
-      out.burst = drawn;
+      out.burst = redraws();
       out.later = counties.map(function (id) { return FB.world.byId[id].name; });
     } finally { G.fastForwarding = false; M.render = render; }
     return out;

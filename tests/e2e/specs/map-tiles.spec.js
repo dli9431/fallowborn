@@ -6,15 +6,18 @@ dependsOnRuntime(__filename, [
   'js/map_paint.js', 'js/map_overlays.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const historical = require('../support/game/historical-start');
+const { startOnSimpleMap } = require('../support/game/map-detail');
+const { openTitle } = require('../support/game/navigation');
 const { CAMPAIGN_CODE } = require('../support/game/map-performance');
 
-/* Map tiles (js/map_tiles.js) behind their internal switch: with it on, the
-   tiles fill the view at three zooms, a frame only copies finished tiles,
-   eviction holds the memory cap while panning, a missing tile shows the
-   simple base, phones paint at ratio 2 without the world-sized base and flat
-   images, and with it off the map draws exactly as before. One fixed 476
-   campaign; the game is paused so frames are still. */
+/* Map tiles (js/map_tiles.js), the Full map detail: the tiles fill the view
+   at three zooms, a frame only copies finished tiles, eviction holds the
+   memory cap while panning, a missing tile shows the simple base, phones
+   paint at ratio 2 without the world-sized base and flat images, and back on
+   Simple the map draws exactly as before. The setting itself and its
+   fallbacks are in map-detail-setting.spec.js. Every case starts on Simple
+   and turns the tiles on itself. One fixed 476 campaign; the game is paused
+   so frames are still. */
 
 const CENTER = 'ravenna';
 const ZOOMS = { far:null, middle:4, close:14 };
@@ -22,7 +25,7 @@ const ZOOMS = { far:null, middle:4, close:14 };
 /* These cases compare the colors of ground and realms, so the weather layer is
    off; weather-map.spec.js covers the wash the tiles carry with it on. */
 async function startHistoricalGame(page, testInfo, journey) {
-  const started = await historical.startHistoricalGame(page, testInfo, journey);
+  const started = await startOnSimpleMap(page, testInfo, journey);
   await page.evaluate(function () { FB.mapOverlays.setWeatherOn(false); });
   return started;
 }
@@ -203,14 +206,18 @@ test.describe('map tiles on desktop', function () {
         steps.push({ retained:T.usedBytes(), missing:T.stats.frame.missing, tiles:T.tileCount() });
       }
       const evictions = T.stats.evictions - evictionsBefore;
-      // a cap that cannot hold the view: the tiles that do not fit show the simple base
-      T.configure({ capBytes:fixed + screen + 4 * tileOf });
+      // a cap that cannot hold every view of this level: the next coarser level fills the view instead
+      const level = T.levelFor(M.zoom);
+      T.configure({ capBytes:fixed + screen + mostVisible * tileOf - 1 });
       T.flush();
       M.render();
       const tight = { retained:T.usedBytes(), cap:T.capBytes(), frame:Object.assign({}, T.stats.frame),
-        blocked:T.stats.capBlocked };
+        active:T.active(), level:T.levelFor(M.zoom) };
       T.configure({ capBytes:null });
-      return { cap:cap, steps:steps, evictions:evictions, tight:tight, restoredCap:T.capBytes() };
+      T.flush();
+      M.render();
+      return { cap:cap, steps:steps, evictions:evictions, level:level, tight:tight, restoredCap:T.capBytes(),
+        restoredLevel:T.stats.frame.level };
     });
     result.steps.forEach(function (step, i) {
       expect(step.retained, 'pan ' + i + ' retained bytes').toBeLessThanOrEqual(result.cap);
@@ -218,10 +225,12 @@ test.describe('map tiles on desktop', function () {
     });
     expect(result.evictions).toBeGreaterThan(0);
     expect(result.tight.retained).toBeLessThanOrEqual(result.tight.cap);
-    expect(result.tight.frame.missing).toBeGreaterThan(0);
-    expect(result.tight.frame.simple).toBe(result.tight.frame.missing);
-    expect(result.tight.blocked).toBeGreaterThan(0);
+    expect(result.tight.active).toBe(true);
+    expect(result.tight.level).toBe(result.level / 2);
+    expect(result.tight.frame.level).toBe(result.level / 2);
+    expect(result.tight.frame.missing).toBe(0);
     expect(result.restoredCap).toBe(96000000);
+    expect(result.restoredLevel).toBe(result.level);
   });
 
   test('a missing tile shows the simple base', async function ({ page }, testInfo) {
@@ -416,15 +425,15 @@ test.describe('map tiles on desktop', function () {
         T.setEnabled(true);
         T.flush();
         const t = T.groundTables();
-        const arrays = { tint:t.tint, mountains:t.mountains, hills:t.hills, sea:t.sea };
+        const arrays = { tint:t.tint, mountains:t.mountains, hills:t.hills, cover:t.cover, sea:t.sea, kinds:t.kinds };
         const kinds = {}, lengths = {};
         Object.keys(arrays).forEach(function (k) {
-          kinds[k] = Object.prototype.toString.call(arrays[k]);
+          kinds[k] = arrays[k].BYTES_PER_ELEMENT;
           lengths[k] = arrays[k].length;
         });
-        const sum = t.tint.byteLength + t.mountains.byteLength + t.hills.byteLength + t.sea.byteLength +
-          t.rivers.pts.byteLength + t.rivers.starts.byteLength + t.rivers.boxes.byteLength;
-        const out = { W:w.W, H:w.H, kinds:kinds, lengths:lengths, bytes:t.bytes, sum:sum,
+        const sum = t.tint.byteLength + t.mountains.byteLength + t.hills.byteLength + t.cover.byteLength +
+          t.sea.byteLength + t.kinds.byteLength + t.rivers.pts.byteLength + t.rivers.starts.byteLength + t.rivers.boxes.byteLength;
+        const out = { W:w.W, H:w.H, counties:w.provs.length, kinds:kinds, lengths:lengths, bytes:t.bytes, sum:sum,
           lookup:T.lookupBytes(), scratch:P.SCRATCH_BYTES, used:T.usedBytes(), retained:T.retainedBytes(),
           cap:T.capBytes(), faults:P.catalogFaults(FBDATA.mapGround) };
         // a broken table is rejected and the tile path keeps the plain ground
@@ -450,8 +459,10 @@ test.describe('map tiles on desktop', function () {
       });
       const half = Math.ceil(result.W / 2) * Math.ceil(result.H / 2);
       Object.keys(result.kinds).forEach(function (k) {
-        expect(result.kinds[k], k + ' is single bytes').toBe('[object Uint8Array]');
+        expect(result.kinds[k], k + ' is single bytes').toBe(1);
       });
+      expect(result.lengths.cover, 'forest and desert share at half resolution').toBe(half);
+      expect(result.lengths.kinds, 'one terrain per county').toBe(result.counties);
       expect(result.lengths.sea, 'sea distance at full resolution').toBe(result.W * result.H);
       expect(result.lengths.tint, 'terrain tint at half resolution').toBe(half * 3);
       expect(result.lengths.mountains, 'mountain share at half resolution').toBe(half);
@@ -469,6 +480,83 @@ test.describe('map tiles on desktop', function () {
       expect(result.restoredPainter).toBe(true);
       expect(result.offLookup).toBe(0);
       expect(result.dataSame).toBe(true);
+    });
+
+  test('every terrain has its own ground, with marks that go on across tile edges and stay off the farthest zoom',
+    async function ({ page }, testInfo) {
+      await openTitle(page, testInfo);
+      const result = await page.evaluate(function () {
+        const P = FB.mapPaint, W = 96, H = 96, n = 256;
+        const look = P.compile(FBDATA.mapGround, FBDATA.mapLook.ink);
+        /* a small world of one land county with this terrain */
+        function tablesOf(kind, firY) {
+          const grid = new Uint16Array(W * H);
+          grid.fill(1);
+          return P.prepare({ W:W, H:H, grid:grid, tints:new Uint8Array([200, 190, 150]), relief:new Uint8Array([kind]),
+            rivers:[], fallback:[200, 190, 150], firY:firY }, look);
+        }
+        function paint(tables, x0, y0, size, ratio) {
+          const px = new Uint8ClampedArray(size * size * 4);
+          P.paintGround(tables, { s:4, x0:x0, y0:y0, w:size, h:size, ratio:ratio }, px, size);
+          return px;
+        }
+        function differ(a, b) {
+          let count = 0;
+          for (let i = 0; i < a.length; i += 4) {
+            if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) count++;
+          }
+          return count;
+        }
+        const plain = paint(tablesOf(0, -1e6), 16, 16, n, 1), plainFar = paint(tablesOf(0, -1e6), 16, 16, n, 4);
+        const out = { rows:[], seen:{}, terrains:Object.keys(FBDATA.mapLook.terrain).sort(), kinds:Object.keys(P.KIND).sort() };
+        const pictures = {};
+        Object.keys(P.KIND).forEach(function (name) {
+          const tables = tablesOf(P.KIND[name], -1e6), whole = paint(tables, 16, 16, n, 1);
+          let seams = 0;
+          // the same ground as four tiles of half the size
+          [0, 1].forEach(function (j) {
+            [0, 1].forEach(function (i) {
+              const part = paint(tables, 16 + i * 32, 16 + j * 32, n / 2, 1), same = new Uint8ClampedArray(part.length);
+              for (let y = 0; y < n / 2; y++) {
+                const from = ((y + j * n / 2) * n + i * n / 2) * 4;
+                same.set(whole.subarray(from, from + n * 2), y * n * 2);
+              }
+              seams += differ(part, same);
+            });
+          });
+          pictures[name] = whole;
+          out.rows.push({ name:name, changed:differ(whole, plain) / (n * n), seams:seams,
+            far:differ(paint(tables, 16, 16, n, 4), plainFar), again:differ(paint(tables, 16, 16, n, 1), whole) });
+        });
+        out.alike = [];
+        out.kinds.forEach(function (a, i) {
+          out.kinds.slice(i + 1).forEach(function (b) {
+            if (differ(pictures[a], pictures[b]) < n * n / 100) out.alike.push(a + ' ' + b);
+          });
+        });
+        out.firs = differ(paint(tablesOf(P.KIND.forest, 1e6), 16, 16, n, 1), pictures.forest);
+        const broken = JSON.parse(JSON.stringify(FBDATA.mapGround));
+        out.sections = ['woods', 'dunes', 'firs', 'fields', 'steppe', 'marsh', 'tundra'].map(function (section) {
+          const table = JSON.parse(JSON.stringify(broken));
+          delete table[section];
+          return P.catalogFaults(table).length;
+        });
+        P.release();
+        return out;
+      });
+      expect(result.kinds, 'the painter knows every terrain of the map look').toEqual(result.terrains);
+      result.rows.forEach(function (row) {
+        expect(row.changed, row.name + ' differs from plain ground').toBeGreaterThan(0.01);
+        expect(row.seams, row.name + ' goes on across tile edges').toBe(0);
+        expect(row.again, row.name + ' painted twice').toBe(0);
+      });
+      expect(result.alike, 'no two terrains look alike').toEqual([]);
+      ['farmland', 'steppe', 'marsh', 'tundra'].forEach(function (name) {
+        const row = result.rows.filter(function (r) { return r.name === name; })[0];
+        expect(row.far, name + ' is plain at the farthest zoom').toBe(0);
+      });
+      expect(result.firs, 'northern woods are firs').toBeGreaterThan(0);
+      result.sections.forEach(function (faults) { expect(faults).toBe(1); });
     });
 
   test('coast pixels fall on the land side of the land mask', async function ({ page }, testInfo) {
@@ -546,7 +634,7 @@ test.describe('map tiles on desktop', function () {
     });
   });
 
-  test('with the switch off the map draws exactly as before', async function ({ page }, testInfo) {
+  test('back on Simple the map draws exactly as before', async function ({ page }, testInfo) {
     await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
     for (const zoom of [null, 4, 14]) {
       await page.evaluate(viewAt, { zoom:zoom, center:CENTER });
@@ -858,6 +946,8 @@ test.describe('map tile painting off the main thread', function () {
         window.Worker = function () { throw new Error('Workers are disabled here'); };
         try { T.setEnabled(true); }
         finally { window.Worker = Original; }
+        // the game's first view may already have been painted in Full detail
+        window.workerPaintsBefore = T.stats.workerPaints;
         return { mode:T.paintMode(), failures:T.stats.workerFailures, prepareWhere:T.stats.prepareWhere,
           painter:T.painterActive() };
       });
@@ -866,18 +956,21 @@ test.describe('map tile painting off the main thread', function () {
         levels.push(Object.assign({ key:key }, await page.evaluate(paintAndCompare,
           { zoom:ZOOMS[key], center:CENTER, compare:3, limitMs:30000, firstFrame:false })));
       }
+      const workerPaints = await page.evaluate(function () {
+        return FB.mapTiles.stats.workerPaints - window.workerPaintsBefore;
+      });
       // the worker is tried again on request
       await page.evaluate(function () { FB.mapTiles.configure({ worker:null }); });
       const again = await page.evaluate(paintAndCompare,
         { zoom:4, center:CENTER, compare:2, limitMs:30000, firstFrame:false });
       await page.evaluate(function () { FB.mapTiles.setEnabled(false); });
       expect(refused).toEqual({ mode:'sliced', failures:1, prepareWhere:'main', painter:true });
+      expect(workerPaints, 'nothing painted by a worker').toBe(0);
       const levelsSeen = {};
       levels.forEach(function (level) {
         expect(level.mode, level.key + ' paint mode').toBe('sliced');
         expect(level.settled, level.key + ' every wanted tile painted').toBe(true);
         expect(level.frame.missing, level.key + ' no missing tile').toBe(0);
-        expect(level.stats.workerPaints).toBe(0);
         expect(level.stats.bandPaints, level.key + ' ground painted in bands').toBeGreaterThan(0);
         expect(level.rows.length).toBeGreaterThan(0);
         level.rows.forEach(function (row) {

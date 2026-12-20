@@ -23,6 +23,7 @@ const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { waitForUiRefresh } = require('../support/game/ui');
+const { useSimpleMap } = require('../support/game/map-detail');
 
 test.beforeEach(async function ({ page }, testInfo) {
   await openTitle(page, testInfo);
@@ -489,6 +490,8 @@ test('map panning keeps the filter chooser open and its close controls usable',
 
 test('de jure filters draw all title borders and reuse geometry across selections',
   async function ({ page }) {
+    // the case samples borders on the world grid, where only Simple detail draws them
+    await useSimpleMap(page);
     const result = await page.evaluate(function () {
       var map = FB.map;
       var results = [];

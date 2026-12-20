@@ -1327,7 +1327,8 @@ and 95th percentiles from the attachments become the baseline for the map limits
 
 `map-overlay-performance.spec.js` does the same for weather and resources on the map: one
 campaign pans with the weather layer off, with it on, and over the Resources view in turn,
-then passes one season in the Realm view and one in the Weather view. It checks that panning
+then passes one season in the Realm view and one in the Weather view. Both sizes run on Full
+and the phone size also on Simple, its default. It checks that panning
 prepares nothing, that a season is painted once and that the overlay stays within the map's
 memory cap, and never a speed. Its figures are logged as `map-overlay-performance` lines.
 

@@ -643,10 +643,25 @@ fast-forward or with reduced motion.
 
 ### Map tiles
 
-`js/map_tiles.js` (`FB.mapTiles`) is a second way to draw the map backdrop. It sits behind an
-internal switch, `FB.mapTiles.setEnabled`, which is off by default; players have no setting for
-it yet, and with it off the map draws exactly as described above. With it on, the backdrop is
-painted in 256-pixel tiles at four zoom levels (1, 2, 4 and 8 tile pixels per world cell, the
+`js/map_tiles.js` (`FB.mapTiles`) draws the map backdrop when the Map detail setting is Full;
+on Simple the map draws exactly as described above. The choice is the browser-local
+`mapDetail` preference. A player who never chose one follows `FBDATA.mapDetail`
+(`data/map_look.js`), one value for desktop (Full) and one for phones (Simple; any touch or small
+screen), read when the page loads. The preference stays empty until the player chooses, so a
+changed default reaches everyone who left it alone. `FB.mapTiles.setDetail` stores a choice and
+switches the map at once, with no reload; `FB.mapTiles.setEnabled` is the switch below it, which
+leaves the preference alone.
+
+Full falls back to Simple by itself when the browser refuses a tile canvas, or when the memory
+cap described below cannot hold one screen of tiles. The frame that finds this out already draws
+Simple: the tiles and the worker are freed, and the world images come back. The player's choice
+does not change, and Settings says why Simple is shown. Full is tried again for a new world, when
+the player chooses Simple and then Full, after a reload and, if memory was short, when the map
+gets small enough. Short of that, a zoom whose own level does not fit the cap draws the next
+coarser level, so a very large window gets a softer map and never a partly finished one. When the
+browser reports that it lost its canvases, every tile is painted again.
+
+On Full the backdrop is painted in 256-pixel tiles at four zoom levels (1, 2, 4 and 8 tile pixels per world cell, the
 nearest to the current zoom). Each tile has two layers: a ground layer with the terrain, the sea,
 the coast and the rivers, which changes only with the map look; and a realm layer with the realm
 colors, the birthplace picker's muting and the county borders, which is painted again after
@@ -657,18 +672,27 @@ The ground layer is painted by `js/map_paint.js` (`FB.mapPaint`), which works on
 typed arrays only and touches no page element, so it also runs off the main thread. Terrain
 tints (`FBDATA.mapLook.terrain` with the wasteland mix) blend softly into each other over a few
 cells, with large mottled patches and a fine grain. Hills and mountains get relief shading lit
-from the upper left, mountain crests carry snow, and gentle rolling ground gives all land a faint
-shade. The sea runs from a pale shallow band along the coast through open water to deep water
+from the upper left, mountain crests carry snow over bare rock, and gentle rolling ground gives all
+land a faint shade. Relief is soft at the farthest zoom and comes up toward the middle one.
+Every terrain has its own ground, read from the county's terrain: wooded patches with round trees
+in forests (firs north of a set latitude and on the lower slopes of mountains), small groups of
+trees on hills, strips of ripe, green and ploughed land with furrows on farmland, grass tufts on
+the steppe, pools and reeds in marshes, stones and patches of snow on the tundra, and dunes in
+deserts. From the middle zoom in, trees, tufts, pools and stones stand at fixed world places, at
+least a set number of CSS pixels apart, so zooming in only adds more between them and they go on
+across tile edges; farther out they are left out. They stay off the shore and the rivers, and
+farmland has no trees, so it is never taken for woods. The sea runs from a pale shallow band along the coast through open water to deep water
 farther out, with a slow swell and pale shore lines (three by default) parallel to the coast, placed at
 fixed screen distances. A dark ink line runs along the land side of every coast; it follows the
 shifted county grid described below, so the realm layer, selection and hit testing keep the
 same coastline.
 Rivers wind gently, grow wider downstream, have a dark edge and show only on land; the realm
 layer is cut away under them so they keep their color under a realm's wash. Colors, depth bands,
-relief, shore lines and rivers come from `FBDATA.mapGround` in `data/map_look.js`. The painter
-keeps its lookup data as single bytes: the distance from the coast at full resolution and the
-blended terrain tint and the mountain and hill shares at half resolution, about 2.3 bytes per
-world cell with the rivers. The lookup data and the painter's fixed scratch space count against the memory cap
+relief, shore lines, rivers and the marks of each terrain come from `FBDATA.mapGround` in
+`data/map_look.js`. The painter keeps its lookup data as single bytes: the distance from the coast
+at full resolution, the blended terrain tint, the mountain and hill shares and the forest or
+desert share at half resolution, and one terrain per county, about 2.5 bytes per world cell with
+the rivers. The lookup data and the painter's fixed scratch space count against the memory cap
 below. When the ground table fails its checks, the ground keeps the plain look of the base
 image, and the two layers together then give the base image's colors.
 
@@ -686,7 +710,7 @@ tile at a time; it returns raw pixels, which the main thread only puts into the 
 lookup data arrives, the simple base stands in for every tile. The realm layer and the cut
 under the rivers depend on live realm data and are painted on the main thread in bands of rows.
 When the browser refuses the worker, or it reports an error or stays silent for ten seconds, the
-ground is painted on the main thread too, in bands of 16 pixel rows that give exactly the pixels
+ground is painted on the main thread too, in bands of 4 to 16 pixel rows, sized by how long the last one took, that give exactly the pixels
 of the whole tile, from lookup data built there in one task. Every painting task yields after
 about 6 ms, so no task paints a whole tile at once. One memory cap covers every retained map
 canvas (width times height times 4): the visible canvas, the base, flat and highlight images,
@@ -1823,7 +1847,9 @@ share a brighter ivory main-text default; explanations beneath actions, event ch
 form controls, and compact metadata share a higher-contrast parchment helper-text default.
 Each has a browser-local custom color that applies live without replacing gold accents or
 semantic gain, danger, and warning colors. Settings also owns a dedicated Map section with the
-browser-local realm-map color and fill-opacity controls. They set the
+Map detail choice (Full or Simple, a native select whose hint explains the two or says why Full
+shows as Simple on this device; see Map tiles) and the
+browser-local realm-map color and fill-opacity controls. The latter set the
 focus outline and the independent player realm's displayed political fill without mutating
 saved political state; lowering opacity reveals terrain while keeping the outline clear.
 Its Notifications section also owns the browser-local event-toast navigation preference.

@@ -6,7 +6,7 @@ dependsOnRuntime(__filename, [
   'data/map_look.js', 'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { startHistoricalGame } = require('../support/game/historical-start');
+const { startOnSimpleMap: startHistoricalGame } = require('../support/game/map-detail');
 const { CAMPAIGN_CODE } = require('../support/game/map-performance');
 
 /* With map tiles on, coasts and county borders follow the shared edge shift

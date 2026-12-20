@@ -544,7 +544,8 @@ function assertRecorded(report) {
    in turn in one campaign so the three share a runner's speed. Then the
    season changes in the Realm view and in the Weather view. Installed in the
    page as window.e2eOverlays and driven by measureOverlays, which throttles
-   the CPU only while something is measured. input = { zoom, center, frames }. */
+   the CPU only while something is measured. input = { zoom, center, frames,
+   simple }; simple measures the Simple map detail instead of map tiles. */
 function installOverlayMeasure(input) {
   const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, s = FB.state, originalRender = M.render;
   function nextFrame() { return new Promise(function (resolve) { requestAnimationFrame(resolve); }); }
@@ -595,7 +596,7 @@ function installOverlayMeasure(input) {
   const out = { arms:{}, seasons:[], unsettled:[], longTasksSupported:supported };
   const year = s.date.year, season = s.date.season;
   FB.game.setPaused(true);
-  T.setEnabled(true);
+  T.setEnabled(!input.simple);
   const step = 0.05 * Math.min(M.canvas.width, M.canvas.height);
   window.e2eOverlays = {
     // choose an arm and wait for its finished tiles
@@ -651,7 +652,7 @@ function installOverlayMeasure(input) {
   };
 }
 
-async function measureOverlays(page, zoomKey) {
+async function measureOverlays(page, zoomKey, simple) {
   const cdp = await page.context().newCDPSession(page);
   function throttle(rate) { return cdp.send('Emulation.setCPUThrottlingRate', { rate:rate }); }
   async function measured(method, name) {
@@ -661,7 +662,8 @@ async function measureOverlays(page, zoomKey) {
   }
   function prepare(name) { return page.evaluate(function (arm) { return window.e2eOverlays.prepare(arm); }, name); }
   try {
-    await page.evaluate(installOverlayMeasure, { zoom:ZOOMS[zoomKey].zoom, center:CENTER_COUNTY, frames:SAMPLES.pan });
+    await page.evaluate(installOverlayMeasure, { zoom:ZOOMS[zoomKey].zoom, center:CENTER_COUNTY, frames:SAMPLES.pan,
+      simple:!!simple });
     for (const name of ['off', 'on', 'resources', 'off', 'on', 'resources']) {
       await prepare(name);
       await measured('pan', name);

@@ -35622,6 +35622,17 @@ window.FB = window.FB || {};
         '<div class="settcard-details settings-detail-toggle-details hidden" id="' +
         detailsId + '">' + esc(FB.T(details)) + '</div></section>';
     }
+    /* What the chosen detail means, or why Full shows as Simple here. */
+    function mapDetailHint() {
+      const reason = FB.mapTiles.fallback();
+      if (reason === 'memory') {
+        return FB.T('The map is too large for Full on this device, so Simple is shown. A smaller window may bring Full back.');
+      }
+      if (reason) {
+        return FB.T('This browser could not draw Full, so Simple is shown. Choose Simple and then Full to try again.');
+      }
+      return FB.T('Full paints terrain, coasts and rivers. Simple uses less memory and power.');
+    }
     let h = '<div class="gm-body-text"><p>' + (desktopKeyboard
       ? esc(FB.T('How quickly the days flow while time runs — on a keyboard, −/+ change it at any time.'))
       : esc(FB.T('How quickly the days flow while time runs.'))) +
@@ -35662,6 +35673,13 @@ window.FB = window.FB || {};
       esc(FB.T('Reset helper text')) + '</button></div>';
     h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
       esc(FB.T('Map')) + '</p></div>' +
+      (FB.mapTiles ? SH.formRowsHtml(SH.formRow({ id:'set-map-detail', label:FB.T('Map detail'),
+        control:'<select id="set-map-detail" aria-describedby="set-map-detail-hint">' +
+          '<option value="full"' + (FB.mapTiles.detail() === 'full' ? ' selected' : '') + '>' +
+          esc(FB.TC('map detail', 'Full')) + '</option><option value="simple"' +
+          (FB.mapTiles.detail() === 'full' ? '' : ' selected') + '>' + esc(FB.TC('map detail', 'Simple')) +
+          '</option></select>',
+        hint:mapDetailHint() })) : '') +
       '<div class="realm-highlight-summary"><span id="set-realm-highlight-swatch" ' +
       'class="realm-highlight-swatch" style="background-color:' +
       esc(realmHighlightColor) + '" aria-hidden="true"></span><p class="adesc">' +
@@ -35873,6 +35891,17 @@ window.FB = window.FB || {};
     $('set-realm-highlight-reset').addEventListener('click', function () {
       setRealmColor('#e8dec4');
     });
+    const mapDetail = $('set-map-detail');
+    if (mapDetail) {
+      mapDetail.addEventListener('change', function () {
+        FB.mapTiles.setDetail(mapDetail.value);
+      });
+      // a fallback can come a moment after the choice, or with a resize
+      FB.mapTiles.onChange = function () {
+        const hint = $('set-map-detail-hint');
+        if (hint) hint.textContent = mapDetailHint();
+      };
+    }
     if ($('set-music-enabled')) {
       $('set-music-enabled').addEventListener('change', function () {
         FB.music.setEnabled($('set-music-enabled').checked);

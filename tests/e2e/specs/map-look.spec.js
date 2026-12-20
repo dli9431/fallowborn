@@ -9,6 +9,7 @@ const { openGame, openTitle } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { waitForUiRefresh } = require('../support/game/ui');
+const { useSimpleMap } = require('../support/game/map-detail');
 
 /* Map look: the palette table (FBDATA.mapLook), its validation, the colors
    baked into the base image, the player's own color setting, the distance
@@ -274,6 +275,7 @@ function expectProbe(probe, grain) {
 test('the base image uses the palette, the sea is calm and the player\'s color setting wins',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);
+    await useSimpleMap(page);
     await startDeterministicGame(page);
     /* This household start holds its county under a realm; stage the county
        as the player's own realm's, which the map colors from the setting. */
@@ -318,6 +320,7 @@ test('the base image uses the palette, the sea is calm and the player\'s color s
 test('neighbouring realms keep their color distance, also with common color blindness',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);
+    await useSimpleMap(page);
     await startDeterministicGame(page);
     const report = await page.evaluate(function (previous) {
       const w = FB.world, W = w.W, H = w.H, s = FB.state, M = FB.map, look = FB.mapLook.current();
@@ -467,6 +470,7 @@ for (const config of [{ key:'A', mod:MOD_A, grain:2 }, { key:'B', mod:MOD_B, gra
   test('a stored JSON import repaints the map with its own palette (configuration ' + config.key + ')',
     async function ({ page }, testInfo) {
       await openGameWithMods(page, testInfo, config.mod);
+      await useSimpleMap(page);
       await startDeterministicGame(page);
       const applied = await page.evaluate(function () {
         const look = FB.mapLook.current();
