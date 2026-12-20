@@ -81,7 +81,8 @@ window.FB = window.FB || {};
   let scratch = null, scratchCtx = null, scratchImg = null, realmTile = null, realmCtx = null;
   let low = null, lowCtx = null;
   let ground = null, realm = null, rivers = null, bounds = null;
-  let groundEpoch = 0, realmEpoch = 0;
+  // washEpoch counts the weather laid into the views; rewashed: it changed since the last plan
+  let groundEpoch = 0, realmEpoch = 0, washEpoch = 0, rewashed = false;
   let view = null, visible = {}, wanted = [], timer = null, timerLate = false;
   // the tiles of the last plan, kept while a pan stays inside their bounds (layTiles)
   let laid = null;
@@ -337,11 +338,12 @@ window.FB = window.FB || {};
     return workerOn() ? 'worker' : 'sliced';
   };
   /* Nothing left to paint for the current view: no wanted tile, no band
-     job, no worker layer, no lookup tables on their way and no county
-     bounds still to read. */
+     job, no worker layer, no lookup tables on their way, no county bounds
+     still to read and no season's weather on its way. */
   T.idle = function () {
     if (!T.active()) return true;
     scan();
+    if (rewashed || (FB.mapOverlays && FB.mapOverlays.pending())) return false;
     return !wanted.length && !job && !inflight && !waitingForTables() && (!ground || boundsReady());
   };
 
@@ -1032,7 +1034,23 @@ window.FB = window.FB || {};
     c.imageSmoothingEnabled = false;
     c.drawImage(e.ground, 0, 0);
     c.drawImage(realmTile, 0, 0, e.w, e.h, 0, 0, e.w, e.h);
+    // the season's weather lies over both (js/map_overlays.js)
+    e.washed = !!FB.mapOverlays && FB.mapOverlays.washTile(c, e);
+    e.we = washEpoch;
   }
+  /* Another season's weather, or none: the finished tiles it changes have
+     their realm layer laid again in painting tasks, and show what they have
+     until then. A tile without weather before and after stays as it is. */
+  T.washChanged = function () {
+    washEpoch++;
+    if (!T.active()) return;
+    Object.keys(entries).forEach(function (key) {
+      const e = entries[key];
+      if (e.we === washEpoch - 1 && !e.washed && !FB.mapOverlays.washTouches(e.x0, e.y0, e.cw, e.ch)) e.we = washEpoch;
+    });
+    rewashed = true;
+    FB.map.request();
+  };
 
   /* A new ground leaves the view to be laid again, so the realm layer is
      painted again over it. */
@@ -1043,9 +1061,11 @@ window.FB = window.FB || {};
   function ready(e) {
     return !!(e && e.ground && e.view && e.ge === groundEpoch && e.re === realmEpoch);
   }
+  // ready to copy, and with the current weather as well
+  function finished(e) { return ready(e) && e.we === washEpoch; }
   function needsOf(want) {
     const e = entries[want.key];
-    return { ground:!e || e.ge !== groundEpoch, realm:!e || e.re !== realmEpoch };
+    return { ground:!e || e.ge !== groundEpoch, realm:!e || e.re !== realmEpoch || e.we !== washEpoch };
   }
 
   /* The tile record of a wanted tile, with both layer canvases allocated so
@@ -1064,7 +1084,7 @@ window.FB = window.FB || {};
     if (!e) {
       e = { key:want.key, s:want.s, flat:want.flat, tx:want.tx, ty:want.ty,
         x0:geo.x0, y0:geo.y0, cw:geo.cw, ch:geo.ch, w:geo.w, h:geo.h,
-        ground:null, view:null, ge:-1, re:-1 };
+        ground:null, view:null, ge:-1, re:-1, we:-1, washed:false };
       entries[want.key] = e;
       entryCount++;
     }
@@ -1092,7 +1112,7 @@ window.FB = window.FB || {};
       T.stats.groundPaints++;
       T.stats.groundMs = now() - t0;
     }
-    if (e.re !== realmEpoch) {
+    if (!finished(e)) {
       const t0 = now();
       paintLayer(e, 'realm');
       e.re = realmEpoch;
@@ -1162,7 +1182,7 @@ window.FB = window.FB || {};
       T.stats.bandPaints++;
       return nextLayer(j);
     }
-    if (j.epoch !== realmEpoch || e.re === realmEpoch || e.ge !== groundEpoch) return true;
+    if (j.epoch !== realmEpoch || finished(e) || e.ge !== groundEpoch) return true;
     const rows = cellLayerRows(e);
     if (j.row < rows) {
       const to = Math.min(rows, j.row + CELL_ROWS);
@@ -1176,7 +1196,7 @@ window.FB = window.FB || {};
     return true;
   }
   function nextLayer(j) {
-    if (j.e.re === realmEpoch) return true;
+    if (finished(j.e)) return true;
     j.layer = 'realm'; j.row = 0; j.epoch = realmEpoch;
     return false;
   }
@@ -1222,9 +1242,9 @@ window.FB = window.FB || {};
     view = { s:s, flat:flat, cx:(sx + vx1) / 2, cy:(sy + vy1) / 2 };
     const layout = layTiles(w, s, flat, tx0, ty0, tx1, ty1, maxTx, maxTy);
     visible = layout.visible;
-    wanted = [];
+    wanted = []; rewashed = false;
     for (const t of layout.ring) {
-      if (ready(entries[t.key])) continue;
+      if (finished(entries[t.key])) continue;
       const dist = distanceOf(s, flat, t.tx, t.ty);
       wanted.push({ key:t.key, s:s, flat:flat, tx:t.tx, ty:t.ty, visible:t.inView, dist:dist,
         d:(t.inView ? 0 : 1e8) + dist });

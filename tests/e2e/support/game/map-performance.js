@@ -574,20 +574,21 @@ async function measureOverlaysInPage(input) {
     return entries.filter(function (entry) { return entry.startTime + entry.duration >= from && entry.startTime <= to; })
       .map(function (entry) { return round(entry.duration); });
   }
-  async function idle() {
+  // read before the last frames: each frame lists the tiles the cap holds back once more
+  async function idle(phase) {
     const t0 = performance.now();
     M.request();
     await nextFrame(); await nextFrame();
     while ((!T.idle() || O.pending()) && performance.now() - t0 < 30000) await sleep(20);
+    if (!T.idle() || O.pending()) out.unsettled.push(phase + (O.pending() ? ' weather' : ' tiles'));
     M.request(); await nextFrame(); await nextFrame();
-    return T.idle() && !O.pending();
   }
   const arms = {
     off:function () { O.setWeatherOn(false); FB.ui.setMapMode('realm'); },
     on:function () { O.setWeatherOn(true); FB.ui.setMapMode('realm'); },
     resources:function () { O.setWeatherOn(true); FB.ui.setMapMode('resources'); }
   };
-  const out = { arms:{}, season:null, settled:true, longTasksSupported:supported };
+  const out = { arms:{}, season:null, unsettled:[], longTasksSupported:supported };
   const year = s.date.year, season = s.date.season;
   try {
     FB.game.setPaused(true);
@@ -599,7 +600,7 @@ async function measureOverlaysInPage(input) {
           { frameMs:[], renderMs:[], longTasksMs:[], paints:0, slices:0, recolors:0 };
         arms[name]();
         if (input.zoom === null) M.fitView(); else M.centerOn(input.center, input.zoom, true);
-        out.settled = await idle() && out.settled;
+        await idle(name);
         const before = { paints:O.stats.paints, slices:O.stats.slices, recolors:O.stats.recolors };
         arm.longTasksMs = arm.longTasksMs.concat(await longTasks(async function () {
           let last = await nextFrame();
@@ -622,14 +623,14 @@ async function measureOverlaysInPage(input) {
       }
     }
     FB.ui.setMapMode('weather');
-    out.settled = await idle() && out.settled;
+    await idle('weather view');
     O.stats.slowestSlice = 0;
     const paints = O.stats.paints, changes = [];
     for (let i = 0; i < input.seasons; i++) {
       changes.push(await longTasks(async function () {
         s.date.season++;
         if (s.date.season > 3) { s.date.season = 0; s.date.year++; }
-        out.settled = await idle() && out.settled;
+        await idle('season');
       }));
     }
     out.season = { changes:changes, paints:O.stats.paints - paints, slowestSliceMs:round(O.stats.slowestSlice) };

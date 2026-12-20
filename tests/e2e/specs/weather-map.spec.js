@@ -134,13 +134,93 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       expect(result).toEqual({ found:true, on:true, off:[0, 0], view:true, resourcesOff:0, resourcesOn:true });
     });
 
+  test('the wash is laid into the map tiles or one copy of the world image, not into every frame',
+    async function ({ page }) {
+      const result = await page.evaluate(function () {
+        const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, s = FB.state, enabled = T.enabled;
+        // a season with a wash somewhere
+        const year = s.date.year, season = s.date.season;
+        const kinds = FBDATA.mapOverlays.weather.kinds;
+        function washedCounty() {
+          return FB.world.provs.filter(function (pr) {
+            const def = !pr.wasteland && kinds[FB.weatherAt(s, pr.id)];
+            return def && def.wash && O.washTouches(pr.cx, pr.cy, 1, 1);
+          })[0];
+        }
+        function hash() {
+          const el = M.canvas, data = M.ctx.getImageData(0, 0, el.width, el.height).data;
+          let h = 2166136261;
+          for (let i = 0; i < data.length; i += 4) {
+            h = Math.imul(h ^ (data[i] | data[i + 1] << 8 | data[i + 2] << 16), 16777619);
+          }
+          return h >>> 0;
+        }
+        function frame() { M.render(); FB.mapLabels.flush(); M.render(); return hash(); }
+        function pan(read) {
+          const was = read();
+          for (let i = 0; i < 6; i++) { M.panBy(i % 2 ? -40 : 40, i % 2 ? -20 : 20); M.render(); }
+          return read() - was;
+        }
+        const out = {};
+        try {
+          T.setEnabled(false);
+          O.finish();
+          let county = washedCounty();
+          for (let i = 0; i < 12 && !county; i++) {
+            s.date.season = (s.date.season + 1) % 4;
+            if (!s.date.season) s.date.year++;
+            O.finish();
+            county = washedCounty();
+          }
+          out.found = !!county;
+          if (!county) return out;
+          M.centerOn(county.id, 4, true);
+          const plainOn = frame();
+          out.simplePans = pan(function () { return O.stats.backdrops; });
+          out.copy = O.canvases().some(function (row) { return row.name === 'mapOverlays.backdrop'; });
+          O.setWeatherOn(false);
+          out.simpleChanged = frame() !== plainOn;
+          out.copyFreed = !O.canvases().some(function (row) { return row.name === 'mapOverlays.backdrop'; });
+
+          T.setEnabled(true);
+          M.render();
+          T.flush();
+          const tilesOff = frame();
+          O.setWeatherOn(true);
+          O.finish();
+          const ground = T.stats.groundPaints;
+          out.relaid = T.flush() > 0;
+          out.groundKept = T.stats.groundPaints === ground;
+          const tilesOn = frame();
+          out.tilesChanged = tilesOn !== tilesOff;
+          out.tilePans = pan(function () { return T.stats.groundPaints + T.stats.realmPaints; });
+          out.again = T.flush();
+          O.setWeatherOn(false);
+          T.flush();
+          out.restored = frame() === tilesOff;
+          return out;
+        } finally {
+          s.date.year = year; s.date.season = season;
+          T.setEnabled(enabled);
+          O.setWeatherOn(true);
+        }
+      });
+      expect(result).toEqual({ found:true, simplePans:0, copy:true, simpleChanged:true, copyFreed:true,
+        relaid:true, groundKept:true, tilesChanged:true, tilePans:0, again:0, restored:true });
+    });
+
   test('the open Map filters panel owns the letter grid and gives it back to Deeds when closed',
     async function ({ page }) {
       await page.locator('[data-tab="actions"]').click();
       const before = await page.evaluate(function () {
         window.e2eDeedKeys = [];
         window.e2eDeedShortcut = FB.ui.runDeedItemShortcut;
-        FB.ui.runDeedItemShortcut = function (key) { window.e2eDeedKeys.push(key); return true; };
+        // only the letter grid: the panel's own key must still reach it
+        FB.ui.runDeedItemShortcut = function (key) {
+          if ('qweasdzxc'.indexOf(key) < 0) return false;
+          window.e2eDeedKeys.push(key);
+          return true;
+        };
         return { state:JSON.stringify(FB.state), rng:FB.getRngState() };
       });
       const panel = page.locator('#map-filter-controls');

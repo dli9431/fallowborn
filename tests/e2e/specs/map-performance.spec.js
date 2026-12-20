@@ -293,7 +293,7 @@ Object.keys(PROFILES).forEach(function (profileKey) {
         testInfo.annotations.push({ type:'map-performance-overlays', description:JSON.stringify(digest) });
         console.log('map-performance-overlays ' + JSON.stringify(digest));
 
-        expect(raw.settled, 'tiles and weather finished before each phase').toBe(true);
+        expect(raw.unsettled, 'tiles and weather finished before each phase').toEqual([]);
         expect(raw.longTasksSupported).toBe(true);
         expect(Object.keys(raw.arms)).toEqual(['off', 'on', 'resources']);
         Object.keys(raw.arms).forEach(function (key) {

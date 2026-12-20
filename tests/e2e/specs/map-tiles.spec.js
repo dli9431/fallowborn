@@ -3,10 +3,10 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'js/map_tiles.js', 'js/mapview.js', 'js/map_labels.js', 'js/ui_misc.js', 'js/util.js',
   'data/map_look.js', 'data/bookmark_476.js', 'data/bookmarks.js', 'data/map_data.js',
-  'js/map_paint.js'
+  'js/map_paint.js', 'js/map_overlays.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { startHistoricalGame } = require('../support/game/historical-start');
+const historical = require('../support/game/historical-start');
 const { CAMPAIGN_CODE } = require('../support/game/map-performance');
 
 /* Map tiles (js/map_tiles.js) behind their internal switch: with it on, the
@@ -18,6 +18,14 @@ const { CAMPAIGN_CODE } = require('../support/game/map-performance');
 
 const CENTER = 'ravenna';
 const ZOOMS = { far:null, middle:4, close:14 };
+
+/* These cases compare the colors of ground and realms, so the weather layer is
+   off; weather-map.spec.js covers the wash the tiles carry with it on. */
+async function startHistoricalGame(page, testInfo, journey) {
+  const started = await historical.startHistoricalGame(page, testInfo, journey);
+  await page.evaluate(function () { FB.mapOverlays.setWeatherOn(false); });
+  return started;
+}
 
 /* Runs in the page: put the view at a zoom (null fits the world). */
 function viewAt(input) {

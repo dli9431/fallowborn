@@ -457,6 +457,14 @@ window.FB = window.FB || {};
     }
   }
 
+  /* The first place of a county's name, around its center at x, y in canvas
+     pixels: the rectangle layOut tries before the lines above and below. */
+  L.countyBox = function (ctx, pr, x, y, z) {
+    const dpr = FB.map.dpr, fs = Math.round(10 * dpr + Math.min(4, z)), pad = 2 * dpr;
+    const half = textWidth(ctx, countyFont(fs, false), placeName(pr)) / 2 + pad;
+    return [x - half, y - fs - pad, x + half, y + pad];
+  };
+
   /* Whether a rectangle keeps clear of everything the last frame's names were
      fitted around and of the names themselves. */
   L.free = function (x0, y0, x1, y1) {

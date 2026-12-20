@@ -595,8 +595,9 @@ window.FB = window.FB || {};
     const p = paintInputs(), changed = changedSincePaint(p);
     if (changed) p.riverBoxes = painted.riverBoxes;
     forgetPainted(); // until the new pixels are in place
-    const rects = changed ? changedRects(w, changed) : null;
+    let rects = changed ? changedRects(w, changed) : null;
     if (!rects || !paintRects(p, rects)) {
+      rects = null;
       const cells = paintCells(p, 0, 0, W, H, w._provinceBoundsReady ? null : newProvinceBounds(w));
       w._provinceBoundsReady = true;
       M.baseCtx.putImageData(cells.base, 0, 0);
@@ -605,6 +606,7 @@ window.FB = window.FB || {};
       strokeRivers(M.baseCtx, p);
       strokeRivers(M.baseFlatCtx, p);
     }
+    if (FB.mapOverlays) FB.mapOverlays.basePainted(rects);
     painted = p;
     M.dirty = true;
   };
@@ -2087,10 +2089,12 @@ window.FB = window.FB || {};
       ctx.save();
       ctx.scale(z, z);
       ctx.translate(-sx, -sy);
+      // the season's weather is laid over a kept copy of the one image drawn
+      const dressed = FB.mapOverlays && (flatA >= 1 || flatA <= 0);
       if (flatA >= 1) {
-        ctx.drawImage(M.baseFlat, 0, 0);
+        ctx.drawImage(dressed ? FB.mapOverlays.backdrop(M.baseFlat) : M.baseFlat, 0, 0);
       } else {
-        ctx.drawImage(M.base, 0, 0);
+        ctx.drawImage(dressed ? FB.mapOverlays.backdrop(M.base) : M.base, 0, 0);
         if (flatA > 0) {
           ctx.globalAlpha = flatA;
           ctx.drawImage(M.baseFlat, 0, 0);
@@ -2099,8 +2103,9 @@ window.FB = window.FB || {};
       }
       ctx.restore();
     }
-    // weather lies on the land, beneath borders, the selection and names
-    if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z);
+    // weather lies on the land, beneath borders, the selection and names; its
+    // wash is in the backdrop already, except while two images cross-fade
+    if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z, !tiled && flatA > 0 && flatA < 1);
     if (flatA > 0) drawCloseBorders(ctx, sx, sy, z, flatA);
     // the hilite canvas is fully transparent with nothing selected — skip
     // the world-sized blit on the common (pan/march) frames

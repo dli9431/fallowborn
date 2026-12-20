@@ -222,7 +222,7 @@ test('all right-hand HUD buttons stay in a single column without wrapping',
     });
 
     expect(layout.direction).toBe('column');
-    expect(layout.buttonCount).toBe(8);
+    expect(layout.buttonCount).toBe(6);
     expect(layout.isSingleColumn).toBe(true);
   });
 
@@ -276,7 +276,7 @@ test('map HUD buttons and map overlays fit balanced portrait and shallow viewpor
         };
       });
 
-      expect(fitsMap.buttonCount).toBe(8);
+      expect(fitsMap.buttonCount).toBe(6);
       expect(fitsMap.hudInside).toBe(true);
       expect(fitsMap.allButtonsInside).toBe(true);
       if (vp.width <= 820 || vp.height <= 520) {

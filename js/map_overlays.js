@@ -6,10 +6,13 @@
    same as an ownership change.
 
    The weather overlay lies on top of any view: a wash painted once a season
-   on one canvas at a quarter of the world grid and stretched over the map,
-   pen strokes at fixed places in the world, and a sign for each weather
-   front. Resource icons stand in the Resources view, and on every view at
-   close zoom. Panning copies finished pictures and paints nothing.
+   on one canvas at a quarter of the world grid, pen strokes at fixed places
+   in the world, and a sign for each weather front. Stretching the wash over
+   the screen in every frame would double the cost of a frame, so it is laid
+   into the finished pictures a frame copies: the views of the map tiles
+   (washTile), or one copy of the world image without them (backdrop).
+   Resource icons stand in the Resources view, and on every view at close
+   zoom. Panning copies finished pictures and paints nothing.
 
    A new season is prepared in short slices between frames while the old wash
    stays up. Nothing is prepared while the game fast-forwards: frames stop, so
@@ -42,7 +45,7 @@ window.FB = window.FB || {};
   const MOTION_MS = 50, MOTION_SPRITES = 36;
 
   const O = { view:null, motion:false,
-    stats:{ paints:0, slices:0, slowestSlice:0, recolors:0, strokes:0, signs:0, icons:0 } };
+    stats:{ paints:0, slices:0, slowestSlice:0, recolors:0, backdrops:0, strokes:0, signs:0, icons:0 } };
   FB.mapOverlays = O;
 
   function now() { return window.performance && performance.now ? performance.now() : Date.now(); }
@@ -139,6 +142,7 @@ window.FB = window.FB || {};
     if (!game || !game.uiPrefs) return;
     game.uiPrefs.weatherOverlay = !!on;
     if (game.saveUiPrefs) game.saveUiPrefs();
+    if (live()) syncWash();
     if (FB.map) FB.map.request();
   };
   function weatherShown() { return O.view === 'weather' || O.weatherOn(); }
@@ -151,6 +155,7 @@ window.FB = window.FB || {};
     view = view === 'weather' || view === 'resources' ? view : null;
     if (view === O.view) return;
     O.view = view;
+    if (live()) syncWash();
     recolor();
   };
   function recolor() {
@@ -207,6 +212,7 @@ window.FB = window.FB || {};
     stopJob();
     season = null; rows = null; anyWeather = null; compiled = null; picked = null; spots = {};
     if (wash) { wash.width = 0; wash.height = 0; wash = null; }
+    dropSimple();
     if (FB.mapIcons) FB.mapIcons.reset();
   };
 
@@ -314,6 +320,7 @@ window.FB = window.FB || {};
       for (let k = 0; k < N; k++) {
         const a = sum[k * 4 + 3];
         if (a < 0.004) continue;
+        s.cover[k] = 1;
         data[k * 4] = sum[k * 4] / a;
         data[k * 4 + 1] = sum[k * 4 + 1] / a;
         data[k * 4 + 2] = sum[k * 4 + 2] / a;
@@ -329,7 +336,7 @@ window.FB = window.FB || {};
     const w = FB.world, d = FB.state.date, W = Math.ceil(w.W / CELL), H = Math.ceil(w.H / CELL);
     job = { world:w, state:FB.state, year:d.year, season:d.season, W:W, H:H,
       ids:Object.keys(FBDATA.weatherKinds || {}), kind:new Uint8Array(W * H), depth:new Float32Array(W * H),
-      strokes:null, signs:{} };
+      cover:new Uint8Array(W * H), serial:++serials, strokes:null, signs:{} };
     job.steps = seasonSteps(job);
     timer = setTimeout(slice, 0);
   }
@@ -350,6 +357,7 @@ window.FB = window.FB || {};
     season = job;
     job = null;
     O.stats.paints++;
+    syncWash();
     if (O.view === 'weather') recolor();
     FB.map.request();
   }
@@ -364,30 +372,105 @@ window.FB = window.FB || {};
   /* Called at the start of every frame: notices a new season and changed
      resources. Paints nothing. */
   O.frame = function () {
-    if (!live() || (FB.game && FB.game.fastForwarding)) return;
+    if (!live()) { showWash(0); return; }
+    if (FB.game && FB.game.fastForwarding) return;
     if (weatherShown() && !isCurrent(season) && !isCurrent(job)) startSeason();
+    syncWash();
     if (O.view === 'resources') {
       const before = rows;
       if (before && resourceRows() !== before && before.world === FB.world) recolor();
     }
   };
 
-  /* ---------- beneath borders and names: wash and pen strokes ---------- */
-  function drawWash(ctx, sx, sy, z) {
-    if (!season || !wash || !wash.width) return;
-    const el = FB.map.canvas, W = season.W, H = season.H;
+  /* ---------- the wash in the finished pictures ----------
+     washId names the season whose wash the pictures should carry, 0 for
+     none. While the first season of a world is prepared it stays as it was. */
+  let washId = 0, serials = 0, simple = null;
+  function showWash(id) {
+    if (id === washId) return;
+    washId = id;
+    if (!id) dropSimple();
+    if (FB.mapTiles) FB.mapTiles.washChanged();
+  }
+  function syncWash() {
+    if (!weatherShown() || keyedView()) showWash(0);
+    else if (sameWorld(season)) showWash(season.serial);
+    else if (!job) showWash(0);
+  }
+  function washed() {
+    return !!washId && sameWorld(season) && season.serial === washId && !!wash && !!wash.width;
+  }
+  /* Lay the wash over a canvas of this size that shows the world from sx, sy
+     at z pixels a cell. */
+  function drawWash(ctx, sx, sy, z, width, height, quality) {
+    const W = season.W, H = season.H;
     const x0 = Math.max(0, Math.floor(sx / CELL) - 2), y0 = Math.max(0, Math.floor(sy / CELL) - 2);
-    const x1 = Math.min(W, Math.ceil((sx + el.width / z) / CELL) + 2);
-    const y1 = Math.min(H, Math.ceil((sy + el.height / z) / CELL) + 2);
+    const x1 = Math.min(W, Math.ceil((sx + width / z) / CELL) + 2);
+    const y1 = Math.min(H, Math.ceil((sy + height / z) / CELL) + 2);
     if (x1 <= x0 || y1 <= y0) return;
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = quality;
     ctx.drawImage(wash, x0, y0, x1 - x0, y1 - y0, (x0 * CELL - sx) * z, (y0 * CELL - sy) * z,
       (x1 - x0) * CELL * z, (y1 - y0) * CELL * z);
     ctx.imageSmoothingQuality = 'low';
     ctx.imageSmoothingEnabled = smooth;
   }
+  /* Whether the wash covers any of a part of the world, in world cells. */
+  O.washTouches = function (wx, wy, width, height) {
+    if (!washed()) return false;
+    const s = season, x0 = Math.max(0, Math.floor(wx / CELL) - 2), x1 = Math.min(s.W, Math.ceil((wx + width) / CELL) + 2);
+    const y1 = Math.min(s.H, Math.ceil((wy + height) / CELL) + 2);
+    for (let y = Math.max(0, Math.floor(wy / CELL) - 2); y < y1; y++) {
+      for (let k = y * s.W + x0, end = y * s.W + x1; k < end; k++) if (s.cover[k]) return true;
+    }
+    return false;
+  };
+  /* Lay the wash into the finished view of a map tile. True when it did. */
+  O.washTile = function (ctx, e) {
+    if (!O.washTouches(e.x0, e.y0, e.cw, e.ch)) return false;
+    drawWash(ctx, e.x0, e.y0, e.s, e.w, e.h, 'high');
+    return true;
+  };
+  function dropSimple() {
+    if (simple) { simple.canvas.width = 0; simple.canvas.height = 0; }
+    simple = null;
+  }
+  /* Without map tiles: the world image a frame draws, with the wash laid
+     over it. One copy is kept, and painted again only when the season, the
+     image or part of it changed. */
+  O.backdrop = function (source) {
+    if (!washed() || !live()) return source;
+    const fresh = !simple || simple.source !== source || simple.id !== washId || !simple.rects ||
+      simple.canvas.width !== source.width || simple.canvas.height !== source.height;
+    if (!fresh && !simple.rects.length) return simple.canvas;
+    if (!simple) {
+      const canvas = document.createElement('canvas');
+      simple = { canvas:canvas, ctx:canvas.getContext('2d') };
+    }
+    const c = simple.ctx, width = source.width, height = source.height;
+    if (!c) { simple = null; return source; }
+    if (simple.canvas.width !== width) simple.canvas.width = width;
+    if (simple.canvas.height !== height) simple.canvas.height = height;
+    const rects = fresh ? [[0, 0, width, height]] : simple.rects;
+    for (let i = 0; i < rects.length; i++) {
+      const q = rects[i];
+      c.save();
+      c.beginPath(); c.rect(q[0], q[1], q[2], q[3]); c.clip();
+      c.drawImage(source, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]);
+      drawWash(c, 0, 0, 1, width, height, 'low');
+      c.restore();
+    }
+    simple.source = source; simple.id = washId; simple.rects = [];
+    O.stats.backdrops++;
+    return simple.canvas;
+  };
+  /* The world images were painted again: in these rectangles, or whole. */
+  O.basePainted = function (rects) {
+    if (simple) simple.rects = rects && simple.rects ? simple.rects.concat(rects) : null;
+  };
+
+  /* ---------- beneath borders and names: pen strokes ---------- */
   function kindAt(s, wx, wy) {
     const x = Math.floor(wx / CELL), y = Math.floor(wy / CELL);
     return x < 0 || y < 0 || x >= s.W || y >= s.H ? 0 : s.kind[y * s.W + x];
@@ -439,11 +522,12 @@ window.FB = window.FB || {};
     ctx.drawImage(sheet.canvas, variant * sheet.size, 0, sheet.size, sheet.size,
       Math.round(x - full / 2), Math.round(y - full / 2), full, full);
   }
-  O.under = function (ctx, sx, sy, z) {
+  /* bare: the frame's backdrop carries no wash, so it is laid here. */
+  O.under = function (ctx, sx, sy, z, bare) {
     O.stats.strokes = 0;
     if (!live() || !weatherShown() || !season) return;
     const dpr = FB.map.dpr, keyed = keyedView();
-    if (!keyed) drawWash(ctx, sx, sy, z);
+    if (bare && washed()) drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, 'low');
     if (z / dpr >= STROKE_FROM) {
       let count = 0;
       const alpha = ctx.globalAlpha;
@@ -613,7 +697,7 @@ window.FB = window.FB || {};
   /* ---------- resource icons ----------
      Placed before the names, which step aside for them, and after hosts,
      marches, settlements and their names, which come first. */
-  let icons = [], picked = null, spots = {}, searchesLeft = 0, unfinished = false;
+  let icons = [], picked = null, spots = {}, spotsShifted = false, searchesLeft = 0, unfinished = false;
   O.iconBoxes = function () { return icons; };
 
   /* Zoomed out, neighbors with the same resource share one icon. The choice
@@ -674,6 +758,8 @@ window.FB = window.FB || {};
       icons.push(box);
     }
     if (close) {
+      // places found along the plain edges are not kept for the shifted ones, or the reverse
+      if (spotsShifted !== !!M.markShift) { spots = {}; spotsShifted = !!M.markShift; }
       searchesLeft = M.viewMoved ? MOVING_SEARCHES : Infinity;
       unfinished = false;
       placeClose(sx, sy, z, half, open, accept);
@@ -700,8 +786,10 @@ window.FB = window.FB || {};
   /* At close zoom a county's icons stand inside it: the whole row, then a
      smaller one, then its rarest resource alone, then nothing. A found place
      is kept, relative to the county, while it stays free. */
+  // [form, whether it must leave the county's name its place], in order
+  const ICON_TRIES = [[0, true], [1, true], [0, false], [1, false], [2, true], [2, false]];
   function placeClose(sx, sy, z, half, open, accept) {
-    const M = FB.map, dpr = M.dpr, all = resourceRows(), width = M.canvas.width, height = M.canvas.height;
+    const M = FB.map, dpr = M.dpr, tail = 7 * dpr, all = resourceRows(), width = M.canvas.width, height = M.canvas.height;
     const state = [sx, sy, z, M._rectCount].join(':');
     for (let i = 0; i < all.list.length; i++) {
       const row = all.list[i], pr = row.pr, c = toScreen(pr.cx, pr.cy, sx, sy, z), m = 200 * dpr;
@@ -726,10 +814,14 @@ window.FB = window.FB || {};
       if (searchesLeft <= 0) { unfinished = true; continue; }
       searchesLeft--;
       let found = null;
-      const places = rings();
-      for (let f = 0; f < forms.length && !found; f++) {
+      const places = rings(), name = FB.mapLabels.countyBox(M.ctx, pr, c[0], c[1], z);
+      // the whole row, clear of the county's own name if it can be, before one icon alone
+      for (let t = 0; t < ICON_TRIES.length && !found; t++) {
+        const f = ICON_TRIES[t][0], clear = ICON_TRIES[t][1];
+        const h = half * forms[f][1], w = h * forms[f][0].length;
         for (let n = 0; n < places.length; n++) {
           const x = c[0] + places[n][0] * dpr, y = c[1] + places[n][1] * dpr;
+          if (clear && x - w < name[2] && x + w > name[0] && y - h < name[3] && y + h + tail > name[1]) continue;
           if (!fits(x, y, forms[f])) continue;
           found = { row:row, form:f, dx:places[n][0], dy:places[n][1], z:z };
           accept(row, forms[f][0], x, y, forms[f][1]);
@@ -859,9 +951,11 @@ window.FB = window.FB || {};
   /* ---------- memory ---------- */
   O.canvases = function () {
     const list = wash && wash.width ? [{ name:'mapOverlays.wash', canvas:wash }] : [];
+    if (simple) list.push({ name:'mapOverlays.backdrop', canvas:simple.canvas });
     return list.concat(FB.mapIcons.canvases());
   };
   O.bytes = function () {
-    return (wash ? wash.width * wash.height * 4 : 0) + FB.mapIcons.bytes();
+    return (wash ? wash.width * wash.height * 4 : 0) + FB.mapIcons.bytes() +
+      (simple ? simple.canvas.width * simple.canvas.height * 4 : 0);
   };
 })();
