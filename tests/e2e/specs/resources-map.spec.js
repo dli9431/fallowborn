@@ -147,6 +147,43 @@ describeSharedPage('county resources on the map', sharedBoot, function () {
       expect(counts.icons).toBeLessThan(counts.counties / 2);
     });
 
+  test('a frame tries a limited number of icon places, and the search ends once the view rests',
+    async function ({ page }) {
+      const result = await page.evaluate(async function (zoom) {
+        const M = FB.map, O = FB.mapOverlays, out = { most:0, moving:0 };
+        function nextFrame() { return new Promise(function (resolve) { requestAnimationFrame(resolve); }); }
+        FB.ui.setMapMode('resources');
+        M.centerOn(FB.state.player.provinceId, zoom, true);
+        O.finish();
+        async function frame() {
+          const before = O.stats.tries;
+          await nextFrame();
+          const tries = O.stats.tries - before;
+          out.most = Math.max(out.most, tries);
+          return tries;
+        }
+        for (let i = 0; i < 12; i++) {
+          M.panBy(120, 40);
+          out.moving = Math.max(out.moving, await frame());
+        }
+        let still = 0, frames = 0;
+        while (still < 3 && frames++ < 120) still = await frame() ? 0 : still + 1;
+        out.ended = still === 3;
+        // a direct render of the same view finds nothing more to search
+        const before = O.stats.tries, shown = O.iconBoxes().length;
+        M.render();
+        out.again = O.stats.tries - before;
+        out.same = O.iconBoxes().length === shown;
+        out.icons = shown > 0;
+        return out;
+      }, ZOOMS.close);
+      // one render, or two when a frame was already on its way
+      expect(result.moving).toBeGreaterThan(0);
+      expect(result.moving).toBeLessThanOrEqual(400);
+      expect(result.most).toBeLessThanOrEqual(3000);
+      expect([result.ended, result.again, result.same, result.icons]).toEqual([true, 0, true, true]);
+    });
+
   test('the other views show icons only at close zoom',
     async function ({ page }) {
       const far = await page.evaluate(inspectIcons, { zoom:ZOOMS.far });

@@ -41,11 +41,12 @@ window.FB = window.FB || {};
   const ICON_PX = [19, 22, 24];
   const ICON_REACH = [62, 50]; // far and middle: one icon per resource within this
   const ICON_GAP = 30;         // and between icons of different resources
-  const MOVING_SEARCHES = 2;   // icon places searched per frame of a moving view
+  // icon places tried per animation frame while the view moves, and once it rests
+  const MOVING_TRIES = 200, RESTING_TRIES = 1500;
   const MOTION_MS = 50, MOTION_SPRITES = 36;
 
   const O = { view:null, motion:false,
-    stats:{ paints:0, slices:0, slowestSlice:0, recolors:0, backdrops:0, strokes:0, signs:0, icons:0 } };
+    stats:{ paints:0, slices:0, slowestSlice:0, recolors:0, backdrops:0, strokes:0, signs:0, icons:0, tries:0 } };
   FB.mapOverlays = O;
 
   function now() { return window.performance && performance.now ? performance.now() : Date.now(); }
@@ -535,7 +536,7 @@ window.FB = window.FB || {};
     }
   }
   function stampStroke(ctx, x, y, style, variant, dpr) {
-    const sheet = FB.mapIcons.strokes(style, dpr), full = Math.round(FB.mapIcons.STROKE_SIZE * dpr);
+    const sheet = FB.mapIcons.strokes(style, dpr, keyedView() ? 0.5 : 0.85), full = Math.round(FB.mapIcons.STROKE_SIZE * dpr);
     ctx.drawImage(sheet.canvas, variant * sheet.size, 0, sheet.size, sheet.size,
       Math.round(x - full / 2), Math.round(y - full / 2), full, full);
   }
@@ -543,17 +544,14 @@ window.FB = window.FB || {};
   O.under = function (ctx, sx, sy, z, bare) {
     O.stats.strokes = 0;
     if (!live() || !weatherShown() || !season) return;
-    const dpr = FB.map.dpr, keyed = keyedView();
+    const dpr = FB.map.dpr;
     if (bare && washed()) drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, 'low');
     if (z / dpr >= STROKE_FROM) {
       let count = 0;
-      const alpha = ctx.globalAlpha;
-      ctx.globalAlpha = keyed ? 0.5 : 0.85;
       eachStroke(season, sx, sy, z, function (x, y, style, variant) {
         stampStroke(ctx, x, y, style, variant, dpr);
         count++;
       });
-      ctx.globalAlpha = alpha;
       O.stats.strokes = count;
     }
     if (motionRuns()) drawMotion(ctx, sx, sy, z);
@@ -714,7 +712,7 @@ window.FB = window.FB || {};
   /* ---------- resource icons ----------
      Placed before the names, which step aside for them, and after hosts,
      marches, settlements and their names, which come first. */
-  let icons = [], picked = null, spots = {}, spotsShifted = false, searchesLeft = 0, unfinished = false;
+  let icons = [], picked = null, spots = {}, spotsShifted = false, triesLeft = 0, unfinished = false;
   O.iconBoxes = function () { return icons; };
 
   /* Zoomed out, neighbors with the same resource share one icon. The choice
@@ -777,10 +775,10 @@ window.FB = window.FB || {};
     if (close) {
       // places found along the plain edges are not kept for the shifted ones, or the reverse
       if (spotsShifted !== !!M.markShift) { spots = {}; spotsShifted = !!M.markShift; }
-      searchesLeft = M.viewMoved ? MOVING_SEARCHES : Infinity;
+      triesLeft = M.viewMoved ? MOVING_TRIES : M.inFrame ? RESTING_TRIES : Infinity;
       unfinished = false;
       placeClose(sx, sy, z, half, open, accept);
-      // places left unsearched while the view moved are searched when it rests
+      // what is left of a search goes on in the next frame
       if (unfinished) M.request();
       return;
     }
@@ -827,16 +825,27 @@ window.FB = window.FB || {};
           continue;
         }
       }
-      if (spot && spot.row === row && spot.form < 0 && spot.state === state) continue;
-      if (searchesLeft <= 0) { unfinished = true; continue; }
-      searchesLeft--;
-      let found = null;
+      const going = spot && spot.row === row && spot.form < 0 ? spot : null;
+      if (going && !going.next) {
+        // no place was free: looked at again once the view rests elsewhere
+        if (going.state === state) continue;
+        if (M.viewMoved) { unfinished = true; continue; }
+      }
+      if (triesLeft <= 0) { unfinished = true; continue; }
+      let found = null, next = null;
+      // a search cut short goes on where it stopped while the map moves under it
+      const resumes = !!going && !!going.next && going.z === z, from = resumes ? going.next : [0, 0];
+      // the view the search began in: one that ends in another is made again at rest
+      const began = resumes ? going.state : state;
       const places = rings(), name = FB.mapLabels.countyBox(M.ctx, pr, c[0], c[1], z);
       // the whole row, clear of the county's own name if it can be, before one icon alone
-      for (let t = 0; t < ICON_TRIES.length && !found; t++) {
+      for (let t = from[0]; t < ICON_TRIES.length && !found && !next; t++) {
         const f = ICON_TRIES[t][0], clear = ICON_TRIES[t][1];
         const h = half * forms[f][1], w = h * forms[f][0].length;
-        for (let n = 0; n < places.length; n++) {
+        for (let n = t === from[0] ? from[1] : 0; n < places.length; n++) {
+          if (triesLeft <= 0) { next = [t, n]; unfinished = true; break; }
+          triesLeft--;
+          O.stats.tries++;
           const x = c[0] + places[n][0] * dpr, y = c[1] + places[n][1] * dpr;
           if (clear && x - w < name[2] && x + w > name[0] && y - h < name[3] && y + h + tail > name[1]) continue;
           if (!fits(x, y, forms[f])) continue;
@@ -845,7 +854,7 @@ window.FB = window.FB || {};
           break;
         }
       }
-      spots[pr.id] = found || { row:row, form:-1, state:state };
+      spots[pr.id] = found || { row:row, form:-1, state:began, next:next, z:z };
     }
   }
   function paintIcons(ctx) {
@@ -876,17 +885,26 @@ window.FB = window.FB || {};
     if (s.signs[key]) return s.signs[key];
     // smaller squares nearer, so a small front beside a deep one is not missed
     const kinds = look().kinds, side = cls ? step / 2 : step;
-    const cols = Math.ceil(s.W * CELL / side), best = {};
-    for (let i = 0; i < s.kind.length; i++) {
-      const kind = s.kind[i];
-      if (!kind || !kinds[s.ids[kind - 1]] || !kinds[s.ids[kind - 1]].wash) continue;
-      const x = i % s.W, y = (i - x) / s.W;
-      const square = (Math.floor(y * CELL / side) * cols + Math.floor(x * CELL / side)) * 256 + kind;
-      if (best[square] === undefined || s.depth[i] > s.depth[best[square]]) best[square] = i;
+    const W = s.W, H = s.H, kindOf = s.kind, depth = s.depth, count = s.ids.length + 1;
+    const cols = Math.ceil(W * CELL / side), signed = [false];
+    s.ids.forEach(function (id) { signed.push(!!(kinds[id] && kinds[id].wash)); });
+    const colOf = new Int32Array(W);
+    for (let x = 0; x < W; x++) colOf[x] = Math.floor(x * CELL / side) * count;
+    // the deepest cell of each kind in each square, as its index + 1
+    const best = new Int32Array(cols * Math.ceil(H * CELL / side) * count);
+    for (let y = 0, i = 0; y < H; y++) {
+      const row = Math.floor(y * CELL / side) * cols * count;
+      for (let x = 0; x < W; x++, i++) {
+        const kind = kindOf[i];
+        if (!kind || !signed[kind]) continue;
+        const square = row + colOf[x] + kind, held = best[square];
+        if (!held || depth[i] > depth[held - 1]) best[square] = i + 1;
+      }
     }
-    const list = [], reach = Math.pow(SIGN_REACH[cls] * step / (SIGN_STEP[cls] * 1.35), 2);
-    Object.keys(best).map(function (square) { return best[square]; }).sort(function (a, b) {
-      return s.depth[b] - s.depth[a] || a - b;
+    const list = [], reach = Math.pow(SIGN_REACH[cls] * step / (SIGN_STEP[cls] * 1.35), 2), deepest = [];
+    for (let q = 0; q < best.length; q++) if (best[q]) deepest.push(best[q] - 1);
+    deepest.sort(function (a, b) {
+      return depth[b] - depth[a] || a - b;
     }).forEach(function (i) {
       const x = i % s.W, wx = x * CELL + 2, wy = (i - x) / s.W * CELL + 2, kind = s.kind[i];
       const near = list.some(function (q) {

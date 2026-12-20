@@ -632,7 +632,10 @@ pictures a frame copies: into the finished view of each map tile, whose realm la
 when the season's weather there changes (the new wash shows at once when every tile in view has
 it), or, without tiles, into one kept copy of the world image
 (only while the two world images cross-fade is it drawn in the frame). Panning copies finished
-pictures. Icon sheets are painted once per size, at most eight at a time, and
+pictures. Icon sheets are painted once per size, at most eight at a time. Pen strokes are painted
+at the size and strength they are copied at, because a faded or scaled copy costs far more. The
+search for free icon places at close zoom tries a limited number of places in one animation
+frame, fewer while the view moves, and goes on in the next. All of
 the overlay's canvases count against the memory cap of the map tiles. After a lost canvas
 context everything is painted again.
 

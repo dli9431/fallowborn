@@ -16,7 +16,7 @@ window.FB = window.FB || {};
   const INK = '#2c1d12', EDGE = '#f6ecd0', GOLD = '#f0c04a';
   /* the width of one group of pen strokes in CSS pixels, how many different
      groups each style has, and the finest device ratio they are painted at */
-  const STROKE_SIZE = 72, STROKE_VARIANTS = 3, STROKE_RATIO = 2;
+  const STROKE_SIZE = 72, STROKE_VARIANTS = 3, STROKE_RATIO = 3;
   const MAX_SHEETS = 8;
 
   const I = { STROKE_SIZE:STROKE_SIZE, STROKE_VARIANTS:STROKE_VARIANTS };
@@ -219,7 +219,7 @@ window.FB = window.FB || {};
   I.has = function (group, id) { return own(GROUPS[group].art, id); };
 
   /* ---------- the sheets ---------- */
-  let sheets = {}, sheetOrder = [], marks = null, strokes = {}, ratio = 0;
+  let sheets = {}, sheetOrder = [], marks = null, strokes = {}, strokeStrength = 1, ratio = 0;
 
   function release(canvas) { if (canvas) { canvas.width = 0; canvas.height = 0; } }
   /* Free every sheet; they are painted again when next needed. */
@@ -412,10 +412,17 @@ window.FB = window.FB || {};
   };
   I.strokeStyles = function () { return Object.keys(STROKES); };
   /* The sheet of one stroke style, its variants side by side:
-     { canvas, size }, size being one group's width in the sheet. */
-  I.strokes = function (style, dpr) {
+     { canvas, size }, size being one group's width in the sheet. The strength
+     (an opacity) is painted in, and the sheet has the size it is copied at: a
+     copy that is neither faded nor scaled costs a frame far less. Sheets of
+     one strength are kept at a time. */
+  I.strokes = function (style, dpr, strength) {
     if (!own(STROKES, style)) return null;
     atRatio(dpr);
+    if (strokeStrength !== strength) {
+      Object.keys(strokes).forEach(function (key) { release(strokes[key].canvas); });
+      strokes = {}; strokeStrength = strength;
+    }
     if (!strokes[style]) {
       const scale = Math.min(dpr, STROKE_RATIO), size = Math.round(STROKE_SIZE * scale);
       const canvas = canvasOf(size * STROKE_VARIANTS, size), c = canvas.getContext('2d');
@@ -426,6 +433,9 @@ window.FB = window.FB || {};
         STROKES[style].paint(c, sequence(STROKES[style].seed + v + 1));
         c.restore();
       }
+      c.globalCompositeOperation = 'destination-in';
+      c.fillStyle = 'rgba(0,0,0,' + strength + ')';
+      c.fillRect(0, 0, canvas.width, canvas.height);
       strokes[style] = { canvas:canvas, size:size };
     }
     return strokes[style];
