@@ -30,11 +30,18 @@ function prepare() {
     try { M.render(); } finally { M.inFrame = false; M.keepGround = true; }
   };
   H.pixels = function () { return ctx.getImageData(0, 0, M.canvas.width, M.canvas.height).data; };
-  // the share of pixels that differ by more than the rounding of one blend
-  H.differing = function (a, b) {
+  /* The share of pixels that differ by more than the rounding of one blend.
+     near: a pixel may also equal a neighbor of its own, since an unsmoothed
+     copy takes either of two where a sample lies exactly between them. */
+  H.differing = function (a, b, near) {
+    const row = M.canvas.width * 4, around = near ? [-4, 4, -row, row, -row - 4, 4 - row, row - 4, row + 4] : [];
+    function off(k, q) {
+      return !(q >= 0 && q < b.length) || Math.abs(a[k] - b[q]) > 12 || Math.abs(a[k + 1] - b[q + 1]) > 12 ||
+        Math.abs(a[k + 2] - b[q + 2]) > 12;
+    }
     let n = 0;
     for (let k = 0; k < a.length; k += 4) {
-      if (Math.abs(a[k] - b[k]) > 12 || Math.abs(a[k + 1] - b[k + 1]) > 12 || Math.abs(a[k + 2] - b[k + 2]) > 12) n++;
+      if (off(k, k) && around.every(function (d) { return off(k, k + d); })) n++;
     }
     return n * 4 / a.length;
   };
@@ -61,8 +68,7 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
   const result = await page.evaluate(function () {
     const M = FB.map, H = window.groundCheck, g = M.groundStats;
     const steps = [[40, 0], [0, 36], [-64, 25], [31, -80], [120, 90], [-7, 3]];
-    // zooms at which hardly any sample lies exactly between two pixels of a tile
-    return [[false, 7.3], [false, 14.3], [true, 1.2], [true, 7.3], [true, 14.3]].map(function (row) {
+    return [[false, 7], [false, 14], [true, 1.2], [true, 7], [true, 14]].map(function (row) {
       H.show(row[0], row[1]);
       const x = M.viewX, y = M.viewY, frames = [];
       function pan(keep, each) {
@@ -72,7 +78,7 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
       pan(false, function () { frames.push(H.pixels()); });
       const before = [g.frames, g.whole];
       let most = 0;
-      pan(true, function (i) { most = Math.max(most, H.differing(H.pixels(), frames[i])); });
+      pan(true, function (i) { most = Math.max(most, H.differing(H.pixels(), frames[i], true)); });
       return { view:row.join(' '), kept:g.frames - before[0], whole:g.whole - before[1], most:most,
         strokes:FB.mapOverlays.stats.strokes, shared:M.countyBorderCanvas.width === M.canvas.width };
     });
@@ -80,7 +86,7 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
   result.forEach(function (row) {
     expect(row.kept, row.view + ': frames from the kept ground').toBe(6);
     expect(row.whole, row.view + ': drawn whole once').toBe(1);
-    expect(row.most, row.view + ': largest share of differing pixels').toBeLessThan(0.01);
+    expect(row.most, row.view + ': largest share of differing pixels').toBeLessThan(0.004);
     expect(row.shared).toBe(true);
   });
   expect(result[1].strokes, 'strokes were part of the comparison').toBeGreaterThan(0);

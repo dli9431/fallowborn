@@ -168,6 +168,16 @@ window.FB = window.FB || {};
     while (s > LEVELS[0] && other + screenBytes(size, s / z, s, 1) > T.capBytes()) s /= 2;
     return s;
   }
+  /* Whether the canvas of the close-zoom borders may take this many bytes at a
+     zoom: under the cap, and without a coarser level for it. */
+  T.roomFor = function (z, bytes) {
+    const M = FB.map, border = bytesOf(M.countyBorderCanvas);
+    if (!T.active()) return T.usedBytes() - border + bytes <= T.capBytes();
+    const screen = bytesOf(M.canvas), other = fixedBytes(true) - Math.max(border, screen), s = ownLevel(z);
+    const within = levelWithin(M.canvas, z, s, other + Math.max(bytes, screen));
+    return within === levelWithin(M.canvas, z, s, other + screen) &&
+      other + bytes + screenBytes(M.canvas, within / z, within, 1) <= T.capBytes();
+  };
   /* The flat close-zoom look (no grain, no baked borders) once the old
      renderer's cross-fade to its flat image is complete. */
   T.flatFor = function (z) {
@@ -1634,18 +1644,20 @@ window.FB = window.FB || {};
     return false;
   }
   /* The void beyond the world's edges; the tiles cover the world itself. */
-  function fillVoid(ctx, sx, sy, z) {
-    const w = FB.world, el = FB.map.canvas, width = el.width, height = el.height;
+  function fillVoid(ctx, sx, sy, z, box) {
+    const w = FB.world, el = FB.map.canvas;
+    const left = box ? box[0] : 0, above = box ? box[1] : 0;
+    const right = box ? box[2] : el.width, below = box ? box[3] : el.height;
     const X0 = Math.round((0 - sx) * z), Y0 = Math.round((0 - sy) * z);
     const X1 = Math.round((w.W - sx) * z), Y1 = Math.round((w.H - sy) * z);
-    if (X0 <= 0 && Y0 <= 0 && X1 >= width && Y1 >= height) return;
+    if (X0 <= left && Y0 <= above && X1 >= right && Y1 >= below) return;
     ctx.fillStyle = FB.mapLook.current().seaVoid;
-    if (Y0 > 0) ctx.fillRect(0, 0, width, Math.min(height, Y0));
-    if (Y1 < height) ctx.fillRect(0, Math.max(0, Y1), width, height - Math.max(0, Y1));
-    const top = Math.max(0, Y0), bottom = Math.min(height, Y1);
+    if (Y0 > above) ctx.fillRect(left, above, right - left, Math.min(below, Y0) - above);
+    if (Y1 < below) ctx.fillRect(left, Math.max(above, Y1), right - left, below - Math.max(above, Y1));
+    const top = Math.max(above, Y0), bottom = Math.min(below, Y1);
     if (bottom > top) {
-      if (X0 > 0) ctx.fillRect(0, top, Math.min(width, X0), bottom - top);
-      if (X1 < width) ctx.fillRect(Math.max(0, X1), top, width - Math.max(0, X1), bottom - top);
+      if (X0 > left) ctx.fillRect(left, top, Math.min(right, X0) - left, bottom - top);
+      if (X1 < right) ctx.fillRect(Math.max(left, X1), top, right - Math.max(left, X1), bottom - top);
     }
   }
 
@@ -1692,35 +1704,52 @@ window.FB = window.FB || {};
     schedule();
     return true;
   };
-  /* What changed in the last frame's tiles since the record was made: boxes of
-     canvas pixels to draw again, or null when all of it has to be. What stands
-     in for a tile that is not finished may come from any other, so it is drawn
-     again after every change. The record is brought up to date. */
-  T.changedBoxes = function (kept, sx, sy, z) {
-    const layout = drawing.layout, level = layout.s + (drawing.flat ? 'f' : 'g');
+  /* The tiles of the last frame's level that meet a box of pixels of a picture
+     whose left top corner lies at sx, sy. */
+  function tilesMeeting(sx, sy, z, box) {
+    const w = FB.world, s = drawing.layout.s, span = TILE / s, list = [];
+    const tx0 = Math.max(0, Math.floor((sx + box[0] / z) / span)), ty0 = Math.max(0, Math.floor((sy + box[1] / z) / span));
+    const tx1 = Math.min(Math.ceil(w.W / span) - 1, Math.floor((sx + box[2] / z) / span));
+    const ty1 = Math.min(Math.ceil(w.H / span) - 1, Math.floor((sy + box[3] / z) / span));
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) list.push({ key:tileKey(s, drawing.flat, tx, ty), geo:geometry(s, tx, ty) });
+    }
+    return list;
+  }
+  /* What changed in the tiles of a kept picture since its record was made:
+     boxes of its pixels to draw again, or null when all of it has to be. have
+     is the box the picture covers, seen the one on the screen: a tile outside
+     it waits until it is seen. What stands in for a tile that is not finished
+     may come from any other, so it is drawn again after every change. The
+     record is brought up to date. */
+  T.changedBoxes = function (kept, sx, sy, z, have, seen) {
+    const level = drawing.layout.s + (drawing.flat ? 'f' : 'g');
     const before = kept.level === level ? kept.tiles : null, now = {}, boxes = [];
-    for (const t of layout.tiles) {
-      const e = entries[t.key], stamp = ready(e) ? e.stamp : -changes, geo = t.geo;
+    for (const t of tilesMeeting(sx, sy, z, have)) {
+      const e = entries[t.key], stamp = ready(e) ? e.stamp : -changes, geo = t.geo, held = before ? before[t.key] : stamp;
       now[t.key] = stamp;
-      // a tile that was not in view lies wholly in the part the pan uncovered
-      if (!before || before[t.key] === undefined || before[t.key] === stamp) continue;
-      boxes.push([Math.round((geo.x0 - sx) * z), Math.round((geo.y0 - sy) * z),
-        Math.round((geo.x0 + geo.cw - sx) * z), Math.round((geo.y0 + geo.ch - sy) * z)]);
+      // a tile that was not in the picture lies wholly in a part painted after this
+      if (held === undefined || held === stamp) continue;
+      const box = [Math.round((geo.x0 - sx) * z), Math.round((geo.y0 - sy) * z),
+        Math.round((geo.x0 + geo.cw - sx) * z), Math.round((geo.y0 + geo.ch - sy) * z)];
+      if (box[0] >= seen[2] || box[1] >= seen[3] || box[2] <= seen[0] || box[3] <= seen[1]) { now[t.key] = held; continue; }
+      for (let a = 0; a < 2; a++) { box[a] = Math.max(box[a], have[a]); box[a + 2] = Math.min(box[a + 2], have[a + 2]); }
+      if (box[2] > box[0] && box[3] > box[1]) boxes.push(box);
     }
     kept.level = level; kept.tiles = now;
     return before ? boxes : null;
   };
-  /* Draw the last frame's tiles inside one box; rough is the unsmoothed copy
-     of a moving view. */
+  /* Draw the tiles of the last frame's level inside one box; rough is the
+     unsmoothed copy of a moving view. */
   T.drawPart = function (ctx, sx, sy, z, box, rough) {
-    fillVoid(ctx, sx, sy, z);
+    fillVoid(ctx, sx, sy, z, box);
     if (rough) ctx.imageSmoothingEnabled = false;
     drawTiles(ctx, sx, sy, z, box);
   };
   function drawTiles(ctx, sx, sy, z, box) {
     const M = FB.map, layout = drawing.layout, flat = drawing.flat, frame = drawing.frame;
     const simple = M.base && M.base.width ? (flat ? M.baseFlat : M.base) : null;
-    for (const t of layout.tiles) {
+    for (const t of box ? tilesMeeting(sx, sy, z, box) : layout.tiles) {
       const geo = t.geo;
       const X0 = Math.round((geo.x0 - sx) * z), Y0 = Math.round((geo.y0 - sy) * z);
       const X1 = Math.round((geo.x0 + geo.cw - sx) * z), Y1 = Math.round((geo.y0 + geo.ch - sy) * z);

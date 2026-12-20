@@ -457,12 +457,13 @@ window.FB = window.FB || {};
     return !!washId && sameWorld(season) && season.serial === washId && !!wash && !!wash.width;
   }
   /* Lay the wash over a canvas of this size that shows the world from sx, sy
-     at z pixels a cell. */
-  function drawWash(ctx, sx, sy, z, width, height, quality) {
-    const W = season.W, H = season.H;
-    const x0 = Math.max(0, Math.floor(sx / CELL) - 2), y0 = Math.max(0, Math.floor(sy / CELL) - 2);
-    const x1 = Math.min(W, Math.ceil((sx + width / z) / CELL) + 2);
-    const y1 = Math.min(H, Math.ceil((sy + height / z) / CELL) + 2);
+     at z pixels a cell, or over one box of its pixels. */
+  function drawWash(ctx, sx, sy, z, width, height, quality, box) {
+    const W = season.W, H = season.H, part = box || [0, 0, width, height];
+    const x0 = Math.max(0, Math.floor((sx + part[0] / z) / CELL) - 2);
+    const y0 = Math.max(0, Math.floor((sy + part[1] / z) / CELL) - 2);
+    const x1 = Math.min(W, Math.ceil((sx + part[2] / z) / CELL) + 2);
+    const y1 = Math.min(H, Math.ceil((sy + part[3] / z) / CELL) + 2);
     if (x1 <= x0 || y1 <= y0) return;
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = true;
@@ -494,18 +495,36 @@ window.FB = window.FB || {};
   }
   /* Without map tiles: the world image a frame draws, with the wash laid
      over it. One copy is kept, and painted again only when the season, the
-     image or part of it changed. */
+     image or part of it changed. That takes longer than a frame should, so
+     an animation frame shows the plain image, has the wash laid over it
+     (O.under) and leaves the copy to a task of its own. A browser that gave
+     no canvas for it is not asked again. */
+  let noCopy = false;
+  function outOfDate(source) {
+    return !simple || simple.source !== source || simple.id !== washId || !simple.rects ||
+      simple.canvas.width !== source.width || simple.canvas.height !== source.height;
+  }
+  /* Whether O.backdrop gives an image that needs no wash over it. */
+  O.dressed = function (source) {
+    return !washed() || !live() || (!outOfDate(source) && !simple.rects.length);
+  };
   O.backdrop = function (source) {
     if (!washed() || !live()) return source;
-    const fresh = !simple || simple.source !== source || simple.id !== washId || !simple.rects ||
-      simple.canvas.width !== source.width || simple.canvas.height !== source.height;
+    const fresh = outOfDate(source);
     if (!fresh && !simple.rects.length) return simple.canvas;
+    if (FB.map.inFrame) {
+      if (!noCopy && !job && !later.length) {
+        later = afterSeason();
+        timer = setTimeout(slice, 0);
+      }
+      return source;
+    }
     if (!simple) {
       const canvas = document.createElement('canvas');
       simple = { canvas:canvas, ctx:canvas.getContext('2d') };
     }
     const c = simple.ctx, width = source.width, height = source.height;
-    if (!c) { simple = null; return source; }
+    if (!c) { simple = null; noCopy = true; return source; }
     if (simple.canvas.width !== width) simple.canvas.width = width;
     if (simple.canvas.height !== height) simple.canvas.height = height;
     const rects = fresh ? [[0, 0, width, height]] : simple.rects;
@@ -612,7 +631,7 @@ window.FB = window.FB || {};
     if (!box) O.stats.strokes = 0;
     if (!live() || !weatherShown() || !season) return;
     const dpr = FB.map.dpr;
-    if (bare && washed()) drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, 'low');
+    if (bare && washed()) drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, 'low', box);
     if (z / dpr >= STROKE_FROM) {
       let count = 0, last = null, sheet = null;
       eachStroke(season, sx, sy, z, box, function (x, y, style, variant) {
@@ -629,7 +648,9 @@ window.FB = window.FB || {};
      tell of their own changes. */
   O.groundKeys = function (z, tiled) {
     const strokes = z / FB.map.dpr >= STROKE_FROM && live() && weatherShown() && !!season;
-    return [strokes ? season : null, strokes && keyedView(), tiled ? 0 : washId, tiled ? 0 : basePaints];
+    const image = tiled ? null : FB.map.simpleImage();
+    return [strokes ? season : null, strokes && keyedView(), tiled ? 0 : washId, tiled ? 0 : basePaints,
+      !image || O.dressed(image)];
   };
 
   /* ---------- motion ----------

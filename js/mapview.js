@@ -1233,19 +1233,24 @@ window.FB = window.FB || {};
   /* ---------- the kept ground ----------
      While the view pans at one zoom, or rests, what lies under the selection
      and the names stands still on the land: the backdrop with the weather,
-     the pen strokes and the county borders. One screen of it is kept, and a
-     frame draws only the edges a pan uncovered and the tiles that changed,
-     then copies it. It wraps around: the view's left top corner sits at left,
-     top, and what leaves on one side makes room on the other, so nothing is
-     moved. It shares the canvas of the border picture, which a frame drawn
-     from it does not need, so it costs no memory of its own. In a pan the
-     picture follows the view in whole pixels and its tiles are copied without
-     smoothing; at rest it is exact.
-     The browser copies a canvas that was shown before it is drawn on again,
-     so in a pan this pays only where the ground is dear to draw: with the
-     borders of close zoom, or the smoothed world image of Simple far out. */
+     the pen strokes and the county borders. It is kept in one picture, and a
+     frame draws only what a pan uncovered and the tiles that changed, then
+     copies it. The picture is anchored to the land at sx, sy: a point lies x,
+     y whole pixels from there, at x, y modulo the canvas size on the canvas,
+     so what leaves on one side makes room on the other and nothing is moved.
+     have is the box painted so far. It uses the canvas of the border picture,
+     which a frame drawn from it does not need. In a pan the picture follows
+     the view in whole pixels and its tiles are copied without smoothing; at
+     rest it is exact.
+     The browser copies a whole canvas that was shown before it is drawn on
+     again. So on a desktop with room under the memory cap the picture of a
+     pan has a margin, and a little more than needed is painted ahead: most
+     frames then draw nothing on it. Without the margin a pan keeps its ground
+     only where that is dear to draw: with the borders of close zoom, or the
+     smoothed world image of Simple far out. */
   const REST_MS = 160;
-  let ground = null, restTimer = null, restFrames = 0;
+  const GROUND_MARGIN = 128, GROUND_AHEAD = 48; // CSS pixels
+  let ground = null, restTimer = null, restFrames = 0, panMargin = 0;
   M.keepGround = true; // off, every frame draws its backdrop whole
   M.groundStats = { frames:0, whole:0, parts:0 };
   /* Forget both pictures of the shared canvas. */
@@ -1260,22 +1265,29 @@ window.FB = window.FB || {};
     if (moved) restFrames = 0; else if (M.inFrame) restFrames++;
     if (!M.keepGround || !M.inFrame || !last || last.z !== z ||
         last.width !== M.canvas.width || last.height !== M.canvas.height) return null;
-    if (moved ? flatA <= 0 && (tiled || z >= 2) : restFrames < 2) return null;
-    if (FB.mapOverlays && FB.mapOverlays.motionRuns()) return null;
-    if (tiled && FB.mapTiles.zooming()) return null;
-    if (!tiled && flatA <= 0) {
-      // Simple needs no border canvas at these zooms: only where there is room for one
-      const T = FB.mapTiles, more = M.countyBorderCanvas ? 0 : M.canvas.width * M.canvas.height * 4;
-      if (!T) return null;
-      if (T.usedBytes() + more > T.capBytes()) {
-        dropGround();
-        M.countyBorderCache = null; M.countyBorderCanvas = null;
-        return null;
-      }
+    if (!moved && restFrames < 2) return null;
+    const T = FB.mapTiles;
+    if (!T || (FB.mapOverlays && FB.mapOverlays.motionRuns())) return null;
+    if (tiled && T.zooming()) return null;
+    if (moved && !(ground && ground.use === 'pan' && ground.keys[1] === z)) {
+      const m = Math.round(GROUND_MARGIN * M.dpr);
+      panMargin = !T.isPhone() && T.roomFor(z, (M.canvas.width + m * 2) * (M.canvas.height + m * 2) * 4) ? m : 0;
     }
+    if (moved && !panMargin && flatA <= 0 && (tiled || z >= 2)) return null;
+    // Simple needs no border canvas at these zooms: only where there is room for one
+    if (!tiled && flatA <= 0 && !panMargin && !T.roomFor(z, M.canvas.width * M.canvas.height * 4)) return null;
     return moved ? 'pan' : 'rest';
   }
-  function wrap(value, size) { return ((value % size) + size) % size; }
+  /* A frame that does not use the kept ground gives back what its canvas has
+     beyond the screen, and all of it where no borders are drawn. */
+  function trimGround(z) {
+    const canvas = M.countyBorderCanvas, width = M.canvas.width, height = M.canvas.height;
+    if (!canvas || (canvas.width <= width && canvas.height <= height)) return;
+    dropGround();
+    if (z >= SITE_Z_MID) { canvas.width = width; canvas.height = height; return; }
+    canvas.width = canvas.height = 0;
+    M.countyBorderCache = null; M.countyBorderCanvas = null;
+  }
   /* Everything a kept ground shows beside the finished tiles, to compare. */
   function groundKeys(use, z, tiled, borders) {
     return [use, z, M.canvas.width, M.canvas.height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
@@ -1303,11 +1315,11 @@ window.FB = window.FB || {};
         g.keys[2] !== M.canvas.width || g.keys[3] !== M.canvas.height || g.keys[4] !== tiled ||
         g.canvas !== M.countyBorderCanvas) return [];
     const flatA = flatShare(z), borders = flatA > 0 ? countyBorders() : null;
-    const keys = groundKeys('rest', z, tiled, borders), rows = Math.ceil(g.canvas.height / GROUND_BANDS), steps = [];
+    const keys = groundKeys('rest', z, tiled, borders), rows = Math.ceil(g.height / GROUND_BANDS), steps = [];
     if (!keysDiffer(g.keys, keys)) return [];
     g.keys = keys; g.due = [];
-    for (let y = 0; y < g.canvas.height; y += rows) {
-      g.due.push([0, y, g.canvas.width, Math.min(g.canvas.height, y + rows)]);
+    for (let y = 0; y < g.height; y += rows) {
+      g.due.push([0, y, g.width, Math.min(g.height, y + rows)]);
       steps.push(function () {
         if (ground !== g || !g.due.length || M.zoom !== z || M.viewX !== g.sx || M.viewY !== g.sy) return;
         paintGround(g, g.due.shift(), z, flatA, tiled, borders);
@@ -1323,7 +1335,7 @@ window.FB = window.FB || {};
     const width = M.canvas.width, height = M.canvas.height, canvas = borderCanvas(), resting = use === 'rest';
     const borders = flatA > 0 ? countyBorders() : null;
     const keys = groundKeys(use, z, tiled, borders);
-    let g = ground, dx = 0, dy = 0;
+    let g = ground, x = 0, y = 0; // the view's left top corner in the picture
     let whole = !g || g.canvas !== canvas || keysDiffer(g.keys, keys);
     if (resting) {
       if (!whole) whole = g.sx !== sx || g.sy !== sy;
@@ -1332,34 +1344,31 @@ window.FB = window.FB || {};
         return false;
       }
       if (whole && g) { ground = null; restFrames = 1; return false; }
-    }
-    else if (!whole) {
-      dx = Math.round((sx - g.sx) * z); dy = Math.round((sy - g.sy) * z);
-      whole = Math.abs(dx) >= width || Math.abs(dy) >= height;
+    } else {
+      if (!whole) {
+        x = Math.round((sx - g.sx) * z); y = Math.round((sy - g.sy) * z);
+        whole = x >= g.have[2] || y >= g.have[3] || x + width <= g.have[0] || y + height <= g.have[1];
+      }
+      if (tiled && !FB.mapTiles.draw(ctx, sx, sy, z, flatA, true)) { ground = null; return false; }
     }
     if (whole) {
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
+      const m = resting ? 0 : panMargin;
+      if (canvas.width !== width + m * 2) canvas.width = width + m * 2;
+      if (canvas.height !== height + m * 2) canvas.height = height + m * 2;
       dropGround();
-      ground = g = { canvas:canvas, ctx:canvas.getContext('2d'), keys:keys, use:use, sx:sx, sy:sy, left:0, top:0,
-        level:null, tiles:null, due:[] };
-      dx = dy = 0;
-    } else {
-      g.sx += dx / z; g.sy += dy / z;
-      g.left = wrap(g.left + dx, width); g.top = wrap(g.top + dy, height);
+      ground = g = { canvas:canvas, ctx:canvas.getContext('2d'), keys:keys, use:use, sx:sx, sy:sy,
+        width:canvas.width, height:canvas.height, have:[0, 0, width, height], level:null, tiles:null, due:[], late:[] };
+      x = y = 0;
     }
-    let parts = [];
+    const seen = [x, y, x + width, y + height];
+    let parts = whole ? [] : uncovered(g, seen);
     if (tiled) {
-      if (!resting && !FB.mapTiles.draw(ctx, g.sx, g.sy, z, flatA, true)) { ground = null; return false; }
-      const changed = FB.mapTiles.changedBoxes(g, g.sx, g.sy, z);
-      if (changed) parts = changed; else whole = true;
+      const changed = FB.mapTiles.changedBoxes(g, g.sx, g.sy, z, g.have, seen);
+      if (changed) parts = parts.concat(resting ? fewBoxes(g, changed, width * height / 4) : changed);
+      else whole = true;
     }
-    if (whole) parts = [[0, 0, width, height]];
-    else {
-      parts = parts.concat(g.due);
-      if (dx) parts.push(dx > 0 ? [width - dx, 0, width, height] : [0, 0, -dx, height]);
-      if (dy) parts.push([dx < 0 ? -dx : 0, dy > 0 ? height - dy : 0, dx > 0 ? width - dx : width, dy > 0 ? height : -dy]);
-    }
+    if (whole) { g.have = seen.slice(); parts = [seen]; g.late = []; }
+    else parts = parts.concat(g.due);
     g.due = [];
     for (let i = 0; i < parts.length; i++) paintGround(g, parts[i], z, flatA, tiled, borders);
     M.groundStats.frames++; M.groundStats.parts += parts.length;
@@ -1367,27 +1376,63 @@ window.FB = window.FB || {};
 
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
-    eachWrap(g, [0, 0, width, height], function (ox, oy, x0, y0, x1, y1) {
-      ctx.drawImage(canvas, x0 + ox, y0 + oy, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    eachWrap(g, seen, function (ox, oy, x0, y0, x1, y1) {
+      ctx.drawImage(canvas, x0 + ox, y0 + oy, x1 - x0, y1 - y0, x0 - x, y0 - y, x1 - x0, y1 - y0);
     });
     ctx.imageSmoothingEnabled = smooth;
     // a view that came to rest between pixels is drawn once more, exactly
     if (restTimer) { clearTimeout(restTimer); restTimer = null; }
-    if (Math.abs(sx - g.sx) * z > 0.01 || Math.abs(sy - g.sy) * z > 0.01) {
+    if (Math.abs((sx - g.sx) * z - x) > 0.01 || Math.abs((sy - g.sy) * z - y) > 0.01) {
       restTimer = setTimeout(function () { restTimer = null; M.request(); }, REST_MS);
     }
     return true;
   }
-  /* The pieces of a box of the view in the wrapped picture: a pixel of the
-     view lies ox, oy further on in it. */
+  /* The strips to paint so that the picture covers the box seen, with some
+     more ahead where it has a margin; what no longer fits is let go. */
+  function uncovered(g, seen) {
+    const have = g.have, strips = [];
+    for (let a = 0; a < 2; a++) {
+      const b = a + 2, size = a ? g.height : g.width;
+      const ahead = size > seen[b] - seen[a] ? Math.round(GROUND_AHEAD * M.dpr) : 0;
+      let from = 0, to = 0;
+      if (seen[b] > have[b]) {
+        from = have[b]; to = Math.min(seen[b] + ahead, seen[a] + size);
+        have[b] = to; have[a] = Math.max(have[a], to - size);
+      } else if (seen[a] < have[a]) {
+        to = have[a]; from = Math.max(seen[a] - ahead, seen[b] - size);
+        have[a] = from; have[b] = Math.min(have[b], from + size);
+      } else continue;
+      strips.push(a ? [have[0], from, have[2], to] : [from, have[1], to, have[3]]);
+    }
+    return strips;
+  }
+  /* Tiles of a resting view that are finished together are shown over a few
+     frames: the boxes one frame paints, up to an area but at least one. The
+     others wait in g.late, showing the tile as it was. */
+  function fewBoxes(g, boxes, area) {
+    const all = g.late.slice(), now = [];
+    boxes.forEach(function (box) {
+      if (!all.some(function (q) { return q[0] === box[0] && q[1] === box[1] && q[2] === box[2] && q[3] === box[3]; })) all.push(box);
+    });
+    let sum = 0;
+    while (all.length) {
+      const q = all[0], size = (q[2] - q[0]) * (q[3] - q[1]);
+      if (now.length && sum + size > area) break;
+      sum += size;
+      now.push(all.shift());
+    }
+    g.late = all;
+    if (all.length) M.request();
+    return now;
+  }
+  /* The pieces of a box of the picture on its canvas, where a pixel lies ox,
+     oy further on. */
   function eachWrap(g, box, visit) {
-    const width = g.canvas.width, height = g.canvas.height;
-    for (let j = 0; j < 2; j++) {
-      const oy = g.top - j * height, y0 = Math.max(box[1], -oy, 0), y1 = Math.min(box[3], height - oy, height);
-      if (y1 <= y0) continue;
-      for (let i = 0; i < 2; i++) {
-        const ox = g.left - i * width, x0 = Math.max(box[0], -ox, 0), x1 = Math.min(box[2], width - ox, width);
-        if (x1 > x0) visit(ox, oy, x0, y0, x1, y1);
+    const width = g.width, height = g.height;
+    for (let j = Math.floor(box[1] / height); j * height < box[3]; j++) {
+      const y0 = Math.max(box[1], j * height), y1 = Math.min(box[3], (j + 1) * height);
+      for (let i = Math.floor(box[0] / width); i * width < box[2]; i++) {
+        visit(-i * width, -j * height, Math.max(box[0], i * width), y0, Math.min(box[2], (i + 1) * width), y1);
       }
     }
   }
@@ -1406,7 +1451,7 @@ window.FB = window.FB || {};
         c.fillRect(x0, y0, x1 - x0, y1 - y0);
         drawSimpleBackdrop(c, sx, sy, z, flatA);
       }
-      if (FB.mapOverlays) FB.mapOverlays.under(c, sx, sy, z, !tiled && flatA > 0 && flatA < 1, part);
+      if (FB.mapOverlays) FB.mapOverlays.under(c, sx, sy, z, washBare(tiled), part);
       if (borders) {
         c.globalAlpha = flatA;
         strokeBorderPart(c, lines, sx, sy, z);
@@ -2415,6 +2460,14 @@ window.FB = window.FB || {};
 
   /* How far the flat close-zoom image covers the other one at a zoom. */
   function flatShare(z) { return z >= SITE_Z_MID ? FB.clamp((z - SITE_Z_MID) / 2, 0, 1) : 0; }
+  /* Whether the backdrop just drawn lacks the season's wash, so that it is laid
+     over the frame: while two world images cross-fade, and until the dressed
+     copy of the one in use is painted. The tiles carry it themselves. */
+  function washBare(tiled) {
+    if (tiled || !FB.mapOverlays) return false;
+    const image = M.simpleImage();
+    return !image || !FB.mapOverlays.dressed(image);
+  }
   /* Without tiles: the world image of the zoom, magnified. */
   function drawSimpleBackdrop(ctx, sx, sy, z, flatA) {
     ctx.save();
@@ -2461,6 +2514,7 @@ window.FB = window.FB || {};
     const shifted = tiled && M.shifted();
     // where the ground is kept, only what a pan uncovered and what changed is drawn
     const use = groundUse(last, z, flatA, tiled), kept = !!use && drawGround(ctx, sx, sy, z, flatA, tiled, use);
+    if (!kept) trimGround(z);
     if (!kept && tiled) {
       // Map detail set to Full: copies finished tiles only, with the void beyond the world
       if (!FB.mapTiles.draw(ctx, sx, sy, z, flatA)) { M._lastFrameView = last; M.render(); return; }
@@ -2470,9 +2524,8 @@ window.FB = window.FB || {};
       drawSimpleBackdrop(ctx, sx, sy, z, flatA);
     }
     if (!kept) {
-      // weather lies on the land, beneath borders, the selection and names; its
-      // wash is in the backdrop already, except while two images cross-fade
-      if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z, !tiled && flatA > 0 && flatA < 1);
+      // weather lies on the land, beneath borders, the selection and names
+      if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z, washBare(tiled));
       if (flatA > 0) drawCloseBorders(ctx, sx, sy, z, flatA);
     }
     if (flatA > 0) drawMarketOverlay(ctx, sx, sy, z);
