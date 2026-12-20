@@ -311,6 +311,15 @@ window.FB = window.FB || {};
           reach(k, x, y, -1, 1));
       }
     });
+    // the strokes and signs of the view as it stands, so the first frame only draws them
+    steps.push(function () {
+      const M = FB.map;
+      if (M.zoom / M.dpr >= STROKE_FROM) eachStroke(s, M.viewX, M.viewY, M.zoom, function () {});
+    });
+    steps.push(function () {
+      const M = FB.map, k = M.zoom / M.dpr;
+      signFronts(s, signClass(k), k);
+    });
     // the one paint of the season; the previous wash stays up until here
     steps.push(function () {
       if (!wash) wash = document.createElement('canvas');
@@ -500,13 +509,13 @@ window.FB = window.FB || {};
   }
   /* Calls visit(x, y, style, variant, wx, wy) for every stroke group in view,
      in canvas pixels. The step between groups follows the zoom in bands. */
-  function eachStroke(sx, sy, z, visit) {
+  function eachStroke(s, sx, sy, z, visit) {
     const M = FB.map, el = M.canvas, k = z / M.dpr, half = FB.mapIcons.STROKE_SIZE * M.dpr / 2;
     let step = 1;
     while (step * k < STROKE_STEP) step *= 1.4;
-    let cache = season.strokes;
+    let cache = s.strokes;
     if (!cache || cache.step !== step || cache.count > MAX_BLOCKS) {
-      cache = season.strokes = { step:step, count:0, blocks:{} };
+      cache = s.strokes = { step:step, count:0, blocks:{} };
     }
     const span = BLOCK * step, m = half / z;
     const bx1 = Math.floor((sx + el.width / z + m) / span), by1 = Math.floor((sy + el.height / z + m) / span);
@@ -514,7 +523,7 @@ window.FB = window.FB || {};
       for (let bx = Math.floor((sx - m) / span); bx <= bx1; bx++) {
         const key = bx + ':' + by;
         let list = cache.blocks[key];
-        if (!list) { list = cache.blocks[key] = strokeBlock(season, step, bx, by); cache.count++; }
+        if (!list) { list = cache.blocks[key] = strokeBlock(s, step, bx, by); cache.count++; }
         for (let i = 0; i < list.length; i += 4) {
           const x = (list[i] - sx) * z, y = (list[i + 1] - sy) * z;
           if (x < -half || y < -half || x > el.width + half || y > el.height + half) continue;
@@ -538,7 +547,7 @@ window.FB = window.FB || {};
       let count = 0;
       const alpha = ctx.globalAlpha;
       ctx.globalAlpha = keyed ? 0.5 : 0.85;
-      eachStroke(sx, sy, z, function (x, y, style, variant) {
+      eachStroke(season, sx, sy, z, function (x, y, style, variant) {
         stampStroke(ctx, x, y, style, variant, dpr);
         count++;
       });
@@ -568,7 +577,7 @@ window.FB = window.FB || {};
   function drawMotion(ctx, sx, sy, z) {
     const dpr = FB.map.dpr, at = now(), places = [];
     if (z / dpr >= STROKE_FROM) {
-      eachStroke(sx, sy, z, function (x, y, style, variant, wx, wy) {
+      eachStroke(season, sx, sy, z, function (x, y, style, variant, wx, wy) {
         if (style !== 'cracks') places.push([x, y, style, variant, hash(Math.round(wx * 16), Math.round(wy * 16), 7)]);
       });
     }
@@ -857,13 +866,14 @@ window.FB = window.FB || {};
      One sign for each front, at its deepest place, chosen over the whole
      world for a band of zooms. Everything else on the map comes first: a
      sign moves to a free place nearby or is left out. */
-  function signFronts(cls, k) {
+  function signClass(k) { return k < 2 ? 0 : k < 6 ? 1 : 2; }
+  function signFronts(s, cls, k) {
     let step = 8;
     while (step * k < SIGN_STEP[cls]) step *= 1.4;
     const key = cls + ':' + step;
-    if (season.signs[key]) return season.signs[key];
+    if (s.signs[key]) return s.signs[key];
     // smaller squares nearer, so a small front beside a deep one is not missed
-    const s = season, kinds = look().kinds, side = cls ? step / 2 : step;
+    const kinds = look().kinds, side = cls ? step / 2 : step;
     const cols = Math.ceil(s.W * CELL / side), best = {};
     for (let i = 0; i < s.kind.length; i++) {
       const kind = s.kind[i];
@@ -882,8 +892,8 @@ window.FB = window.FB || {};
       });
       if (!near) list.push({ kind:kind, id:s.ids[kind - 1], x:wx, y:wy, depth:s.depth[i], places:null });
     });
-    season.signs[key] = { step:step, reach:reach, list:list };
-    return season.signs[key];
+    s.signs[key] = { step:step, reach:reach, list:list };
+    return s.signs[key];
   }
   // other deep places near a front's sign, deepest first
   function signPlaces(front, step, apart) {
@@ -909,9 +919,9 @@ window.FB = window.FB || {};
   function paintSigns(ctx, sx, sy, z) {
     O.stats.signs = 0;
     if (!season || !weatherShown()) return;
-    const M = FB.map, dpr = M.dpr, k = z / dpr, cls = k < 2 ? 0 : k < 6 ? 1 : 2;
+    const M = FB.map, dpr = M.dpr, k = z / dpr, cls = signClass(k);
     const width = M.canvas.width, height = M.canvas.height, size = SIGN_PX[cls] * dpr;
-    const fronts = signFronts(cls, k), busy = markBoxes(sx, sy, z).concat(coverBoxes());
+    const fronts = signFronts(season, cls, k), busy = markBoxes(sx, sy, z).concat(coverBoxes());
     // full size well inside its weather, else a smaller sign in a narrow place
     const sizes = cls ? [1, 0.75] : [1], margin = fronts.step * z / 2, placedAt = [];
     const crowded = function (kind, place) {

@@ -81,8 +81,9 @@ window.FB = window.FB || {};
   let scratch = null, scratchCtx = null, scratchImg = null, realmTile = null, realmCtx = null;
   let low = null, lowCtx = null;
   let ground = null, realm = null, rivers = null, bounds = null;
-  // washEpoch counts the weather laid into the views; rewashed: it changed since the last plan
-  let groundEpoch = 0, realmEpoch = 0, washEpoch = 0, rewashed = false;
+  // washEpoch counts the weather laid into the views; rewashed: it changed since the last
+  // plan; unseenWash: tiles in view carry weather that no frame was asked for yet
+  let groundEpoch = 0, realmEpoch = 0, washEpoch = 0, rewashed = false, unseenWash = false;
   let view = null, visible = {}, wanted = [], timer = null, timerLate = false;
   // the tiles of the last plan, kept while a pan stays inside their bounds (layTiles)
   let laid = null;
@@ -1149,7 +1150,8 @@ window.FB = window.FB || {};
     const e = claim(want);
     if (!e) return null;
     const layer = need.ground && !workerOn() ? 'ground' : 'realm';
-    return { key:want.key, e:e, visible:want.visible, layer:layer, row:0,
+    // rewash: the tile can be shown as it is, only its weather is an earlier season's
+    return { key:want.key, e:e, visible:want.visible, layer:layer, row:0, rewash:ready(e),
       epoch:layer === 'ground' ? groundEpoch : realmEpoch };
   }
   /* One band of the band job. True when the job is over: finished, or
@@ -1287,7 +1289,9 @@ window.FB = window.FB || {};
           if (!job) { if (want) continue; break; }
         }
         if (stepJob(job)) {
-          if (job.visible && ready(job.e)) paintedVisible = true;
+          if (job.visible && ready(job.e)) {
+            if (job.rewash) unseenWash = true; else paintedVisible = true;
+          }
           job = null;
         }
         if (now() - t0 > budget) { busy = true; break; }
@@ -1304,6 +1308,11 @@ window.FB = window.FB || {};
     const ms = now() - t0;
     T.stats.slices++;
     if (ms > T.stats.sliceMaxMs) T.stats.sliceMaxMs = ms;
+    // a new season's weather asks for one frame, when every tile in view has it
+    if (unseenWash && !wanted.some(function (want) { return want.visible && !finished(entries[want.key]); })) {
+      unseenWash = false;
+      paintedVisible = true;
+    }
     if (paintedVisible) FB.map.request();
     if (waiting && !busy) { timer = setTimeout(slice, SETTLE_MS); timerLate = true; return; }
     if (job || busy || reading || scan().main) schedule();

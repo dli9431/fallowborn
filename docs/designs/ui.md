@@ -629,7 +629,8 @@ slices of a few milliseconds between frames while the old one stays up. Nothing 
 during a fast-forward; the next frame after it finds the season that is then current. Stretching
 the wash over the screen in every frame would double the cost of a frame, so it is laid into the
 pictures a frame copies: into the finished view of each map tile, whose realm layer is laid again
-when the season's weather there changes, or, without tiles, into one kept copy of the world image
+when the season's weather there changes (the new wash shows at once when every tile in view has
+it), or, without tiles, into one kept copy of the world image
 (only while the two world images cross-fade is it drawn in the frame). Panning copies finished
 pictures. Icon sheets are painted once per size, at most eight at a time, and
 the overlay's canvases count against the memory cap of the map tiles. After a lost canvas

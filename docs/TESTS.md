@@ -1325,6 +1325,12 @@ values, a long task observer, the canvas inventory and the requested pixel ratio
 No timing is held to a limit, so a slow runner never fails the spec. The medians
 and 95th percentiles from the attachments become the baseline for the map limits.
 
+`map-overlay-performance.spec.js` does the same for weather and resources on the map: one
+campaign pans with the weather layer off, with it on, and over the Resources view in turn,
+then passes one season in the Realm view and one in the Weather view. It checks that panning
+prepares nothing, that a season is painted once and that the overlay stays within the map's
+memory cap, and never a speed. Its figures are logged as `map-overlay-performance` lines.
+
 `map-simple-conquest.spec.js` does the same for ownership changes with map tiles off: the
 first change of a session, later ones, the return to the old owners, a refresh with
 nothing changed, counties spread over the world, a change with a county selected and half

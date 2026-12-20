@@ -669,7 +669,6 @@ async function measureOverlays(page, zoomKey) {
     for (const name of ['on', 'weather']) {
       await prepare(name);
       await measured('season', name);
-      await measured('season', name);
     }
     const raw = await page.evaluate(function () { return window.e2eOverlays.close(); });
     Object.keys(raw.arms).forEach(function (name) {
