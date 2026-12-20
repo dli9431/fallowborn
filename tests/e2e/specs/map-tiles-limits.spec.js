@@ -222,8 +222,24 @@ const SIMPLE = { full:false, reason:'memory', detail:'full', saved:'full', tiles
           M.render = function () { frames++; return render.apply(this, arguments); };
           await new Promise(function (resolve) { setTimeout(resolve, 600); });
           M.render = render;
-          return { fallen:fallen, after:H.state(), frames:frames };
+          const out = { fallen:fallen, after:H.state(), frames:frames };
+          // Full chosen anew under the same cap: the lookup tables may arrive
+          // after the first frame, and the map still gives up by itself
+          T.setDetail('simple');
+          H.changes = 0;
+          T.setDetail('full');
+          const t0 = performance.now();
+          while (!T.fallback() && performance.now() - t0 < 20000) {
+            await new Promise(function (resolve) { setTimeout(resolve, 50); });
+          }
+          out.unaided = T.fallback();
+          out.anew = await H.settle();
+          H.changes = 1;
+          return out;
         });
+        expect(short.unaided).toBe('memory');
+        // told of the choice and of the fallback
+        expect(short.anew).toMatchObject(Object.assign({ changes:2 }, SIMPLE));
         expect(short.fallen).toMatchObject(Object.assign({ changes:1 }, SIMPLE));
         expect(short.after).toMatchObject(Object.assign({ changes:1 }, SIMPLE));
         expect(short.frames, 'frames drawn by a settled map').toBeLessThanOrEqual(2);
