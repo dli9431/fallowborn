@@ -495,9 +495,10 @@ window.FB = window.FB || {};
   /* Without map tiles: the world image a frame draws, with the wash laid
      over it. One copy is kept, and painted again only when the season, the
      image or part of it changed. That takes longer than a frame should, so
-     an animation frame shows the plain image, has the wash laid over it
-     (O.under) and leaves the copy to a task of its own. A browser that gave
-     no canvas for it is not asked again. */
+     an animation frame leaves it to tasks of their own. Until they are done
+     it shows the copy with the changed parts drawn over it (O.patch), or the
+     plain image with the wash laid over the whole view (O.under). A browser
+     that gave no canvas for the copy is not asked again. */
   let noCopy = false;
   function outOfDate(source) {
     return !simple || simple.source !== source || simple.id !== washId || !simple.rects ||
@@ -505,22 +506,28 @@ window.FB = window.FB || {};
   }
   /* Whether O.backdrop gives an image that needs no wash over it. */
   O.dressed = function (source) {
-    return !washed() || !live() || (!outOfDate(source) && !simple.rects.length);
+    return !washed() || !live() || !outOfDate(source);
+  };
+  /* Over the copy, in world cells: the parts of the image that changed since,
+     each with its wash. */
+  O.patch = function (ctx, source) {
+    if (!washed() || !live() || outOfDate(source)) return;
+    simple.rects.forEach(function (q) { washedPart(ctx, source, q); });
   };
   O.backdrop = function (source) {
     if (!washed() || !live()) return source;
     const fresh = outOfDate(source);
     if (!fresh && !simple.rects.length) return simple.canvas;
-    if (FB.map.inFrame) {
+    if (FB.map.inFrame || FB.map.inPart) {
       if (!noCopy && !job && !later.length) {
         later = afterSeason();
         timer = setTimeout(slice, 0);
       }
-      return source;
+      return fresh ? source : simple.canvas;
     }
     const rects = fresh ? [[0, 0, source.width, source.height]] : simple.rects;
     if (!simpleCanvas(source)) return source;
-    rects.forEach(function (q) { paintSimple(source, q); });
+    rects.forEach(function (q) { washedPart(simple.ctx, source, q); });
     simpleDone(source);
     return simple.canvas;
   };
@@ -534,8 +541,7 @@ window.FB = window.FB || {};
     if (simple.canvas.height !== source.height) simple.canvas.height = source.height;
     return true;
   }
-  function paintSimple(source, q) {
-    const c = simple.ctx;
+  function washedPart(c, source, q) {
     c.save();
     c.beginPath(); c.rect(q[0], q[1], q[2], q[3]); c.clip();
     c.drawImage(source, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]);
@@ -550,9 +556,9 @@ window.FB = window.FB || {};
      They stop where the images, the season or the picture needed changed. */
   const SIMPLE_CELLS = 250000;
   function simpleSteps(source) {
-    if (!source || noCopy || O.dressed(source)) return [];
-    const rects = outOfDate(source) ? [[0, 0, source.width, source.height]] : simple.rects;
-    if (!simpleCanvas(source)) return [];
+    if (!source || noCopy || !washed() || !live()) return [];
+    const whole = outOfDate(source), rects = whole ? [[0, 0, source.width, source.height]] : simple.rects;
+    if (!rects.length || !simpleCanvas(source)) return [];
     const own = simple, id = washId, paints = basePaints, steps = [];
     function step(work) {
       steps.push(function () {
@@ -561,13 +567,14 @@ window.FB = window.FB || {};
             washId === id && basePaints === paints && washed() && live()) work();
       });
     }
-    // not up to date until the last band is painted
-    step(function () { own.rects = null; });
+    /* A whole copy shows nothing until its last band is painted. Changed parts
+       are drawn over the copy in every frame until then, painted or not. */
+    if (whole) own.rects = null;
     rects.forEach(function (q) {
       const rows = Math.max(1, Math.floor(SIMPLE_CELLS / q[2]));
       for (let y = q[1]; y < q[1] + q[3]; y += rows) {
         step(function () {
-          paintSimple(source, [q[0], y, q[2], Math.min(rows, q[1] + q[3] - y)]);
+          washedPart(own.ctx, source, [q[0], y, q[2], Math.min(rows, q[1] + q[3] - y)]);
           FB.map.settleCanvas(own.canvas);
         });
       }

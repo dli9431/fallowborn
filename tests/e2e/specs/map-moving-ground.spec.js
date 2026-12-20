@@ -28,6 +28,8 @@ function prepare() {
     if (M._raf) { cancelAnimationFrame(M._raf); M._raf = null; }
     M.keepGround = keep; M.inFrame = true;
     try { M.render(); } finally { M.inFrame = false; M.keepGround = true; }
+    // the first frame of a new ground is drawn directly; its picture is completed now
+    if (keep) M.finishGround();
   };
   H.pixels = function () { return ctx.getImageData(0, 0, M.canvas.width, M.canvas.height).data; };
   /* The share of pixels that differ by more than the rounding of one blend.
@@ -89,7 +91,7 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
     return rows;
   });
   result.forEach(function (row) {
-    expect(row.kept, row.view + ': frames from the kept ground').toBe(7);
+    expect(row.kept, row.view + ': frames from the kept ground').toBe(6);
     expect(row.whole, row.view + ': drawn whole once').toBe(1);
     expect(row.margin, row.view + ': the picture has a margin').toBe(true);
     expect(row.ahead, row.view + ': strips painted between frames').toBeGreaterThan(2);
@@ -188,6 +190,63 @@ test('a resting view keeps its ground exactly and repaints what changed', async 
   });
 });
 
+test('a ground is painted in tasks between frames drawn directly', async function ({ page }, testInfo) {
+  await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+  await page.evaluate(prepare);
+  const result = await page.evaluate(async function () {
+    const M = FB.map, H = window.groundCheck, g = M.groundStats, rows = [];
+    M.request = function () {};
+    M.finishGround = function () {}; // the tasks alone
+    for (const simple of [false, true]) {
+      H.show(simple, 14);
+      M.panBy(6, 4);
+      const before = [g.frames, g.whole];
+      H.frame(true);
+      const first = g.frames - before[0], at = g.whole - before[1];
+      let frames = 1;
+      for (; frames < 200 && g.frames === before[0]; frames++) {
+        await new Promise(function (resolve) { setTimeout(resolve, 5); });
+        M.panBy(2, 1); H.frame(true);
+      }
+      const kept = H.pixels();
+      rows.push({ first:first, at:at, frames:g.frames - before[0], whole:g.whole - before[1], off:H.differing(kept, H.whole(), true) });
+    }
+    return rows;
+  });
+  result.forEach(function (row) {
+    expect([row.first, row.at], 'the first frame waits for no picture').toEqual([0, 0]);
+    expect([row.frames, row.whole], 'a later one is drawn from it').toEqual([1, 1]);
+    expect(row.off).toBeLessThan(0.004);
+  });
+});
+
+test('counties that change hands show at once in the Simple picture', async function ({ page }, testInfo) {
+  await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+  await page.evaluate(prepare);
+  const result = await page.evaluate(function () {
+    const M = FB.map, O = FB.mapOverlays, H = window.groundCheck, owner = M.ownerOf, holder = M.holderOf;
+    return [1.2, 14].map(function (zoom) {
+      H.show(true, zoom);
+      H.frame(false);
+      const old = H.pixels(), copies = O.stats.backdrops;
+      M.ownerOf = function (id) { return id === 'ravenna' ? 'player' : owner(id); };
+      M.holderOf = function (id) { return id === 'ravenna' ? 'player' : holder(id); };
+      M.buildBase();
+      H.frame(false);
+      const first = H.pixels(), waited = O.stats.backdrops === copies;
+      M.render(); // outside an animation frame the copy is brought up to date
+      const done = H.pixels(), copied = O.stats.backdrops - copies;
+      M.ownerOf = owner; M.holderOf = holder;
+      M.buildBase(); M.render();
+      return { waited:waited, copied:copied, changed:H.differing(old, done) > 0, off:H.differing(first, done) };
+    });
+  });
+  result.forEach(function (row) {
+    expect(row).toEqual({ waited:true, copied:1, changed:true, off:expect.any(Number) });
+    expect(row.off).toBeLessThan(0.0005);
+  });
+});
+
 test('county colors painted in steps are the colors painted at once', async function ({ page }, testInfo) {
   await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
   const result = await page.evaluate(function () {
@@ -250,7 +309,7 @@ test('the kept ground follows a pan in whole pixels and a rest is drawn exactly'
     M.render();
     return { kept:kept, grown:FB.mapTiles.retainedBytes() - bytes, moving:H.differing(moving, H.pixels()), rest:H.differing(rest, H.pixels()) };
   });
-  expect(result.kept).toBe(5);
+  expect(result.kept).toBe(4);
   expect(result.grown, 'the margin is given back with the kept ground').toBe(0);
   expect(result.rest).toBe(0);
   expect(result.moving, 'between pixels the picture is off by less than one').toBeLessThan(0.2);

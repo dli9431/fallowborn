@@ -632,7 +632,7 @@ pictures a frame copies: into the finished view of each map tile, whose realm la
 when the season's weather there changes (the new wash shows at once when every tile in view has
 it), or, without tiles, into one kept copy of the world image, painted in bands of rows in tasks of
 its own (the wash is drawn in the frame only until that copy is ready and while the two world images
-cross-fade). The new colors of the Weather view are computed in bands in the same way, and the
+cross-fade; counties that changed hands are drawn over the copy until it has them). The new colors of the Weather view are computed in bands in the same way, and the
 kept ground described under Map tiles is repainted piece by piece, all before the frame that shows the
 new season. Panning copies finished pictures. Icon sheets are painted once per size, at most eight at a time. Pen strokes are painted
 at the size and strength they are copied at, because a faded or scaled copy costs far more. The
@@ -803,7 +803,8 @@ reaches 192 CSS pixels beyond the screen on each side (64 on phones), and what a
 uncover is painted in a task between frames once half of that is used up. Without the margin a pan
 keeps its ground only at close zoom and for the smoothed world image far out. A pan follows the
 view in whole pixels; at rest the picture is drawn once more, exactly. Anything it shows that
-changes (`groundKeys`) makes the next frame draw directly. `FB.map.keepGround = false` in the
+changes (`groundKeys`) makes the next frame draw directly. A new picture is painted piece by piece
+in tasks of about 5 ms, and frames are drawn directly until it is complete. `FB.map.keepGround = false` in the
 console draws every frame whole, to compare. The sheet and the cached picture of the county
 borders share one allowance under the cap: only one of them has pixels at a time.
 

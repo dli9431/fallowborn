@@ -1227,6 +1227,8 @@ window.FB = window.FB || {};
     c.drawImage(realmTile, 0, 0, e.w, e.h, 0, 0, e.w, e.h);
     // the season's weather lies over both (js/map_overlays.js)
     e.washed = !!FB.mapOverlays && FB.mapOverlays.washTile(c, e);
+    // in this painting task, not in the first frame that shows the tile
+    FB.map.settleCanvas(e.view);
     e.we = washEpoch;
     e.stamp = ++changes;
   }
@@ -1671,9 +1673,9 @@ window.FB = window.FB || {};
      stop here: the frame then draws Simple.
      With kept, the record of the moving ground (js/mapview.js), nothing is
      drawn either: T.changedBoxes and T.drawPart then say and draw what the
-     picture it keeps still lacks. */
+     picture it keeps still lacks. again: the same frame after all draws here. */
   let drawing = null;
-  T.draw = function (ctx, sx, sy, z, flatA, kept) {
+  T.draw = function (ctx, sx, sy, z, flatA, kept, again) {
     const M = FB.map;
     if (!ground || !realm) T.ownershipChanged();
     if (!failed && !screenFits(M.canvas, heldBytes())) fail('memory');
@@ -1684,8 +1686,9 @@ window.FB = window.FB || {};
     if (zooming) wanted = [];
     // the tiles in view, without the ring around them, have to fit together
     else if (fixedBytes(true) + layout.bytes > T.capBytes()) { fail('memory'); return false; }
-    const moved = !lastView || lastView.sx !== sx || lastView.sy !== sy || lastView.z !== z;
-    lastView = { sx:sx, sy:sy, z:z };
+    const same = !!lastView && lastView.sx === sx && lastView.sy === sy && lastView.z === z;
+    const moved = same ? !!again && lastView.moved : true;
+    lastView = { sx:sx, sy:sy, z:z, moved:moved };
     if (moved) movedAt = now();
     // only animation frames take the rough copy; a direct render draws in full
     const smooth = ctx.imageSmoothingEnabled, rough = smooth && moved && !!M.inFrame;
