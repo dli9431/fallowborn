@@ -596,9 +596,13 @@ cap described below cannot hold one screen of tiles. The frame that finds this o
 Simple: the tiles and the worker are freed, and the world images come back. The player's choice
 does not change, and Settings says why Simple is shown. Full is tried again for a new world, when
 the player chooses Simple and then Full, after a reload and, if memory was short, when the map
-gets small enough. Short of that, a zoom whose own level does not fit the cap draws the next
-coarser level, so a very large window gets a softer map and never a partly finished one. When the
-browser reports that it lost its canvases, every tile is painted again.
+gets small enough. Short of that, a zoom whose own level does not fit the cap draws the nearest
+coarser level that does, so a very large window gets a softer map and never a partly finished one.
+The lowest level has no coarser one: each still frame there adds up the tiles its view really
+touches, cut off at the world's edges, and the map falls back to Simple when they do not fit
+together. The ring of tiles around the view never causes a fallback. Full returns only to a
+smaller map whose view would fit wherever it lies on the tiles, so a pan does not end it again.
+When the browser reports that it lost its canvases, every tile is painted again.
 
 On Full the backdrop is painted in 256-pixel tiles at four zoom levels (1, 2, 4 and 8 tile pixels per world cell, the
 nearest to the current zoom). Each tile has two layers: a ground layer with the terrain, the sea,
@@ -657,7 +661,10 @@ the border caches and the tiles, together with the ground painter's lookup data 
 space on the main thread and the worker's copy of the lookup data, the world grid and its
 scratch space. It is 96 MB on desktop and 32 MB on phones (touch or small
 screens); when a tile does not fit, the tiles farthest from the view are dropped first. On
-phones tiles are painted at a pixel ratio of at most 2. On every device the world-sized base and
+phones tiles are painted at a pixel ratio of at most 2. When the ratio the ground is painted for
+changes (a browser zoom, another screen), every tile is painted again, since river and shore
+widths and the marks on the ground are sized by it, and ground still under way for the old ratio
+is dropped; a resize that leaves it alone keeps the finished tiles. On every device the world-sized base and
 flat images are dropped while tiles are active, so an ownership change or a new map rebuilds only
 the realm data and a half-resolution simple base, which stands in for missing tiles.
 

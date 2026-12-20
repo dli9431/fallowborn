@@ -137,17 +137,33 @@ window.FB = window.FB || {};
     const dpr = (FB.map && FB.map.dpr) || 1;
     return profileOf().phone && dpr > PHONE_TILE_RATIO ? PHONE_TILE_RATIO / dpr : 1;
   };
+  /* Tile pixels per CSS pixel the ground is painted for: the device ratio,
+     at most PHONE_TILE_RATIO on phones. */
+  function paintRatio() {
+    const dpr = (FB.map && FB.map.dpr) || 1;
+    return profileOf().phone && dpr > PHONE_TILE_RATIO ? PHONE_TILE_RATIO : dpr;
+  }
   /* The level for a map zoom (canvas pixels per world cell): the nearest
-     power of two of the wanted tile density, within LEVELS; the next coarser
-     one when the cap cannot hold a screen of that level, so that a large
-     window shows a softer map rather than one with unfinished tiles. */
+     power of two of the wanted tile density, within LEVELS; a coarser one
+     while the cap cannot hold a screen of that level, so that a large window
+     shows a softer map rather than one with unfinished tiles. The lowest
+     level is given even when it does not fit: T.draw then stops the path. */
   T.levelFor = function (z) {
-    const target = z * T.density();
-    const s = clampInt(Math.pow(2, Math.round(Math.log(Math.max(target, 1e-6)) / Math.LN2)),
-      LEVELS[0], LEVELS[LEVELS.length - 1]);
+    const s = ownLevel(z);
     if (s === LEVELS[0] || !FB.world || !FB.map || !FB.map.canvas) return s;
-    return fixedBytes(true) + screenBytes(FB.map.canvas, s / z, s, 1) <= T.capBytes() ? s : s / 2;
+    return levelWithin(FB.map.canvas, z, s, fixedBytes(true));
   };
+  function ownLevel(z) {
+    const target = z * T.density();
+    return clampInt(Math.pow(2, Math.round(Math.log(Math.max(target, 1e-6)) / Math.LN2)),
+      LEVELS[0], LEVELS[LEVELS.length - 1]);
+  }
+  /* The level s, or the next coarser one whose screen fits under the cap
+     beside the other bytes wherever the view lies on the tiles. */
+  function levelWithin(size, z, s, other) {
+    while (s > LEVELS[0] && other + screenBytes(size, s / z, s, 1) > T.capBytes()) s /= 2;
+    return s;
+  }
   /* The flat close-zoom look (no grain, no baked borders) once the old
      renderer's cross-fade to its flat image is complete. */
   T.flatFor = function (z) {
@@ -193,15 +209,34 @@ window.FB = window.FB || {};
     const down = Math.min(Math.ceil(size.height * density / TILE) + extra, Math.ceil(w.H * level / TILE));
     return across * down * TILE * TILE * 4 * 2;
   }
-  /* Whether the cap holds one screen at every zoom, at the coarser of the
-     two levels a zoom may draw (at most 1 / sqrt(2) tile pixels per wanted
-     one). held is everything outside the tiles that is not sized by the
-     screen. */
+  /* A quick estimate that rules out a cap far too small at any zoom: the
+     fewest tiles that cover a screen at 1 / sqrt(2) tile pixels per wanted
+     one. A real view can need more, since it is seldom aligned to its tiles
+     and the lowest level has no coarser one, so T.draw also counts the tiles
+     it is about to show. held is everything outside the tiles that is not
+     sized by the screen. */
   function screenFits(size, held) {
-    return held + size.width * size.height * 4 * 2 +
+    return held + screenCanvases(size) +
       screenBytes(size, Math.SQRT1_2 * T.density(), LEVELS[LEVELS.length - 1], 0) <= T.capBytes();
   }
-  function heldBytes() { return fixedBytes(true) - bytesOf(FB.map.canvas) * 2; }
+  /* The visible canvas and the border cache as fixedBytes reserves it; the
+     cache keeps an older, larger size until close zoom draws it again. */
+  function screenCanvases(size) {
+    const screen = size.width * size.height * 4;
+    return screen + Math.max(screen, bytesOf(FB.map.countyBorderCanvas));
+  }
+  function heldBytes() { return fixedBytes(true) - screenCanvases(FB.map.canvas); }
+  /* Whether a screen at a zoom fits wherever the view lies on the tiles, at
+     the level it would be drawn with; at the lowest level the tiles end at
+     the world's edges. Asked before Full returns, so that the next pan does
+     not end it again. */
+  function anyViewFits(size, z, held) {
+    const w = FB.world, other = held + screenCanvases(size);
+    if (levelWithin(size, z, ownLevel(z), other) > LEVELS[0]) return true;
+    const across = Math.min((Math.ceil(size.width / z / TILE) + 1) * TILE, w.W);
+    const down = Math.min((Math.ceil(size.height / z / TILE) + 1) * TILE, w.H);
+    return other + across * down * 4 * 2 <= T.capBytes();
+  }
   /* Bytes held now by every retained map canvas, tiles included. */
   T.retainedBytes = function () {
     if (!FB.map || !FB.map.canvas) return 0;
@@ -260,10 +295,12 @@ window.FB = window.FB || {};
     return true;
   }
   /* Keep the cap after it shrank or the fixed canvases grew (a resize, a
-     border cache): tiles out of view go first, then the farthest in view. */
+     border cache): tiles out of view go first, then the farthest in view,
+     and the next frame takes a coarser level or stops the path. */
   function trim() {
-    makeRoom(0, -1, null, false);
+    if (makeRoom(0, -1, null, false)) return;
     makeRoom(0, -1, null, true);
+    FB.map.request();
   }
 
   /* ---------- world images ---------- */
@@ -342,11 +379,28 @@ window.FB = window.FB || {};
     T.ownershipChanged();
     FB.map.request();
   };
-  /* The map canvas changed size: Full returns when it fits again. */
+  /* The map canvas was sized again. A new pixel ratio changes the widths of
+     rivers and shores and the sizes of the marks on the ground, so every
+     tile is painted again; the lookup tables do not depend on it, and ground
+     under way for the old ratio is dropped. After a memory shortage Full
+     returns once a smaller map fits, judged by the kind of device that
+     T.reset is about to read. */
   T.resized = function () {
     const el = FB.map && FB.map.canvas;
+    if (T.active() && ground && ground.painter && ground.ratio !== paintRatio()) {
+      ground.ratio = paintRatio();
+      groundEpoch++;
+      job = null;
+      FB.map.request();
+    }
     if (!T.enabled || failed !== 'memory' || !el || !FB.world || !settled) return;
-    if (el.width * el.height >= shortage.area || !screenFits(el, shortage.held)) return;
+    if (el.width * el.height >= shortage.area) return;
+    const before = profile;
+    profile = detectProfile();
+    if (!screenFits(el, shortage.held) || !anyViewFits(el, FB.map.zoom, shortage.held)) {
+      profile = before;
+      return;
+    }
     T.reset();
     FB.map.buildBase();
     FB.map.request();
@@ -726,7 +780,7 @@ window.FB = window.FB || {};
         tables:null, light:null, gen:++tablesGen, ratio:1 };
       job = null;
       if (ground.painter) {
-        ground.ratio = (M.dpr || 1) * T.density();
+        ground.ratio = paintRatio();
         // the worker builds the tables off the main thread; without it, now
         T.stats.prepareMs = null;
         if (!workerPrepare()) fullTables();
@@ -1168,7 +1222,9 @@ window.FB = window.FB || {};
   /* The tile record of a wanted tile, with both layer canvases allocated so
      the cap counts them before they are painted. Null when the cap cannot
      make room: a tile in view may drop any tile out of view, a ring tile
-     only farther ones. */
+     only farther ones. T.draw lets a view through only when its tiles fit,
+     so a tile in view finds no room only when something else has grown since:
+     the next frame then takes a coarser level or stops the path. */
   function claim(want) {
     let e = entries[want.key];
     const geo = geometry(want.s, want.tx, want.ty);
@@ -1176,6 +1232,7 @@ window.FB = window.FB || {};
     if (extra && !makeRoom(extra, want.visible ? -1 : want.dist, want.key)) {
       T.stats.capBlocked++;
       want.blocked = true;
+      if (want.visible) FB.map.request();
       return null;
     }
     if (!e) {
@@ -1316,17 +1373,18 @@ window.FB = window.FB || {};
       return laid;
     }
     const ring = [], tiles = [], seen = {};
+    let bytes = 0;
     for (let ty = Math.max(0, ty0 - 1); ty <= Math.min(maxTy, ty1 + 1); ty++) {
       for (let tx = Math.max(0, tx0 - 1); tx <= Math.min(maxTx, tx1 + 1); tx++) {
         const inView = tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1;
         const t = { key:tileKey(s, flat, tx, ty), tx:tx, ty:ty, inView:inView, geo:geometry(s, tx, ty) };
         ring.push(t);
-        if (inView) { seen[t.key] = true; tiles.push(t); }
+        if (inView) { seen[t.key] = true; tiles.push(t); bytes += t.geo.w * t.geo.h * 4 * 2; }
       }
     }
     T.stats.planLayouts++;
     laid = { world:w, W:w.W, H:w.H, s:s, flat:flat, tx0:tx0, ty0:ty0, tx1:tx1, ty1:ty1,
-      ring:ring, tiles:tiles, visible:seen };
+      ring:ring, tiles:tiles, visible:seen, bytes:bytes };
     return laid;
   }
 
@@ -1351,7 +1409,7 @@ window.FB = window.FB || {};
         d:(t.inView ? 0 : 1e8) + dist });
     }
     wanted.sort(function (a, b) { return a.d - b.d; });
-    return { s:s, span:span, tiles:layout.tiles };
+    return { s:s, span:span, tiles:layout.tiles, bytes:layout.bytes };
   }
 
   function schedule() {
@@ -1569,6 +1627,8 @@ window.FB = window.FB || {};
     const zooming = T.zooming();
     const layout = plan(sx, sy, z, flat, use.s);
     if (zooming) wanted = [];
+    // the tiles in view, without the ring around them, have to fit together
+    else if (fixedBytes(true) + layout.bytes > T.capBytes()) { fail('memory'); return false; }
     const moved = !lastView || lastView.sx !== sx || lastView.sy !== sy || lastView.z !== z;
     lastView = { sx:sx, sy:sy, z:z };
     if (moved) movedAt = now();
