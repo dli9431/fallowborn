@@ -1323,6 +1323,10 @@ window.FB = window.FB || {};
       borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys(z, tiled) : []);
   }
   function keysDiffer(a, b) { return a.some(function (key, i) { return key !== b[i]; }); }
+  const SEASON_KEY = 9; // the first of FB.mapOverlays.groundKeys
+  function anotherSeason(a, b) {
+    return a.every(function (key, i) { return key === b[i] || (i === SEASON_KEY && key && b[i]); });
+  }
   /* A browser paints a canvas when it is first copied after a change. This
      makes it do so now, in the task that drew on it, not in the next frame. */
   let settling = null;
@@ -1339,28 +1343,6 @@ window.FB = window.FB || {};
       if (piece.fresh) { piece.fresh = false; M.settleCanvas(piece.canvas); }
     });
   }
-  /* The kept ground of a resting view painted again piece by piece, as a list
-     of short steps, before the frame that shows a new season. Empty when there
-     is none or nothing changed; a frame in between finishes the rest. */
-  M.groundSteps = function () {
-    const g = ground, z = M.zoom, T = FB.mapTiles, tiled = !!(T && T.active());
-    if (!g || g.use !== 'rest' || !M.canvas || g.sx !== M.viewX || g.sy !== M.viewY || g.keys[0] !== z ||
-        g.keys[1] !== M.canvas.width || g.keys[2] !== M.canvas.height || g.keys[3] !== tiled ||
-        g.sheet !== sheet) return [];
-    const flatA = flatShare(z), borders = flatA > 0 ? countyBorders() : null;
-    const keys = groundKeys(z, tiled, borders), steps = [];
-    if (!keysDiffer(g.keys, keys)) return [];
-    g.keys = keys; g.due = [];
-    eachPiece(g, g.have, function (piece, ox, oy, x0, y0, x1, y1) { // at rest it has the screen alone
-      g.due.push([x0, y0, x1, y1]);
-      steps.push(function () {
-        if (ground !== g || !g.due.length || M.zoom !== z || M.viewX !== g.sx || M.viewY !== g.sy) return;
-        paintGround(g, g.due.shift(), z, flatA, tiled, borders);
-        settleSheet();
-      });
-    });
-    return steps;
-  };
   /* The box of the picture a view shows, in whole pixels. */
   function seenBox(g, sx, sy, z) {
     const x = Math.round((sx - g.sx) * z), y = Math.round((sy - g.sy) * z);
@@ -1424,8 +1406,47 @@ window.FB = window.FB || {};
   /* Complete a picture under way now (tests). True when there is one. */
   M.finishGround = function () {
     buildGround(Infinity);
+    catchUp(Infinity);
     return !!ground;
   };
+  /* What changed under a resting view, a tile or the season, is painted into
+     its kept ground in the same short tasks. The frames show the picture as it
+     is meanwhile, and one more frame the finished one. g.late holds the boxes
+     that wait, each on one piece. */
+  let lateTimer = null;
+  function lateBox(g, box) {
+    eachPiece(g, box, function (piece, ox, oy, x0, y0, x1, y1) {
+      if (!g.late.some(function (q) { return q[0] <= x0 && q[1] <= y0 && q[2] >= x1 && q[3] >= y1; })) g.late.push([x0, y0, x1, y1]);
+    });
+  }
+  function areaOf(boxes) {
+    return boxes.reduce(function (sum, q) { return sum + (q[2] - q[0]) * (q[3] - q[1]); }, 0);
+  }
+  function catchUp(ms) {
+    if (lateTimer) { clearTimeout(lateTimer); lateTimer = null; }
+    const g = ground, z = M.zoom, T = FB.mapTiles, end = clock() + ms;
+    // a view that moved on is looked after by its next frame
+    if (!g || !g.late.length || g.use !== 'rest' || g.sheet !== sheet || !T || !T.active() || T.zooming() ||
+        g.sx !== M.viewX || g.sy !== M.viewY || (FB.game && FB.game.fastForwarding)) return;
+    const flatA = flatShare(z), borders = flatA > 0 ? countyBorders() : null, wait = [];
+    if (keysDiffer(g.keys, groundKeys(z, true, borders))) return;
+    let painted = false;
+    while (g.late.length) {
+      const box = g.late.shift();
+      // a tile that is painted again at the moment: the frame it asks for comes back here
+      if (!T.covers(g.sx, g.sy, z, box)) { wait.push(box); continue; }
+      paintGround(g, box, z, flatA, true, borders);
+      settleSheet();
+      painted = true;
+      if (g.late.length && clock() >= end) {
+        g.late = g.late.concat(wait);
+        lateTimer = setTimeout(function () { catchUp(BUILD_MS); }, 0);
+        return;
+      }
+    }
+    g.late = wait;
+    if (painted) M.request();
+  }
   /* Draw a frame's ground from the kept picture. False with nothing drawn when
      the frame has to draw it directly: the tile path has to stop, or there is
      no picture of this ground yet. */
@@ -1435,20 +1456,20 @@ window.FB = window.FB || {};
     const keys = groundKeys(z, tiled, borders);
     const g = ground;
     if (tiled && !FB.mapTiles.draw(ctx, sx, sy, z, flatA, true)) { ground = building = null; return false; }
-    if (resting && tiled && FB.mapTiles.stats.frame.missing) {
-      ground = building = null; groundWaits = true;
-      return false;
-    }
-    // the frame that completes the view is drawn directly too
-    if (resting && groundWaits) { groundWaits = false; ground = building = null; return false; }
     // the lines of the spatial tiles in view stay traced
     if (borders) borderTilesShown = (Math.ceil(width / z / DEJURE_TILE_SIZE) + 1) * (Math.ceil(height / z / DEJURE_TILE_SIZE) + 1);
     const seen = g || building ? seenBox(g || building, sx, sy, z) : null;
     function serves(q) { // whether a picture can show this frame, or will
-      return q.sheet === sheet && !keysDiffer(q.keys, keys) &&
-        (resting ? q.use === 'rest' && q.sx === sx && q.sy === sy : meets(seen, q.have));
+      return q.sheet === sheet && (resting ? q.use === 'rest' && q.sx === sx && q.sy === sy : meets(seen, q.have)) &&
+        (!keysDiffer(q.keys, keys) || (resting && tiled && q === g && anotherSeason(q.keys, keys)));
     }
     if (!g || !serves(g)) {
+      if (resting && tiled && FB.mapTiles.stats.frame.missing) {
+        ground = building = null; groundWaits = true;
+        return false;
+      }
+      // the frame that completes the view is drawn directly too
+      if (resting && groundWaits) { groundWaits = false; ground = building = null; return false; }
       ground = null;
       if (!building || !serves(building)) beginGround(sx, sy, z, tiled, use, keys);
       return false;
@@ -1456,15 +1477,24 @@ window.FB = window.FB || {};
     const was = g.seen;
     g.seen = seen; g.use = use;
     let parts = uncovered(g, seen);
-    if (tiled) {
-      const changed = FB.mapTiles.changedBoxes(g, g.sx, g.sy, z, g.have, seen);
-      if (!changed) { ground = null; beginGround(sx, sy, z, tiled, use, keys); return false; }
-      parts = parts.concat(resting ? fewBoxes(g, changed, width * height / 4) : changed);
+    if (keysDiffer(g.keys, keys)) { // a new season over a resting view
+      g.keys = keys;
+      g.late = [];
+      lateBox(g, g.have);
     }
-    parts = parts.concat(g.due);
-    g.due = [];
-    // what waited for a resting frame is painted before the picture moves on
-    if (!resting && g.late.length) { parts = parts.concat(g.late); g.late = []; }
+    if (tiled) {
+      const changed = FB.mapTiles.changedBoxes(g, g.sx, g.sy, z, g.have, seen, resting);
+      // what still waits when the picture moves on is painted now, unless it is much
+      if (!changed || (!resting && areaOf(g.late) > width * height / 4)) {
+        ground = null;
+        beginGround(sx, sy, z, tiled, use, keys);
+        return false;
+      }
+      if (resting) {
+        changed.forEach(function (box) { lateBox(g, box); });
+        if (g.late.length && !lateTimer) lateTimer = setTimeout(function () { catchUp(BUILD_MS); }, 0);
+      } else { parts = parts.concat(changed, g.late); g.late = []; }
+    }
     for (let i = 0; i < parts.length; i++) paintGround(g, parts[i], z, flatA, tiled, borders);
     M.groundStats.frames++; M.groundStats.parts += parts.length;
     const x = seen[0], y = seen[1]; // the view's left top corner in the picture
@@ -1532,25 +1562,6 @@ window.FB = window.FB || {};
       strips.push(a ? [have[0], from, have[2], to] : [from, have[1], to, have[3]]);
     }
     return strips;
-  }
-  /* Tiles of a resting view that are finished together are shown over a few
-     frames: the boxes one frame paints, up to an area but at least one. The
-     others wait in g.late, showing the tile as it was. */
-  function fewBoxes(g, boxes, area) {
-    const all = g.late.slice(), now = [];
-    boxes.forEach(function (box) {
-      if (!all.some(function (q) { return q[0] === box[0] && q[1] === box[1] && q[2] === box[2] && q[3] === box[3]; })) all.push(box);
-    });
-    let sum = 0;
-    while (all.length) {
-      const q = all[0], size = (q[2] - q[0]) * (q[3] - q[1]);
-      if (now.length && sum + size > area) break;
-      sum += size;
-      now.push(all.shift());
-    }
-    g.late = all;
-    if (all.length) M.request();
-    return now;
   }
   /* The stretches of one axis between two places of the picture, each on one
      row or column of pieces: [from, to, what to add for the place on it, its
@@ -2541,9 +2552,12 @@ window.FB = window.FB || {};
     }
   }
 
-  /* New county colors with the same owners, borders and names. */
-  M.recolor = function () {
+  /* New county colors with the same owners, borders and names. late: they may
+     show a moment later, so a resting view keeps its picture until they are
+     painted; otherwise, as for another map mode, the next frame shows them. */
+  M.recolor = function (late) {
     if (!M.canvas || !FB.world) return;
+    if (!late && ground && ground.use === 'rest') ground = null;
     if (FB.mapTiles && FB.mapTiles.dropsWorldCanvases()) FB.mapTiles.ownershipChanged();
     else M.buildBase();
     M.request();

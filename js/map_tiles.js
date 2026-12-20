@@ -1725,9 +1725,10 @@ window.FB = window.FB || {};
      boxes of its pixels to draw again, or null when all of it has to be. have
      is the box the picture covers, seen the one on the screen: a tile outside
      it waits until it is seen. What stands in for a tile that is not finished
-     may come from any other, so it is drawn again after every change. The
-     record is brought up to date. */
-  T.changedBoxes = function (kept, sx, sy, z, have, seen) {
+     may come from any other, so it is drawn again after every change; with
+     waits, the picture goes on showing the tile as it was until it is finished.
+     The record is brought up to date. */
+  T.changedBoxes = function (kept, sx, sy, z, have, seen, waits) {
     const level = drawing.layout.s + (drawing.flat ? 'f' : 'g');
     const before = kept.level === level ? kept.tiles : null, now = {}, boxes = [];
     for (const t of tilesMeeting(sx, sy, z, have)) {
@@ -1735,6 +1736,7 @@ window.FB = window.FB || {};
       now[t.key] = stamp;
       // a tile that was not in the picture lies wholly in a part painted after this
       if (held === undefined || held === stamp) continue;
+      if (waits && !ready(e)) { now[t.key] = held; continue; }
       const box = [Math.round((geo.x0 - sx) * z), Math.round((geo.y0 - sy) * z),
         Math.round((geo.x0 + geo.cw - sx) * z), Math.round((geo.y0 + geo.ch - sy) * z)];
       if (box[0] >= seen[2] || box[1] >= seen[3] || box[2] <= seen[0] || box[3] <= seen[1]) { now[t.key] = held; continue; }
@@ -1743,6 +1745,10 @@ window.FB = window.FB || {};
     }
     kept.level = level; kept.tiles = now;
     return before ? boxes : null;
+  };
+  /* Whether finished tiles cover this box of a kept picture. */
+  T.covers = function (sx, sy, z, box) {
+    return tilesMeeting(sx, sy, z, box).every(function (t) { return ready(entries[t.key]); });
   };
   /* Draw the tiles of the last frame's level inside one box; rough is the
      unsmoothed copy of a moving view. */

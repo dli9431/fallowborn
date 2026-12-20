@@ -190,6 +190,34 @@ test('a resting view keeps its ground exactly and repaints what changed', async 
   });
 });
 
+test('a new season comes into a resting Full view without a frame drawn whole', async function ({ page }, testInfo) {
+  await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+  await page.evaluate(prepare);
+  const result = await page.evaluate(function () {
+    const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, H = window.groundCheck, g = M.groundStats;
+    const d = FB.state.date, season = d.season;
+    return [null, 'weather'].map(function (view) {
+      O.setView(view);
+      H.show(false, 14);
+      for (let i = 0; i < 4; i++) H.frame(true);
+      const old = H.pixels(), before = [g.frames, g.whole];
+      d.season = (season + 1) % 4;
+      O.frame(); O.finish();
+      for (let i = 0; i < 3; i++) H.frame(true); // the tiles still have to be painted
+      T.flush();
+      for (let i = 0; i < 3; i++) H.frame(true);
+      const kept = g.frames - before[0], whole = g.whole - before[1], now = H.pixels(), all = H.whole();
+      d.season = season;
+      O.frame(); O.finish(); T.flush();
+      return { view:view, kept:kept, whole:whole, changed:H.differing(old, all) > 0.004, off:H.differing(now, all) };
+    });
+  });
+  result.forEach(function (row) {
+    expect([row.kept, row.whole, row.changed], (row.view || 'realm') + ' view').toEqual([6, 0, true]);
+    expect(row.off, (row.view || 'realm') + ' view in the new season').toBeLessThan(0.0005);
+  });
+});
+
 test('a ground is painted in tasks between frames drawn directly', async function ({ page }, testInfo) {
   await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
   await page.evaluate(prepare);

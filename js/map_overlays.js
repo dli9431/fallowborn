@@ -160,10 +160,10 @@ window.FB = window.FB || {};
     if (live()) syncWash();
     recolor();
   };
-  function recolor() {
+  function recolor(late) {
     if (!live() || !FB.map.ownerOf) return;
     O.stats.recolors++;
-    FB.map.recolor();
+    FB.map.recolor(late);
   }
   /* Called by FB.map.countyLayers: the county colors of the chosen view, in
      place of the realm colors and weights. */
@@ -317,12 +317,22 @@ window.FB = window.FB || {};
     // the strokes and signs of the view as it stands, so the first frame only draws them
     steps.push(function () { strokesAround(s); });
     steps.push(function () {
-      const M = FB.map, k = M.zoom / M.dpr, cls = signClass(k), ready = {};
-      signFronts(s, cls, k).list.forEach(function (front) {
-        if (ready[front.id]) return;
-        ready[front.id] = true;
-        FB.mapIcons.draw(null, 'weather', front.id, 0, 0, SIGN_PX[cls] * M.dpr, M.dpr);
+      const M = FB.map, k = M.zoom / M.dpr, cls = signClass(k), fronts = signFronts(s, cls, k), ready = {}, more = [];
+      const margin = fronts.step / 2, right = M.viewX + M.canvas.width / M.zoom, below = M.viewY + M.canvas.height / M.zoom;
+      fronts.list.forEach(function (front) {
+        // a front too narrow for the full sign gets the smaller one
+        const scale = front.depth < signDepth(cls, 0, k) ? 0.75 : 1, name = front.id + scale;
+        if (!ready[name] && (scale === 1 || (cls && front.depth >= signDepth(cls, 1, k)))) {
+          ready[name] = true;
+          more.push(function () {
+            FB.mapIcons.draw(null, 'weather', front.id, 0, 0, SIGN_PX[cls] * scale * M.dpr, M.dpr);
+          });
+        }
+        if (front.x > M.viewX - margin && front.x < right + margin && front.y > M.viewY - margin && front.y < below + margin) {
+          more.push(function () { signPlaces(s, front, fronts.step, SIGN_PX[cls] * 0.35 / k); });
+        }
       });
+      steps.unshift.apply(steps, more);
     });
     // the one paint of the season; the previous wash stays up until here
     steps.push(function () {
@@ -390,17 +400,12 @@ window.FB = window.FB || {};
     let steps = [];
     if (O.view === 'weather') {
       steps = M.ownerOf ? M.recolorSteps() : null;
-      if (steps) O.stats.recolors++; else steps = [recolor];
+      if (steps) O.stats.recolors++; else steps = [function () { recolor(true); }];
     } else if (washed() && !(FB.mapTiles && FB.mapTiles.active())) {
       steps.push(function () {
         simpleSteps(M.simpleImage()).forEach(function (step) { steps.push(step); });
       });
     }
-    // at last the kept ground of a resting view, once no other step is left
-    steps.push(function last() {
-      if (steps.length) steps.push(last);
-      else M.groundSteps().forEach(function (step) { steps.push(step); });
-    });
     return steps;
   }
   O.pending = function () { return !!job || later.length > 0; };
@@ -512,7 +517,8 @@ window.FB = window.FB || {};
      each with its wash. */
   O.patch = function (ctx, source) {
     if (!washed() || !live() || outOfDate(source)) return;
-    simple.rects.forEach(function (q) { washedPart(ctx, source, q); });
+    // magnified smoothly, a changed cell also shows half a cell beyond its own
+    simple.rects.forEach(function (q) { washedPart(ctx, source, [q[0] - 1, q[1] - 1, q[2] + 2, q[3] + 2]); });
   };
   O.backdrop = function (source) {
     if (!washed() || !live()) return source;
@@ -544,7 +550,7 @@ window.FB = window.FB || {};
   function washedPart(c, source, q) {
     c.save();
     c.beginPath(); c.rect(q[0], q[1], q[2], q[3]); c.clip();
-    c.drawImage(source, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]);
+    c.drawImage(source, 0, 0); // clipped, not cut out, so that a magnified edge blends with what lies beside it
     drawWash(c, 0, 0, 1, source.width, source.height, 'low', [q[0], q[1], q[0] + q[2], q[1] + q[3]]);
     c.restore();
   }
@@ -1088,10 +1094,14 @@ window.FB = window.FB || {};
     s.signs[key] = { step:step, reach:reach, list:list };
     return s.signs[key];
   }
+  // how deep a place must lie in its weather for a full sign, or a small one
+  function signDepth(cls, small, k) {
+    return (SIGN_PX[cls] * (small ? 0.75 * 0.36 : 0.5) + (small || !cls ? 0 : 5)) / (CELL * k);
+  }
   // other deep places near a front's sign, deepest first
-  function signPlaces(front, step, apart) {
+  function signPlaces(s, front, step, apart) {
     if (front.places) return front.places;
-    const s = season, unit = Math.max(1, Math.round(step / CELL / 14)), r = Math.floor(step / CELL / 2);
+    const unit = Math.max(1, Math.round(step / CELL / 14)), r = Math.floor(step / CELL / 2);
     const cx = Math.floor(front.x / CELL), cy = Math.floor(front.y / CELL), all = [];
     for (let y = Math.max(0, cy - r); y <= Math.min(s.H - 1, cy + r); y += unit) {
       for (let x = Math.max(0, cx - r); x <= Math.min(s.W - 1, cx + r); x += unit) {
@@ -1128,13 +1138,13 @@ window.FB = window.FB || {};
       let placed = false;
       for (let n = 0; n < sizes.length && !placed; n++) {
         const px = size * sizes[n], h = px / 2 + 1.5 * dpr;
-        const need = (SIGN_PX[cls] * sizes[n] * (n ? 0.36 : 0.5) + (n || !cls ? 0 : 5)) / (CELL * k);
+        const need = signDepth(cls, n, k);
         if (front.depth < need) continue;
         // its own place first; the others are only looked for once that one is taken
         let places = front.places || [front];
         for (let p = 0; p < places.length || !front.places; p++) {
           if (p === places.length) {
-            places = signPlaces(front, fronts.step, SIGN_PX[cls] * 0.35 / k);
+            places = signPlaces(season, front, fronts.step, SIGN_PX[cls] * 0.35 / k);
             if (p === places.length) break;
           }
           if (places[p].depth < need) break;
