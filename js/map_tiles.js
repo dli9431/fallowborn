@@ -1211,7 +1211,9 @@ window.FB = window.FB || {};
     // the season's weather lies over both (js/map_overlays.js)
     e.washed = !!FB.mapOverlays && FB.mapOverlays.washTile(c, e);
     e.we = washEpoch;
+    e.stamp = ++composed;
   }
+  let composed = 0; // tells one finished view of a tile from the next
   /* Another season's weather, or none: the finished tiles it changes have
      their realm layer laid again in painting tasks, and show what they have
      until then. A tile without weather before and after stays as it is. */
@@ -1648,8 +1650,12 @@ window.FB = window.FB || {};
      finished tiles of another level stretched over it. Nothing is painted
      here; missing tiles are queued for the next painting task, except
      while the player zooms. False, with nothing drawn, when the path has to
-     stop here: the frame then draws Simple. */
-  T.draw = function (ctx, sx, sy, z, flatA) {
+     stop here: the frame then draws Simple.
+     With kept, the record of the moving ground (js/mapview.js), nothing is
+     drawn either: T.changedBoxes and T.drawPart then say and draw what the
+     picture it keeps still lacks. */
+  let drawing = null;
+  T.draw = function (ctx, sx, sy, z, flatA, kept) {
     const M = FB.map;
     if (!ground || !realm) T.ownershipChanged();
     if (!failed && !screenFits(M.canvas, heldBytes())) fail('memory');
@@ -1667,21 +1673,62 @@ window.FB = window.FB || {};
     const smooth = ctx.imageSmoothingEnabled, rough = smooth && moved && !!M.inFrame;
     const frame = { level:layout.s, flat:flat, visible:layout.tiles.length, drawn:0, missing:0, simple:0,
       stretched:0, held:use.s !== T.levelFor(z), rough:rough };
-    const simple = M.base && M.base.width ? (flat ? M.baseFlat : M.base) : null;
+    drawing = { layout:layout, flat:flat, frame:frame };
+    if (kept) {
+      for (const t of layout.tiles) if (ready(entries[t.key])) frame.drawn++; else frame.missing++;
+    } else {
+      fillVoid(ctx, sx, sy, z);
+      if (rough) ctx.imageSmoothingEnabled = false;
+      drawTiles(ctx, sx, sy, z, null);
+      ctx.imageSmoothingEnabled = smooth;
+    }
+    T.stats.frame = frame;
+    if (zooming) settleLater(ZOOM_SETTLE_MS);
+    else if (rough) settleLater(SETTLE_MS);
+    schedule();
+    return true;
+  };
+  /* What changed in the last frame's tiles since the record was made: boxes of
+     canvas pixels to draw again, or null when all of it has to be. A tile that
+     is not finished is drawn again every frame. The record is brought up to
+     date. */
+  T.changedBoxes = function (kept, sx, sy, z) {
+    const layout = drawing.layout, level = layout.s + (drawing.flat ? 'f' : 'g');
+    const before = kept.level === level ? kept.tiles : null, now = {}, boxes = [];
+    for (const t of layout.tiles) {
+      const e = entries[t.key], stamp = ready(e) ? e.stamp : 0, geo = t.geo;
+      now[t.key] = stamp;
+      // a tile that was not in view lies wholly in the part the pan uncovered
+      if (!before || (stamp && (before[t.key] === undefined || before[t.key] === stamp))) continue;
+      boxes.push([Math.round((geo.x0 - sx) * z), Math.round((geo.y0 - sy) * z),
+        Math.round((geo.x0 + geo.cw - sx) * z), Math.round((geo.y0 + geo.ch - sy) * z)]);
+    }
+    kept.level = level; kept.tiles = now;
+    return before ? boxes : null;
+  };
+  /* Draw the last frame's tiles inside one box, with the rough copy of a
+     moving view. */
+  T.drawPart = function (ctx, sx, sy, z, box) {
     fillVoid(ctx, sx, sy, z);
-    if (rough) ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = false;
+    drawTiles(ctx, sx, sy, z, box);
+  };
+  function drawTiles(ctx, sx, sy, z, box) {
+    const M = FB.map, layout = drawing.layout, flat = drawing.flat, frame = drawing.frame;
+    const simple = M.base && M.base.width ? (flat ? M.baseFlat : M.base) : null;
     for (const t of layout.tiles) {
       const geo = t.geo;
       const X0 = Math.round((geo.x0 - sx) * z), Y0 = Math.round((geo.y0 - sy) * z);
       const X1 = Math.round((geo.x0 + geo.cw - sx) * z), Y1 = Math.round((geo.y0 + geo.ch - sy) * z);
       if (X1 <= X0 || Y1 <= Y0) continue;
+      if (box && (X0 >= box[2] || X1 <= box[0] || Y0 >= box[3] || Y1 <= box[1])) continue;
       const e = entries[t.key];
       if (ready(e)) {
         ctx.drawImage(e.view, 0, 0, e.w, e.h, X0, Y0, X1 - X0, Y1 - Y0);
-        frame.drawn++;
+        if (!box) frame.drawn++;
         continue;
       }
-      frame.missing++;
+      if (!box) frame.missing++;
       if (simple) {
         ctx.drawImage(simple, geo.x0, geo.y0, geo.cw, geo.ch, X0, Y0, X1 - X0, Y1 - Y0);
         frame.simple++;
@@ -1694,11 +1741,5 @@ window.FB = window.FB || {};
       }
       if (stretchInto(ctx, geo, layout.s, flat, sx, sy, z)) frame.stretched++;
     }
-    ctx.imageSmoothingEnabled = smooth;
-    T.stats.frame = frame;
-    if (zooming) settleLater(ZOOM_SETTLE_MS);
-    else if (rough) settleLater(SETTLE_MS);
-    schedule();
-    return true;
-  };
+  }
 })();

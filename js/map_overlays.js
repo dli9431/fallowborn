@@ -316,7 +316,7 @@ window.FB = window.FB || {};
     // the strokes and signs of the view as it stands, so the first frame only draws them
     steps.push(function () {
       const M = FB.map;
-      if (M.zoom / M.dpr >= STROKE_FROM) eachStroke(s, M.viewX, M.viewY, M.zoom, function () {});
+      if (M.zoom / M.dpr >= STROKE_FROM) eachStroke(s, M.viewX, M.viewY, M.zoom, null, function () {});
     });
     steps.push(function () {
       const M = FB.map, k = M.zoom / M.dpr;
@@ -496,7 +496,9 @@ window.FB = window.FB || {};
     return simple.canvas;
   };
   /* The world images were painted again: in these rectangles, or whole. */
+  let basePaints = 0;
   O.basePainted = function (rects) {
+    basePaints++;
     if (simple) simple.rects = rects && simple.rects ? simple.rects.concat(rects) : null;
   };
 
@@ -523,8 +525,9 @@ window.FB = window.FB || {};
     return list;
   }
   /* Calls visit(x, y, style, variant, wx, wy) for every stroke group in view,
-     in canvas pixels. The step between groups follows the zoom in bands. */
-  function eachStroke(s, sx, sy, z, visit) {
+     in canvas pixels, or in one box of them. The step between groups follows
+     the zoom in bands. */
+  function eachStroke(s, sx, sy, z, box, visit) {
     const M = FB.map, el = M.canvas, k = z / M.dpr, half = FB.mapIcons.STROKE_SIZE * M.dpr / 2;
     let step = 1;
     while (step * k < STROKE_STEP) step *= 1.4;
@@ -532,16 +535,17 @@ window.FB = window.FB || {};
     if (!cache || cache.step !== step || cache.count > MAX_BLOCKS) {
       cache = s.strokes = { step:step, count:0, blocks:{} };
     }
+    const x0 = box ? box[0] : 0, y0 = box ? box[1] : 0, x1 = box ? box[2] : el.width, y1 = box ? box[3] : el.height;
     const span = BLOCK * step, m = half / z;
-    const bx1 = Math.floor((sx + el.width / z + m) / span), by1 = Math.floor((sy + el.height / z + m) / span);
-    for (let by = Math.floor((sy - m) / span); by <= by1; by++) {
-      for (let bx = Math.floor((sx - m) / span); bx <= bx1; bx++) {
+    const bx1 = Math.floor((sx + x1 / z + m) / span), by1 = Math.floor((sy + y1 / z + m) / span);
+    for (let by = Math.floor((sy + y0 / z - m) / span); by <= by1; by++) {
+      for (let bx = Math.floor((sx + x0 / z - m) / span); bx <= bx1; bx++) {
         const key = bx + ':' + by;
         let list = cache.blocks[key];
         if (!list) { list = cache.blocks[key] = strokeBlock(s, step, bx, by); cache.count++; }
         for (let i = 0; i < list.length; i += 4) {
           const x = (list[i] - sx) * z, y = (list[i + 1] - sy) * z;
-          if (x < -half || y < -half || x > el.width + half || y > el.height + half) continue;
+          if (x < x0 - half || y < y0 - half || x > x1 + half || y > y1 + half) continue;
           visit(x, y, list[i + 2], list[i + 3], list[i], list[i + 1]);
         }
       }
@@ -552,21 +556,29 @@ window.FB = window.FB || {};
     ctx.drawImage(sheet.canvas, variant * sheet.size, 0, sheet.size, sheet.size,
       Math.round(x - full / 2), Math.round(y - full / 2), full, full);
   }
-  /* bare: the frame's backdrop carries no wash, so it is laid here. */
-  O.under = function (ctx, sx, sy, z, bare) {
-    O.stats.strokes = 0;
+  /* bare: the frame's backdrop carries no wash, so it is laid here. With a box
+     only the groups that reach into it are drawn; O.stats.strokes counts the
+     last whole drawing. */
+  O.under = function (ctx, sx, sy, z, bare, box) {
+    if (!box) O.stats.strokes = 0;
     if (!live() || !weatherShown() || !season) return;
     const dpr = FB.map.dpr;
     if (bare && washed()) drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, 'low');
     if (z / dpr >= STROKE_FROM) {
       let count = 0;
-      eachStroke(season, sx, sy, z, function (x, y, style, variant) {
+      eachStroke(season, sx, sy, z, box, function (x, y, style, variant) {
         stampStroke(ctx, x, y, style, variant, dpr);
         count++;
       });
-      O.stats.strokes = count;
+      if (!box) O.stats.strokes = count;
     }
     if (motionRuns()) drawMotion(ctx, sx, sy, z);
+  };
+  /* What O.under and the Simple backdrop draw from, as values to compare: a
+     kept picture of them is out of date once any of these changed. */
+  O.groundKeys = function () {
+    const shown = live() && weatherShown() && season;
+    return [shown ? season : null, shown && keyedView(), washId, basePaints];
   };
 
   /* ---------- motion ----------
@@ -589,7 +601,7 @@ window.FB = window.FB || {};
   function drawMotion(ctx, sx, sy, z) {
     const dpr = FB.map.dpr, at = now(), places = [];
     if (z / dpr >= STROKE_FROM) {
-      eachStroke(season, sx, sy, z, function (x, y, style, variant, wx, wy) {
+      eachStroke(season, sx, sy, z, null, function (x, y, style, variant, wx, wy) {
         if (style !== 'cracks') places.push([x, y, style, variant, hash(Math.round(wx * 16), Math.round(wy * 16), 7)]);
       });
     }

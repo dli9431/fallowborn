@@ -248,6 +248,10 @@ window.FB = window.FB || {};
     // a lost graphics process blanks every canvas, the tiles included
     if (FB.mapTiles) M.hilite.addEventListener('contextrestored', FB.mapTiles.lost);
     if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetShade);
+    // and so are the kept ground and borders
+    M.hilite.addEventListener('contextlost', dropGround);
+    M.hilite.addEventListener('contextrestored', dropGround);
+    if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', dropGround);
 
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -265,6 +269,7 @@ window.FB = window.FB || {};
   M.useWorld = function () {
     if (!M.canvas || !FB.world) return;
     forgetPainted();
+    ground = null;
     M.base.width = FB.world.W; M.base.height = FB.world.H;
     /* flat close-zoom backdrop, same 1:1 raster geometry as the base */
     M.baseFlat.width = FB.world.W; M.baseFlat.height = FB.world.H;
@@ -978,16 +983,20 @@ window.FB = window.FB || {};
     });
     return lines;
   }
+  /* 2 along a coast and between realms, 1 between the lands of two holders in
+     one realm, 0 inside the lands of one holder. */
+  function lineStrength(cache, line) {
+    const u = line.u, v = line.v, owners = cache.keys[0], holders = cache.keys[1];
+    return !u || !v ? 2 : holders[u - 1] === holders[v - 1] ? 0 : owners[u - 1] === owners[v - 1] ? 1 : 2;
+  }
   /* With the edge shift, the county borders of one spatial tile, graduated
      as below. */
   function shiftedBorderTile(cache, tx, ty) {
     const id = tx + ':' + ty;
     if (cache.tiles[id]) return cache.tiles[id];
-    const owners = cache.keys[0], holders = cache.keys[1];
     const paths = [new Path2D(), new Path2D(), new Path2D()], lines = keptBorderLines(tx, ty);
     for (let i = 0; i < lines.length; i++) {
-      const u = lines[i].u, v = lines[i].v, points = lines[i].points;
-      const path = paths[!u || !v ? 2 : holders[u - 1] === holders[v - 1] ? 0 : owners[u - 1] === owners[v - 1] ? 1 : 2];
+      const points = lines[i].points, path = paths[lineStrength(cache, lines[i])];
       path.moveTo(points[0], points[1]);
       for (let k = 2; k < points.length; k += 2) path.lineTo(points[k], points[k + 1]);
     }
@@ -1004,12 +1013,16 @@ window.FB = window.FB || {};
   function countyBorderTile(cache, tx, ty) {
     if (cache.shifted) return shiftedBorderTile(cache, tx, ty);
     const id = tx + ':' + ty;
-    if (cache.tiles[id]) return cache.tiles[id];
+    return cache.tiles[id] || (cache.tiles[id] = gridBorders(cache, tx, ty, -Infinity, -Infinity, Infinity, Infinity));
+  }
+  /* The borders of one spatial tile along the grid, graduated as above, as
+     far as they lie in a box of world cells. */
+  function gridBorders(cache, tx, ty, wx0, wy0, wx1, wy1) {
     const w = FB.world, W = w.W, H = w.H, grid = w.grid;
-    const x0 = Math.max(1, tx * DEJURE_TILE_SIZE);
-    const y0 = Math.max(1, ty * DEJURE_TILE_SIZE);
-    const x1 = Math.min(W - 1, (tx + 1) * DEJURE_TILE_SIZE - 1);
-    const y1 = Math.min(H - 1, (ty + 1) * DEJURE_TILE_SIZE - 1);
+    const x0 = Math.max(1, tx * DEJURE_TILE_SIZE, Math.floor(wx0));
+    const y0 = Math.max(1, ty * DEJURE_TILE_SIZE, Math.floor(wy0));
+    const x1 = Math.min(W - 1, (tx + 1) * DEJURE_TILE_SIZE - 1, Math.ceil(wx1));
+    const y1 = Math.min(H - 1, (ty + 1) * DEJURE_TILE_SIZE - 1, Math.ceil(wy1));
     const owners = cache.keys[0], holders = cache.keys[1];
     const paths = [new Path2D(), new Path2D(), new Path2D()];
     function strength(u, v) {
@@ -1054,7 +1067,26 @@ window.FB = window.FB || {};
           }
         }
       }
-    cache.tiles[id] = paths;
+    return paths;
+  }
+  /* The drawn borders of one spatial tile as far as they reach into a box of
+     world cells: only the pieces of each line that do. */
+  function shiftedBorders(cache, tx, ty, wx0, wy0, wx1, wy1) {
+    const paths = [new Path2D(), new Path2D(), new Path2D()], lines = keptBorderLines(tx, ty);
+    for (let i = 0; i < lines.length; i++) {
+      const points = lines[i].points, path = paths[lineStrength(cache, lines[i])];
+      let down = false;
+      for (let k = 2; k < points.length; k += 2) {
+        const ax = points[k - 2], ay = points[k - 1], bx = points[k], by = points[k + 1];
+        if ((ax < wx0 && bx < wx0) || (ax > wx1 && bx > wx1) || (ay < wy0 && by < wy0) || (ay > wy1 && by > wy1)) {
+          down = false;
+          continue;
+        }
+        if (!down) path.moveTo(ax, ay);
+        path.lineTo(bx, by);
+        down = true;
+      }
+    }
     return paths;
   }
 
@@ -1079,16 +1111,163 @@ window.FB = window.FB || {};
       }
     }
   }
-  function drawCloseBorders(ctx, sx, sy, z, alpha) {
+  /* The same for one box of canvas pixels, into a context that is not scaled. */
+  function strokeBorderPart(paint, cache, sx, sy, z, box) {
+    // two pixels more, so that the ends of a cut line stay out of the box
+    const x0 = sx + (box[0] - 2) / z, y0 = sy + (box[1] - 2) / z, x1 = sx + (box[2] + 2) / z, y1 = sy + (box[3] + 2) / z;
+    const tx1 = Math.min(Math.floor((FB.world.W - 1) / DEJURE_TILE_SIZE), Math.floor(x1 / DEJURE_TILE_SIZE));
+    const ty1 = Math.min(Math.floor((FB.world.H - 1) / DEJURE_TILE_SIZE), Math.floor(y1 / DEJURE_TILE_SIZE));
+    const tiles = [];
+    for (let ty = Math.max(0, Math.floor(y0 / DEJURE_TILE_SIZE)); ty <= ty1; ty++) {
+      for (let tx = Math.max(0, Math.floor(x0 / DEJURE_TILE_SIZE)); tx <= tx1; tx++) {
+        tiles.push((cache.shifted ? shiftedBorders : gridBorders)(cache, tx, ty, x0, y0, x1, y1));
+      }
+    }
+    paint.scale(z, z); paint.translate(-sx, -sy);
+    paint.lineWidth = 1.2 / z;
+    paint.lineJoin = 'round'; paint.lineCap = 'round';
+    for (let cls = 0; cls < 3; cls++) {
+      paint.strokeStyle = BORDER_STYLE[cls];
+      for (let i = 0; i < tiles.length; i++) paint.stroke(tiles[i][cls]);
+    }
+  }
+  function countyBorders() {
     const shifted = M.shifted();
     if (M.countyBorderCache && M.countyBorderCache.shifted !== shifted) M.countyBorderCache = null;
     if (!M.countyBorderCache) {
-      const canvas = M.countyBorderCanvas || document.createElement('canvas');
-      M.countyBorderCanvas = canvas;
+      const canvas = borderCanvas();
       M.countyBorderCache = { keys:ownerHolderKeys(), tiles:{}, canvas:canvas,
         ctx:canvas.getContext('2d'), view:null, shifted:shifted };
     }
-    const cache = M.countyBorderCache, width = M.canvas.width, height = M.canvas.height;
+    return M.countyBorderCache;
+  }
+  function borderCanvas() {
+    return M.countyBorderCanvas || (M.countyBorderCanvas = document.createElement('canvas'));
+  }
+
+  /* ---------- the moving ground ----------
+     While the view pans at one zoom, what lies under the selection and the
+     names stands still on the land: the backdrop with the weather, the pen
+     strokes and the county borders. One screen of it is kept, and a frame
+     draws only the edges the pan uncovered and the tiles that changed, then
+     copies it. It wraps around: the view's left top corner sits at left, top,
+     and what leaves on one side makes room on the other, so nothing is moved.
+     It shares the canvas of the still border picture, which a moving frame
+     does not need, so it costs no memory of its own. The picture follows the
+     view in whole pixels. */
+  const REST_MS = 160;
+  let ground = null, restTimer = null;
+  M.keepGround = true; // off, every frame draws its backdrop whole
+  M.groundStats = { frames:0, whole:0, parts:0 };
+  /* Forget both pictures of the shared canvas. */
+  function dropGround() {
+    ground = null;
+    if (M.countyBorderCache) M.countyBorderCache.view = null;
+  }
+  function groundUsable(last, z, flatA, tiled) {
+    if (!M.keepGround || !M.viewMoved || !last || last.z !== z ||
+        last.width !== M.canvas.width || last.height !== M.canvas.height) return false;
+    if (FB.mapOverlays && FB.mapOverlays.motionRuns()) return false;
+    if (tiled) return !FB.mapTiles.zooming();
+    if (flatA > 0) return true;
+    // Simple keeps no border canvas at these zooms: only where there is room for one
+    const T = FB.mapTiles, more = M.countyBorderCanvas ? 0 : M.canvas.width * M.canvas.height * 4;
+    return !!T && !T.isPhone() && T.usedBytes() + more <= T.capBytes();
+  }
+  function wrap(value, size) { return ((value % size) + size) % size; }
+  /* Draw a frame's ground from the kept picture. False when the tile path has
+     to stop here, with nothing drawn. */
+  function drawGround(ctx, sx, sy, z, flatA, tiled) {
+    const width = M.canvas.width, height = M.canvas.height, canvas = borderCanvas();
+    const borders = flatA > 0 ? countyBorders() : null;
+    const keys = [z, width, height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
+      borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys() : []);
+    let g = ground, dx = 0, dy = 0;
+    let whole = !g || g.canvas !== canvas || g.keys.some(function (key, i) { return key !== keys[i]; });
+    if (!whole) {
+      dx = Math.round((sx - g.sx) * z); dy = Math.round((sy - g.sy) * z);
+      whole = Math.abs(dx) >= width || Math.abs(dy) >= height;
+    }
+    if (whole) {
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      dropGround();
+      ground = g = { canvas:canvas, ctx:canvas.getContext('2d'), keys:keys, sx:sx, sy:sy, left:0, top:0,
+        level:null, tiles:null };
+      dx = dy = 0;
+    } else {
+      g.sx += dx / z; g.sy += dy / z;
+      g.left = wrap(g.left + dx, width); g.top = wrap(g.top + dy, height);
+    }
+    let parts = [];
+    if (tiled) {
+      if (!FB.mapTiles.draw(ctx, g.sx, g.sy, z, flatA, g)) { ground = null; return false; }
+      const changed = FB.mapTiles.changedBoxes(g, g.sx, g.sy, z);
+      if (changed) parts = changed; else whole = true;
+    }
+    if (whole) parts = [[0, 0, width, height]];
+    else {
+      if (dx) parts.push(dx > 0 ? [width - dx, 0, width, height] : [0, 0, -dx, height]);
+      if (dy) parts.push([dx < 0 ? -dx : 0, dy > 0 ? height - dy : 0, dx > 0 ? width - dx : width, dy > 0 ? height : -dy]);
+    }
+    for (let i = 0; i < parts.length; i++) paintGround(g, parts[i], z, flatA, tiled, borders, whole);
+    M.groundStats.frames++; M.groundStats.parts += parts.length;
+    if (whole) M.groundStats.whole++;
+
+    const smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    eachWrap(g, [0, 0, width, height], function (ox, oy, x0, y0, x1, y1) {
+      ctx.drawImage(canvas, x0 + ox, y0 + oy, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    });
+    ctx.imageSmoothingEnabled = smooth;
+    // a view that came to rest between pixels is drawn once more, exactly
+    if (restTimer) { clearTimeout(restTimer); restTimer = null; }
+    if (Math.abs(sx - g.sx) * z > 0.01 || Math.abs(sy - g.sy) * z > 0.01) {
+      restTimer = setTimeout(function () { restTimer = null; M.request(); }, REST_MS);
+    }
+    return true;
+  }
+  /* The pieces of a box of the view in the wrapped picture: a pixel of the
+     view lies ox, oy further on in it. */
+  function eachWrap(g, box, visit) {
+    const width = g.canvas.width, height = g.canvas.height;
+    for (let j = 0; j < 2; j++) {
+      const oy = g.top - j * height, y0 = Math.max(box[1], -oy, 0), y1 = Math.min(box[3], height - oy, height);
+      if (y1 <= y0) continue;
+      for (let i = 0; i < 2; i++) {
+        const ox = g.left - i * width, x0 = Math.max(box[0], -ox, 0), x1 = Math.min(box[2], width - ox, width);
+        if (x1 > x0) visit(ox, oy, x0, y0, x1, y1);
+      }
+    }
+  }
+  function paintGround(g, box, z, flatA, tiled, borders, whole) {
+    const c = g.ctx, sx = g.sx, sy = g.sy;
+    eachWrap(g, box, function (ox, oy, x0, y0, x1, y1) {
+      const part = [x0, y0, x1, y1];
+      c.save();
+      c.beginPath(); c.rect(x0 + ox, y0 + oy, x1 - x0, y1 - y0); c.clip();
+      c.translate(ox, oy);
+      c.imageSmoothingEnabled = flatA > 0 || z < 2;
+      if (tiled) FB.mapTiles.drawPart(c, sx, sy, z, part);
+      else {
+        c.fillStyle = mapLook.current().seaVoid;
+        c.fillRect(x0, y0, x1 - x0, y1 - y0);
+        drawSimpleBackdrop(c, sx, sy, z, flatA);
+      }
+      if (FB.mapOverlays) FB.mapOverlays.under(c, sx, sy, z, !tiled && flatA > 0 && flatA < 1, part);
+      if (borders) {
+        c.globalAlpha = flatA;
+        if (whole) {
+          c.scale(z, z); c.translate(-sx, -sy);
+          strokeCloseBorders(c, borders, sx, sy, z, g.canvas.width, g.canvas.height);
+        } else strokeBorderPart(c, borders, sx, sy, z, part);
+      }
+      c.restore();
+    });
+  }
+
+  function drawCloseBorders(ctx, sx, sy, z, alpha) {
+    const cache = countyBorders(), shifted = cache.shifted, width = M.canvas.width, height = M.canvas.height;
     const view = cache.view;
     const fresh = !view || view.x !== sx || view.y !== sy || view.z !== z ||
         view.width !== width || view.height !== height;
@@ -1104,6 +1283,7 @@ window.FB = window.FB || {};
     } else {
       if (fresh) {
         const paint = cache.ctx, canvas = cache.canvas;
+        ground = null; // it shares this canvas
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
         paint.clearRect(0, 0, width, height);
@@ -1116,6 +1296,9 @@ window.FB = window.FB || {};
       ctx.save(); ctx.globalAlpha = alpha;
       ctx.drawImage(cache.canvas, 0, 0); ctx.restore();
     }
+  }
+  function drawMarketOverlay(ctx, sx, sy, z) {
+    const shifted = M.shifted();
     if (M.marketGood && FB.state && shifted && FB.marketOverlayColors) {
       // market prices fill each county along its drawn edges
       const colors = FB.marketOverlayColors(M.marketGood);
@@ -2062,6 +2245,26 @@ window.FB = window.FB || {};
     M.viewY = axis(M.viewY, vh, FB.world.H);
   }
 
+  /* Without tiles: the world image of the zoom, magnified. */
+  function drawSimpleBackdrop(ctx, sx, sy, z, flatA) {
+    ctx.save();
+    ctx.scale(z, z);
+    ctx.translate(-sx, -sy);
+    // the season's weather is laid over a kept copy of the one image drawn
+    const dressed = FB.mapOverlays && (flatA >= 1 || flatA <= 0);
+    if (flatA >= 1) {
+      ctx.drawImage(dressed ? FB.mapOverlays.backdrop(M.baseFlat) : M.baseFlat, 0, 0);
+    } else {
+      ctx.drawImage(dressed ? FB.mapOverlays.backdrop(M.base) : M.base, 0, 0);
+      if (flatA > 0) {
+        ctx.globalAlpha = flatA;
+        ctx.drawImage(M.baseFlat, 0, 0);
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
+  }
+
   M.render = function () {
     const ctx = M.ctx, el = M.canvas;
     if (!el || !FB.world || !el.width) return;
@@ -2070,11 +2273,6 @@ window.FB = window.FB || {};
     // a new season or changed resources, noticed here and prepared between frames
     if (FB.mapOverlays) FB.mapOverlays.frame();
     const tiled = !!(FB.mapTiles && FB.mapTiles.active());
-    // the tile path paints only the void beyond the world; its tiles cover the rest
-    if (!tiled) {
-      ctx.fillStyle = mapLook.current().seaVoid;
-      ctx.fillRect(0, 0, el.width, el.height);
-    }
     /* close zoom cross-fades the noisy base raster into its flat sibling —
        one solid tone per county with no baked borders — so emblems and
        labels sit on a clean wash, and the crisp county structure comes from
@@ -2091,31 +2289,25 @@ window.FB = window.FB || {};
       last.width !== el.width || last.height !== el.height);
     M._lastFrameView = { x:sx, y:sy, z:z, width:el.width, height:el.height };
     const shifted = tiled && M.shifted();
-    if (tiled) {
-      // Map detail set to Full: copies finished tiles only
+    const kept = groundUsable(last, z, flatA, tiled);
+    if (kept) {
+      // a pan: the ground is kept, and only what it uncovered is drawn
+      if (!drawGround(ctx, sx, sy, z, flatA, tiled)) { M._lastFrameView = last; M.render(); return; }
+    } else if (tiled) {
+      // Map detail set to Full: copies finished tiles only, with the void beyond the world
       if (!FB.mapTiles.draw(ctx, sx, sy, z, flatA)) { M._lastFrameView = last; M.render(); return; }
     } else {
-      ctx.save();
-      ctx.scale(z, z);
-      ctx.translate(-sx, -sy);
-      // the season's weather is laid over a kept copy of the one image drawn
-      const dressed = FB.mapOverlays && (flatA >= 1 || flatA <= 0);
-      if (flatA >= 1) {
-        ctx.drawImage(dressed ? FB.mapOverlays.backdrop(M.baseFlat) : M.baseFlat, 0, 0);
-      } else {
-        ctx.drawImage(dressed ? FB.mapOverlays.backdrop(M.base) : M.base, 0, 0);
-        if (flatA > 0) {
-          ctx.globalAlpha = flatA;
-          ctx.drawImage(M.baseFlat, 0, 0);
-          ctx.globalAlpha = 1;
-        }
-      }
-      ctx.restore();
+      ctx.fillStyle = mapLook.current().seaVoid;
+      ctx.fillRect(0, 0, el.width, el.height);
+      drawSimpleBackdrop(ctx, sx, sy, z, flatA);
     }
-    // weather lies on the land, beneath borders, the selection and names; its
-    // wash is in the backdrop already, except while two images cross-fade
-    if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z, !tiled && flatA > 0 && flatA < 1);
-    if (flatA > 0) drawCloseBorders(ctx, sx, sy, z, flatA);
+    if (!kept) {
+      // weather lies on the land, beneath borders, the selection and names; its
+      // wash is in the backdrop already, except while two images cross-fade
+      if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z, !tiled && flatA > 0 && flatA < 1);
+      if (flatA > 0) drawCloseBorders(ctx, sx, sy, z, flatA);
+    }
+    if (flatA > 0) drawMarketOverlay(ctx, sx, sy, z);
     // the hilite canvas is fully transparent with nothing selected — skip
     // the world-sized blit on the common (pan/march) frames
     if (M.selected) {
