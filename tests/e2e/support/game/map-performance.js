@@ -583,11 +583,29 @@ function installOverlayMeasure(input) {
   // read before the last frames: each frame lists the tiles the cap holds back once more
   async function idle(phase) {
     const t0 = performance.now();
+    function left() { return performance.now() - t0 < 30000; }
+    function unfinished() { return !T.idle() || O.pending(); }
     M.request();
     await nextFrame(); await nextFrame();
-    while ((!T.idle() || O.pending()) && performance.now() - t0 < 30000) await sleep(20);
-    if (!T.idle() || O.pending()) out.unsettled.push(phase + (O.pending() ? ' weather' : ' tiles'));
+    while (unfinished() && left()) await sleep(20);
+    if (unfinished()) out.unsettled.push(phase + (O.pending() ? ' weather' : ' tiles'));
     M.request(); await nextFrame(); await nextFrame();
+    const tilesEnd = performance.now();
+    /* A frame may still ask for tiles in the new colors, and the kept ground
+       (js/mapview.js) is painted in tasks of its own after them. All of it is
+       finished once a few more frames painted nothing. Tiles the cap holds
+       back are asked for in every frame and not painted. */
+    function painted() {
+      return [T.stats.realmPaints, T.stats.groundPaints, M.groundStats.late, M.groundStats.whole].join();
+    }
+    let before;
+    do {
+      before = painted();
+      for (let i = 0; i < 3; i++) { M.request(); await nextFrame(); }
+      while ((unfinished() || M.groundPending()) && left()) await sleep(20);
+    } while (painted() !== before && left());
+    if (unfinished() || M.groundPending() || painted() !== before) out.unsettled.push(phase + ' ground');
+    return tilesEnd;
   }
   const arms = {
     off:function () { O.setWeatherOn(false); FB.ui.setMapMode('realm'); },
@@ -637,16 +655,24 @@ function installOverlayMeasure(input) {
       });
       out.still = { view:view, longTasksMs:tasks, renderMs:round(renderMaxMs) };
     },
-    // the next season, followed until its weather and every tile are finished
+    /* the next season, followed until its weather, every tile and the kept
+       ground are finished; ground says what was painted into that one, how long
+       it went on after the tiles, and which of the long tasks began then */
     season:async function (view) {
       const paints = O.stats.paints, realmPaints = T.stats.realmPaints, t0 = performance.now();
+      const late = M.groundStats.late, whole = M.groundStats.whole;
+      let tilesEnd = 0, end = 0;
       O.stats.slowestSlice = 0; T.stats.sliceMaxMs = 0; renderMaxMs = 0;
       const tasks = await longTasks(async function () {
         s.date.season++;
         if (s.date.season > 3) { s.date.season = 0; s.date.year++; }
-        await idle('season in ' + view);
+        tilesEnd = await idle('season in ' + view);
+        end = performance.now();
       });
-      out.seasons.push({ view:view, longTasksMs:tasks, paints:O.stats.paints - paints,
+      const ground = { late:M.groundStats.late - late, whole:M.groundStats.whole - whole, afterMs:round(end - tilesEnd),
+        longTasksMs:entries.filter(function (entry) { return entry.startTime > tilesEnd && entry.startTime <= end; })
+          .map(function (entry) { return round(entry.duration); }) };
+      out.seasons.push({ view:view, longTasksMs:tasks, ground:ground, paints:O.stats.paints - paints,
         tiles:T.stats.realmPaints - realmPaints, weatherSliceMs:round(O.stats.slowestSlice),
         tileSliceMs:round(T.stats.sliceMaxMs), renderMs:round(renderMaxMs), wallMs:round(performance.now() - t0) });
     },

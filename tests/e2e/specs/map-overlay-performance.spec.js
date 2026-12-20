@@ -48,7 +48,7 @@ test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
         testInfo.annotations.push({ type:'map-overlay-performance', description:JSON.stringify(digest) });
         console.log('map-overlay-performance ' + JSON.stringify(digest));
 
-        expect(raw.unsettled, 'tiles and weather finished before each phase').toEqual([]);
+        expect(raw.unsettled, 'tiles, weather and the kept ground finished in each phase').toEqual([]);
         expect(raw.longTasksSupported).toBe(true);
         expect(Object.keys(raw.arms)).toEqual(['off', 'on', 'resources']);
         Object.keys(raw.arms).forEach(function (key) {
@@ -64,6 +64,12 @@ test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
         expect(raw.arms.resources.drawn.icons).toBeGreaterThan(0);
         expect(raw.seasons.map(function (row) { return [row.view, row.paints]; }), 'one paint for each season')
           .toEqual([['off', 0], ['on', 1], ['weather', 1]]);
+        // with map tiles the resting view keeps its ground, so its repaint belongs to the season
+        if (detail === 'full') {
+          raw.seasons.slice(1).forEach(function (row) {
+            expect(row.ground.late + row.ground.whole, row.view + ': the ground painted for the new season').toBeGreaterThan(0);
+          });
+        }
       });
     });
   });

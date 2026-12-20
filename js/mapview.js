@@ -1287,7 +1287,23 @@ window.FB = window.FB || {};
   M.groundCanvases = function () { return sheet ? sheet.pieces.map(function (piece) { return piece.canvas; }) : []; };
   M.groundBytes = function () { return sheet ? sheet.width * sheet.height * 4 : 0; };
   M.keepGround = true; // off, every frame draws its backdrop whole
-  M.groundStats = { frames:0, whole:0, parts:0, ahead:0 };
+  M.groundStats = { frames:0, whole:0, parts:0, ahead:0, late:0 };
+  /* The margin there is room for, 0 without. A resting view does without one
+     where finished tiles would have to go for it. */
+  function marginFor(z, resting) {
+    const T = FB.mapTiles, m = Math.round((T.isPhone() ? GROUND_MARGIN_PHONE : GROUND_MARGIN) * M.dpr);
+    return T.roomFor(z, (M.canvas.width + m * 2) * (M.canvas.height + m * 2) * 4, resting) ? m : 0;
+  }
+  /* Once a pan has stopped, whether or not a frame was asked for since: the
+     margin goes before the next painting task drops tiles for it. */
+  let marginTimer = null;
+  function giveMarginBack() {
+    marginTimer = null;
+    const g = ground || building;
+    if (!g || g.use !== 'pan' || !g.margin || !M.canvas || !FB.world || marginFor(M.zoom, true)) return;
+    dropGround();
+    M.request();
+  }
   /* How this frame uses the kept ground: 'pan', 'rest' or null. A resting view
      keeps one from its second frame on, so that a single one is drawn once. */
   function groundUse(last, z, flatA, tiled) {
@@ -1300,12 +1316,13 @@ window.FB = window.FB || {};
     if (!T || (FB.mapOverlays && FB.mapOverlays.motionRuns())) return null;
     if (tiled && T.zooming()) return null;
     const bare = moved && !!ground && ground.use === 'rest' && !ground.margin;
-    if (!ground || ground.keys[0] !== z || bare) {
-      const m = Math.round((T.isPhone() ? GROUND_MARGIN_PHONE : GROUND_MARGIN) * M.dpr);
-      // a resting view does without the margin where finished tiles would have to go for it
-      groundMargin = T.roomFor(z, (M.canvas.width + m * 2) * (M.canvas.height + m * 2) * 4, !moved) ? m : 0;
+    // a pan that came to rest begins another picture, which may not keep the margin
+    if (!ground || ground.keys[0] !== z || bare || (!moved && ground.use === 'pan')) {
+      groundMargin = marginFor(z, !moved);
       if (bare && groundMargin) ground = null; // the pan begins one with it
     }
+    if (marginTimer) { clearTimeout(marginTimer); marginTimer = null; }
+    if (moved && tiled && groundMargin) marginTimer = setTimeout(giveMarginBack, REST_MS);
     if (moved && !groundMargin && flatA <= 0 && (tiled || z >= 2)) return null;
     // Simple needs no border canvas at these zooms: only where there is room for one
     if (!tiled && flatA <= 0 && !groundMargin && !T.roomFor(z, M.canvas.width * M.canvas.height * 4)) return null;
@@ -1412,6 +1429,11 @@ window.FB = window.FB || {};
     catchUp(Infinity);
     return !!ground;
   };
+  /* Whether the kept ground still has work to come: a picture under way,
+     boxes that wait, or a task or frame of its own (tests, measurements). */
+  M.groundPending = function () {
+    return !!(building || buildTimer || lateTimer || aheadTimer || restTimer || marginTimer || (ground && ground.late.length));
+  };
   /* What changed under a resting view, a tile or the season, is painted into
      its kept ground in the same short tasks. The frames show the picture as it
      is meanwhile, and one more frame the finished one. g.late holds the boxes
@@ -1440,6 +1462,7 @@ window.FB = window.FB || {};
       if (!T.covers(g.sx, g.sy, z, box)) { wait.push(box); continue; }
       paintGround(g, box, z, flatA, true, borders);
       settleSheet();
+      M.groundStats.late++;
       painted = true;
       if (g.late.length && clock() >= end) {
         g.late = g.late.concat(wait);

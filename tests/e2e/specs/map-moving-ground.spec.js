@@ -344,3 +344,123 @@ test('the kept ground follows a pan in whole pixels and a rest is drawn exactly'
   expect(result.rest).toBe(0);
   expect(result.moving, 'between pixels the picture is off by less than one').toBeLessThan(0.2);
 });
+
+test('a repaint of the resting ground is pending until it is painted', async function ({ page }, testInfo) {
+  await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+  await page.evaluate(prepare);
+  const result = await page.evaluate(async function () {
+    const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, H = window.groundCheck, g = M.groundStats, rows = [];
+    const finish = M.finishGround, d = FB.state.date;
+    function note(name) { rows.push([name, M.groundPending()]); }
+    H.show(false, 14);
+    for (let i = 0; i < 4; i++) H.frame(true);
+    note('at rest');
+    M.request = function () {};
+    M.finishGround = function () {}; // the tasks alone
+    d.season = (d.season + 1) % 4;
+    O.frame(); O.finish(); T.flush();
+    const before = g.late;
+    H.frame(true);
+    note('the frame of the new season');
+    for (let i = 0; i < 400 && M.groundPending(); i++) await new Promise(function (resolve) { setTimeout(resolve, 5); });
+    note('after its tasks');
+    const late = g.late - before;
+    H.frame(true);
+    const kept = H.pixels();
+    H.frame(false);
+    const off = H.differing(kept, H.pixels());
+    M.panBy(6, 4); H.frame(false); H.frame(true); H.frame(true); H.frame(true);
+    note('a new picture');
+    finish();
+    note('finished');
+    return { rows:rows, late:late, off:off };
+  });
+  expect(result.rows).toEqual([['at rest', false], ['the frame of the new season', true], ['after its tasks', false],
+    ['a new picture', true], ['finished', false]]);
+  expect(result.late).toBeGreaterThan(0);
+  expect(result.off).toBeLessThan(0.0005);
+});
+
+/* The memory cap of a dense phone holds the tiles of the view and around it, or
+   the margin of a pan. Frames, tasks and rests come here as in play. */
+test.describe('on a phone short of memory', function () {
+  test.use({ viewport:{ width:390, height:844 }, deviceScaleFactor:3, hasTouch:true });
+
+  test('a pan that came to rest gives its margin back, and a conquest then paints no ground again',
+    async function ({ page }, testInfo) {
+      await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+      const result = await page.evaluate(async function () {
+        const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, s = FB.state, w = FB.world, out = { pans:[], changes:[] };
+        function frame() { return new Promise(function (resolve) { requestAnimationFrame(resolve); }); }
+        // nothing under way for a while, without asking for a frame
+        async function quiet() {
+          const t0 = performance.now();
+          let since = t0;
+          while (performance.now() - since < 500 && performance.now() - t0 < 12000) {
+            await new Promise(function (resolve) { setTimeout(resolve, 20); });
+            if (M._raf || !T.idle() || O.pending() || M.groundPending()) since = performance.now();
+          }
+          return performance.now() - since >= 500;
+        }
+        function now() {
+          return { tiles:T.tileCount(), ground:T.stats.groundPaints, evictions:T.stats.evictions, sheet:M.groundBytes(),
+            within:T.retainedBytes() <= T.capBytes() };
+        }
+        FB.game.setPaused(true);
+        T.setEnabled(true);
+        M.centerOn('ravenna', 4, true);
+        M.request(); await frame();
+        out.settled = [await quiet()];
+        out.screen = M.canvas.width * M.canvas.height * 4;
+        out.start = now();
+        // a short pan over the same tiles, and one on to others
+        for (const step of [12, 60]) {
+          const before = now();
+          let sheet = 0;
+          // there and back, so that the same tiles are wanted again
+          for (let i = 0; i < 24; i++) {
+            M.panBy(i < 12 ? step : -step, 0);
+            await frame();
+            await new Promise(function (resolve) { setTimeout(resolve, 0); });
+            sheet = Math.max(sheet, M.groundBytes());
+          }
+          out.settled.push(await quiet());
+          const after = now();
+          out.pans.push({ sheet:sheet, dropped:after.evictions - before.evictions, painted:after.ground - before.ground, after:after });
+        }
+        const from = s.owner.ravenna, c = w.byId.ravenna;
+        const moved = w.provs.filter(function (p) { return !p.wasteland && s.owner[p.id] === from; })
+          .sort(function (a, b) { return Math.hypot(a.cx - c.cx, a.cy - c.cy) - Math.hypot(b.cx - c.cx, b.cy - c.cy); })
+          .slice(0, 12).map(function (p) { return p.id; });
+        const other = Object.keys(s.realms).sort().find(function (id) {
+          return id !== from && s.realms[id].alive && w.provs.some(function (p) { return s.owner[p.id] === id; });
+        });
+        for (const owner of [other, from]) {
+          const before = now(), realm = T.stats.realmPaints;
+          moved.forEach(function (id) { s.owner[id] = owner; });
+          FB.ui.mapDirty();
+          out.settled.push(await quiet());
+          const after = now();
+          out.changes.push({ dropped:after.evictions - before.evictions, painted:after.ground - before.ground,
+            realm:T.stats.realmPaints - realm, after:after });
+        }
+        return out;
+      });
+      const seen = JSON.stringify(result);
+      expect(result.settled, seen).toEqual([true, true, true, true, true]);
+      expect(result.start.within, seen).toBe(true);
+      expect(result.start.sheet, seen).toBeLessThanOrEqual(result.screen);
+      result.pans.forEach(function (pan) {
+        expect(pan.sheet, 'the pan had its margin ' + seen).toBeGreaterThan(result.screen);
+        expect(pan.after.sheet, 'at rest the margin is given back ' + seen).toBeLessThanOrEqual(result.screen);
+        expect(pan.after.tiles, 'with all the tiles around the view ' + seen).toBeGreaterThanOrEqual(result.start.tiles);
+        expect(pan.after.within, seen).toBe(true);
+      });
+      expect([result.pans[0].dropped, result.pans[0].painted], 'a short pan costs no tile ' + seen).toEqual([0, 0]);
+      result.changes.forEach(function (change) {
+        expect([change.dropped, change.painted], 'a conquest drops no tile and paints no ground ' + seen).toEqual([0, 0]);
+        expect(change.realm, seen).toBeGreaterThan(0);
+        expect(change.after.sheet, seen).toBeLessThanOrEqual(result.screen);
+      });
+    });
+});
