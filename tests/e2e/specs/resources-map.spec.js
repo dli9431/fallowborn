@@ -288,7 +288,8 @@ describeSharedPage('county resources on the map', sharedBoot, function () {
         const rows = O.canvases(), listed = rows.reduce(function (total, row) {
           return total + row.canvas.width * row.canvas.height * 4;
         }, 0);
-        const out = { listed:listed, bytes:O.bytes(), count:rows.length };
+        const icons = rows.filter(function (row) { return /^mapIcons\.(resource|weather)\./.test(row.name); }).length;
+        const out = { listed:listed, bytes:O.bytes(), icons:icons, others:rows.length - icons };
         O.reset();
         out.reset = O.bytes();
         O.finish(); M.render();
@@ -299,7 +300,9 @@ describeSharedPage('county resources on the map', sharedBoot, function () {
       expect(result.bytes).toBe(result.listed);
       expect(result.bytes).toBeGreaterThan(0);
       expect(result.bytes).toBeLessThan(2500000);
-      expect(result.count).toBeLessThanOrEqual(12);
+      expect(result.icons, 'icon sheets, one for each size drawn lately').toBeLessThanOrEqual(8);
+      // four kinds of pen strokes, the level marks, the wash and, on Simple, the washed world image
+      expect(result.others, 'other canvases').toBeLessThanOrEqual(7);
       expect(result.reset).toBe(0);
       expect(result.again).toBe(true);
       expect(result.within).toBe(true);
