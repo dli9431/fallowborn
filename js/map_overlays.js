@@ -412,8 +412,18 @@ window.FB = window.FB || {};
     if (!id) dropSimple();
     if (FB.mapTiles) FB.mapTiles.washChanged();
   }
+  /* Switched off, the weather holds no canvases: on a phone their bytes can
+     decide how sharp the map tiles are. Switched on, it is prepared again. */
+  function freeWeather() {
+    if (!season && !job && !wash) return;
+    stopJob();
+    season = null;
+    if (wash) { wash.width = 0; wash.height = 0; wash = null; }
+    FB.mapIcons.freeWeather();
+  }
   function syncWash() {
-    if (!weatherShown() || keyedView()) showWash(0);
+    if (!weatherShown()) { showWash(0); freeWeather(); }
+    else if (keyedView()) showWash(0);
     else if (sameWorld(season)) showWash(season.serial);
     else if (!job) showWash(0);
   }

@@ -123,15 +123,23 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         const out = { found:!!found, on:strokes() > 0 };
         O.setWeatherOn(false);
         out.off = [strokes(), O.stats.signs];
+        // switched off, no canvas of the weather is kept, nor one prepared
+        out.kept = O.canvases().map(function (row) { return row.name; }).filter(function (name) {
+          return /wash|backdrop|strokes|weather/.test(name);
+        });
+        out.pending = O.pending();
         FB.ui.setMapMode('weather');
+        O.finish();
         out.view = strokes() > 0;
         FB.ui.setMapMode('resources');
         out.resourcesOff = strokes();
         O.setWeatherOn(true);
+        O.finish();
         out.resourcesOn = strokes() > 0;
         return out;
       });
-      expect(result).toEqual({ found:true, on:true, off:[0, 0], view:true, resourcesOff:0, resourcesOn:true });
+      expect(result).toEqual({ found:true, on:true, off:[0, 0], kept:[], pending:false, view:true,
+        resourcesOff:0, resourcesOn:true });
     });
 
   test('the wash is laid into the map tiles or one copy of the world image, not into every frame',

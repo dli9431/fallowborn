@@ -229,6 +229,17 @@ window.FB = window.FB || {};
     if (marks) release(marks.canvas);
     sheets = {}; sheetOrder = []; strokes = {}; marks = null; ratio = 0;
   };
+  /* Free the weather signs and pen strokes, for a map that shows no weather. */
+  I.freeWeather = function () {
+    sheetOrder = sheetOrder.filter(function (key) {
+      if (key.indexOf('weather.') !== 0) return true;
+      release(sheets[key].canvas);
+      delete sheets[key];
+      return false;
+    });
+    Object.keys(strokes).forEach(function (key) { release(strokes[key].canvas); });
+    strokes = {};
+  };
   // another device ratio needs every size again
   function atRatio(dpr) { if (ratio && ratio !== dpr) I.reset(); ratio = dpr; }
 

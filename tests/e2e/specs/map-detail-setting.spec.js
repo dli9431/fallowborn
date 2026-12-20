@@ -2,7 +2,7 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'js/map_tiles.js', 'js/mapview.js', 'js/map_paint.js', 'js/ui_misc.js', 'js/ui_modals.js',
-  'js/main.js', 'js/util.js', 'data/map_look.js', 'css/style.css'
+  'js/map_overlays.js', 'js/main.js', 'js/util.js', 'data/map_look.js', 'css/style.css'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
@@ -39,9 +39,10 @@ function installHelpers() {
       for (let i = 0; i < data.length; i++) { hash ^= data[i]; hash = Math.imul(hash, 16777619); }
       return hash >>> 0;
     },
-    /* every tile of the view painted, then the frame */
+    /* the season's weather and every tile of the view painted, then the frame */
     fullFrame:function () {
       M.centerOn(FB.state.player.provinceId, 4, true);
+      FB.mapOverlays.finish();
       T.flush();
       const hash = window.detailProbe.frame();
       return { hash:hash, missing:T.stats.frame && T.stats.frame.missing };
