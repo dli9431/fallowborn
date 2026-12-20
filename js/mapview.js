@@ -1299,9 +1299,12 @@ window.FB = window.FB || {};
     const T = FB.mapTiles;
     if (!T || (FB.mapOverlays && FB.mapOverlays.motionRuns())) return null;
     if (tiled && T.zooming()) return null;
-    if (!ground || ground.keys[0] !== z) {
+    const bare = moved && !!ground && ground.use === 'rest' && !ground.margin;
+    if (!ground || ground.keys[0] !== z || bare) {
       const m = Math.round((T.isPhone() ? GROUND_MARGIN_PHONE : GROUND_MARGIN) * M.dpr);
-      groundMargin = T.roomFor(z, (M.canvas.width + m * 2) * (M.canvas.height + m * 2) * 4) ? m : 0;
+      // a resting view does without the margin where finished tiles would have to go for it
+      groundMargin = T.roomFor(z, (M.canvas.width + m * 2) * (M.canvas.height + m * 2) * 4, !moved) ? m : 0;
+      if (bare && groundMargin) ground = null; // the pan begins one with it
     }
     if (moved && !groundMargin && flatA <= 0 && (tiled || z >= 2)) return null;
     // Simple needs no border canvas at these zooms: only where there is room for one

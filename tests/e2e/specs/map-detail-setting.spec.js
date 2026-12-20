@@ -114,6 +114,7 @@ test.describe('map detail on desktop', function () {
         const T = FB.mapTiles, M = FB.map, H = window.detailProbe, out = {};
         const pixel = M.canvas.width * M.canvas.height;
         T.setEnabled(false);
+        FB.mapOverlays.finish(); // the pictures compared all have the season's weather
         out.simple = H.frame();
         T.setEnabled(true);
         H.fullFrame();
@@ -154,6 +155,7 @@ test.describe('map detail on desktop', function () {
         const T = FB.mapTiles, M = FB.map, H = window.detailProbe, out = { rows:[] };
         const original = HTMLCanvasElement.prototype.getContext;
         T.setEnabled(false);
+        FB.mapOverlays.finish(); // the pictures compared all have the season's weather
         out.simple = H.frame();
         const refused = {
           // the half-resolution stand-in asks for its context before it is sized

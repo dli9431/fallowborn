@@ -206,7 +206,9 @@ test('a new season comes into a resting Full view without a frame drawn whole', 
       for (let i = 0; i < 3; i++) H.frame(true); // the tiles still have to be painted
       T.flush();
       for (let i = 0; i < 3; i++) H.frame(true);
-      const kept = g.frames - before[0], whole = g.whole - before[1], now = H.pixels(), all = H.whole();
+      const kept = g.frames - before[0], whole = g.whole - before[1], now = H.pixels();
+      H.frame(false); // drawn whole at rest, as smooth as the kept picture
+      const all = H.pixels();
       d.season = season;
       O.frame(); O.finish(); T.flush();
       return { view:view, kept:kept, whole:whole, changed:H.differing(old, all) > 0.004, off:H.differing(now, all) };

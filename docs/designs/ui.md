@@ -799,7 +799,8 @@ and the tiles that changed, then copies the picture. It wraps around on a sheet 
 pieces (512 pixels wide, 256 on phones), because a browser copies a whole canvas that was shown
 before it is drawn on again. Where the memory cap has room without a coarser tile level, the sheet
 reaches 192 CSS pixels beyond the screen on each side (64 on phones), and what a pan is about to
-uncover is painted in a task between frames once half of that is used up. Without the margin a pan
+uncover is painted in a task between frames once half of that is used up. A resting view goes
+without the margin where the tiles around it would have to be dropped for it. Without the margin a pan
 keeps its ground only at close zoom and for the smoothed world image far out. A pan follows the
 view in whole pixels; at rest the picture is drawn once more, exactly. Anything it shows that
 changes (`groundKeys`) makes the next frame draw directly. A new picture is painted piece by piece

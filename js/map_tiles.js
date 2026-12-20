@@ -172,11 +172,15 @@ window.FB = window.FB || {};
      a time has pixels (js/mapview.js). */
   function borderBytes() { return bytesOf(FB.map.countyBorderCanvas) + FB.map.groundBytes(); }
   /* Whether they may take this many bytes at a zoom: under the cap, and without
-     a coarser level for it. */
-  T.roomFor = function (z, bytes) {
+     a coarser level for it; with ring, also beside all tiles of the last plan,
+     those around the view included. */
+  T.roomFor = function (z, bytes, ring) {
     const M = FB.map, border = borderBytes();
     if (!T.active()) return T.usedBytes() - border + bytes <= T.capBytes();
     const screen = bytesOf(M.canvas), other = fixedBytes(true) - Math.max(border, screen), s = ownLevel(z);
+    if (ring && laid && other + Math.max(bytes, screen) + laid.ring.reduce(function (sum, t) {
+      return sum + t.geo.w * t.geo.h * 4 * 2;
+    }, 0) > T.capBytes()) return false;
     const within = levelWithin(M.canvas, z, s, other + Math.max(bytes, screen));
     return within === levelWithin(M.canvas, z, s, other + screen) &&
       other + bytes + screenBytes(M.canvas, within / z, within, 1) <= T.capBytes();
