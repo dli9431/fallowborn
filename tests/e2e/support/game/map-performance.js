@@ -284,6 +284,7 @@ async function measureInPage(input) {
     }
     Object.keys(M).forEach(function (key) { add(key, M[key]); });
     if (M.countyBorderCache) add('countyBorderCache.canvas', M.countyBorderCache.canvas);
+    if (M.groundCanvases) M.groundCanvases().forEach(function (canvas) { add('keptGround', canvas); });
     Object.keys(M.dejureBorderCache || {}).forEach(function (mode) {
       if (M.dejureBorderCache[mode]) add('dejureBorderCache.' + mode + '.canvas', M.dejureBorderCache[mode].canvas);
     });

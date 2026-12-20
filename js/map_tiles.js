@@ -168,10 +168,13 @@ window.FB = window.FB || {};
     while (s > LEVELS[0] && other + screenBytes(size, s / z, s, 1) > T.capBytes()) s /= 2;
     return s;
   }
-  /* Whether the canvas of the close-zoom borders may take this many bytes at a
-     zoom: under the cap, and without a coarser level for it. */
+  /* What the close-zoom border picture and the kept ground hold: one of them at
+     a time has pixels (js/mapview.js). */
+  function borderBytes() { return bytesOf(FB.map.countyBorderCanvas) + FB.map.groundBytes(); }
+  /* Whether they may take this many bytes at a zoom: under the cap, and without
+     a coarser level for it. */
   T.roomFor = function (z, bytes) {
-    const M = FB.map, border = bytesOf(M.countyBorderCanvas);
+    const M = FB.map, border = borderBytes();
     if (!T.active()) return T.usedBytes() - border + bytes <= T.capBytes();
     const screen = bytesOf(M.canvas), other = fixedBytes(true) - Math.max(border, screen), s = ownLevel(z);
     const within = levelWithin(M.canvas, z, s, other + Math.max(bytes, screen));
@@ -209,8 +212,7 @@ window.FB = window.FB || {};
     const M = FB.map;
     let total = bytesOf(M.canvas) + bytesOf(M.base) + bytesOf(M.baseFlat) + bytesOf(M.hilite) +
       bytesOf(scratch) + bytesOf(realmTile) + bytesOf(low);
-    const border = M.countyBorderCanvas;
-    total += reserveBorders ? Math.max(bytesOf(border), bytesOf(M.canvas)) : bytesOf(border);
+    total += reserveBorders ? Math.max(borderBytes(), bytesOf(M.canvas)) : borderBytes();
     const dejure = M.dejureBorderCache || {};
     Object.keys(dejure).forEach(function (mode) { if (dejure[mode]) total += bytesOf(dejure[mode].canvas); });
     // the weather wash, pen strokes and icon sheets
@@ -240,7 +242,7 @@ window.FB = window.FB || {};
      cache keeps an older, larger size until close zoom draws it again. */
   function screenCanvases(size) {
     const screen = size.width * size.height * 4;
-    return screen + Math.max(screen, bytesOf(FB.map.countyBorderCanvas));
+    return screen + Math.max(screen, borderBytes());
   }
   function heldBytes() { return fixedBytes(true) - screenCanvases(FB.map.canvas); }
   /* Whether a screen at a zoom fits wherever the view lies on the tiles, at

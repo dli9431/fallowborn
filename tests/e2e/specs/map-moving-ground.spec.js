@@ -84,7 +84,7 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
       let most = 0;
       await pan(true, function (i) { most = Math.max(most, H.differing(H.pixels(), frames[i], true)); });
       rows.push({ view:row.join(' '), kept:g.frames - before[0], whole:g.whole - before[1], ahead:g.ahead - before[2], most:most,
-        strokes:FB.mapOverlays.stats.strokes, margin:M.countyBorderCanvas.width > M.canvas.width, spare:T.capBytes() - T.usedBytes() });
+        strokes:FB.mapOverlays.stats.strokes, margin:M.groundBytes() > M.canvas.width * M.canvas.height * 4, spare:T.capBytes() - T.usedBytes() });
     }
     return rows;
   });
@@ -115,9 +115,7 @@ test('changes between two frames of a pan reach the kept ground', async function
         M.buildBase();
       }, function () { M.ownerOf = owner; M.holderOf = holder; M.buildBase(); }],
       'lost canvases':[function () {
-        const c = M.countyBorderCanvas.getContext('2d');
-        c.setTransform(1, 0, 0, 1, 0, 0);
-        c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+        M.groundCanvases().forEach(function (canvas) { canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); });
         M.hilite.dispatchEvent(new Event('contextlost'));
       }, function () {}]
     };

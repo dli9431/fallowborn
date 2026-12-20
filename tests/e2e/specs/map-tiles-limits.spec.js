@@ -60,7 +60,7 @@ function installHelpers() {
        cache reserved at one screen as the tile path reserves it. */
     fixed:function () {
       const border = M.countyBorderCanvas, screen = M.canvas.width * M.canvas.height * 4;
-      const held = border ? border.width * border.height * 4 : 0;
+      const held = (border ? border.width * border.height * 4 : 0) + M.groundBytes();
       return T.usedBytes() - T.tileBytes() - held + Math.max(held, screen);
     },
     /* Bytes of the tiles that a view touches at a level. */

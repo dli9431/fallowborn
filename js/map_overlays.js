@@ -393,8 +393,7 @@ window.FB = window.FB || {};
       if (steps) O.stats.recolors++; else steps = [recolor];
     } else if (washed() && !(FB.mapTiles && FB.mapTiles.active())) {
       steps.push(function () {
-        const source = M.simpleImage(), shown = source ? O.backdrop(source) : null;
-        if (shown && shown !== source) M.settleCanvas(shown);
+        simpleSteps(M.simpleImage()).forEach(function (step) { steps.push(step); });
       });
     }
     // at last the kept ground of a resting view, once no other step is left
@@ -519,27 +518,61 @@ window.FB = window.FB || {};
       }
       return source;
     }
+    const rects = fresh ? [[0, 0, source.width, source.height]] : simple.rects;
+    if (!simpleCanvas(source)) return source;
+    rects.forEach(function (q) { paintSimple(source, q); });
+    simpleDone(source);
+    return simple.canvas;
+  };
+  function simpleCanvas(source) {
     if (!simple) {
       const canvas = document.createElement('canvas');
       simple = { canvas:canvas, ctx:canvas.getContext('2d') };
     }
-    const c = simple.ctx, width = source.width, height = source.height;
-    if (!c) { simple = null; noCopy = true; return source; }
-    if (simple.canvas.width !== width) simple.canvas.width = width;
-    if (simple.canvas.height !== height) simple.canvas.height = height;
-    const rects = fresh ? [[0, 0, width, height]] : simple.rects;
-    for (let i = 0; i < rects.length; i++) {
-      const q = rects[i];
-      c.save();
-      c.beginPath(); c.rect(q[0], q[1], q[2], q[3]); c.clip();
-      c.drawImage(source, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]);
-      drawWash(c, 0, 0, 1, width, height, 'low');
-      c.restore();
-    }
+    if (!simple.ctx) { simple = null; noCopy = true; return false; }
+    if (simple.canvas.width !== source.width) simple.canvas.width = source.width;
+    if (simple.canvas.height !== source.height) simple.canvas.height = source.height;
+    return true;
+  }
+  function paintSimple(source, q) {
+    const c = simple.ctx;
+    c.save();
+    c.beginPath(); c.rect(q[0], q[1], q[2], q[3]); c.clip();
+    c.drawImage(source, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]);
+    drawWash(c, 0, 0, 1, source.width, source.height, 'low', [q[0], q[1], q[0] + q[2], q[1] + q[3]]);
+    c.restore();
+  }
+  function simpleDone(source) {
     simple.source = source; simple.id = washId; simple.rects = [];
     O.stats.backdrops++;
-    return simple.canvas;
-  };
+  }
+  /* The copy brought up to date in bands of rows, as a list of short steps.
+     They stop where the images, the season or the picture needed changed. */
+  const SIMPLE_CELLS = 250000;
+  function simpleSteps(source) {
+    if (!source || noCopy || O.dressed(source)) return [];
+    const rects = outOfDate(source) ? [[0, 0, source.width, source.height]] : simple.rects;
+    if (!simpleCanvas(source)) return [];
+    const own = simple, id = washId, paints = basePaints, steps = [];
+    function step(work) {
+      steps.push(function () {
+        if (simple === own && washId === id && basePaints === paints && washed() && live()) work();
+      });
+    }
+    // not up to date until the last band is painted
+    step(function () { own.rects = null; });
+    rects.forEach(function (q) {
+      const rows = Math.max(1, Math.floor(SIMPLE_CELLS / q[2]));
+      for (let y = q[1]; y < q[1] + q[3]; y += rows) {
+        step(function () {
+          paintSimple(source, [q[0], y, q[2], Math.min(rows, q[1] + q[3] - y)]);
+          FB.map.settleCanvas(own.canvas);
+        });
+      }
+    });
+    step(function () { simpleDone(source); });
+    return steps;
+  }
   /* The world images were painted again: in these rectangles, or whole. */
   let basePaints = 0;
   O.basePainted = function (rects) {

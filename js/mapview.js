@@ -249,9 +249,9 @@ window.FB = window.FB || {};
     if (FB.mapTiles) M.hilite.addEventListener('contextrestored', FB.mapTiles.lost);
     if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetShade);
     // and so are the kept ground and borders
-    M.hilite.addEventListener('contextlost', dropGround);
-    M.hilite.addEventListener('contextrestored', dropGround);
-    if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', dropGround);
+    M.hilite.addEventListener('contextlost', forgetGround);
+    M.hilite.addEventListener('contextrestored', forgetGround);
+    if (!('oncontextlost' in canvas)) document.addEventListener('visibilitychange', forgetGround);
 
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -1086,7 +1086,7 @@ window.FB = window.FB || {};
      on and the borders in view, the canvas stays for the next frame. */
   function dropCountyBorders() {
     M.countyBorderCache = null;
-    // the kept ground has the old borders, on this canvas; the next frame is drawn without one
+    // the kept ground has the old borders; the next frame is drawn without one
     ground = null; restFrames = 0;
     if (M.zoom < SITE_Z_MID || !M.shifted()) M.countyBorderCanvas = null;
   }
@@ -1228,7 +1228,11 @@ window.FB = window.FB || {};
     return M.countyBorderCache;
   }
   function borderCanvas() {
-    return M.countyBorderCanvas || (M.countyBorderCanvas = document.createElement('canvas'));
+    if (!M.countyBorderCanvas) {
+      M.countyBorderCanvas = document.createElement('canvas');
+      M.countyBorderCanvas.width = M.countyBorderCanvas.height = 0; // until a resting view draws the borders on it
+    }
+    return M.countyBorderCanvas;
   }
 
   /* ---------- the kept ground ----------
@@ -1237,28 +1241,52 @@ window.FB = window.FB || {};
      the pen strokes and the county borders. It is kept in one picture, and a
      frame draws only what a pan uncovered and the tiles that changed, then
      copies it. The picture is anchored to the land at sx, sy: a point lies x,
-     y whole pixels from there, at x, y modulo the canvas size on the canvas,
-     so what leaves on one side makes room on the other and nothing is moved.
-     have is the box painted so far, seen the one on the screen. It uses the
-     canvas of the border picture, which a frame drawn from it does not need.
-     At rest the picture is exact. A pan goes on with it, follows the view in
-     whole pixels and adds tiles copied without smoothing.
+     y whole pixels from there, at x, y modulo the size of its sheet, so what
+     leaves on one side makes room on the other and nothing is moved. have is
+     the box painted so far, seen the one on the screen. At rest the picture is
+     exact. A pan goes on with it, follows the view in whole pixels and adds
+     tiles copied without smoothing.
      The browser copies a whole canvas that was shown before it is drawn on
-     again. So where the memory cap has room the canvas has a margin, and what
-     a pan is about to uncover is painted between the frames, which then only
-     copy. Without the margin a pan keeps its ground only where that is dear
-     to draw: with the borders of close zoom, or the smoothed world image of
-     Simple far out. */
+     again. So the sheet is made of pieces, of which a strip touches few, and
+     where the memory cap has room it has a margin: what a pan is about to
+     uncover is painted between the frames, which then only copy. Without the
+     margin a pan keeps its ground only where that is dear to draw: with the
+     borders of close zoom, or the smoothed world image of Simple far out.
+     The sheet takes the room of the border picture, which a frame drawn from
+     the kept ground does not need: only one of the two has any pixels. */
   const REST_MS = 160;
   const GROUND_MARGIN = 192, GROUND_MARGIN_PHONE = 64; // CSS pixels
-  let ground = null, restTimer = null, restFrames = 0, aheadTimer = null, groundMargin = 0;
+  const PIECE = 512, PIECE_PHONE = 256; // canvas pixels
+  let ground = null, restTimer = null, restFrames = 0, aheadTimer = null, groundMargin = 0, groundWaits = false;
+  let sheet = null; // { width, height, size, columns, pieces:[{ canvas, ctx, fresh }] }
+  function dropSheet() {
+    if (sheet) sheet.pieces.forEach(function (piece) { piece.canvas.width = piece.canvas.height = 0; });
+    sheet = null;
+  }
+  /* A sheet of this size, the one at hand where it fits; null without one. */
+  function sheetOf(width, height) {
+    const size = FB.mapTiles.isPhone() ? PIECE_PHONE : PIECE;
+    if (sheet && sheet.width === width && sheet.height === height && sheet.size === size) return sheet;
+    dropSheet();
+    if (M.countyBorderCanvas) M.countyBorderCanvas.width = M.countyBorderCanvas.height = 0;
+    if (M.countyBorderCache) M.countyBorderCache.view = null;
+    const pieces = [];
+    for (let y = 0; y < height; y += size) {
+      for (let x = 0; x < width; x += size) {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.min(size, width - x); canvas.height = Math.min(size, height - y);
+        pieces.push({ canvas:canvas, ctx:canvas.getContext('2d'), fresh:false });
+      }
+    }
+    sheet = { width:width, height:height, size:size, columns:Math.ceil(width / size), pieces:pieces };
+    if (!pieces.every(function (piece) { return !!piece.ctx; })) dropSheet();
+    return sheet;
+  }
+  /* The canvases of the kept ground, for the memory count. */
+  M.groundCanvases = function () { return sheet ? sheet.pieces.map(function (piece) { return piece.canvas; }) : []; };
+  M.groundBytes = function () { return sheet ? sheet.width * sheet.height * 4 : 0; };
   M.keepGround = true; // off, every frame draws its backdrop whole
   M.groundStats = { frames:0, whole:0, parts:0, ahead:0 };
-  /* Forget both pictures of the shared canvas. */
-  function dropGround() {
-    ground = null;
-    if (M.countyBorderCache) M.countyBorderCache.view = null;
-  }
   /* How this frame uses the kept ground: 'pan', 'rest' or null. A resting view
      keeps one from its second frame on, so that a single one is drawn once. */
   function groundUse(last, z, flatA, tiled) {
@@ -1279,15 +1307,14 @@ window.FB = window.FB || {};
     if (!tiled && flatA <= 0 && !groundMargin && !T.roomFor(z, M.canvas.width * M.canvas.height * 4)) return null;
     return moved ? 'pan' : 'rest';
   }
-  /* A frame that does not use the kept ground gives back what its canvas has
-     beyond the screen, and all of it where no borders are drawn. */
-  function trimGround(z) {
-    const canvas = M.countyBorderCanvas, width = M.canvas.width, height = M.canvas.height;
-    if (!canvas || (canvas.width <= width && canvas.height <= height)) return;
+  /* A frame that does not use the kept ground gives its memory back, except the
+     first one of a resting view: the next frame may use it again. */
+  function firstAtRest() { return M.inFrame && !M.viewMoved && restFrames < 2; }
+  function dropGround() { ground = null; dropSheet(); }
+  // the browser may have blanked the canvases
+  function forgetGround() {
     dropGround();
-    if (z >= SITE_Z_MID) { canvas.width = width; canvas.height = height; return; }
-    canvas.width = canvas.height = 0;
-    M.countyBorderCache = null; M.countyBorderCanvas = null;
+    if (M.countyBorderCache) M.countyBorderCache.view = null;
   }
   /* Everything a kept ground shows beside the finished tiles, to compare. */
   function groundKeys(z, tiled, borders) {
@@ -1306,45 +1333,50 @@ window.FB = window.FB || {};
     }
     if (settling) settling.drawImage(canvas, 0, 0, 1, 1, 0, 0, 1, 1);
   };
-  /* The kept ground of a resting view painted again in bands of rows, as a
-     list of short steps, before the frame that shows a new season. Empty when
-     there is none or nothing changed; a frame in between finishes the rest. */
-  const GROUND_BANDS = 6;
+  function settleSheet() {
+    sheet.pieces.forEach(function (piece) {
+      if (piece.fresh) { piece.fresh = false; M.settleCanvas(piece.canvas); }
+    });
+  }
+  /* The kept ground of a resting view painted again piece by piece, as a list
+     of short steps, before the frame that shows a new season. Empty when there
+     is none or nothing changed; a frame in between finishes the rest. */
   M.groundSteps = function () {
     const g = ground, z = M.zoom, T = FB.mapTiles, tiled = !!(T && T.active());
     if (!g || g.use !== 'rest' || !M.canvas || g.sx !== M.viewX || g.sy !== M.viewY || g.keys[0] !== z ||
         g.keys[1] !== M.canvas.width || g.keys[2] !== M.canvas.height || g.keys[3] !== tiled ||
-        g.canvas !== M.countyBorderCanvas) return [];
+        g.sheet !== sheet) return [];
     const flatA = flatShare(z), borders = flatA > 0 ? countyBorders() : null;
-    const width = M.canvas.width, height = M.canvas.height; // at rest the picture has the screen alone
-    const keys = groundKeys(z, tiled, borders), rows = Math.ceil(height / GROUND_BANDS), steps = [];
+    const keys = groundKeys(z, tiled, borders), steps = [];
     if (!keysDiffer(g.keys, keys)) return [];
     g.keys = keys; g.due = [];
-    for (let y = 0; y < height; y += rows) {
-      g.due.push([0, y, width, Math.min(height, y + rows)]);
+    eachPiece(g, g.have, function (piece, ox, oy, x0, y0, x1, y1) { // at rest it has the screen alone
+      g.due.push([x0, y0, x1, y1]);
       steps.push(function () {
         if (ground !== g || !g.due.length || M.zoom !== z || M.viewX !== g.sx || M.viewY !== g.sy) return;
         paintGround(g, g.due.shift(), z, flatA, tiled, borders);
-        M.settleCanvas(g.canvas);
+        settleSheet();
       });
-    }
+    });
     return steps;
   };
   /* Draw a frame's ground from the kept picture. False with nothing drawn when
      the frame has to draw it directly: the tile path has to stop, or a resting
      view changed altogether, so that a copy would only be extra work. */
   function drawGround(ctx, sx, sy, z, flatA, tiled, use) {
-    const width = M.canvas.width, height = M.canvas.height, canvas = borderCanvas(), resting = use === 'rest';
+    const width = M.canvas.width, height = M.canvas.height, resting = use === 'rest';
     const borders = flatA > 0 ? countyBorders() : null;
     const keys = groundKeys(z, tiled, borders);
     let g = ground, x = 0, y = 0; // the view's left top corner in the picture
-    let whole = !g || g.canvas !== canvas || keysDiffer(g.keys, keys);
+    let whole = !g || g.sheet !== sheet || keysDiffer(g.keys, keys);
     if (resting) {
       if (!whole) whole = g.use !== 'rest' || g.sx !== sx || g.sy !== sy;
       if (tiled && (!FB.mapTiles.draw(ctx, sx, sy, z, flatA, true) || FB.mapTiles.stats.frame.missing)) {
-        ground = null; restFrames = 0;
+        ground = null; groundWaits = true;
         return false;
       }
+      // the frame that completes the view is drawn directly too
+      if (groundWaits) { groundWaits = false; ground = null; return false; }
       if (whole && g) { ground = null; restFrames = 1; return false; }
     } else {
       if (!whole) {
@@ -1354,15 +1386,15 @@ window.FB = window.FB || {};
       if (tiled && !FB.mapTiles.draw(ctx, sx, sy, z, flatA, true)) { ground = null; return false; }
     }
     if (whole) {
-      const m = groundMargin;
-      if (canvas.width !== width + m * 2) canvas.width = width + m * 2;
-      if (canvas.height !== height + m * 2) canvas.height = height + m * 2;
-      dropGround();
-      ground = g = { canvas:canvas, ctx:canvas.getContext('2d'), keys:keys, use:use, sx:sx, sy:sy,
-        width:canvas.width, height:canvas.height, margin:m, have:[0, 0, width, height], seen:[0, 0, width, height],
-        level:null, tiles:null, due:[], late:[] };
+      const m = groundMargin, own = sheetOf(width + m * 2, height + m * 2);
+      ground = null;
+      if (!own) { M.keepGround = false; return false; } // a browser that gives no canvas is not asked again
+      ground = g = { sheet:own, keys:keys, use:use, sx:sx, sy:sy, width:own.width, height:own.height, margin:m,
+        have:[0, 0, width, height], seen:[0, 0, width, height], level:null, tiles:null, due:[], late:[] };
       x = y = 0;
     }
+    // the lines of the spatial tiles in view stay traced
+    if (borders) borderTilesShown = (Math.ceil(width / z / DEJURE_TILE_SIZE) + 1) * (Math.ceil(height / z / DEJURE_TILE_SIZE) + 1);
     const seen = [x, y, x + width, y + height], was = g.seen;
     g.seen = seen; g.use = use;
     let parts = whole ? [] : uncovered(g, seen);
@@ -1382,8 +1414,9 @@ window.FB = window.FB || {};
 
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
-    eachWrap(g, seen, function (ox, oy, x0, y0, x1, y1) {
-      ctx.drawImage(canvas, x0 + ox, y0 + oy, x1 - x0, y1 - y0, x0 - x, y0 - y, x1 - x0, y1 - y0);
+    eachPiece(g, seen, function (piece, ox, oy, x0, y0, x1, y1) {
+      piece.fresh = false;
+      ctx.drawImage(piece.canvas, x0 + ox, y0 + oy, x1 - x0, y1 - y0, x0 - x, y0 - y, x1 - x0, y1 - y0);
     });
     ctx.imageSmoothingEnabled = smooth;
     if (!resting && g.margin && !aheadTimer) {
@@ -1411,7 +1444,7 @@ window.FB = window.FB || {};
   }
   /* Between two frames of a pan: what the next ones will uncover. */
   function paintAhead(g, z, flatA, tiled) {
-    if (ground !== g || g.use !== 'pan' || M.zoom !== z || g.canvas !== M.countyBorderCanvas) return;
+    if (ground !== g || g.use !== 'pan' || M.zoom !== z || g.sheet !== sheet) return;
     const borders = flatA > 0 ? countyBorders() : null, box = aheadOf(g);
     if (!box || keysDiffer(g.keys, groundKeys(z, tiled, borders))) return;
     let parts = uncovered(g, box);
@@ -1423,10 +1456,10 @@ window.FB = window.FB || {};
     if (!parts.length) return;
     for (let i = 0; i < parts.length; i++) paintGround(g, parts[i], z, flatA, tiled, borders);
     M.groundStats.ahead += parts.length;
-    M.settleCanvas(g.canvas);
+    settleSheet();
   }
   /* The strips to paint so that the picture covers a box; what no longer fits
-     on its canvas is let go. */
+     on its sheet is let go. */
   function uncovered(g, box) {
     const have = g.have, strips = [];
     for (let a = 0; a < 2; a++) {
@@ -1462,25 +1495,37 @@ window.FB = window.FB || {};
     if (all.length) M.request();
     return now;
   }
-  /* The pieces of a box of the picture on its canvas, where a pixel lies ox,
-     oy further on. */
-  function eachWrap(g, box, visit) {
-    const width = g.width, height = g.height;
-    for (let j = Math.floor(box[1] / height); j * height < box[3]; j++) {
-      const y0 = Math.max(box[1], j * height), y1 = Math.min(box[3], (j + 1) * height);
-      for (let i = Math.floor(box[0] / width); i * width < box[2]; i++) {
-        visit(-i * width, -j * height, Math.max(box[0], i * width), y0, Math.min(box[2], (i + 1) * width), y1);
-      }
+  /* The stretches of one axis between two places of the picture, each on one
+     row or column of pieces: [from, to, what to add for the place on it, its
+     number]. */
+  function stretches(from, to, length, size) {
+    const list = [];
+    while (from < to) {
+      const at = ((from % length) + length) % length, n = Math.floor(at / size);
+      const end = Math.min(to, from + Math.min((n + 1) * size, length) - at);
+      list.push([from, end, at - n * size - from, n]);
+      from = end;
     }
+    return list;
+  }
+  /* The parts of a box of the picture on the pieces of its sheet, where a
+     pixel lies ox, oy further on. */
+  function eachPiece(g, box, visit) {
+    const across = stretches(box[0], box[2], g.width, g.sheet.size), down = stretches(box[1], box[3], g.height, g.sheet.size);
+    down.forEach(function (q) {
+      across.forEach(function (p) {
+        visit(g.sheet.pieces[q[3] * g.sheet.columns + p[3]], p[2], q[2], p[0], q[0], p[1], q[1]);
+      });
+    });
   }
   function paintGround(g, area, z, flatA, tiled, borders) {
-    const c = g.ctx, sx = g.sx, sy = g.sy, have = g.have;
-    // only what the picture still has: the rest of the canvas is another place now
+    const sx = g.sx, sy = g.sy, have = g.have;
+    // only what the picture still has: the rest of the sheet is another place now
     const box = [Math.max(area[0], have[0]), Math.max(area[1], have[1]), Math.min(area[2], have[2]), Math.min(area[3], have[3])];
     if (box[2] <= box[0] || box[3] <= box[1]) return;
-    const lines = borders ? borderPart(borders, sx, sy, z, box) : null;
-    eachWrap(g, box, function (ox, oy, x0, y0, x1, y1) {
-      const part = [x0, y0, x1, y1];
+    eachPiece(g, box, function (piece, ox, oy, x0, y0, x1, y1) {
+      const c = piece.ctx, part = [x0, y0, x1, y1];
+      piece.fresh = true;
       c.save();
       c.beginPath(); c.rect(x0 + ox, y0 + oy, x1 - x0, y1 - y0); c.clip();
       c.translate(ox, oy);
@@ -1494,7 +1539,7 @@ window.FB = window.FB || {};
       if (FB.mapOverlays) FB.mapOverlays.under(c, sx, sy, z, washBare(tiled), part);
       if (borders) {
         c.globalAlpha = flatA;
-        strokeBorderPart(c, lines, sx, sy, z);
+        strokeBorderPart(c, borderPart(borders, sx, sy, z, part), sx, sy, z);
       }
       c.restore();
     });
@@ -1505,12 +1550,13 @@ window.FB = window.FB || {};
     const view = cache.view;
     const fresh = !view || view.x !== sx || view.y !== sy || view.z !== z ||
         view.width !== width || view.height !== height;
-    if (fresh && M.viewMoved) {
-      /* while the view zooms the lines go straight onto the map, sparing a
-         screen-sized clear and copy per frame, and only the pieces in view:
-         whole tiles reach far beyond it, and stroking a line costs as much
-         outside the screen as inside; the cache is filled again once the
-         view is still */
+    if (fresh && (M.viewMoved || firstAtRest())) {
+      /* while the view zooms, and in the one frame before a resting view keeps
+         its ground, the lines go straight onto the map, sparing a screen-sized
+         clear and copy, and only the pieces in view: whole tiles reach far
+         beyond it, and stroking a line costs as much outside the screen as
+         inside; the cache is filled once the view is still without a kept
+         ground */
       ctx.save(); ctx.globalAlpha = alpha;
       strokeBorderPart(ctx, borderPart(cache, sx, sy, z, [0, 0, width, height]), sx, sy, z);
       ctx.restore();
@@ -1518,7 +1564,7 @@ window.FB = window.FB || {};
     } else {
       if (fresh) {
         const paint = cache.ctx, canvas = cache.canvas;
-        ground = null; // it shares this canvas
+        dropGround(); // it has the memory of this canvas
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
         paint.clearRect(0, 0, width, height);
@@ -2554,7 +2600,7 @@ window.FB = window.FB || {};
     const shifted = tiled && M.shifted();
     // where the ground is kept, only what a pan uncovered and what changed is drawn
     const use = groundUse(last, z, flatA, tiled), kept = !!use && drawGround(ctx, sx, sy, z, flatA, tiled, use);
-    if (!kept) trimGround(z);
+    if (!kept && !firstAtRest()) dropGround();
     if (!kept && tiled) {
       // Map detail set to Full: copies finished tiles only, with the void beyond the world
       if (!FB.mapTiles.draw(ctx, sx, sy, z, flatA)) { M._lastFrameView = last; M.render(); return; }
