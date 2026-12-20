@@ -198,14 +198,15 @@ window.FB = window.FB || {};
   };
 
   /* ---------- the season: wash, weather field and front depth ---------- */
-  let season = null, job = null, timer = null, wash = null, recolorNext = false;
+  // later: what follows a finished season, each step a task of its own
+  let season = null, job = null, timer = null, wash = null, later = [];
 
   function sameWorld(s) { return !!s && s.world === FB.world && s.state === FB.state; }
   function isCurrent(s) {
     return sameWorld(s) && s.year === FB.state.date.year && s.season === FB.state.date.season;
   }
   function stopJob() {
-    job = null; recolorNext = false;
+    job = null; later = [];
     if (timer !== null) { clearTimeout(timer); timer = null; }
   }
   /* Forget everything prepared: another campaign, or canvases the browser
@@ -353,12 +354,15 @@ window.FB = window.FB || {};
   }
   function slice() {
     timer = null;
-    if (recolorNext) {
-      recolorNext = false;
-      if (O.view === 'weather') recolor();
+    if (!job) {
+      if (!later.length) return;
+      const began = now();
+      later.shift()();
+      O.stats.slowestSlice = Math.max(O.stats.slowestSlice, now() - began);
+      if (later.length) timer = setTimeout(slice, 0);
+      else FB.map.request();
       return;
     }
-    if (!job) return;
     if (!live() || !sameWorld(job) || (FB.game && FB.game.fastForwarding)) {
       // the next frame that may prepare one starts over with the season it finds
       stopJob();
@@ -374,17 +378,38 @@ window.FB = window.FB || {};
     job = null;
     O.stats.paints++;
     syncWash();
-    // new county colors are a task of their own, so the two stay short
-    if (O.view === 'weather') { recolorNext = true; timer = setTimeout(slice, 0); }
-    FB.map.request();
+    later = afterSeason();
+    if (later.length) timer = setTimeout(slice, 0);
+    else FB.map.request();
   }
-  O.pending = function () { return !!job || recolorNext; };
+  /* New county colors, or Simple's picture with the new wash: painted before
+     the frame that shows them, so that the frame stays short. */
+  function afterSeason() {
+    const M = FB.map;
+    if (O.view === 'weather') {
+      const steps = M.ownerOf ? M.recolorSteps() : null;
+      if (!steps) return [recolor];
+      O.stats.recolors++;
+      return steps;
+    }
+    if (!washed() || (FB.mapTiles && FB.mapTiles.active())) return [];
+    return [function () {
+      const source = M.simpleImage(), shown = source ? O.backdrop(source) : null;
+      if (!shown || shown === source) return;
+      // a browser paints a canvas when it is first copied: that is here
+      const copy = document.createElement('canvas');
+      copy.width = copy.height = 1;
+      const c = copy.getContext('2d');
+      if (c) c.drawImage(shown, 0, 0, 1, 1, 0, 0, 1, 1);
+    }];
+  }
+  O.pending = function () { return !!job || later.length > 0; };
   /* Prepare the current season now instead of in slices. */
   O.finish = function () {
     if (!live()) return;
     if (!isCurrent(season) && !isCurrent(job)) startSeason();
     if (timer !== null) { clearTimeout(timer); timer = null; }
-    while (job || recolorNext) { slice(); if (timer !== null) { clearTimeout(timer); timer = null; } }
+    while (job || later.length) { slice(); if (timer !== null) { clearTimeout(timer); timer = null; } }
   };
   /* Called at the start of every frame: notices a new season and changed
      resources. Paints nothing. */
@@ -551,8 +576,9 @@ window.FB = window.FB || {};
       }
     }
   }
-  function stampStroke(ctx, x, y, style, variant, dpr) {
-    const sheet = FB.mapIcons.strokes(style, dpr, keyedView() ? 0.5 : 0.85), full = Math.round(FB.mapIcons.STROKE_SIZE * dpr);
+  function strokeSheet(style, dpr) { return FB.mapIcons.strokes(style, dpr, keyedView() ? 0.5 : 0.85); }
+  function stampStroke(ctx, x, y, sheet, variant, dpr) {
+    const full = Math.round(FB.mapIcons.STROKE_SIZE * dpr);
     ctx.drawImage(sheet.canvas, variant * sheet.size, 0, sheet.size, sheet.size,
       Math.round(x - full / 2), Math.round(y - full / 2), full, full);
   }
@@ -565,9 +591,10 @@ window.FB = window.FB || {};
     const dpr = FB.map.dpr;
     if (bare && washed()) drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, 'low');
     if (z / dpr >= STROKE_FROM) {
-      let count = 0;
+      let count = 0, last = null, sheet = null;
       eachStroke(season, sx, sy, z, box, function (x, y, style, variant) {
-        stampStroke(ctx, x, y, style, variant, dpr);
+        if (style !== last) { last = style; sheet = strokeSheet(style, dpr); }
+        stampStroke(ctx, x, y, sheet, variant, dpr);
         count++;
       });
       if (!box) O.stats.strokes = count;
@@ -575,10 +602,11 @@ window.FB = window.FB || {};
     if (motionRuns()) drawMotion(ctx, sx, sy, z);
   };
   /* What O.under and the Simple backdrop draw from, as values to compare: a
-     kept picture of them is out of date once any of these changed. */
-  O.groundKeys = function () {
-    const shown = live() && weatherShown() && season;
-    return [shown ? season : null, shown && keyedView(), washId, basePaints];
+     kept picture of them is out of date once any of these changed. Map tiles
+     tell of their own changes. */
+  O.groundKeys = function (z, tiled) {
+    const strokes = z / FB.map.dpr >= STROKE_FROM && live() && weatherShown() && !!season;
+    return [strokes ? season : null, strokes && keyedView(), tiled ? 0 : washId, tiled ? 0 : basePaints];
   };
 
   /* ---------- motion ----------
@@ -613,7 +641,7 @@ window.FB = window.FB || {};
       const t = (at / life + p[4] * 13) % 1, fall = (t - 0.5) * 64 * dpr;
       const side = snow ? Math.sin(t * 6.28 + p[4] * 40) * 7 * dpr : -fall * 0.4;
       ctx.globalAlpha = Math.sin(t * Math.PI) * 0.95;
-      stampStroke(ctx, p[0] + side, p[1] + fall, p[2], (p[3] + 1) % FB.mapIcons.STROKE_VARIANTS, dpr);
+      stampStroke(ctx, p[0] + side, p[1] + fall, strokeSheet(p[2], dpr), (p[3] + 1) % FB.mapIcons.STROKE_VARIANTS, dpr);
     }
     ctx.globalAlpha = alpha;
     O.stats.sprites = count;
@@ -740,7 +768,9 @@ window.FB = window.FB || {};
       let lead = of[0];
       for (let n = 1; n < of.length; n++) if (of[n].level > lead.level) lead = of[n];
       leads[i] = lead;
-      list.push({ pr:pr, list:of, rank:rankOf(of[0].id) });
+      // at close zoom: the whole row, the same smaller, the first alone
+      const row = of.slice(0, 3);
+      list.push({ pr:pr, list:of, rank:rankOf(of[0].id), forms:[[row, 1], [row, 0.8], [of.slice(0, 1), 0.8]] });
     });
     list.sort(function (a, b) {
       return a.rank - b.rank || b.list[0].level - a.list[0].level || b.pr.area - a.pr.area || a.pr.idx - b.pr.idx;
@@ -853,7 +883,7 @@ window.FB = window.FB || {};
       if (!nearView(pr.cx, pr.cy, sx, sy, z, m)) continue;
       const c = toScreen(pr.cx, pr.cy, sx, sy, z);
       if (c[0] < -m || c[1] < -m || c[0] > width + m || c[1] > height + m) continue;
-      const forms = [[row.list.slice(0, 3), 1], [row.list.slice(0, 3), 0.8], [row.list.slice(0, 1), 0.8]];
+      const forms = row.forms;
       const fits = function (x, y, form) {
         const h = half * form[1], w = h * form[0].length;
         return inCounty(pr, x, y, sx, sy, z) && inCounty(pr, x - w, y - h, sx, sy, z) &&

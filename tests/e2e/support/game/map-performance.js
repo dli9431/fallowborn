@@ -628,6 +628,14 @@ function installOverlayMeasure(input) {
       });
       arm.bytes = { retained:T.retainedBytes(), cap:T.capBytes(), overlays:O.bytes(), rows:rows };
     },
+    // twelve frames of a view that rests and changes nothing, for comparison with a season
+    still:async function (view) {
+      renderMaxMs = 0;
+      const tasks = await longTasks(async function () {
+        for (let i = 0; i < 12; i++) { M.request(); await nextFrame(); }
+      });
+      out.still = { view:view, longTasksMs:tasks, renderMs:round(renderMaxMs) };
+    },
     // the next season, followed until its weather and every tile are finished
     season:async function (view) {
       const paints = O.stats.paints, realmPaints = T.stats.realmPaints, t0 = performance.now();
@@ -668,8 +676,9 @@ async function measureOverlays(page, zoomKey, simple) {
       await prepare(name);
       await measured('pan', name);
     }
-    for (const name of ['on', 'weather']) {
+    for (const name of ['off', 'on', 'weather']) {
       await prepare(name);
+      if (name === 'on') await measured('still', name);
       await measured('season', name);
     }
     const raw = await page.evaluate(function () { return window.e2eOverlays.close(); });

@@ -10,7 +10,8 @@ const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, measureOverlays } = requir
 
 /* Weather and resources on the map (js/map_overlays.js): the same pan with the
    weather layer off, on, and on over the Resources view, in turn in one
-   campaign, then a season change in the Realm view and in the Weather view.
+   campaign, then a season change without the layer, in the Realm view and in
+   the Weather view, and resting frames that change nothing beside them.
    Both sizes are measured with map tiles (Full), and phones also without them
    (Simple, their default). The timings are recorded for comparison and never
    fail on a slow runner; the assertions pin the behavior: a moving view
@@ -38,7 +39,7 @@ test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
         await testInfo.attach(name + '.json', { contentType:'application/json',
           body:Buffer.from(JSON.stringify(raw, null, 2)) });
         const digest = { project:testInfo.project.name, profile:profileKey, detail:detail, zoom:zoomKey,
-          ratio:profile.ratio, cpuThrottle:CPU_THROTTLE, arms:{}, seasons:raw.seasons };
+          ratio:profile.ratio, cpuThrottle:CPU_THROTTLE, arms:{}, still:raw.still, seasons:raw.seasons };
         Object.keys(raw.arms).forEach(function (key) {
           const arm = raw.arms[key];
           digest.arms[key] = { render:arm.renderSummary, frame:arm.frameSummary, longTasksMs:arm.longTasksMs,
@@ -62,7 +63,7 @@ test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
         expect([raw.arms.off.drawn.strokes, raw.arms.off.drawn.signs]).toEqual([0, 0]);
         expect(raw.arms.resources.drawn.icons).toBeGreaterThan(0);
         expect(raw.seasons.map(function (row) { return [row.view, row.paints]; }), 'one paint for each season')
-          .toEqual([['on', 1], ['weather', 1]]);
+          .toEqual([['off', 0], ['on', 1], ['weather', 1]]);
       });
     });
   });

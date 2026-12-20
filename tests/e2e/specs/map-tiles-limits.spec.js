@@ -337,9 +337,6 @@ test.describe('a changed pixel ratio on a phone', function () {
     await open(page, testInfo, true);
     const result = await page.evaluate(async function () {
       const M = FB.map, T = FB.mapTiles, H = window.limitProbe, out = { kept:[] };
-      // without the weather, whose canvases leave this screen no room for one level at every ratio
-      FB.mapOverlays.setWeatherOn(false);
-      out.overlay = FB.mapOverlays.bytes();
       // at this zoom every ratio below draws the same level
       const z = 5, pr = FB.world.byId[FB.state.player.provinceId];
       const x = pr.cx - M.canvas.width / z / 2, y = pr.cy - M.canvas.height / z / 2;
@@ -360,17 +357,18 @@ test.describe('a changed pixel ratio on a phone', function () {
       out.camera = H.camera();
       await H.fresh(z, x, y);
       out.changed = changed; out.fresh = H.tiles();
-      // with the weather the densest screen may take a coarser level, never go over the cap
-      FB.mapOverlays.setWeatherOn(true);
+      // the weather layer was on throughout: it costs no ratio a level
       FB.mapOverlays.finish();
       H.ratio(3);
       out.weather = await H.settle();
+      out.overlay = FB.mapOverlays.bytes();
       return out;
     });
     expect(result.phone).toBe(true);
     expect(result.cap).toBe(32000000);
-    expect(result.overlay).toBe(0);
+    expect(result.overlay).toBeGreaterThan(0);
     expect(result.weather).toMatchObject(FULL);
+    expect(result.weather.level).toBe(result.start.level);
     expect(result.start).toMatchObject(FULL);
     expect(result.kept).toEqual([2.75, 2.625, 3].map(function (ratio) {
       return { ratio:ratio, dpr:ratio, level:result.start.level, all:true };

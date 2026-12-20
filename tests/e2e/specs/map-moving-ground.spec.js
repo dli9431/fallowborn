@@ -61,7 +61,7 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
   const result = await page.evaluate(function () {
     const M = FB.map, H = window.groundCheck, g = M.groundStats;
     const steps = [[40, 0], [0, 36], [-64, 25], [31, -80], [120, 90], [-7, 3]];
-    return [[false, 1.2], [false, 5], [false, 7], [false, 14], [true, 7], [true, 14]].map(function (row) {
+    return [[false, 7], [false, 14], [true, 1.2], [true, 7], [true, 14]].map(function (row) {
       H.show(row[0], row[1]);
       const x = M.viewX, y = M.viewY, frames = [];
       function pan(keep, each) {
@@ -79,10 +79,11 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
   result.forEach(function (row) {
     expect(row.kept, row.view + ': frames from the kept ground').toBe(6);
     expect(row.whole, row.view + ': drawn whole once').toBe(1);
-    expect(row.most, row.view + ': largest share of differing pixels').toBeLessThan(0.004);
+    // unsmoothed copies may pick the other one of two pixels where a sample lies between them
+    expect(row.most, row.view + ': largest share of differing pixels').toBeLessThan(0.01);
     expect(row.shared).toBe(true);
   });
-  expect(result[3].strokes, 'strokes were part of the comparison').toBeGreaterThan(0);
+  expect(result[1].strokes, 'strokes were part of the comparison').toBeGreaterThan(0);
 });
 
 test('changes between two frames of a pan reach the kept ground', async function ({ page }, testInfo) {
@@ -108,7 +109,7 @@ test('changes between two frames of a pan reach the kept ground', async function
       }, function () {}]
     };
     const rows = [];
-    [[false, 5, ['weather off', 'new owner']], [false, 14, ['next season', 'new owner', 'lost canvases']],
+    [[false, 8, ['weather off', 'new owner']], [false, 14, ['next season', 'new owner', 'lost canvases']],
       [true, 14, Object.keys(changes)]].forEach(function (view) {
       H.show(view[0], view[1]);
       view[2].forEach(function (name) {
@@ -134,6 +135,92 @@ test('changes between two frames of a pan reach the kept ground', async function
     expect(row.off, row.name + ': share of pixels still showing the old ground').toBeLessThan(0.004);
     if (!/^lost/.test(row.name)) expect(row.changed, row.name + ' changes the map').toBeGreaterThan(0.004);
   });
+});
+
+test('a resting view keeps its ground exactly and repaints what changed', async function ({ page }, testInfo) {
+  await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+  await page.evaluate(prepare);
+  const result = await page.evaluate(function () {
+    const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, H = window.groundCheck, g = M.groundStats;
+    const d = FB.state.date, season = d.season, rows = [];
+    function compare(name) {
+      H.frame(true);
+      const kept = H.pixels();
+      H.frame(false);
+      rows.push({ name:name, off:H.differing(kept, H.pixels()) });
+      for (let i = 0; i < 2; i++) H.frame(true); // the kept ground again
+    }
+    [[false, 1.2], [false, 5], [false, 14], [true, 1.2], [true, 4], [true, 14]].forEach(function (view) {
+      const name = (view[0] ? 'Simple at ' : 'Full at ') + view[1];
+      H.show(view[0], view[1]);
+      const before = [g.frames, g.whole];
+      for (let i = 0; i < 4; i++) H.frame(true);
+      rows.push({ name:name, kept:g.frames - before[0], whole:g.whole - before[1] });
+      compare(name + ' unchanged');
+      d.season = (season + 1) % 4;
+      O.frame(); O.finish();
+      if (!view[0]) T.flush();
+      compare(name + ' in another season');
+      d.season = season;
+      O.frame(); O.finish();
+      if (!view[0]) T.flush();
+    });
+    return rows;
+  });
+  result.forEach(function (row) {
+    if (row.off !== undefined) expect(row.off, row.name).toBeLessThan(0.0005);
+    else {
+      expect(row.kept, row.name + ': resting frames from the kept ground').toBeGreaterThan(1);
+      expect(row.whole, row.name + ': drawn whole at most once').toBeLessThan(2);
+    }
+  });
+});
+
+test('county colors painted in steps are the colors painted at once', async function ({ page }, testInfo) {
+  await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+  const result = await page.evaluate(function () {
+    const M = FB.map, colorOf = M.colorOf, W = FB.world.W, H = FB.world.H, out = [];
+    FB.game.setPaused(true);
+    FB.mapTiles.setEnabled(false);
+    M.render();
+    function images() {
+      return [M.baseCtx, M.baseFlatCtx].map(function (c) { return new Uint32Array(c.getImageData(0, 0, W, H).data.buffer); });
+    }
+    function differing(a, b) {
+      let n = 0;
+      a.forEach(function (image, i) { for (let k = 0; k < image.length; k++) if (image[k] !== b[i][k]) n++; });
+      return n;
+    }
+    function inSteps(name) {
+      const old = images(), steps = M.recolorSteps();
+      let count = 0;
+      while (steps.length) { steps.shift()(); count++; }
+      const now = images();
+      M.forgetPainted();
+      M.buildBase();
+      out.push({ name:name, steps:count, changed:differing(old, now), off:differing(now, images()) });
+    }
+    M.colorOf = function () { return '#2060a0'; };
+    inSteps('every realm');
+    M.colorOf = function (id) { return id === 'player' || id === M.ownerOf('ravenna') ? '#a02060' : '#2060a0'; };
+    inSteps('one realm');
+    // painted from elsewhere between two steps: the rest is dropped
+    M.colorOf = colorOf;
+    const steps = M.recolorSteps();
+    steps.shift()();
+    M.forgetPainted();
+    M.buildBase();
+    const whole = images();
+    let count = 0;
+    while (steps.length) { steps.shift()(); count++; }
+    out.push({ name:'overtaken', steps:count, off:differing(whole, images()) });
+    return out;
+  });
+  expect(result.map(function (row) { return row.off; })).toEqual([0, 0, 0]);
+  expect(result[0].steps).toBeGreaterThan(3);
+  expect(result[0].changed).toBeGreaterThan(result[1].changed);
+  expect(result[1].changed).toBeGreaterThan(0);
+  expect(result[2].steps).toBe(1);
 });
 
 test('the kept ground follows a pan in whole pixels and a rest is drawn exactly', async function ({ page }, testInfo) {

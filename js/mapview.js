@@ -559,9 +559,17 @@ window.FB = window.FB || {};
      its cells go to a temporary world-sized canvas, the rivers are stroked
      whole there and the rectangle is copied back: a stroke clipped to the
      rectangle comes out slightly different in some browsers. The temporary
-     canvas is freed at once. False when it cannot be made. */
-  function paintRects(p, rects) {
+     canvas is freed at once. False when it cannot be made. bands, when the
+     cells were computed before: for each rectangle its bands from the top,
+     as [y, cells]. */
+  function paintRects(p, rects, bands) {
     const dry = [], wet = [];
+    function bandsOf(q) {
+      return bands ? bands[rects.indexOf(q)] : [[q[1], paintCells(p, q[0], q[1], q[2], q[3], null)]];
+    }
+    function put(target, key, q, list) {
+      for (let i = 0; i < list.length; i++) target.putImageData(list[i][1][key], q[0], list[i][0]);
+    }
     for (let i = 0; i < rects.length; i++) (meetsRiver(rects[i], p.riverBoxes) ? wet : dry).push(rects[i]);
     let scratch = null, sc = null;
     if (wet.length) {
@@ -571,14 +579,14 @@ window.FB = window.FB || {};
       if (!sc) return false;
     }
     for (const q of dry) {
-      const cells = paintCells(p, q[0], q[1], q[2], q[3], null);
-      M.baseCtx.putImageData(cells.base, q[0], q[1]);
-      M.baseFlatCtx.putImageData(cells.flat, q[0], q[1]);
+      const cells = bandsOf(q);
+      put(M.baseCtx, 'base', q, cells);
+      put(M.baseFlatCtx, 'flat', q, cells);
     }
     if (wet.length) {
-      const cells = wet.map(function (q) { return paintCells(p, q[0], q[1], q[2], q[3], null); });
+      const cells = wet.map(bandsOf);
       const copy = function (key, target) {
-        wet.forEach(function (q, i) { sc.putImageData(cells[i][key], q[0], q[1]); });
+        wet.forEach(function (q, i) { put(sc, key, q, cells[i]); });
         strokeRivers(sc, p);
         for (const q of wet) target.drawImage(scratch, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]);
       };
@@ -621,6 +629,77 @@ window.FB = window.FB || {};
     if (FB.mapOverlays) FB.mapOverlays.basePainted(rects);
     painted = p;
     M.dirty = true;
+  };
+
+  /* New county colors in short tasks, for a change that may show a moment
+     late: the steps compute the cells in bands of rows, and the last one puts
+     them into the images, with the pixels M.buildBase gives. Null where the
+     map tiles do it or nothing is painted yet. The list is emptied once the
+     images were painted from elsewhere in between, which had the new colors. */
+  const BAND_CELLS = 140000;
+  M.recolorSteps = function () {
+    if (!painted || (FB.mapTiles && FB.mapTiles.active())) return null;
+    const was = painted, steps = [];
+    function step(work) {
+      steps.push(function () { if (painted === was) work(); else steps.length = 0; });
+    }
+    step(function () {
+      const p = paintInputs(), changed = changedSincePaint(p);
+      if (!changed) { M.recolor(); return; }
+      if (!changed.length) return;
+      p.riverBoxes = was.riverBoxes;
+      let rects = changedRects(p.world, changed);
+      const part = rects;
+      if (!rects) rects = [[0, 0, p.world.W, p.world.H]];
+      const bands = rects.map(function (q) {
+        const list = [], rows = Math.max(1, Math.floor(BAND_CELLS / q[2]));
+        for (let y = q[1]; y < q[1] + q[3]; y += rows) list.push([y, Math.min(rows, q[1] + q[3] - y)]);
+        return list;
+      });
+      // small rectangles share a task
+      let queue = [], cells = 0;
+      const flush = function () {
+        const mine = queue;
+        queue = []; cells = 0;
+        if (mine.length) step(function () {
+          mine.forEach(function (m) { m.band[1] = paintCells(p, m.q[0], m.band[0], m.q[2], m.band[1], null); });
+        });
+      };
+      rects.forEach(function (q, i) {
+        bands[i].forEach(function (band) {
+          if (cells + q[2] * band[1] > BAND_CELLS) flush();
+          queue.push({ q:q, band:band });
+          cells += q[2] * band[1];
+        });
+      });
+      flush();
+      step(function () {
+        forgetPainted();
+        const differs = function (id, i) { return id !== was.owners[i]; };
+        const held = function (id, i) { return id !== was.holders[i]; };
+        if (p.owners.some(differs) || p.holders.some(held)) dropCountyBorders();
+        if (part) {
+          if (!paintRects(p, rects, bands)) { M.recolor(); return; }
+        } else {
+          bands[0].forEach(function (band) {
+            M.baseCtx.putImageData(band[1].base, 0, band[0]);
+            M.baseFlatCtx.putImageData(band[1].flat, 0, band[0]);
+          });
+          strokeRivers(M.baseCtx, p);
+          strokeRivers(M.baseFlatCtx, p);
+        }
+        if (FB.mapOverlays) FB.mapOverlays.basePainted(part);
+        painted = p;
+        M.dirty = true;
+      });
+    });
+    return steps;
+  };
+  /* The image a Simple frame is drawn from at this zoom, or null with map
+     tiles and where two cross-fade. */
+  M.simpleImage = function () {
+    if (FB.mapTiles && FB.mapTiles.active()) return null;
+    return M.zoom < SITE_Z_MID ? M.base : M.zoom >= SITE_Z_MID + 2 ? M.baseFlat : null;
   };
 
   /* The cells of one rectangle of the world as two images: the base, and its
@@ -1007,6 +1086,7 @@ window.FB = window.FB || {};
      on and the borders in view, the canvas stays for the next frame. */
   function dropCountyBorders() {
     M.countyBorderCache = null;
+    ground = null; // it has the old borders, on this canvas
     if (M.zoom < SITE_Z_MID || !M.shifted()) M.countyBorderCanvas = null;
   }
 
@@ -1111,8 +1191,9 @@ window.FB = window.FB || {};
       }
     }
   }
-  /* The same for one box of canvas pixels, into a context that is not scaled. */
-  function strokeBorderPart(paint, cache, sx, sy, z, box) {
+  /* The borders that reach into one box of canvas pixels, as the paths of each
+     spatial tile, and their strokes in a context that is not scaled. */
+  function borderPart(cache, sx, sy, z, box) {
     // two pixels more, so that the ends of a cut line stay out of the box
     const x0 = sx + (box[0] - 2) / z, y0 = sy + (box[1] - 2) / z, x1 = sx + (box[2] + 2) / z, y1 = sy + (box[3] + 2) / z;
     const tx1 = Math.min(Math.floor((FB.world.W - 1) / DEJURE_TILE_SIZE), Math.floor(x1 / DEJURE_TILE_SIZE));
@@ -1123,6 +1204,9 @@ window.FB = window.FB || {};
         tiles.push((cache.shifted ? shiftedBorders : gridBorders)(cache, tx, ty, x0, y0, x1, y1));
       }
     }
+    return tiles;
+  }
+  function strokeBorderPart(paint, tiles, sx, sy, z) {
     paint.scale(z, z); paint.translate(-sx, -sy);
     paint.lineWidth = 1.2 / z;
     paint.lineJoin = 'round'; paint.lineCap = 'round';
@@ -1145,18 +1229,22 @@ window.FB = window.FB || {};
     return M.countyBorderCanvas || (M.countyBorderCanvas = document.createElement('canvas'));
   }
 
-  /* ---------- the moving ground ----------
-     While the view pans at one zoom, what lies under the selection and the
-     names stands still on the land: the backdrop with the weather, the pen
-     strokes and the county borders. One screen of it is kept, and a frame
-     draws only the edges the pan uncovered and the tiles that changed, then
-     copies it. It wraps around: the view's left top corner sits at left, top,
-     and what leaves on one side makes room on the other, so nothing is moved.
-     It shares the canvas of the still border picture, which a moving frame
-     does not need, so it costs no memory of its own. The picture follows the
-     view in whole pixels. */
+  /* ---------- the kept ground ----------
+     While the view pans at one zoom, or rests, what lies under the selection
+     and the names stands still on the land: the backdrop with the weather,
+     the pen strokes and the county borders. One screen of it is kept, and a
+     frame draws only the edges a pan uncovered and the tiles that changed,
+     then copies it. It wraps around: the view's left top corner sits at left,
+     top, and what leaves on one side makes room on the other, so nothing is
+     moved. It shares the canvas of the border picture, which a frame drawn
+     from it does not need, so it costs no memory of its own. In a pan the
+     picture follows the view in whole pixels and its tiles are copied without
+     smoothing; at rest it is exact.
+     The browser copies a canvas that was shown before it is drawn on again,
+     so in a pan this pays only where the ground is dear to draw: with the
+     borders of close zoom, or the smoothed world image of Simple far out. */
   const REST_MS = 160;
-  let ground = null, restTimer = null;
+  let ground = null, restTimer = null, restFrames = 0;
   M.keepGround = true; // off, every frame draws its backdrop whole
   M.groundStats = { frames:0, whole:0, parts:0 };
   /* Forget both pictures of the shared canvas. */
@@ -1164,27 +1252,40 @@ window.FB = window.FB || {};
     ground = null;
     if (M.countyBorderCache) M.countyBorderCache.view = null;
   }
-  function groundUsable(last, z, flatA, tiled) {
-    if (!M.keepGround || !M.viewMoved || !last || last.z !== z ||
-        last.width !== M.canvas.width || last.height !== M.canvas.height) return false;
-    if (FB.mapOverlays && FB.mapOverlays.motionRuns()) return false;
-    if (tiled) return !FB.mapTiles.zooming();
-    if (flatA > 0) return true;
-    // Simple keeps no border canvas at these zooms: only where there is room for one
-    const T = FB.mapTiles, more = M.countyBorderCanvas ? 0 : M.canvas.width * M.canvas.height * 4;
-    return !!T && !T.isPhone() && T.usedBytes() + more <= T.capBytes();
+  /* How this frame uses the kept ground: 'pan', 'rest' or null. A resting view
+     keeps one from its second frame on, so that a single one is drawn once. */
+  function groundUse(last, z, flatA, tiled) {
+    const moved = M.viewMoved;
+    if (moved) restFrames = 0; else if (M.inFrame) restFrames++;
+    if (!M.keepGround || !M.inFrame || !last || last.z !== z ||
+        last.width !== M.canvas.width || last.height !== M.canvas.height) return null;
+    if (moved ? flatA <= 0 && (tiled || z >= 2) : restFrames < 2) return null;
+    if (FB.mapOverlays && FB.mapOverlays.motionRuns()) return null;
+    if (tiled && FB.mapTiles.zooming()) return null;
+    if (!tiled && flatA <= 0) {
+      // Simple needs no border canvas at these zooms: only where there is room for one
+      const T = FB.mapTiles, more = M.countyBorderCanvas ? 0 : M.canvas.width * M.canvas.height * 4;
+      if (!T) return null;
+      if (T.usedBytes() + more > T.capBytes()) {
+        dropGround();
+        M.countyBorderCache = null; M.countyBorderCanvas = null;
+        return null;
+      }
+    }
+    return moved ? 'pan' : 'rest';
   }
   function wrap(value, size) { return ((value % size) + size) % size; }
   /* Draw a frame's ground from the kept picture. False when the tile path has
      to stop here, with nothing drawn. */
-  function drawGround(ctx, sx, sy, z, flatA, tiled) {
+  function drawGround(ctx, sx, sy, z, flatA, tiled, use) {
     const width = M.canvas.width, height = M.canvas.height, canvas = borderCanvas();
     const borders = flatA > 0 ? countyBorders() : null;
-    const keys = [z, width, height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
-      borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys() : []);
+    const keys = [use, z, width, height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
+      borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys(z, tiled) : []);
     let g = ground, dx = 0, dy = 0;
     let whole = !g || g.canvas !== canvas || g.keys.some(function (key, i) { return key !== keys[i]; });
-    if (!whole) {
+    if (!whole && use === 'rest') whole = g.sx !== sx || g.sy !== sy;
+    else if (!whole) {
       dx = Math.round((sx - g.sx) * z); dy = Math.round((sy - g.sy) * z);
       whole = Math.abs(dx) >= width || Math.abs(dy) >= height;
     }
@@ -1192,7 +1293,7 @@ window.FB = window.FB || {};
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
       dropGround();
-      ground = g = { canvas:canvas, ctx:canvas.getContext('2d'), keys:keys, sx:sx, sy:sy, left:0, top:0,
+      ground = g = { canvas:canvas, ctx:canvas.getContext('2d'), keys:keys, use:use, sx:sx, sy:sy, left:0, top:0,
         level:null, tiles:null };
       dx = dy = 0;
     } else {
@@ -1242,13 +1343,14 @@ window.FB = window.FB || {};
   }
   function paintGround(g, box, z, flatA, tiled, borders, whole) {
     const c = g.ctx, sx = g.sx, sy = g.sy;
+    const lines = borders && !whole ? borderPart(borders, sx, sy, z, box) : null;
     eachWrap(g, box, function (ox, oy, x0, y0, x1, y1) {
       const part = [x0, y0, x1, y1];
       c.save();
       c.beginPath(); c.rect(x0 + ox, y0 + oy, x1 - x0, y1 - y0); c.clip();
       c.translate(ox, oy);
       c.imageSmoothingEnabled = flatA > 0 || z < 2;
-      if (tiled) FB.mapTiles.drawPart(c, sx, sy, z, part);
+      if (tiled) FB.mapTiles.drawPart(c, sx, sy, z, part, g.use === 'pan');
       else {
         c.fillStyle = mapLook.current().seaVoid;
         c.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -1260,7 +1362,7 @@ window.FB = window.FB || {};
         if (whole) {
           c.scale(z, z); c.translate(-sx, -sy);
           strokeCloseBorders(c, borders, sx, sy, z, g.canvas.width, g.canvas.height);
-        } else strokeBorderPart(c, borders, sx, sy, z, part);
+        } else strokeBorderPart(c, lines, sx, sy, z);
       }
       c.restore();
     });
@@ -1577,12 +1679,13 @@ window.FB = window.FB || {};
   };
   /* Drawn positions of the points markers sit on, remembered between
      frames: most are county centres and settlements that never move. */
-  let markMemo = new Map(), markWorld = null;
+  let markMemo = new Map(), markWorld = null, markCount = 0;
   function drawnMark(gx, gy) {
-    if (markWorld !== FB.world || markMemo.size > 4096) { markMemo = new Map(); markWorld = FB.world; }
-    const key = gx + ':' + gy;
-    let p = markMemo.get(key);
-    if (!p) { p = FB.mapPaint.drawnPoint(gx, gy, [0, 0]); markMemo.set(key, p); }
+    if (markWorld !== FB.world || markCount > 4096) { markMemo = new Map(); markWorld = FB.world; markCount = 0; }
+    let column = markMemo.get(gx);
+    if (!column) markMemo.set(gx, column = new Map());
+    let p = column.get(gy);
+    if (!p) { p = FB.mapPaint.drawnPoint(gx, gy, [0, 0]); column.set(gy, p); markCount++; }
     return p;
   }
   /* Where the last frame placed a marker on the grid point (gx, gy), in
@@ -2004,13 +2107,30 @@ window.FB = window.FB || {};
   }
 
   const settlementDrawBuckets = [[], [], []];
-  let labelRectBins = {};
+  /* The settlements that may appear in this view, in drawing order. Looking
+     through the whole world costs a frame far more than drawing them, so the
+     ones in a wider region are kept until the view leaves it. */
+  let siteRegion = null;
+  function sitesNear(sites, z) {
+    const m = 96 * M.dpr / z, w = M.canvas.width / z + m * 2, h = M.canvas.height / z + m * 2;
+    const x0 = M.viewX - m, y0 = M.viewY - m, r = siteRegion;
+    if (r && r.sites === sites && r.count === sites.length && x0 >= r.x0 && y0 >= r.y0 &&
+        x0 + w <= r.x1 && y0 + h <= r.y1 && r.x1 - r.x0 <= w * 4) return r.list;
+    const next = { sites:sites, count:sites.length, x0:x0 - w / 2, y0:y0 - h / 2, x1:x0 + w * 1.5, y1:y0 + h * 1.5, list:[] };
+    for (const site of sites) {
+      if (site.x >= next.x0 && site.x <= next.x1 && site.y >= next.y0 && site.y <= next.y1) next.list.push(site);
+    }
+    siteRegion = next;
+    return next.list;
+  }
+  let labelRectBins = new Map();
+  function binKey(x, y) { return (y + 4096) * 16384 + x + 4096; }
   function indexLabelRect(rect) {
     const size = 64 * M.dpr;
     for (let y = Math.floor(rect[1] / size); y <= Math.floor(rect[3] / size); y++) {
       for (let x = Math.floor(rect[0] / size); x <= Math.floor(rect[2] / size); x++) {
-        const key = x + ':' + y;
-        (labelRectBins[key] || (labelRectBins[key] = [])).push(rect);
+        const key = binKey(x, y), bin = labelRectBins.get(key);
+        if (bin) bin.push(rect); else labelRectBins.set(key, [rect]);
       }
     }
   }
@@ -2018,7 +2138,7 @@ window.FB = window.FB || {};
     const size = 64 * M.dpr;
     for (let y = Math.floor(y0 / size); y <= Math.floor(y1 / size); y++) {
       for (let x = Math.floor(x0 / size); x <= Math.floor(x1 / size); x++) {
-        const bin = labelRectBins[x + ':' + y];
+        const bin = labelRectBins.get(binKey(x, y));
         if (!bin) continue;
         for (let i = 0; i < bin.length; i++) {
           const r = bin[i];
@@ -2041,7 +2161,7 @@ window.FB = window.FB || {};
     for (let rank = 0; rank < 3; rank++) settlementDrawBuckets[rank].length = 0;
     const countyVisibility = {};
     const countyArt = {};
-    for (const site of sites) {
+    for (const site of sitesNear(sites, z)) {
       // Most generated sites cannot appear in the intermediate marker band.
       if (!detail && site.index !== 0 && !site.authored) continue;
       const x = (site.x - M.viewX) * z, y = (site.y - M.viewY) * z;
@@ -2289,10 +2409,10 @@ window.FB = window.FB || {};
       last.width !== el.width || last.height !== el.height);
     M._lastFrameView = { x:sx, y:sy, z:z, width:el.width, height:el.height };
     const shifted = tiled && M.shifted();
-    const kept = groundUsable(last, z, flatA, tiled);
+    const kept = groundUse(last, z, flatA, tiled);
     if (kept) {
-      // a pan: the ground is kept, and only what it uncovered is drawn
-      if (!drawGround(ctx, sx, sy, z, flatA, tiled)) { M._lastFrameView = last; M.render(); return; }
+      // the ground is kept: only what a pan uncovered and what changed is drawn
+      if (!drawGround(ctx, sx, sy, z, flatA, tiled, kept)) { M._lastFrameView = last; M.render(); return; }
     } else if (tiled) {
       // Map detail set to Full: copies finished tiles only, with the void beyond the world
       if (!FB.mapTiles.draw(ctx, sx, sy, z, flatA)) { M._lastFrameView = last; M.render(); return; }
@@ -2357,7 +2477,7 @@ window.FB = window.FB || {};
     // detailed-zoom county label yields to a placed settlement label
     M.visibleSites.length = 0;
     M._rectCount = 0;
-    labelRectBins = {};
+    labelRectBins = new Map();
     if (FB.world.sitesRender && z >= SITE_Z_MID) drawSettlements(ctx, z);
 
     /* realm names (or de jure title names under a de jure filter), then

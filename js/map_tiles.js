@@ -86,6 +86,8 @@ window.FB = window.FB || {};
   let entryCount = 0, tileBytes = 0;
   let scratch = null, scratchCtx = null, scratchImg = null, realmTile = null, realmCtx = null;
   let low = null, lowCtx = null;
+  // counts every change of a picture a frame may copy; a finished view keeps its number as its stamp
+  let changes = 1;
   let ground = null, realm = null, rivers = null, bounds = null;
   // washEpoch counts the weather laid into the views; rewashed: it changed since the last
   // plan; unseenWash: tiles in view carry weather that no frame was asked for yet
@@ -181,6 +183,7 @@ window.FB = window.FB || {};
     e.ground = null; e.view = null;
     delete entries[e.key];
     entryCount--;
+    changes++;
   }
   function clearTiles() {
     Object.keys(entries).forEach(function (key) { freeEntry(entries[key]); });
@@ -335,7 +338,8 @@ window.FB = window.FB || {};
   function ensureScratch() {
     if (scratch) return true;
     scratch = document.createElement('canvas');
-    scratch.width = TILE + 2; scratch.height = TILE + 2;
+    // only the images are painted; nothing is ever drawn on this canvas, which makes them
+    scratch.width = scratch.height = 1;
     scratchCtx = scratch.getContext('2d');
     if (!scratchCtx) { fail('canvas'); freeScratch(); return false; }
     scratchImg = scratchCtx.createImageData(TILE + 2, TILE + 2);
@@ -984,6 +988,7 @@ window.FB = window.FB || {};
       }
     }
     lowCtx.putImageData(img, 0, 0);
+    changes++;
   }
 
   /* ---------- painting ---------- */
@@ -1211,9 +1216,8 @@ window.FB = window.FB || {};
     // the season's weather lies over both (js/map_overlays.js)
     e.washed = !!FB.mapOverlays && FB.mapOverlays.washTile(c, e);
     e.we = washEpoch;
-    e.stamp = ++composed;
+    e.stamp = ++changes;
   }
-  let composed = 0; // tells one finished view of a tile from the next
   /* Another season's weather, or none: the finished tiles it changes have
      their realm layer laid again in painting tasks, and show what they have
      until then. A tile without weather before and after stays as it is. */
@@ -1689,28 +1693,28 @@ window.FB = window.FB || {};
     return true;
   };
   /* What changed in the last frame's tiles since the record was made: boxes of
-     canvas pixels to draw again, or null when all of it has to be. A tile that
-     is not finished is drawn again every frame. The record is brought up to
-     date. */
+     canvas pixels to draw again, or null when all of it has to be. What stands
+     in for a tile that is not finished may come from any other, so it is drawn
+     again after every change. The record is brought up to date. */
   T.changedBoxes = function (kept, sx, sy, z) {
     const layout = drawing.layout, level = layout.s + (drawing.flat ? 'f' : 'g');
     const before = kept.level === level ? kept.tiles : null, now = {}, boxes = [];
     for (const t of layout.tiles) {
-      const e = entries[t.key], stamp = ready(e) ? e.stamp : 0, geo = t.geo;
+      const e = entries[t.key], stamp = ready(e) ? e.stamp : -changes, geo = t.geo;
       now[t.key] = stamp;
       // a tile that was not in view lies wholly in the part the pan uncovered
-      if (!before || (stamp && (before[t.key] === undefined || before[t.key] === stamp))) continue;
+      if (!before || before[t.key] === undefined || before[t.key] === stamp) continue;
       boxes.push([Math.round((geo.x0 - sx) * z), Math.round((geo.y0 - sy) * z),
         Math.round((geo.x0 + geo.cw - sx) * z), Math.round((geo.y0 + geo.ch - sy) * z)]);
     }
     kept.level = level; kept.tiles = now;
     return before ? boxes : null;
   };
-  /* Draw the last frame's tiles inside one box, with the rough copy of a
-     moving view. */
-  T.drawPart = function (ctx, sx, sy, z, box) {
+  /* Draw the last frame's tiles inside one box; rough is the unsmoothed copy
+     of a moving view. */
+  T.drawPart = function (ctx, sx, sy, z, box, rough) {
     fillVoid(ctx, sx, sy, z);
-    ctx.imageSmoothingEnabled = false;
+    if (rough) ctx.imageSmoothingEnabled = false;
     drawTiles(ctx, sx, sy, z, box);
   };
   function drawTiles(ctx, sx, sy, z, box) {
