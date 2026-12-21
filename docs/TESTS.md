@@ -1245,7 +1245,14 @@ snapshot descendant invalidation, JSON conversion edge cases, duplicate
 bookmark review and fresh validation after failures. The reference remains a
 test-only source oracle, never a runtime dependency.
 
-The three paired preparation cases in each mode also retain title readiness
+A complete catalogue preparation takes 13 to 31 seconds on a hosted runner, so
+no case holds two. Each comparison of a reference or preceding implementation
+with the current one is a serial group of two cases, one preparation each in a
+fresh context or page, and the second case compares its outcome with the
+first. Selected alone, the second case fails because the first side is
+missing.
+
+The three paired preparation groups in each mode also retain title readiness
 separately from complete catalogue readiness. Served source probes count copied
 objects and arrays in the source and composition owners, while load timing
 separates their copy work, JSON snapshots, canonical text and fingerprints.

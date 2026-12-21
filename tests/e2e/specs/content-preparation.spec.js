@@ -111,122 +111,139 @@ async function contentCopyProbe(page,baseline) {
   }
 }
 
-for (const pair of [1,2,3]) for (const modded of [false,true]) {
-  test('complete preparation paired stages ' + pair + ' ' + (modded ? 'with household JSON' : 'without mods'),async function ({browser},info) {
-    test.skip(!info.project.name.endsWith('-served'),'Stage counters use served source interception.');
-    const samples = [];
-    for (const baseline of pair % 2 ? [true,false] : [false,true]) {
-      const context = await browser.newContext(), page = await context.newPage(), guard = installPageGuards(page);
-      try {
-        await physicalSiteProbe(page,baseline);
-        await contentCopyProbe(page,baseline);
-        await openTitle(page,info);
-        await page.waitForFunction(function () { return FB.game.loadTiming.reports().length > 0; });
-        const title = await page.evaluate(function (text) {
-          localStorage.removeItem(FB.storageKey('fb_mods'));
-          if (text) localStorage.setItem(FB.storageKey('fb_mods'),JSON.stringify([text]));
-          FB.seedRng(634); FB.setUidCounter(0);
-          window.__physicalSiteReview = {calls:0,rows:0,elapsedMs:0};
-          window.__contentCopies = {};
-          FB.mods.timing.enable(true);
-          FB.game.loadTiming.enable(true);
-          return {bootReady:FB.game.bootReady,contentReady:FB.game.contentReady};
-        },modded ? overlay : null);
-        expect(title).toEqual({bootReady:true,contentReady:false});
-        const titleTiming = await page.evaluate(function () { return FB.game.loadTiming.reports().slice(-1)[0]; });
-        expect(titleTiming.kind).toBe('main-menu');
-        expect(titleTiming.status).toBe('ready');
-        const elapsedMs = await page.evaluate(function () {
-          const restore = [];
-          [['geography',FB],['resolveBookmarkPlatform',FB],['bookmarkRequirementFaults',FB],
-            ['royalCourtFaults',FB],['jsonSnapshot',FB.contentValues],['canonical',FB.contentValues],
-            ['fingerprint',FB.mods]].forEach(function (row) {
-            const name = row[0], owner = row[1], original = owner[name];
-            owner[name] = function () { return FB.loadTiming.measure(name,original,this,arguments); };
-            restore.push(function () { owner[name] = original; });
-          });
-          FB.game.loadTiming.begin('complete-content');
-          const started = performance.now();
-          return new Promise(function (resolve,reject) {
-            FB.game.prepareContent(function (error) {
-              const elapsed = performance.now() - started;
-              FB.game.loadTiming.finish(error ? 'failed' : 'ready');
-              restore.reverse().forEach(function (work) { work(); });
-              if (error) reject(error); else resolve(elapsed);
-            });
-          });
+// One paired sample: a complete catalogue preparation in a fresh context under
+// the stage counters, with the reference or the current traversals.
+async function pairedSample(browser,info,baseline,modded) {
+  const context = await browser.newContext(), page = await context.newPage(), guard = installPageGuards(page);
+  try {
+    await physicalSiteProbe(page,baseline);
+    await contentCopyProbe(page,baseline);
+    await openTitle(page,info);
+    await page.waitForFunction(function () { return FB.game.loadTiming.reports().length > 0; });
+    const title = await page.evaluate(function (text) {
+      localStorage.removeItem(FB.storageKey('fb_mods'));
+      if (text) localStorage.setItem(FB.storageKey('fb_mods'),JSON.stringify([text]));
+      FB.seedRng(634); FB.setUidCounter(0);
+      window.__physicalSiteReview = {calls:0,rows:0,elapsedMs:0};
+      window.__contentCopies = {};
+      FB.mods.timing.enable(true);
+      FB.game.loadTiming.enable(true);
+      return {bootReady:FB.game.bootReady,contentReady:FB.game.contentReady};
+    },modded ? overlay : null);
+    expect(title).toEqual({bootReady:true,contentReady:false});
+    const titleTiming = await page.evaluate(function () { return FB.game.loadTiming.reports().slice(-1)[0]; });
+    expect(titleTiming.kind).toBe('main-menu');
+    expect(titleTiming.status).toBe('ready');
+    const elapsedMs = await page.evaluate(function () {
+      const restore = [];
+      [['geography',FB],['resolveBookmarkPlatform',FB],['bookmarkRequirementFaults',FB],
+        ['royalCourtFaults',FB],['jsonSnapshot',FB.contentValues],['canonical',FB.contentValues],
+        ['fingerprint',FB.mods]].forEach(function (row) {
+        const name = row[0], owner = row[1], original = owner[name];
+        owner[name] = function () { return FB.loadTiming.measure(name,original,this,arguments); };
+        restore.push(function () { owner[name] = original; });
+      });
+      FB.game.loadTiming.begin('complete-content');
+      const started = performance.now();
+      return new Promise(function (resolve,reject) {
+        FB.game.prepareContent(function (error) {
+          const elapsed = performance.now() - started;
+          FB.game.loadTiming.finish(error ? 'failed' : 'ready');
+          restore.reverse().forEach(function (work) { work(); });
+          if (error) reject(error); else resolve(elapsed);
         });
-        await page.waitForFunction(function () { return FB.game.loadTiming.reports().length > 1; });
-        const report = await page.evaluate(function () {
-          FB.mods.assertReady();
-          return {timing:FB.game.loadTiming.reports().slice(-1)[0],modCount:FB.mods.count(),
-            physicalSites:window.__physicalSiteReview,
-            copies:window.__contentCopies,modTiming:FB.mods.timing.read(),
-            contentReady:FB.game.contentReady,datesLoaded:FB.bookmarkSources.datesLoaded(null),
-            sourceIds:Object.keys(FBDATA.bookmarkCompositionSources),storyIds:Object.keys(FBDATA.storyInstances),
-            bookmarkIds:Object.keys(FBDATA.bookmarks),startIds:FBDATA.startScenarios.map(function (row) { return row.id; })};
-        });
-        expect(report.contentReady).toBe(true);
-        expect(report.datesLoaded).toBe(true);
-        expect(report.modCount).toBe(modded ? 1 : 0);
-        expect(report.timing.status).toBe('ready');
-        for (const label of ['Copy source values','Copy composition values']) {
-          const operation = report.timing.operations.find(function (row) { return row.label === label; });
-          expect(report.copies[label].objects).toBeGreaterThan(0);
-          expect(operation.calls).toBe(report.copies[label].calls);
-        }
-        const base = report.modTiming.filter(function (row) { return row.operation === 'base_snapshot'; });
-        expect(base).toHaveLength(1);
-        expect(base[0].accepted).toBe(true);
-        expect(base[0].jsonCodeUnits).toBeGreaterThan(0);
-        const facts = await snapshot(page);
-        await info.attach(baseline ? 'reference-catalogue' : 'current-catalogue',{contentType:'application/json',
-          body:Buffer.from(JSON.stringify({facts:facts,copies:report.copies,bookmarkIds:report.bookmarkIds,
-            startIds:report.startIds,storyIds:report.storyIds}))});
-        // Whole-catalogue digests, the bookmark fingerprint, the retained
-        // revisions hash, the effective-catalogue hash and the copy call and
-        // object counts follow the shipped content, so no pin holds them.
-        // Each run is compared with the reference run of the same pair below.
-        // Only their shapes are fixed here. A change to a digest algorithm or
-        // to the effective-catalogue signature version may move these shapes.
-        for (const name of ['data','revisions','fingerprint']) expect(facts[name],name).toMatch(/^[0-9a-f]{64}$/);
-        // Preparation must leave saves, the seeded RNG and the uid counter
-        // untouched. Only a change to that contract, such as preparation
-        // deliberately drawing randomness, may move these.
-        expect({save:facts.save,rng:facts.rng,uid:facts.uid}).toEqual({save:null,rng:634,uid:0});
-        if (modded) expect(facts.signature).toMatch(/^effective-1-[0-9a-f]{64}$/);
-        else expect(facts.signature).toBe('');
-        for (const label of ['Copy source values','Copy composition values']) {
-          expect(report.copies[label].calls,label).toBeGreaterThan(0);
-          expect(report.copies[label].objects,label).toBeGreaterThan(0);
-        }
-        const result = {baseline:baseline,mode:modded ? 'household-overlay' : 'unmodded',browser:browser.version(),
-          titleTiming:titleTiming,elapsedMs:elapsedMs,report:report,facts:facts};
-        samples.push(result);
-        expect(guard.faults).toEqual([]);
-      } finally { await context.close(); }
+      });
+    });
+    await page.waitForFunction(function () { return FB.game.loadTiming.reports().length > 1; });
+    const report = await page.evaluate(function () {
+      FB.mods.assertReady();
+      return {timing:FB.game.loadTiming.reports().slice(-1)[0],modCount:FB.mods.count(),
+        physicalSites:window.__physicalSiteReview,
+        copies:window.__contentCopies,modTiming:FB.mods.timing.read(),
+        contentReady:FB.game.contentReady,datesLoaded:FB.bookmarkSources.datesLoaded(null),
+        sourceIds:Object.keys(FBDATA.bookmarkCompositionSources),storyIds:Object.keys(FBDATA.storyInstances),
+        bookmarkIds:Object.keys(FBDATA.bookmarks),startIds:FBDATA.startScenarios.map(function (row) { return row.id; })};
+    });
+    expect(report.contentReady).toBe(true);
+    expect(report.datesLoaded).toBe(true);
+    expect(report.modCount).toBe(modded ? 1 : 0);
+    expect(report.timing.status).toBe('ready');
+    for (const label of ['Copy source values','Copy composition values']) {
+      const operation = report.timing.operations.find(function (row) { return row.label === label; });
+      expect(report.copies[label].objects).toBeGreaterThan(0);
+      expect(operation.calls).toBe(report.copies[label].calls);
     }
-    const before = samples.find(function (row) { return row.baseline; }), after = samples.find(function (row) { return !row.baseline; });
-    expect(after.facts).toEqual(before.facts);
-    // The reference run counted the preceding traversals over the same catalogue.
-    expect(Object.keys(after.report.copies).sort()).toEqual(Object.keys(before.report.copies).sort());
-    expect(after.report.copies).toEqual(before.report.copies);
-    expect(after.report.bookmarkIds).toEqual(before.report.bookmarkIds);
-    expect(after.report.startIds).toEqual(before.report.startIds);
-    expect(after.report.sourceIds).toEqual(before.report.sourceIds);
-    expect(after.report.storyIds).toEqual(before.report.storyIds);
-    expect(after.report.physicalSites.calls).toBe(before.report.physicalSites.calls);
-    expect(after.report.physicalSites.rows).toBeLessThan(before.report.physicalSites.rows);
-    const result = {pair:pair,sourceCommit:physicalReference.sourceCommit,samples:samples};
-    await info.attach('complete-content-stages',{body:JSON.stringify(result,null,2),contentType:'application/json'});
-    console.log('COMPLETE_CONTENT_STAGES ' + JSON.stringify(result));
+    const base = report.modTiming.filter(function (row) { return row.operation === 'base_snapshot'; });
+    expect(base).toHaveLength(1);
+    expect(base[0].accepted).toBe(true);
+    expect(base[0].jsonCodeUnits).toBeGreaterThan(0);
+    const facts = await snapshot(page);
+    await info.attach(baseline ? 'reference-catalogue' : 'current-catalogue',{contentType:'application/json',
+      body:Buffer.from(JSON.stringify({facts:facts,copies:report.copies,bookmarkIds:report.bookmarkIds,
+        startIds:report.startIds,storyIds:report.storyIds}))});
+    // Whole-catalogue digests, the bookmark fingerprint, the retained
+    // revisions hash, the effective-catalogue hash and the copy call and
+    // object counts follow the shipped content, so no pin holds them.
+    // Each run is compared with the reference run of the same pair below.
+    // Only their shapes are fixed here. A change to a digest algorithm or
+    // to the effective-catalogue signature version may move these shapes.
+    for (const name of ['data','revisions','fingerprint']) expect(facts[name],name).toMatch(/^[0-9a-f]{64}$/);
+    // Preparation must leave saves, the seeded RNG and the uid counter
+    // untouched. Only a change to that contract, such as preparation
+    // deliberately drawing randomness, may move these.
+    expect({save:facts.save,rng:facts.rng,uid:facts.uid}).toEqual({save:null,rng:634,uid:0});
+    if (modded) expect(facts.signature).toMatch(/^effective-1-[0-9a-f]{64}$/);
+    else expect(facts.signature).toBe('');
+    for (const label of ['Copy source values','Copy composition values']) {
+      expect(report.copies[label].calls,label).toBeGreaterThan(0);
+      expect(report.copies[label].objects,label).toBeGreaterThan(0);
+    }
+    expect(guard.faults).toEqual([]);
+    return {baseline:baseline,mode:modded ? 'household-overlay' : 'unmodded',browser:browser.version(),
+      titleTiming:titleTiming,elapsedMs:elapsedMs,report:report,facts:facts};
+  } finally { await context.close(); }
+}
+
+// A complete preparation takes most of a case on a slow runner, so the two
+// samples of a pair are consecutive cases of one serial group, in the pair's
+// alternating order. Each case prepares the catalogue once, in its own fresh
+// context, and the second compares its sample with the first.
+for (const pair of [1,2,3]) for (const modded of [false,true]) {
+  test.describe.serial('complete preparation paired stages ' + pair + ' ' + (modded ? 'with household JSON' : 'without mods'),function () {
+    const samples = [];
+    (pair % 2 ? [true,false] : [false,true]).forEach(function (baseline,index) {
+      const side = baseline ? 'reference' : 'current', other = baseline ? 'current' : 'reference';
+      test(index ? side + ' sample agrees with the ' + other + ' sample' : side + ' sample',async function ({browser},info) {
+        test.skip(!info.project.name.endsWith('-served'),'Stage counters use served source interception.');
+        if (index) expect(samples.map(function (row) { return row.baseline; }),'the ' + other + ' sample ran first').toEqual([!baseline]);
+        samples.push(await pairedSample(browser,info,baseline,modded));
+        if (!index) return;
+        const before = samples.find(function (row) { return row.baseline; }), after = samples.find(function (row) { return !row.baseline; });
+        expect(after.facts).toEqual(before.facts);
+        // The reference run counted the preceding traversals over the same catalogue.
+        expect(Object.keys(after.report.copies).sort()).toEqual(Object.keys(before.report.copies).sort());
+        expect(after.report.copies).toEqual(before.report.copies);
+        expect(after.report.bookmarkIds).toEqual(before.report.bookmarkIds);
+        expect(after.report.startIds).toEqual(before.report.startIds);
+        expect(after.report.sourceIds).toEqual(before.report.sourceIds);
+        expect(after.report.storyIds).toEqual(before.report.storyIds);
+        expect(after.report.physicalSites.calls).toBe(before.report.physicalSites.calls);
+        expect(after.report.physicalSites.rows).toBeLessThan(before.report.physicalSites.rows);
+        const result = {pair:pair,sourceCommit:physicalReference.sourceCommit,samples:samples};
+        await info.attach('complete-content-stages',{body:JSON.stringify(result,null,2),contentType:'application/json'});
+        console.log('COMPLETE_CONTENT_STAGES ' + JSON.stringify(result));
+      });
+    });
   });
 }
 
-test('physical site faults preserve world labels, candidate isolation and fresh review after edits or exceptions',async function ({page},info) {
-  test.skip(!info.project.name.endsWith('-served'),'Reference source interception uses the served project.');
+// The preceding and the current review each prepare the complete catalogue, so
+// they are consecutive cases of one serial group, each in a fresh page.
+test.describe.serial('physical site faults preserve world labels, candidate isolation and fresh review after edits or exceptions',function () {
   const outcomes = [];
-  for (const baseline of [true,false]) {
+  for (const baseline of [true,false]) test(baseline ? 'under the preceding review' : 'under the current review, as under the preceding one',async function ({page},info) {
+    test.skip(!info.project.name.endsWith('-served'),'Reference source interception uses the served project.');
+    if (!baseline) expect(outcomes,'the preceding review ran first').toHaveLength(1);
     await physicalSiteProbe(page,baseline);
     await openTitle(page,info);
     await prepareGameContent(page);
@@ -294,12 +311,13 @@ test('physical site faults preserve world labels, candidate isolation and fresh 
     expect(result.import.join(' ')).toContain('settlement site content_import_probe has invalid coordinates.');
     expect(result.array[0]).toContain('Bookmark 867: FBDATA.settlementSites must be an object keyed by site id.');
     outcomes.push(result);
-  }
-  expect(outcomes[1]).toEqual(outcomes[0]);
+    if (!baseline) expect(outcomes[1]).toEqual(outcomes[0]);
+  });
 });
 
-// The reference and current implementations are independent proofs. Each runs in its
-// own fresh context at the same time, so the pair finishes inside the case limit.
+// The reference and current implementations are independent proofs, each in its
+// own fresh context. Run side by side they slowed each other to near the case
+// limit, so each is its own case of a serial group and the second compares.
 async function preparedOutcome(browser,info,old,modded) {
   const context = await browser.newContext(), page = await context.newPage(), guard = installPageGuards(page);
   try {
@@ -332,17 +350,22 @@ async function preparedOutcome(browser,info,old,modded) {
 }
 
 for (const modded of [false,true]) {
-  test('complete preparation matches the prior implementation ' + (modded ? 'with household JSON' : 'without mods'),async function ({browser},info) {
-    test.skip(!info.project.name.endsWith('-served'),'Reference source interception uses the served project.');
-    const outcomes = await Promise.all([false,true].map(function (old) { return preparedOutcome(browser,info,old,modded); }));
-    expect(outcomes[0]).toEqual(outcomes[1]);
+  test.describe.serial('complete preparation matches the prior implementation ' + (modded ? 'with household JSON' : 'without mods'),function () {
+    const outcomes = [];
+    for (const old of [false,true]) test(old ? 'under the prior implementation, as under the current one' : 'under the current implementation',async function ({browser},info) {
+      test.skip(!info.project.name.endsWith('-served'),'Reference source interception uses the served project.');
+      if (old) expect(outcomes,'the current implementation ran first').toHaveLength(1);
+      outcomes.push(await preparedOutcome(browser,info,old,modded));
+      if (old) expect(outcomes[0]).toEqual(outcomes[1]);
+    });
   });
 }
 
-test('whole-world replacement faults match the preceding validator without publication',async function ({page},info) {
-  test.skip(!info.project.name.endsWith('-served'),'Reference source interception uses the served project.');
+test.describe.serial('whole-world replacement faults match the preceding validator without publication',function () {
   const outcomes = [];
-  for (const old of [false,true]) {
+  for (const old of [false,true]) test(old ? 'under the preceding validator, as under the current one' : 'under the current validator',async function ({page},info) {
+    test.skip(!info.project.name.endsWith('-served'),'Reference source interception uses the served project.');
+    if (old) expect(outcomes,'the current validator ran first').toHaveLength(1);
     if (old) await referenceSources(page);
     await openTitle(page,info);
     await prepareGameContent(page);
@@ -360,8 +383,8 @@ test('whole-world replacement faults match the preceding validator without publi
     expect(result.pure).toBe(true);
     expect(result.faults.length).toBeGreaterThan(0);
     outcomes.push(result);
-  }
-  expect(outcomes[0]).toEqual(outcomes[1]);
+    if (old) expect(outcomes[0]).toEqual(outcomes[1]);
+  });
 });
 
 test('shared values retain exact JSON semantics and invalidate every edited descendant',async function ({page},info) {
