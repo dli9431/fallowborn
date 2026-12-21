@@ -1341,7 +1341,7 @@ the `map-pairs` mode run it in matched pairs. The pixels of these updates are he
 whole new paint by `map-simple-update.spec.js`, in Chromium, Firefox and WebKit, since
 browsers differ in how they draw a clipped line.
 
-Four further diagnostics are skipped unless `map-pairs` turns them on, and never count as
+Five further diagnostics are skipped unless `map-pairs` turns them on, and never count as
 acceptance evidence. They compare arms that alter only the page, each in a new browser, in
 there-and-back order on one runner. `arms:phone:far` (`map-far-presentation.spec.js`) draws
 the baseline's phone far map in five ways. `outline:<size>:<letter>`
@@ -1355,6 +1355,10 @@ letter tells runners apart; for `selection`, `p`, `j` and `g` pick a shorter set
 unaltered game on both revisions instead, and `selectionplay` counts how often a season
 changes a selection. Some arms imitate changes the game has since made (joined outlines,
 kept borders and a kept selection), so compare those against a revision from before them.
+`steps:phone:<zoom>:<s or f>` (`map-step-diagnostic.spec.js`) runs both revisions on a small
+phone screen and splits every pan, tap and ownership step into the parts of the map's work,
+the work in timers beside the frames and what was still pending before the step. A revision
+with weather runs it with and without the kept ground and the weather.
 The `outline` case needs a baseline older than d800529c: from there on the map with tiles
 draws these outlines from `FB.provinceShape`, which the case does not swap, and it fails.
 
