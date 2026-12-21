@@ -1229,6 +1229,9 @@ source locations. Reports default to `tests/e2e/test-results/content-timing/`;
 `FB_CONTENT_OUTPUT` selects another output directory.
 `FB_CONTENT_GAME` selects a separate game checkout. CPU sampling is off by
 default for comparable timings; the content-timing workflow enables it explicitly.
+An unprofiled run also times loading and reviewing 476 and 867 alone, each in a
+fresh page, as `selectedDates` on the unmodded row. Comparisons do not judge these
+two; read them from the raw samples when a change could move campaign startup.
 
 The manual Complete content timing workflow accepts `timing_ref`; Nightly runs
 the same job with `content_profile=true` where that workflow is not registered. It retains
