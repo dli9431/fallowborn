@@ -3089,7 +3089,8 @@ window.FBMODS = window.FBMODS || [];
       return !(mod.events || []).some(function (replacement) { return replacement.id === ev.id; });
     }).concat(mod.events || []);
     for (const ev of events) {
-      const fault = FB.validateEventPeriod(ev, packs);
+      // Every pack passed the stricter check above.
+      const fault = FB.validateEventPeriod(ev, packs, undefined, true);
       if (fault) fail('events.' + ev.id, fault);
     }
     for (const id in mod.cultures || {}) {

@@ -85,27 +85,29 @@ window.FB = window.FB || {};
     return snapshot(JSON.parse(JSON.stringify(value)));
   }
   function copied(source, target) {
-    if (!immutableValues.has(source)) return;
-    if (Array.isArray(source) !== Array.isArray(target) || Array.isArray(source) && source.length !== target.length) return;
-    var keys = Object.keys(source), targetKeys = Object.keys(target), values = [], matches = keys.length === targetKeys.length;
-    keys.forEach(function (key,index) {
-      var row = target[key], prior = row && typeof row === 'object' && valueSnapshots.get(row);
-      if (key !== targetKeys[index]) matches = false;
+    var retained = immutableValues.get(source), array = Array.isArray(source);
+    if (!retained || array !== Array.isArray(target) || array && source.length !== target.length) return;
+    var keys = Object.keys(source), targetKeys = Object.keys(target), count = keys.length, values = new Array(count);
+    if (count !== targetKeys.length) return;
+    for (var i = 0; i < count; i++) {
+      var key = keys[i], row = target[key], prior = null;
+      if (key !== targetKeys[i]) return;
       if (row && typeof row === 'object') {
-        if (!prior || immutableValues.get(prior.value).copiedFrom !== source[key]) matches = false;
-        values[index] = prior && prior.value;
-      } else { values[index] = row; if (row !== source[key]) matches = false; }
-    });
-    if (!matches) return;
+        prior = valueSnapshots.get(row);
+        if (!prior || immutableValues.get(prior.value).copiedFrom !== source[key]) return;
+        values[i] = prior.value;
+      } else if (row !== source[key]) return;
+      else values[i] = row;
+    }
     // Keep the copy's own graph: interning it with its source would introduce
     // new aliases when both later appear in a mutable publication.
-    var value = Array.isArray(target) ? new Array(target.length) : {};
-    keys.forEach(function (key,index) {
-      if (key === '__proto__') Object.defineProperty(value,key,{value:values[index],enumerable:true});
-      else value[key] = values[index];
-    });
+    var value = array ? new Array(target.length) : {};
+    for (i = 0; i < count; i++) {
+      if (keys[i] === '__proto__') Object.defineProperty(value,'__proto__',{value:values[i],enumerable:true});
+      else value[keys[i]] = values[i];
+    }
     Object.freeze(value);
-    immutableValues.set(value,Object.assign({},immutableValues.get(source),{copiedFrom:source}));
+    immutableValues.set(value,{canonical:retained.canonical,jsonSafe:retained.jsonSafe,copiedFrom:source});
     valueSnapshots.set(target,{keys:keys,values:values,value:value});
   }
   FB.contentValues = {snapshot:snapshot,jsonSnapshot:jsonSnapshot,canonical:canonical,copied:copied};
@@ -481,8 +483,10 @@ window.FB = window.FB || {};
     fields(spec, ['id','source','bookmark','catalogs','availability','starts','startAfter'], 'composition');
     if (typeof spec.id !== 'string' || !/^[a-z][a-z0-9_]*$/.test(spec.id) || !plain(spec.bookmark))
       throw new Error('Composition needs an owner id and a complete bookmark.');
-    var fingerprint = stable(authored || spec);
-    if (own(owners, spec.id) && owners[spec.id] !== fingerprint)
+    // Keep the immutable declaration itself. Its complete canonical text is
+    // needed only when a published owner is prepared again.
+    var owner = authored ? snapshot(authored) : spec;
+    if (own(owners, spec.id) && owners[spec.id] !== owner && !equal(owners[spec.id], owner))
       throw new Error('Published composition owner has changed: ' + spec.id);
     var worldId = spec.bookmark.id, units = spec.starts === undefined ? [] : spec.starts, ids = Object.create(null);
     if (typeof worldId !== 'string' || !/^[a-z0-9][a-z0-9_]*$/.test(worldId))
@@ -558,7 +562,7 @@ window.FB = window.FB || {};
       report.ready = true;
       var placements = Object.create(null);
       units.forEach(function (unit) { if (accepted[unit.definition.id] && unit.after !== undefined) placements[unit.definition.id] = copy(unit.after); });
-      return {report:report, payload:final.payload, prepared:final.prepared, fingerprint:fingerprint,
+      return {report:report, payload:final.payload, prepared:final.prepared, owner:owner,
         startAfter:spec.startAfter,placements:placements,storyPlacements:storyOrder,native:!!native};
     }
     var together = native ? reviewTogether() : null;
@@ -793,7 +797,7 @@ window.FB = window.FB || {};
         FB.stories.publish(stories,Object.keys(payload.storyInstances || {}));
       }
       if (FB.game) FB.game.SCENARIOS = FBDATA.startScenarios;
-      owners[result.id] = plan.fingerprint;
+      owners[result.id] = plan.owner;
       result.published = true; result.reused = !next.changed;
       return result;
     } catch (error) {
@@ -815,7 +819,7 @@ window.FB = window.FB || {};
     },
     /* Per-date source loading replays every recorded contributor from its
        original document position. A replay rebuilds the logical order from
-       empty streams, and the earlier native owner fingerprints described a
+       empty streams, and the earlier native owner declarations described a
        smaller source set, so both are released before the fresh pass. */
     resetSourceSession:function (ownerIds) {
       startStream = {ids:[],known:Object.create(null),groups:Object.create(null)};
@@ -928,7 +932,7 @@ window.FB = window.FB || {};
             if (FB.game) FB.game.SCENARIOS = FBDATA.startScenarios;
             if (next.data.storyInstances !== live.storyInstances)
               FB.stories.publish(plan.prepared.stories, Object.keys(plan.payload.storyInstances || {}));
-            owners[result.id] = plan.fingerprint;
+            owners[result.id] = plan.owner;
             result.published = true; result.reused = !next.changed;
             published = copy(result);
             return result;

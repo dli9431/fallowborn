@@ -49,8 +49,13 @@ window.FB = window.FB || {};
     }
     return faults;
   };
-  FB.validateEventPeriod = function (ev, packs, context) {
+  FB.validateEventPeriod = function (ev, packs, context, packsReviewed) {
     packs = packs || FBDATA.eventPacks || {};
+    // A caller that has just passed every pack through validateEventPacks
+    // needs only the event's own window and the one it shares with its pack.
+    if (packsReviewed) {
+      return eventPeriodFault(ev,context) || eventPeriodFault(eventPeriod(ev, packs),context);
+    }
     // The ordinary mod validator also visits events when a new pack is empty.
     // Validate opt-in selectors even when no event references that pack yet.
     for (const id of Object.keys(packs)) {
@@ -247,7 +252,7 @@ window.FB = window.FB || {};
     const packFaults = FB.validateEventPacks(packs);
     if (packFaults.length) throw new Error(packFaults.join(' '));
     for (var ev of FBDATA.events) {
-      var period = eventPeriod(ev), problem = FB.validateEventPeriod(ev,packs);
+      var period = eventPeriod(ev), problem = FB.validateEventPeriod(ev,packs,undefined,true);
       if (problem) throw new Error('Invalid event period: ' + ev.id + ': ' + problem);
       var stateFaults = FB.validateEventStateConditions(ev);
       if (stateFaults.length) throw new Error(stateFaults.join(' '));
