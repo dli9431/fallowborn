@@ -29,8 +29,12 @@
           "reference": "  }\n  function build(input, live, native, authored) {\n    data(input,native ? 8000000 : 250000);\n    var spec = copy(input);\n    fields(spec, ['id','source','bookmark','catalogs','availability','starts','startAfter'], 'composition');\n    if (typeof spec.id !== 'string' || !/^[a-z][a-z0-9_]*$/.test(spec.id) || !plain(spec.bookmark))\n      throw new Error('Composition needs an owner id and a complete bookmark.');\n"
         },
         {
-          "current": "      }\n    }\n    /* Validation may follow dependencies, but publication keeps authored order. */\n    var finalPayload = Object.assign({},base.payload,{bookmarks:{}});\n    var world = finalPayload.bookmarks[worldId] = bindingCopy(base.payload.bookmarks[worldId]);\n    if (base.payload.storyInstances) finalPayload.storyInstances = Object.assign({},base.payload.storyInstances);\n    units.forEach(function (unit) {\n      if (!accepted[unit.definition.id]) return;\n      addStart(world, unit);\n",
-          "reference": "      }\n    }\n    /* Validation may follow dependencies, but publication keeps authored order. */\n    var finalPayload = copy(base.payload), world = finalPayload.bookmarks[worldId];\n    units.forEach(function (unit) {\n      if (!accepted[unit.definition.id]) return;\n      addStart(world, unit);\n"
+          "current": "    var together = native ? reviewTogether() : null;\n",
+          "reference": "    var together = null;\n"
+        },
+        {
+          "current": "    function finish(mandatory, accepted, storyOrder) {\n      var finalPayload = Object.assign({},mandatory,{bookmarks:{}});\n      var world = finalPayload.bookmarks[worldId] = bindingCopy(mandatory.bookmarks[worldId]);\n      if (mandatory.storyInstances) finalPayload.storyInstances = Object.assign({},mandatory.storyInstances);\n      units.forEach(function (unit) {\n        if (!accepted[unit.definition.id]) return;\n        addStart(world, unit);\n",
+          "reference": "    function finish(mandatory, accepted, storyOrder) {\n      var finalPayload = copy(mandatory), world = finalPayload.bookmarks[worldId];\n      units.forEach(function (unit) {\n        if (!accepted[unit.definition.id]) return;\n        addStart(world, unit);\n"
         }
       ]
     },

@@ -521,6 +521,48 @@ window.FB = window.FB || {};
     if (native && live.bookmarkCompositionReferences) {
       mandatoryBase = Object.assign({},live,{startScenarios:live.bookmarkCompositionReferences});
     }
+    /* The complete proof repeats every world and start check, so a healthy
+       native source needs it only once. It cannot show one thing: a world
+       story that only an optional start would supply. The mandatory graph is
+       reviewed on its own for that. Any fault here is discarded and the
+       staged review below names its exact owner. */
+    function reviewTogether() {
+      try {
+        var included = Object.create(null), order = Object.create(null);
+        preparePayload(payload, worldId, mandatoryBase, 'graph');
+        orderStarts(units, spec.startAfter, ids, included, function (unit) {
+          unownedStart(live.startScenarios, unit);
+          storyPlacements(order, unit);
+        });
+        var result = finish(payload, included, order);
+        report.starts.forEach(function (status) { status.ready = true; });
+        return result;
+      } catch (error) { report.ready = false; return null; }
+    }
+    /* Validation may follow dependencies, but publication keeps authored order. */
+    function finish(mandatory, accepted, storyOrder) {
+      var finalPayload = Object.assign({},mandatory,{bookmarks:{}});
+      var world = finalPayload.bookmarks[worldId] = bindingCopy(mandatory.bookmarks[worldId]);
+      if (mandatory.storyInstances) finalPayload.storyInstances = Object.assign({},mandatory.storyInstances);
+      units.forEach(function (unit) {
+        if (!accepted[unit.definition.id]) return;
+        addStart(world, unit);
+        finalPayload.startScenarios = finalPayload.startScenarios || [];
+        finalPayload.startScenarios.push(copy(unit.definition));
+        merge(finalPayload, {storyInstances:unit.storyInstances || {}}, live);
+      });
+      var final = preparePayload(finalPayload, worldId, live, true, storyOrder);
+      messages(final.payload.storyInstances);
+      if (own(live.bookmarks, worldId) && !equal(live.bookmarks[worldId], final.payload.bookmarks[worldId]))
+        throw new Error('Conflicting composition world: ' + worldId);
+      report.ready = true;
+      var placements = Object.create(null);
+      units.forEach(function (unit) { if (accepted[unit.definition.id] && unit.after !== undefined) placements[unit.definition.id] = copy(unit.after); });
+      return {report:report, payload:final.payload, prepared:final.prepared, fingerprint:fingerprint,
+        startAfter:spec.startAfter,placements:placements,storyPlacements:storyOrder,native:!!native};
+    }
+    var together = native ? reviewTogether() : null;
+    if (together) return together;
     var base = preparePayload(payload, worldId, mandatoryBase), stage = base.prepared.data;
     // World graphs can require a reachable personal party. Those declaration
     // references prove the mandatory graph but do not publish optional starts.
@@ -598,31 +640,17 @@ window.FB = window.FB || {};
         pending = [];
       }
     }
-    /* Validation may follow dependencies, but publication keeps authored order. */
-    var finalPayload = Object.assign({},base.payload,{bookmarks:{}});
-    var world = finalPayload.bookmarks[worldId] = bindingCopy(base.payload.bookmarks[worldId]);
-    if (base.payload.storyInstances) finalPayload.storyInstances = Object.assign({},base.payload.storyInstances);
-    units.forEach(function (unit) {
-      if (!accepted[unit.definition.id]) return;
-      addStart(world, unit);
-      finalPayload.startScenarios = finalPayload.startScenarios || [];
-      finalPayload.startScenarios.push(copy(unit.definition));
-      merge(finalPayload, {storyInstances:unit.storyInstances || {}}, live);
-    });
-    var final = preparePayload(finalPayload, worldId, live, true, storyOrder);
-    messages(final.payload.storyInstances);
-    if (own(live.bookmarks, worldId) && !equal(live.bookmarks[worldId], final.payload.bookmarks[worldId]))
-      throw new Error('Conflicting composition world: ' + worldId);
-    report.ready = true;
-    var placements = Object.create(null);
-    units.forEach(function (unit) { if (accepted[unit.definition.id] && unit.after !== undefined) placements[unit.definition.id] = copy(unit.after); });
-    return {report:report, payload:final.payload, prepared:final.prepared, fingerprint:fingerprint,
-      startAfter:spec.startAfter,placements:placements,storyPlacements:storyOrder,native:!!native};
+    return finish(base.payload, accepted, storyOrder);
   }
-  function prepareStartBatch(units, worldId, base, startAfter, ids, accepted, previousOrder) {
-    var patch = {bookmarks:{},startScenarios:[]}, order = Object.assign(Object.create(null),previousOrder);
-    patch.bookmarks[worldId] = bindingCopy(base.bookmarks[worldId]);
-    var waiting = units.slice(), included = Object.assign(Object.create(null),accepted);
+  /* An existing start may only be the same declaration as the unit's own. */
+  function unownedStart(rows, unit) {
+    var id = unit.definition.id, old = rows.filter(function (row) { return row && row.id === id; });
+    if (old.length > 1 || old.length && !equal(old[0],unit.definition))
+      throw new Error('Conflicting composition start: ' + id);
+  }
+  /* Visits each unit once its own dependencies are included. */
+  function orderStarts(units, startAfter, ids, included, visit) {
+    var waiting = units.slice();
     while (waiting.length) {
       var progress = false;
       waiting.slice().forEach(function (unit) {
@@ -636,17 +664,22 @@ window.FB = window.FB || {};
           if (startAfter !== undefined) throw new Error('A start cannot own both global and per-unit placement.');
           predecessorIds(unit.after,id,4096,'start placement.' + id);
         }
-        var old = base.startScenarios.filter(function (row) { return row && row.id === id; });
-        if (old.length > 1 || old.length && !equal(old[0],unit.definition))
-          throw new Error('Conflicting composition start: ' + id);
-        addStart(patch.bookmarks[worldId],unit);
-        patch.startScenarios.push(copy(unit.definition));
-        merge(patch,{storyInstances:unit.storyInstances === undefined ? {} : unit.storyInstances},base);
-        storyPlacements(order,unit);
+        visit(unit);
         included[id] = true; waiting.splice(waiting.indexOf(unit),1); progress = true;
       });
       if (!progress) throw new Error('Cyclic start-unit dependencies.');
     }
+  }
+  function prepareStartBatch(units, worldId, base, startAfter, ids, accepted, previousOrder) {
+    var patch = {bookmarks:{},startScenarios:[]}, order = Object.assign(Object.create(null),previousOrder);
+    patch.bookmarks[worldId] = bindingCopy(base.bookmarks[worldId]);
+    orderStarts(units, startAfter, ids, Object.assign(Object.create(null),accepted), function (unit) {
+      unownedStart(base.startScenarios, unit);
+      addStart(patch.bookmarks[worldId],unit);
+      patch.startScenarios.push(copy(unit.definition));
+      merge(patch,{storyInstances:unit.storyInstances === undefined ? {} : unit.storyInstances},base);
+      storyPlacements(order,unit);
+    });
     var result = prepareStart(patch,worldId,base,order);
     result.storyOrder = order;
     return result;

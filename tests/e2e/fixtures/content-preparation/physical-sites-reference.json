@@ -3,6 +3,10 @@
   "sourceSha256": "503cca79163ba9eb237693c3da34d2b2c3fa9fb6c77f24a1d3e2e1d8a04f8c27",
   "patches": [
     {
+      "current": "  /* Identities and attached world stories of one resolved world, read from\n     the given registry alone. A composition uses it to show that its world\n     needs no story which only an optional start would supply. */\n  FB.bookmarkWorldRequirementFaults = function (definition, storyContext) {\n    definition = preparedDefinition(resolveBookmarkRevision(definition));\n    var context = bookmarkRequirementContext(definition, FB.resolveBookmarkPlatform(definition), storyContext);\n    context.worldRequirements();\n    return context.errors;\n  };\n",
+      "reference": ""
+    },
+    {
       "current": "  /* Compatibility for old callers and mods: generate the public/default 867\n",
       "reference": "  /* Idle warm-up: build a bookmark's world while the title waits, so the\n     first click reuses it. No-op when it is cached or an activation runs. */\n  FB.prepareBookmark = function (id) {\n    var definition = FB.bookmark(id);\n    if (!definition || worldCache[worldCacheKey(definition)] || activation) return;\n    FB.activateBookmark(definition.id);\n  };\n\n  /* Compatibility for old callers and mods: generate the public/default 867\n"
     },
@@ -124,6 +128,12 @@
     }
   ],
   "laterRules": [
+    {
+      "commit": "the shared composition review",
+      "reason": "Compositions call this reader for their mandatory graph. Both runs must review each date the same number of times.",
+      "before": "  // Retained revisions share the same immutable candidate catalogues. Reuse\n",
+      "after": "  FB.bookmarkWorldRequirementFaults = function (definition, storyContext) {\n    definition = preparedDefinition(resolveBookmarkRevision(definition));\n    var context = bookmarkRequirementContext(definition, FB.resolveBookmarkPlatform(definition), storyContext);\n    context.worldRequirements();\n    return context.errors;\n  };\n  // Retained revisions share the same immutable candidate catalogues. Reuse\n"
+    },
     {
       "commit": "0e652866",
       "reason": "The heirs of a declared court include the children of its ruler. Courts declared under this rule, such as the 493 Frankish court, fail review without it.",

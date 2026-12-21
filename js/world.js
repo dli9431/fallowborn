@@ -1873,6 +1873,15 @@ window.FB = window.FB || {};
     });
     return errors;
   };
+  /* Identities and attached world stories of one resolved world, read from
+     the given registry alone. A composition uses it to show that its world
+     needs no story which only an optional start would supply. */
+  FB.bookmarkWorldRequirementFaults = function (definition, storyContext) {
+    definition = preparedDefinition(resolveBookmarkRevision(definition));
+    var context = bookmarkRequirementContext(definition, FB.resolveBookmarkPlatform(definition), storyContext);
+    context.worldRequirements();
+    return context.errors;
+  };
 
   // Retained revisions share the same immutable candidate catalogues. Reuse
   // catalogue-only faults within this synchronous review, never across calls,

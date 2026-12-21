@@ -15,7 +15,7 @@ test('deferred content validation shares final start preparation',
     await page.route('**/js/main.js',async function (route) {
       const response = await route.fetch();
       function installCounters() {
-        const counts = window.__startupChecks = {mandatory:0,complete:[],worlds:0,sources:[]};
+        const counts = window.__startupChecks = {mandatory:0,graphs:0,complete:[],sources:[]};
         const prepare = FB.mods.prepareComposition, world = FB.validateBookmarkWorld;
         const single = FB.startRequirementReport, batch = FB.startRequirementReports;
         const compile = FB.stories.compile;
@@ -36,13 +36,13 @@ test('deferred content validation shares final start preparation',
         let current = null;
         FB.mods.prepareComposition = function (mod,id,base,complete) {
           const prior = current;
-          current = complete ? {single:0,batches:0,worlds:0,expected:mod.startScenarios && mod.startScenarios.length
+          current = complete === true ? {single:0,batches:0,worlds:0,expected:mod.startScenarios && mod.startScenarios.length
             ? FB.bookmarkRevisions(id,mod.bookmarks[id]).length : 0} : null;
-          if (current) counts.complete.push(current); else counts.mandatory++;
+          if (current) counts.complete.push(current); else if (complete === 'graph') counts.graphs++; else counts.mandatory++;
           try { return prepare.apply(this,arguments); } finally { current = prior; }
         };
         FB.validateBookmarkWorld = function () {
-          counts.worlds++; if (current) current.worlds++;
+          if (current) current.worlds++;
           return world.apply(this,arguments);
         };
         FB.startRequirementReport = function () {
@@ -63,17 +63,19 @@ test('deferred content validation shares final start preparation',
           .every(function (row) { return row.published && row.starts.every(function (start) { return start.ready; }); })};
     });
     expect(result).toMatchObject({ready:true,state:null,healthy:true});
-    expect(result.counts.mandatory).toBeGreaterThan(0);
-    expect(result.counts.worlds).toBeGreaterThan(0);
+    // Shipped sources are healthy, so none needs the staged review that
+    // isolates a fault: one graph review and one complete proof each.
+    expect(result.counts.mandatory).toBe(0);
     expect(result.counts.complete.length).toBeGreaterThan(0);
+    expect(result.counts.graphs).toBe(result.counts.complete.length);
     result.counts.complete.forEach(function (row) {
       expect(row).toMatchObject({single:0,worlds:0,batches:row.expected});
     });
     expect(result.counts.sources.some(function (row) { return row.starts > 10; })).toBe(true);
     result.counts.sources.forEach(function (row) {
-      // Mandatory world, batched starts and final proof. Growing the start
-      // catalogue must not recompile its whole graph once per start.
-      expect(row.compiles,row.id).toBeLessThanOrEqual(3);
+      // Mandatory graph and complete proof. Growing the start catalogue
+      // must not recompile its whole graph once per start.
+      expect(row.compiles,row.id).toBeLessThanOrEqual(2);
     });
   });
 

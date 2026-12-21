@@ -67,6 +67,72 @@ test('one rejected native start keeps healthy groups batched and preserves the i
   expect(result.unchanged).toBe(true);
 });
 
+test('a healthy native source is proved once and a faulty one keeps its staged diagnostics',async function ({page},info) {
+  await openGame(page,info);
+  const result = await page.evaluate(function (input) {
+    function clone(value) { return JSON.parse(JSON.stringify(value)); }
+    const scopes = [], prepare = FB.mods.prepareComposition;
+    function review(edit) {
+      const source = clone(input);
+      edit(source);
+      const text = JSON.stringify(source), live = FBDATA, before = JSON.stringify(live), registry = FB.stories.list();
+      scopes.length = 0;
+      const native = FB.bookmarkCompositions.prepareSource(source,FBDATA), stages = scopes.slice();
+      const single = FB.bookmarkCompositions.prepare(source);
+      return {native:native.report(),single:single.report(),stages:stages,
+        samePayload:JSON.stringify(native.preview()) === JSON.stringify(single.preview()),
+        pure:live === FBDATA && before === JSON.stringify(live) && text === JSON.stringify(source) &&
+          registry.every(function (row,i) { return row === FB.stories.list()[i]; })};
+    }
+    const campaign = {id:'composition_borrowed',type:'campaign',name:'A declared campaign',desc:'A world story.',
+      actor:{realmId:'harbor_house'},target:{provinceId:'harbor_quay'},firstYear:900,lastYear:901,durationDays:30};
+    const rng = FB.getRngState(), uid = FB.getUidCounter();
+    FB.mods.prepareComposition = function (mod,worldId,base,complete) {
+      scopes.push(complete === undefined ? 'world' : complete);
+      return prepare.apply(this,arguments);
+    };
+    try {
+      return {healthy:review(function () {}),
+        // The world owns this attachment, so its story cannot come from a start.
+        borrowed:review(function (source) {
+          source.bookmark.stories = [campaign.id];
+          source.starts[0].storyInstances = {composition_borrowed:clone(campaign)};
+        }),
+        owned:review(function (source) {
+          source.bookmark.stories = [campaign.id];
+          source.catalogs.storyInstances.composition_borrowed = clone(campaign);
+        }),
+        capital:review(function (source) { source.bookmark.realms[0].capital = 'composition_missing_capital'; }),
+        start:review(function (source) { source.starts[1].definition.gold = -1; }),
+        cycle:review(function (source) {
+          source.starts[0].requires = [source.starts[1].definition.id];
+          source.starts[1].requires = [source.starts[0].definition.id];
+        }),
+        counters:rng === FB.getRngState() && uid === FB.getUidCounter()};
+    } finally { FB.mods.prepareComposition = prepare; }
+  },composition('harbor'));
+  expect(result.counters).toBe(true);
+  for (const key of ['healthy','borrowed','owned','capital','start','cycle']) {
+    const row = result[key];
+    expect(row.pure,key).toBe(true);
+    expect(row.native.ready,key).toBe(row.single.ready);
+    expect(row.native.worldFaults,key).toEqual(row.single.worldFaults);
+    expect(row.native.starts.map(function (start) { return [start.id,start.ready]; }),key)
+      .toEqual(row.single.starts.map(function (start) { return [start.id,start.ready]; }));
+    expect(row.samePayload,key).toBe(true);
+  }
+  for (const key of ['healthy','owned']) {
+    expect(result[key].native.ready,key).toBe(true);
+    expect(result[key].native.starts.every(function (start) { return start.ready && !start.faults.length; }),key).toBe(true);
+    expect(result[key].stages,key).toEqual(['graph',true]);
+  }
+  expect(result.borrowed.native.worldFaults.join(' ')).toContain('unregistered world story composition_borrowed');
+  expect(result.capital.native.worldFaults.join(' ')).toContain('composition_missing_capital');
+  expect(result.start.native.starts[1].faults.join(' ')).toContain('gold');
+  expect(result.start.stages.length).toBeGreaterThan(2);
+  expect(result.cycle.native.starts[0].faults).toContain('Cyclic start-unit dependencies.');
+});
+
 test('reviewed native replacements require the exact unchanged foundation and an active batch',async function ({page},info) {
   await openGame(page,info);
   const result = await page.evaluate(function (input) {
