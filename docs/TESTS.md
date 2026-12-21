@@ -1230,7 +1230,8 @@ source locations. Reports default to `tests/e2e/test-results/content-timing/`;
 `FB_CONTENT_GAME` selects a separate game checkout. CPU sampling is off by
 default for comparable timings; the content-timing workflow enables it explicitly.
 
-The manual Complete content timing workflow accepts `timing_ref`. It retains
+The manual Complete content timing workflow accepts `timing_ref`; Nightly runs
+the same job with `content_profile=true` where that workflow is not registered. It retains
 the workflow revision's measurement driver in a separate checkout from the measured ref,
 so the same driver can compare revisions predating the diagnostic. Compare both
 cases on the same hosted runner class, with the same instrumentation; profiles
