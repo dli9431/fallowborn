@@ -306,6 +306,40 @@ test('shared receipts restore declared NPC service after withholding without cha
   expect(result).toEqual({withheld:[0,0],shared:true,pledges:[0.1,0.1],support:[55,55,55],conserved:true,valid:true});
 });
 
+test('daily member decisions review once and leave the same campaign as a fully repeated review',async function ({page},info) {
+  await imported(page,info,true);
+  const result=await page.evaluate(function () {
+    const X=cohesionTest,M=FB.mobile,S=FB.governmentSelection,rid=X.rid;
+    X.payment();
+    X.act('distribute',{receiptId:M.row(FB.state,rid).cohesion.receipts[0].id,mode:'weight',memberIds:[]});
+    const base=FB.save.serialize(),mark=S.markCurrent,review=S.reviewSource;
+    function run(repeat) {
+      FB.save.restore(JSON.parse(base));
+      const s=FB.state,r=M.row(s,rid);let reviews=0;
+      r.members[1].pledge=0;
+      if (repeat) S.markCurrent=function () {};
+      S.reviewSource=function () {reviews++;return review.apply(this,arguments);};
+      try {
+        M.memberResponses(s,rid);
+        const pledges=r.members.slice(1).map(function (m) {return m.pledge;}),pledged=reviews;
+        X.act('propose',{operation:'extraction',proposal:{kind:'raid',countyId:'dune_well'}});
+        reviews=0;M.memberResponses(s,rid);
+        return {state:X.checkpoint(),pledges:pledges,pledged:pledged,assented:reviews,
+          approvals:Object.keys(r.decision.approvals).length,valid:M.validate(s)};
+      } finally {S.markCurrent=mark;S.reviewSource=review;}
+    }
+    const once=run(false),twice=run(true);
+    // A mark serves one commit: the same review is stale once it was used.
+    const s=FB.state,q=M.review(s,X.request('assent',{assent:false},M.row(s,rid).members[1].principal));
+    S.markCurrent(q);
+    const used=M.commit(s,q),after=X.checkpoint(),refused=!M.commit(s,q) && after===X.checkpoint();
+    S.markCurrent(null);
+    return {same:once.state===twice.state,pledges:once.pledges,approvals:once.approvals,valid:once.valid,
+      reviews:[once.pledged,once.assented,twice.pledged,twice.assented],used:used,refused:refused};
+  });
+  expect(result).toEqual({same:true,pledges:[0.1,0.1],approvals:2,valid:true,reviews:[1,2,2,4],used:true,refused:true});
+});
+
 test('omitting cohesion preserves existing assent checkpoints and single-preference election confirmation',async function ({page},info) {
   await imported(page,info,true);
   const result=await page.evaluate(function (input) {

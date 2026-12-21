@@ -1333,9 +1333,12 @@
     FB.publishEventMoment(s,'coalition_member_departed',{realmId:rid,memberId:m.id,characterId:m.principal.id});
     return true;
   }
-  M.apply = function (s, request, reviewed) {
-    var q = M.quote(s, request);
-    if (!q.allowed || JSON.stringify(q) !== JSON.stringify(reviewed)) return false;
+  /* A pledge or an assent reads only its reviewed terms, and members give them
+     daily, so a quote that S.commitSource has just made is not made again. */
+  M.apply = function (s, request, reviewed, current) {
+    var made = current === true && (reviewed.action === 'pledge' || reviewed.action === 'assent');
+    var q = made ? reviewed : M.quote(s, request);
+    if (!q.allowed || !made && JSON.stringify(q) !== JSON.stringify(reviewed)) return false;
     var rid = q.realmId, r = M.row(s, rid), t = q.terms, m = member(s, rid, t.memberId), moving = M.migration(s, rid), army = M.host(s, rid);
     var principal={characterId:M.leader(s,rid) && M.leader(s,rid).id,generation:FB.realmRulerGeneration(s,rid)};
     var previousJourney=r.round && r.round.journey;
@@ -1723,7 +1726,9 @@
   };
   function enact(s, rid, action, terms, actor) {
     var review = M.review(s, {realmId:rid,action:action,terms:terms || {},actor:actor || Q.realmReference(rid)});
-    return review && review.review.allowed && M.commit(s, review);
+    if (!review || !review.review.allowed) return false;
+    S.markCurrent(review);
+    try { return M.commit(s, review); } finally { S.markCurrent(null); }
   }
   function approvalAI(s, rid, operation, terms) {
     if (!FB.aiDecisions.willing(s,rid,'government',operation === 'settle' ? 'settlementWillingness' : 'agreementWillingness')) return false;

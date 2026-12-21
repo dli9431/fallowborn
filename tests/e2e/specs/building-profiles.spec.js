@@ -59,6 +59,25 @@ for (const label of ['river','hill']) test(label + ' ordinary import resolves al
   expect(r).toEqual({faults:[],pure:true,sameDefault:true,review:'none'});
 });
 
+test('a definition is fingerprinted once within a simulated day and again after it',async function ({page},info) {
+  await start(page,info,'river');
+  const r = await page.evaluate(function () {
+    const P=FB.buildingProfiles,id=P.ids('profile_work')[0],print=FB.mods.fingerprint,outer=FB.dayRead;
+    let prints=0;
+    FB.mods.fingerprint=function () { prints++; return print.apply(this,arguments); };
+    function stamp() { const before=prints,value=P.stamp('profile_work',id); return {text:JSON.stringify(value),prints:prints-before}; }
+    try {
+      FB.dayRead=null; const plain=stamp();
+      FB.dayRead={}; const first=stamp(),again=stamp();
+      FB.dayRead={}; const next=stamp();
+      FB.dayRead=null; const after=stamp();
+      return {same:[first,again,next,after].every(function (v) { return v.text===plain.text; }),
+        prints:[plain,first,again,next,after].map(function (v) { return v.prints; })};
+    } finally { FB.mods.fingerprint=print; FB.dayRead=outer; }
+  });
+  expect(r).toEqual({same:true,prints:[1,1,0,1,1]});
+});
+
 test('selected river construction pays once, keeps one base asset and awards only replacement values',async function ({page},info) {
   await start(page,info,'river');
   const r = await page.evaluate(function () {

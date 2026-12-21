@@ -79,12 +79,19 @@
   };
   P.stamp = function (buildingId, profileId) {
     if (profileId === undefined || profileId === null) return null;
+    /* No definition changes within a simulated day (js/day_phases.js), in
+       which the yearly fort pass asks for the same few in every county. */
+    var day = FB.dayRead, key = JSON.stringify([buildingId,profileId]);
+    var known = day && (day.buildingStamps || (day.buildingStamps = Object.create(null)));
+    if (known && known[key]) return {v:1,id:profileId,definition:known[key]};
     var definition = {profile:FBDATA.buildingProfiles[profileId],base:FBDATA.buildings[buildingId]};
     if (FB.fortProfiles && FB.fortProfiles.get(profileId)) {
       definition.fortProfile = FBDATA.fortProfiles[profileId];
       definition.levels = FBDATA.forts.levels;
     }
-    return {v:1,id:profileId,definition:FB.mods.fingerprint(definition)};
+    var print = FB.mods.fingerprint(definition);
+    if (known) known[key] = print;
+    return {v:1,id:profileId,definition:print};
   };
   P.attach = function (r, profileId) {
     var value = P.stamp(r.id,profileId);

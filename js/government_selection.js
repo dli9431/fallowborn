@@ -810,11 +810,22 @@
     if (!sources[id]) return null;
     return { source:id, request:copy(request || {}), review:copy(sources[id].quote(s, request || {})) };
   };
+  /* A caller that commits a review in the very call that made it marks it as
+     current, with nothing run in between, and clears the mark afterwards. The
+     mark serves one commit; every other review is made again and compared. */
+  var current = null;
+  S.markCurrent = function (review) { current = review; };
   S.commitSource = function (s, review) {
     if (!review || !sources[review.source]) return false;
-    var fresh = S.reviewSource(s, review.source, review.request);
-    if (!fresh.review || !fresh.review.allowed || JSON.stringify(fresh) !== JSON.stringify(review)) return false;
-    return sources[review.source].apply(s, fresh.request, fresh.review);
+    var fresh = review;
+    if (review === current) current = null;
+    else {
+      fresh = S.reviewSource(s, review.source, review.request);
+      if (!fresh.review || JSON.stringify(fresh) !== JSON.stringify(review)) return false;
+    }
+    if (!fresh.review || !fresh.review.allowed) return false;
+    // the last argument: this quote was made now, for this state
+    return sources[review.source].apply(s, fresh.request, fresh.review, true);
   };
   S.registerSource('elective_crown', {
     quote:function (s, request) { return S.quote(s, request.realmId, request.decision); },

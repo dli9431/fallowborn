@@ -119,9 +119,12 @@
     return rows(s).filter(function (r) { return r.mandate && r.mandate.claim && r.mandate.claim.warId === id; })[0];
   };
   M.contestedCommand = function (s,actor,id) {
+    // Asked for every host each day: few offices carry a disputed claim.
     return rows(s).some(function (r) {
-      var c = r.mandate && r.mandate.claim, a = host(s,id), war = c && c.warId && FB.ordinaryWarById(s,c.warId);
-      return equal(r.holder,actor) && available(s,r) && c && c.status === 'disputed' && war &&
+      var c = r.mandate && r.mandate.claim;
+      if (!c || c.status !== 'disputed') return false;
+      var a = host(s,id), war = c.warId && FB.ordinaryWarById(s,c.warId);
+      return equal(r.holder,actor) && available(s,r) && war &&
         c.forces.some(function (f) { return f.hostId === id; }) && a && a.realm === c.factionId && a.men > 0;
     });
   };
