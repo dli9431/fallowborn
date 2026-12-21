@@ -95,6 +95,8 @@ window.FB = window.FB || {};
   let view = null, visible = {}, wanted = [], timer = null, timerLate = false;
   // the tiles of the last plan, kept while a pan stays inside their bounds (layTiles)
   let laid = null;
+  // a tile in view was dropped or found no room since the last plan
+  let shortInView = false;
   /* why Full shows as Simple: 'canvas' (the browser refused one), 'memory'
      (the cap cannot hold one screen), or null; settled once the world images
      are back; shortage is what the cap was short for ({ area, held }) */
@@ -205,20 +207,26 @@ window.FB = window.FB || {};
   function clearTiles() {
     Object.keys(entries).forEach(function (key) { freeEntry(entries[key]); });
     entries = {}; entryCount = 0; tileBytes = 0;
-    visible = {}; wanted = []; view = null; job = null; laid = null; unseenWash = false;
+    visible = {}; wanted = []; view = null; job = null; laid = null; unseenWash = false; shortInView = false;
     if (timer) { clearTimeout(timer); timer = null; }
   }
   /* Canvases outside the tiles: the visible canvas, the world images, the
-     scratch and simple base of this module, the de jure border caches, and
-     the close-zoom border cache, reserved at one screen before it exists,
-     and the ground painter's lookup data. */
+     scratch and simple base of this module, the de jure border caches, the
+     close-zoom border cache, and the ground painter's lookup data.
+     The close-zoom cache and that of the de jure view shown are reserved at
+     one screen before they exist: they are made while a frame is drawn, after
+     it chose the level of its tiles, which then had to make way for them. */
   function fixedBytes(reserveBorders) {
     const M = FB.map;
     let total = bytesOf(M.canvas) + bytesOf(M.base) + bytesOf(M.baseFlat) + bytesOf(M.hilite) +
       bytesOf(scratch) + bytesOf(realmTile) + bytesOf(low);
     total += reserveBorders ? Math.max(borderBytes(), bytesOf(M.canvas)) : borderBytes();
     const dejure = M.dejureBorderCache || {};
-    Object.keys(dejure).forEach(function (mode) { if (dejure[mode]) total += bytesOf(dejure[mode].canvas); });
+    Object.keys(dejure).forEach(function (mode) {
+      if (!dejure[mode]) return;
+      const held = bytesOf(dejure[mode].canvas);
+      total += reserveBorders && mode === M.dejureBorderMode ? Math.max(held, bytesOf(M.canvas)) : held;
+    });
     // the weather wash, pen strokes and icon sheets
     if (FB.mapOverlays) total += FB.mapOverlays.bytes();
     return total + lookupBytes();
@@ -323,7 +331,31 @@ window.FB = window.FB || {};
   function trim() {
     if (makeRoom(0, -1, null, false)) return;
     makeRoom(0, -1, null, true);
+    shortInView = true;
     FB.map.request();
+  }
+  /* The bytes a tile still needs for its two canvases. */
+  function lacking(e, geo) {
+    return (e && e.ground ? 0 : geo.w * geo.h * 4) + (e && e.view ? 0 : geo.w * geo.h * 4);
+  }
+  /* What the ring around the view may take: the free bytes, and the tiles
+     out of view with their distance, which it may only take from farther
+     away than itself. */
+  function ringRoom() {
+    const far = [];
+    Object.keys(entries).forEach(function (key) {
+      if (visible[key]) return;
+      const e = entries[key];
+      far.push({ d:distanceOf(e.s, e.flat, e.tx, e.ty), bytes:bytesOf(e.ground) + bytesOf(e.view) });
+    });
+    return { free:T.capBytes() - fixedBytes(true) - tileBytes, far:far };
+  }
+  /* Whether makeRoom would find these bytes for a ring tile, without
+     dropping anything to find out. */
+  function ringFits(room, extra, dist) {
+    let free = room.free;
+    for (let i = 0; free < extra && i < room.far.length; i++) if (room.far[i].d > dist) free += room.far[i].bytes;
+    return free >= extra;
   }
 
   /* ---------- world images ---------- */
@@ -533,11 +565,12 @@ window.FB = window.FB || {};
   };
   /* Nothing left to paint for the current view: no wanted tile, no band
      job, no worker layer, no lookup tables on their way, no county bounds
-     still to read and no season's weather on its way. */
+     still to read, no season's weather on its way and no tile in view that
+     the next frame has to ask for again. */
   T.idle = function () {
     if (!T.active()) return true;
     scan();
-    if (rewashed || (FB.mapOverlays && FB.mapOverlays.pending())) return false;
+    if (shortInView || rewashed || (FB.mapOverlays && FB.mapOverlays.pending())) return false;
     return !wanted.length && !job && !inflight && !waitingForTables() && (!ground || boundsReady());
   };
 
@@ -1275,11 +1308,13 @@ window.FB = window.FB || {};
   function claim(want) {
     let e = entries[want.key];
     const geo = geometry(want.s, want.tx, want.ty);
-    const extra = (e && e.ground ? 0 : geo.w * geo.h * 4) + (e && e.view ? 0 : geo.w * geo.h * 4);
-    if (extra && !makeRoom(extra, want.visible ? -1 : want.dist, want.key)) {
+    const extra = lacking(e, geo);
+    // a ring tile that cannot fit drops nothing on the way to finding out
+    if (extra && ((!want.visible && !ringFits(ringRoom(), extra, want.dist)) ||
+        !makeRoom(extra, want.visible ? -1 : want.dist, want.key))) {
       T.stats.capBlocked++;
       want.blocked = true;
-      if (want.visible) FB.map.request();
+      if (want.visible) { shortInView = true; FB.map.request(); }
       return null;
     }
     if (!e) {
@@ -1438,7 +1473,9 @@ window.FB = window.FB || {};
 
   /* Work out the tiles of a view: the visible ones, and the wanted ones
      still to paint (visible first, then one ring around for panning),
-     nearest first; at the zoom's own level unless a level is given. */
+     nearest first; at the zoom's own level unless a level is given. A ring
+     tile the cap has no room for is not wanted: it would be asked for and
+     refused again after every frame of a resting map. */
   function plan(sx, sy, z, flat, level) {
     const M = FB.map, w = FB.world, el = M.canvas;
     const s = level || T.levelFor(z), span = TILE / s;
@@ -1449,10 +1486,16 @@ window.FB = window.FB || {};
     view = { s:s, flat:flat, cx:(sx + vx1) / 2, cy:(sy + vy1) / 2 };
     const layout = layTiles(w, s, flat, tx0, ty0, tx1, ty1, maxTx, maxTy);
     visible = layout.visible;
-    wanted = []; rewashed = false;
+    wanted = []; rewashed = false; shortInView = false;
+    let room = null;
     for (const t of layout.ring) {
-      if (finished(entries[t.key])) continue;
-      const dist = distanceOf(s, flat, t.tx, t.ty);
+      const e = entries[t.key];
+      if (finished(e)) continue;
+      const dist = distanceOf(s, flat, t.tx, t.ty), extra = t.inView ? 0 : lacking(e, t.geo);
+      if (extra) {
+        if (!room) room = ringRoom();
+        if (!ringFits(room, extra, dist)) continue;
+      }
       wanted.push({ key:t.key, s:s, flat:flat, tx:t.tx, ty:t.ty, visible:t.inView, dist:dist,
         d:(t.inView ? 0 : 1e8) + dist });
     }

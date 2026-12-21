@@ -729,7 +729,10 @@ canvas (width times height times 4): the visible canvas, the base, flat and high
 the border caches or the kept ground, the weather and resource overlay and the tiles, together with the ground painter's lookup data and scratch
 space on the main thread and the worker's copy of the lookup data, the world grid and its
 scratch space. It is 96 MB on desktop and 32 MB on phones (touch or small
-screens); when a tile does not fit, the tiles farthest from the view are dropped first. On
+screens); when a tile does not fit, the tiles farthest from the view are dropped first. A ring
+tile that would not fit even then is not asked for and drops nothing. The screen-sized border
+image of a de jure view counts from the moment the view is chosen, so the first frame already
+takes the level that fits beside it instead of losing finished tiles to it afterwards. On
 phones tiles are painted at a pixel ratio of at most 2. When the ratio the ground is painted for
 changes (a browser zoom, another screen), every tile is painted again, since river and shore
 widths and the marks on the ground are sized by it, and ground still under way for the old ratio

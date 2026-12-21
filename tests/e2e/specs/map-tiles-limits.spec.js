@@ -37,7 +37,7 @@ function installHelpers() {
         M.request();
         await frame();
         while (!T.idle() && performance.now() - t0 < 40000) await sleep(20);
-        // read before the frame, which asks again for ring tiles the cap has no room for
+        // read before the frame, which may still ask for other tiles or give up
         H.idle = T.idle();
         M.render();
         if (!T.active() || (H.idle && !T.stats.frame.missing)) break;
@@ -207,6 +207,74 @@ const SIMPLE = { full:false, reason:'memory', detail:'full', saved:'full', tiles
           expect(rows[key].end, key).toMatchObject(Object.assign({ changes:1 }, SIMPLE));
         });
       });
+
+      test('a resting map stays finished when the ring, new borders or a smaller cap leave too little room',
+        async function ({ page }, testInfo) {
+          await open(page, testInfo, painter.worker);
+          const rows = await page.evaluate(async function () {
+            const M = FB.map, T = FB.mapTiles, H = window.limitProbe, z = 2.85, out = {};
+            const TILE_BYTES = T.TILE * T.TILE * 8, el = M.canvas;
+            // bytes of the tiles one screen may need at a level, wherever it lies on them
+            function most(s) {
+              return (Math.ceil(el.width / z * s / T.TILE) + 1) * (Math.ceil(el.height / z * s / T.TILE) + 1) * TILE_BYTES;
+            }
+            /* Whether the map is done right after each of a few frames, and
+               what those frames dropped, were refused or painted. */
+            function still() {
+              const t = T.stats, before = [t.evictions, t.capBlocked, t.groundPaints + t.realmPaints + (t.workerPaints || 0)];
+              const idle = [], missing = [];
+              for (let i = 0; i < 6; i++) { M.render(); idle.push(T.idle()); missing.push(t.frame.missing); }
+              return { idle:idle, missing:missing, level:t.frame.level, withinCap:T.usedBytes() <= T.capBytes(),
+                extra:[t.evictions, t.capBlocked, t.groundPaints + t.realmPaints + (t.workerPaints || 0)]
+                  .map(function (n, i) { return n - before[i]; }) };
+            }
+            // the first moment the map says it is done, with no frame asked for here
+            async function firstIdle() {
+              const t0 = performance.now();
+              while (!T.idle() && performance.now() - t0 < 20000) await new Promise(function (resolve) { setTimeout(resolve, 10); });
+              return still();
+            }
+            // the kept ground takes room of its own as it comes and goes
+            M.keepGround = false;
+            const x = FB.world.W / 2, y = FB.world.H / 2;
+            out.start = await H.fresh(z, x, y);
+
+            // room for the view at its own level and for a part of the ring
+            T.configure({ capBytes:H.fixed() + most(4) + TILE_BYTES / 2 });
+            await H.settle();
+            out.ring = still();
+            const spots = T.visibleKeys().map(function (key) { return key.split(':').map(Number); });
+            const span = function (at) {
+              const list = spots.map(function (spot) { return spot[at]; });
+              return Math.max.apply(null, list) - Math.min.apply(null, list) + 1;
+            };
+            out.around = { held:T.tileCount(), whole:(span(1) + 2) * (span(2) + 2), visible:spots.length };
+
+            // the border image of a de jure view, as large as the screen
+            M.setDejureBorders('duchy');
+            M.render();
+            out.first = { level:T.stats.frame.level, idle:T.idle() };
+            out.borders = await firstIdle();
+            const image = M.dejureBorderCache.duchy.canvas;
+            out.borders.image = image.width === el.width && image.height === el.height;
+
+            // a cap that drops tiles in view: not done until a frame has asked for others
+            T.configure({ capBytes:H.fixed() + most(1) });
+            out.dropped = T.idle();
+            out.smaller = await firstIdle();
+            M.keepGround = true;
+            return out;
+          });
+          const rest = { idle:[true, true, true, true, true, true], missing:[0, 0, 0, 0, 0, 0], extra:[0, 0, 0], withinCap:true };
+          expect(rows.start).toMatchObject(Object.assign({ level:4 }, FULL));
+          expect(rows.ring, 'frames that leave out a ring tile without room').toEqual(Object.assign({ level:4 }, rest));
+          expect(rows.around.held).toBeGreaterThanOrEqual(rows.around.visible);
+          expect(rows.around.held).toBeLessThan(rows.around.whole);
+          expect(rows.first, 'the first frame already leaves room for the borders').toEqual({ level:2, idle:false });
+          expect(rows.borders, 'beside the borders').toEqual(Object.assign({ level:2, image:true }, rest));
+          expect(rows.dropped, 'done while a tile in view is missing').toBe(false);
+          expect(rows.smaller, 'under the smaller cap').toEqual(Object.assign({ level:1 }, rest));
+        });
 
       test('Simple stays until the window is small enough, then Full comes back once', async function ({ page }, testInfo) {
         await open(page, testInfo, painter.worker);
