@@ -12,12 +12,15 @@ const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE } = require('../support/gam
    began it, the map's render and the copy of the kept ground in it, how long
    the main thread went on with the frame afterwards, and the map's own tasks
    beside it, told apart by what they do. A revision with a kept ground runs
-   three ways in one campaign, there and back: as it is (A), without the strips
-   painted ahead of the pan (H) and without the kept ground (G). One from
-   before runs as it is. Fast pans move as the pans of map-performance.spec.js
-   do, slow ones a quarter as far. The last pans read the canvas back, so that
-   what was drawn under the names and the rest are painted at once and can be
-   timed; that may change how the browser draws, so it comes last.
+   four ways in one campaign, there and back: as it is (A), with the tasks that
+   build a new picture of the ground held back until the pan is over (B),
+   without the strips painted ahead of the pan (H) and without the kept ground
+   (G). One from before runs as it is. Fast pans move as the pans of
+   map-performance.spec.js do, slow ones a quarter as far; a first pan is a
+   fast one after a short zoom away and back, so its ground is new.
+   The last pans read the canvas back, so that what was drawn under the names
+   and the rest are painted at once and can be timed; that may change how the
+   browser draws, so it comes last.
    Playwright's own recording films the page, so it is off here unless
    FB_MAP_PAN_TRACE=1 asks for it as in the other specs. */
 test.skip(process.env.FB_MAP_PAN !== '1', 'Set FB_MAP_PAN=1 to follow the frames of a desktop pan.');
@@ -34,7 +37,7 @@ async function followPans(input) {
   const frame = function () {
     return new Promise(function (resolve) { requestAnimationFrame(function (stamp) { resolve([stamp, clock()]); }); });
   };
-  let now = null, tasks = null, way = 'A', readBack = false;
+  let now = null, tasks = null, way = 'A', readBack = false, heldBack = [];
 
   /* ---- one frame's render, and the ground copied in it ---- */
   function flush() { const from = clock(); M.ctx.getImageData(0, 0, 1, 1); return clock() - from; }
@@ -71,6 +74,7 @@ async function followPans(input) {
     const args = Array.prototype.slice.call(arguments, 2), kind = kindOf(act);
     return plainTimeout(function () {
       const from = clock(), z = M.zoom;
+      if (kind === 'build' && way === 'B' && tasks) { heldBack.push(act); return; }
       // without strips ahead: the task finds another zoom and leaves them to the frames
       if (kind === 'ahead' && way === 'H') M.zoom = NaN;
       try { act.apply(null, args); } finally {
@@ -86,8 +90,9 @@ async function followPans(input) {
 
   function busy() { return !T.idle() || !!(O && O.pending()) || !!(M.groundPending && M.groundPending()); }
   const unsettled = [];
-  async function rest(label) {
+  async function rest(label, factor) {
     if (input.zoom === null) M.fitView(); else M.centerOn(input.center, input.zoom, true);
+    if (factor) M.centerOn(input.center, M.zoom * factor, true);
     M.request(); await frame(); await frame();
     let quiet = 0;
     for (const from = clock(); quiet < 5 && clock() - from < 20000;) { quiet = busy() ? 0 : quiet + 1; await sleep(20); }
@@ -96,8 +101,10 @@ async function followPans(input) {
   }
   const step = 0.05 * Math.min(M.canvas.width, M.canvas.height), rows = [];
   async function pan(pace) {
+    // near enough to stay at the same level of tiles
+    if (pace === 'first') await rest(way + ' away', 1.15);
     await rest(way + ' ' + pace);
-    const share = pace === 'slow' ? 0.25 : 1, out = { way:way, pace:pace, readBack:readBack, frames:[] };
+    const share = pace === 'slow' ? 0.25 : 1, out = { way:way, pace:pace, readBack:readBack, at:round(clock()), frames:[] };
     const stats = function () { return Object.assign({}, M.groundStats || {}); };
     const before = stats(), channel = new MessageChannel(), began = clock();
     let free = null;
@@ -119,6 +126,7 @@ async function followPans(input) {
     await frame(); await sleep(60);
     const all = tasks;
     tasks = null;
+    heldBack.splice(0).forEach(function (act) { act(); });
     channel.port1.close();
     /* Each row runs from one frame time to the next: ms, the refreshes missed
        in it, the render at its end, its copy, how long the main thread went on
@@ -156,11 +164,11 @@ async function followPans(input) {
   if (FB.selectArmy) FB.selectArmy(null);
   if (T.active() !== input.tiles) T.setEnabled(input.tiles);
   M.select(null);
-  const ways = M.groundCanvases ? ['A', 'H', 'G', 'G', 'H', 'A'] : ['A', 'A', 'A', 'A'];
+  const ways = M.groundCanvases ? ['A', 'B', 'H', 'G', 'G', 'H', 'B', 'A'] : ['A', 'A', 'A', 'A'];
   async function choose(next) { way = next; if (M.groundCanvases) M.keepGround = way !== 'G'; }
   for (const next of ways) {
     await choose(next);
-    for (const pace of ['fast', 'slow', 'fast', 'slow', 'fast']) await pan(pace);
+    for (const pace of ['first', 'fast', 'slow', 'first', 'fast', 'first']) await pan(pace);
   }
   readBack = true;
   for (const next of M.groundCanvases ? ['A', 'G'] : ['A']) { await choose(next); await pan('fast'); await pan('slow'); }
