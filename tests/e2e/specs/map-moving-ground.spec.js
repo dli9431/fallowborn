@@ -255,25 +255,51 @@ test('counties that change hands show at once in the Simple picture', async func
   await page.evaluate(prepare);
   const result = await page.evaluate(function () {
     const M = FB.map, O = FB.mapOverlays, H = window.groundCheck, owner = M.ownerOf, holder = M.holderOf;
-    return [1.2, 14].map(function (zoom) {
-      H.show(true, zoom);
-      H.frame(false);
-      const old = H.pixels(), copies = O.stats.backdrops;
-      M.ownerOf = function (id) { return id === 'ravenna' ? 'player' : owner(id); };
-      M.holderOf = function (id) { return id === 'ravenna' ? 'player' : holder(id); };
-      M.buildBase();
-      H.frame(false);
-      const first = H.pixels(), waited = O.stats.backdrops === copies;
-      M.render(); // outside an animation frame the copy is brought up to date
-      const done = H.pixels(), copied = O.stats.backdrops - copies;
-      M.ownerOf = owner; M.holderOf = holder;
-      M.buildBase(); M.render();
-      return { waited:waited, copied:copied, changed:H.differing(old, done) > 0, off:H.differing(first, done) };
+    const center = FB.world.byId.ravenna, painted = O.basePainted, rows = [];
+    let cells = 0, parts = true;
+    O.basePainted = function (rects) {
+      if (rects) rects.forEach(function (q) { cells += q[2] * q[3]; }); else parts = false;
+      painted(rects);
+    };
+    [1.2, 14].forEach(function (zoom) {
+      [false, true].forEach(function (many) {
+        H.show(true, zoom);
+        H.frame(false);
+        const old = H.pixels(), copies = O.stats.backdrops;
+        let reach = 0;
+        const taken = function (id) {
+          const p = FB.world.byId[id];
+          return id === 'ravenna' || (!!p && Math.hypot(p.cx - center.cx, p.cy - center.cy) < reach);
+        };
+        M.ownerOf = function (id) { return taken(id) ? 'player' : owner(id); };
+        M.holderOf = function (id) { return taken(id) ? 'player' : holder(id); };
+        cells = 0; parts = true;
+        M.buildBase();
+        // more and more counties, until they are more than a frame paints into the copy
+        while (many && parts && cells < 300000 && reach < 1000) { reach += 40; M.buildBase(); }
+        const inParts = parts;
+        H.frame(false);
+        const first = H.pixels(), waited = O.stats.backdrops === copies, pending = O.pending();
+        M.render(); // outside an animation frame the copy is brought up to date
+        const done = H.pixels(), copied = O.stats.backdrops - copies;
+        O.finish();
+        M.forgetPainted(); M.buildBase(); M.render(); // the same picture painted whole
+        const whole = H.pixels();
+        M.ownerOf = owner; M.holderOf = holder;
+        M.buildBase(); M.render();
+        rows.push({ few:!many, parts:inParts, waited:waited, pending:pending, copied:copied, changed:H.differing(old, done) > 0,
+          off:H.differing(first, done), whole:H.differing(first, whole) });
+      });
     });
+    O.basePainted = painted;
+    return rows;
   });
   result.forEach(function (row) {
-    expect(row).toEqual({ waited:true, copied:1, changed:true, off:expect.any(Number) });
+    // a few counties are painted into the copy by the frame that shows them, and nothing is left to do
+    expect(row).toEqual({ few:row.few, parts:true, waited:!row.few, pending:!row.few, copied:1, changed:true,
+      off:expect.any(Number), whole:expect.any(Number) });
     expect(row.off).toBeLessThan(0.0005);
+    expect(row.whole).toBeLessThan(0.0005);
   });
 });
 
@@ -385,6 +411,26 @@ test('a repaint of the resting ground is pending until it is painted', async fun
    the margin of a pan. Frames, tasks and rests come here as in play. */
 test.describe('on a phone short of memory', function () {
   test.use({ viewport:{ width:390, height:844 }, deviceScaleFactor:3, hasTouch:true });
+
+  test('Simple keeps a ground at close zoom only', async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+    await page.evaluate(prepare);
+    const result = await page.evaluate(function () {
+      const M = FB.map, H = window.groundCheck, g = M.groundStats;
+      M.request = function () {}; // the frames are drawn here alone
+      return [1.2, 4, 14].map(function (zoom) {
+        H.show(true, zoom);
+        const before = g.frames;
+        let bytes = 0;
+        for (let i = 0; i < 5; i++) { M.panBy(12, 6); H.frame(true); bytes = Math.max(bytes, M.groundBytes()); }
+        const moving = g.frames - before;
+        for (let i = 0; i < 5; i++) { H.frame(true); bytes = Math.max(bytes, M.groundBytes()); }
+        return { zoom:zoom, moving:moving > 0, resting:g.frames - before > moving, bytes:bytes > 0 };
+      });
+    });
+    expect(result).toEqual([{ zoom:1.2, moving:false, resting:false, bytes:false },
+      { zoom:4, moving:false, resting:false, bytes:false }, { zoom:14, moving:true, resting:true, bytes:true }]);
+  });
 
   test('a pan that came to rest gives its margin back, and a conquest then paints no ground again',
     async function ({ page }, testInfo) {

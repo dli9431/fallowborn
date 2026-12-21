@@ -133,11 +133,26 @@ test('the frames of one movement share which hosts the player commands, until an
         given = 'b';
         s.player.militaryCommand = { hostId:'b' };
         out.appointed = ask(true);
+        // a still animation frame: once for all it draws, and again for the next
+        function draw() {
+          const before = asked;
+          M.inFrame = true; M.viewMoved = false;
+          return [FB.commandedHosts(s) === FB.commandedHosts(s), asked - before];
+        }
+        M.frameCount++;
+        out.frame = draw();
+        given = 'a';
+        M.frameCount++;
+        out.nextFrame = draw().concat(Object.keys(FB.commandedHosts(s).ids).join());
+        given = 'b';
+        s.player.militaryCommand = null;
+        out.appointedInFrame = Object.keys(FB.commandedHosts(s).ids).join();
         return out;
       } finally { FB.playerControlsHost = controls; M.inFrame = M.viewMoved = false; }
     });
     expect(result).toEqual({ first:['a', 'a', 2], moving:['a', 'a', 0], still:['b', 'b', 2], again:['b', 'b', 0],
-      nextDay:['a', 'a', 2], hosts:['', null, 1], appointed:['b', 'b', 1] });
+      nextDay:['a', 'a', 2], hosts:['', null, 1], appointed:['b', 'b', 1],
+      frame:[true, 1], nextFrame:[true, 1, ''], appointedInFrame:'b' });
   });
 
 test('battle and cut-off warnings are drawn badges and stay out of the shield',

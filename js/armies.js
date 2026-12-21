@@ -5787,9 +5787,10 @@ window.FB = window.FB || {};
 
   /* The other realms' hosts the player commands: their ids, and the first of
      them. Asking that of every host is a search through offices and contracts,
-     so the frames of one movement of the map share an answer for at most
-     COMMAND_MS. A still frame and any other caller ask again, and so does the
-     next frame after a day, a host or an appointment changed. */
+     so everything one animation frame draws shares an answer, and the frames
+     of one movement of the map share it for at most COMMAND_MS. The next still
+     frame and any other caller ask again, and so does the next frame after a
+     day, a host or an appointment changed. */
   const COMMAND_MS = 250;
   let commanded = null;
   FB.commandedHosts = function (state) {
@@ -5799,7 +5800,8 @@ window.FB = window.FB || {};
       FB.realmStateRevision ? FB.realmStateRevision() : 0, player.charId, player.militaryCommand,
       authority.appointments, (authority.appointments || []).length,
       authority.contracts, (authority.contracts || []).length];
-    if (M && M.inFrame && M.viewMoved && commanded && at - commanded.at < COMMAND_MS &&
+    const frame = M && M.inFrame ? M.frameCount : -1;
+    if (frame >= 0 && commanded && (commanded.frame === frame || (M.viewMoved && at - commanded.at < COMMAND_MS)) &&
         key.every(function (value, i) { return value === commanded.key[i]; })) return commanded;
     const ids = Object.create(null);
     let first = null;
@@ -5809,7 +5811,7 @@ window.FB = window.FB || {};
         if (!first) first = host;
       }
     }
-    commanded = { key:key, at:at, ids:ids, first:first };
+    commanded = { key:key, at:at, frame:frame, ids:ids, first:first };
     return commanded;
   };
 

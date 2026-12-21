@@ -183,7 +183,8 @@ window.FB = window.FB || {};
     warTargets: null, warSelected: null, warTargetMap: null,
     visibleSites: [], _sitePool: [], _labelRects: [], _rectCount: 0,
     pointers: {}, pinchD: 0, downX: 0, downY: 0, moved: false, dpr: 1,
-    wheelActive: false, wheelTimer: null, zoomedAt: 0, viewMoved: true, markShift: false
+    wheelActive: false, wheelTimer: null, zoomedAt: 0, viewMoved: true, markShift: false,
+    frameCount: 0 // frames drawn: work for one of them can be told from the next
   };
   FB.map = M;
   M.isInteracting = function () {
@@ -1251,7 +1252,8 @@ window.FB = window.FB || {};
      where the memory cap has room it has a margin: what a pan is about to
      uncover is painted between the frames, which then only copy. Without the
      margin a pan keeps its ground only where that is dear to draw: with the
-     borders of close zoom, or the smoothed world image of Simple far out.
+     borders of close zoom, or the smoothed world image of Simple far out. On
+     phones that image is cheap, and Simple keeps no ground below close zoom.
      The sheet takes the room of the border picture, which a frame drawn from
      the kept ground does not need: only one of the two has any pixels. */
   const REST_MS = 160;
@@ -1315,6 +1317,8 @@ window.FB = window.FB || {};
     const T = FB.mapTiles;
     if (!T || (FB.mapOverlays && FB.mapOverlays.motionRuns())) return null;
     if (tiled && T.zooming()) return null;
+    // a phone copies the one world image in less time than the pieces of a sheet
+    if (!tiled && flatA <= 0 && T.isPhone()) return null;
     const bare = moved && !!ground && ground.use === 'rest' && !ground.margin;
     // a pan that came to rest begins another picture, which may not keep the margin
     if (!ground || ground.keys[0] !== z || bare || (!moved && ground.use === 'pan')) {
@@ -2678,6 +2682,7 @@ window.FB = window.FB || {};
   M.render = function () {
     const ctx = M.ctx, el = M.canvas;
     if (!el || !FB.world || !el.width) return;
+    M.frameCount++;
     // tiles that cannot go on (js/map_tiles.js): this frame already draws Simple
     if (FB.mapTiles && FB.mapTiles.settle()) M.buildBase();
     // a new season or changed resources, noticed here and prepared between frames

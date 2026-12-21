@@ -632,12 +632,14 @@ pictures a frame copies: into the finished view of each map tile, whose realm la
 when the season's weather there changes (the new wash shows at once when every tile in view has
 it), or, without tiles, into one kept copy of the world image, painted in bands of rows in tasks of
 its own (the wash is drawn in the frame only until that copy is ready and while the two world images
-cross-fade; counties that changed hands are drawn over the copy until it has them). The new colors of the Weather view are computed in bands in the same way, and the
+cross-fade; a few counties that changed hands are painted into the copy by the frame that shows them,
+and more than one such task paints are drawn over it until it has them). The new colors of the Weather view are computed in bands in the same way, and the
 signs are painted and their places looked for before the frame that shows the new season. Panning copies finished pictures. Icon sheets are painted once per size, at most eight at a time. Pen strokes are painted
 at the size and strength they are copied at, because a faded or scaled copy costs far more. The
 search for free icon places at close zoom tries a limited number of places in one animation
 frame, fewer while the view pans and none while it zooms, and goes on in the next, or once a moving
-view rests. All of
+view rests. Which hosts the player commands (`FB.commandedHosts`), a search through offices and
+contracts, is worked out once in a frame for the signs, the icons and the hosts together. All of
 the overlay's canvases count against the memory cap of the map tiles, so on a dense phone screen
 the weather can make the tiles one level coarser; switched off, it holds no canvases and is
 prepared again when switched on. After a lost canvas context everything is painted again.
@@ -802,7 +804,9 @@ reaches 192 CSS pixels beyond the screen on each side (64 on phones), and what a
 uncover is painted in a task between frames once half of that is used up. A resting view goes
 without the margin where the tiles around it would have to be dropped for it, and a pan gives
 it back there once it has stopped for 160 ms. Without the margin a pan
-keeps its ground only at close zoom and for the smoothed world image far out. A pan follows the
+keeps its ground only at close zoom and for the smoothed world image far out. On phones, Simple
+keeps no ground below close zoom, moving or at rest: its one world image reaches the screen in
+less time than the pieces of the sheet. A pan follows the
 view in whole pixels; at rest the picture is drawn once more, exactly. Anything it shows that
 changes (`groundKeys`) makes the next frame draw directly. A new picture is painted piece by piece
 in tasks of about 5 ms, and frames are drawn directly until it is complete. Over a resting Full view,

@@ -499,12 +499,17 @@ window.FB = window.FB || {};
   }
   /* Without map tiles: the world image a frame draws, with the wash laid
      over it. One copy is kept, and painted again only when the season, the
-     image or part of it changed. That takes longer than a frame should, so
-     an animation frame leaves it to tasks of their own. Until they are done
-     it shows the copy with the changed parts drawn over it (O.patch), or the
-     plain image with the wash laid over the whole view (O.under). A browser
-     that gave no canvas for the copy is not asked again. */
+     image or part of it changed. A few counties are brought up to date in the
+     frame that shows them, which costs no more than drawing them over the copy
+     and is done once. More takes longer than a frame should, so an animation
+     frame leaves it to tasks of their own. Until they are done it shows the
+     copy with the changed parts drawn over it (O.patch), or the plain image
+     with the wash laid over the whole view (O.under). A browser that gave no
+     canvas for the copy is not asked again. */
   let noCopy = false;
+  function fewCells(rects) {
+    return rects.reduce(function (sum, q) { return sum + q[2] * q[3]; }, 0) <= SIMPLE_CELLS;
+  }
   function outOfDate(source) {
     return !simple || simple.source !== source || simple.id !== washId || !simple.rects ||
       simple.canvas.width !== source.width || simple.canvas.height !== source.height;
@@ -524,7 +529,7 @@ window.FB = window.FB || {};
     if (!washed() || !live()) return source;
     const fresh = outOfDate(source);
     if (!fresh && !simple.rects.length) return simple.canvas;
-    if (FB.map.inFrame || FB.map.inPart) {
+    if ((FB.map.inFrame || FB.map.inPart) && (fresh || !fewCells(simple.rects))) {
       if (!noCopy && !job && !later.length) {
         later = afterSeason();
         timer = setTimeout(slice, 0);
@@ -560,7 +565,7 @@ window.FB = window.FB || {};
   }
   /* The copy brought up to date in bands of rows, as a list of short steps.
      They stop where the images, the season or the picture needed changed. */
-  const SIMPLE_CELLS = 250000;
+  const SIMPLE_CELLS = 250000; // of one step
   function simpleSteps(source) {
     if (!source || noCopy || !washed() || !live()) return [];
     const whole = outOfDate(source), rects = whole ? [[0, 0, source.width, source.height]] : simple.rects;
