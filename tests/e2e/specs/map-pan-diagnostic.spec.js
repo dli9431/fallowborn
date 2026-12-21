@@ -12,10 +12,10 @@ const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE } = require('../support/gam
    began it, the map's render and the copy of the kept ground in it, how long
    the main thread went on with the frame afterwards, and the map's own tasks
    beside it, told apart by what they do. A revision with a kept ground runs
-   four ways in one campaign, there and back: as it is (A), with the tasks that
+   five ways in one campaign, there and back: as it is (A), with the tasks that
    build a new picture of the ground held back until the pan is over (B),
-   without the strips painted ahead of the pan (H) and without the kept ground
-   (G). One from before runs as it is. Fast pans move as the pans of
+   without the strips painted ahead of the pan (H), without the kept ground
+   (G) and without it and the weather (W). One from before runs as it is. Fast pans move as the pans of
    map-performance.spec.js do, slow ones a quarter as far; a first pan is a
    fast one after a short zoom away and back, so its ground is new.
    The last pans read the canvas back, so that what was drawn under the names
@@ -164,14 +164,18 @@ async function followPans(input) {
   if (FB.selectArmy) FB.selectArmy(null);
   if (T.active() !== input.tiles) T.setEnabled(input.tiles);
   M.select(null);
-  const ways = M.groundCanvases ? ['A', 'B', 'H', 'G', 'G', 'H', 'B', 'A'] : ['A', 'A', 'A', 'A'];
-  async function choose(next) { way = next; if (M.groundCanvases) M.keepGround = way !== 'G'; }
+  const ways = M.groundCanvases ? ['A', 'B', 'H', 'G', 'W', 'W', 'G', 'H', 'B', 'A'] : ['A', 'A', 'A', 'A'];
+  async function choose(next) {
+    way = next;
+    if (M.groundCanvases) M.keepGround = way !== 'G' && way !== 'W';
+    if (O) O.setWeatherOn(way !== 'W');
+  }
   for (const next of ways) {
     await choose(next);
     for (const pace of ['first', 'fast', 'slow', 'first', 'fast', 'first']) await pan(pace);
   }
   readBack = true;
-  for (const next of M.groundCanvases ? ['A', 'G'] : ['A']) { await choose(next); await pan('fast'); await pan('slow'); }
+  for (const next of M.groundCanvases ? ['A', 'G', 'W'] : ['A']) { await choose(next); await pan('fast'); await pan('slow'); }
   let renderer = null;
   try {
     const gl = document.createElement('canvas').getContext('webgl'), info = gl && gl.getExtension('WEBGL_debug_renderer_info');

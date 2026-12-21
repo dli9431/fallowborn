@@ -1364,8 +1364,8 @@ with weather runs it with and without the kept ground and the weather.
 every frame of a pan the refreshes missed, the render, the copy of the kept ground, the painting
 that follows it and the map's own tasks beside it. A revision with a kept ground also runs
 with the building of a new picture held back until the pan is over, without the strips painted
-ahead of the pan and without the kept ground. Playwright's recording, which films the page, is
-off there except in one last run of each revision.
+ahead of the pan, without the kept ground, and without it and the weather. Playwright's
+recording, which films the page, is off there except in one last run of each revision.
 The `outline` case needs a baseline older than d800529c: from there on the map with tiles
 draws these outlines from `FB.provinceShape`, which the case does not swap, and it fails.
 
