@@ -1326,8 +1326,9 @@ No timing is held to a limit, so a slow runner never fails the spec. The medians
 and 95th percentiles from the attachments become the baseline for the map limits.
 
 `map-overlay-performance.spec.js` does the same for weather and resources on the map: one
-campaign pans with the weather layer off, with it on, and over the Resources view in turn,
-then passes one season in the Realm view and one in the Weather view. Both sizes run on Full
+campaign pans with the weather layer off, with it on, and over the Resources view, there and
+back, then passes one season in the Realm view and one in the Weather view. It opens from the
+title and prepares only the 476 date. Both sizes run on Full
 and the phone size also on Simple, its default. It checks that panning
 prepares nothing, that a season is painted once and that the overlay stays within the map's
 memory cap, and never a speed. Its figures are logged as `map-overlay-performance` lines.
@@ -1341,7 +1342,7 @@ the `map-pairs` mode run it in matched pairs. The pixels of these updates are he
 whole new paint by `map-simple-update.spec.js`, in Chromium, Firefox and WebKit, since
 browsers differ in how they draw a clipped line.
 
-Five further diagnostics are skipped unless `map-pairs` turns them on, and never count as
+Six further diagnostics are skipped unless `map-pairs` turns them on, and never count as
 acceptance evidence. They compare arms that alter only the page, each in a new browser, in
 there-and-back order on one runner. `arms:phone:far` (`map-far-presentation.spec.js`) draws
 the baseline's phone far map in five ways. `outline:<size>:<letter>`
@@ -1359,6 +1360,11 @@ kept borders and a kept selection), so compare those against a revision from bef
 phone screen and splits every pan, tap and ownership step into the parts of the map's work,
 the work in timers beside the frames and what was still pending before the step. A revision
 with weather runs it with and without the kept ground and the weather.
+`pan:desktop:<zoom>:<s or f>` (`map-pan-diagnostic.spec.js`) runs both revisions and lists for
+every frame of a pan the refreshes missed, the render, the copy of the kept ground, the painting
+that follows it and the map's own tasks beside it. A revision with a kept ground also runs
+without the strips painted ahead of the pan and without the kept ground. Playwright's recording,
+which films the page, is off there except in one last run of each revision.
 The `outline` case needs a baseline older than d800529c: from there on the map with tiles
 draws these outlines from `FB.provinceShape`, which the case does not swap, and it fails.
 

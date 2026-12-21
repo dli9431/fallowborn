@@ -69,6 +69,7 @@ jobs:
             if [[ "$c" =~ ^selectionfix:(desktop|phone):(far|middle|close):[sf]$ ]]; then continue; fi
             if [ "$c" = selectionplay ]; then continue; fi
             if [[ "$c" =~ ^steps:phone:(far|middle|close):[sf]$ ]]; then continue; fi
+            if [[ "$c" =~ ^pan:desktop:(far|middle|close):[sf]$ ]]; then continue; fi
             if [[ ! "$c" =~ ^((diag|simple):)?(desktop|phone):(far|middle|close|conquest)$ ]] || [[ "$c" == *:*:conquest ]]; then
               echo "Unknown case: $c" >&2; exit 2
             fi
@@ -233,6 +234,25 @@ jobs:
               ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$rev.log"
               status=${PIPESTATUS[0]}
               echo "map-steps-end {\"order\":$n,\"rev\":\"$rev\",\"status\":$status}"
+              if [ "$status" != 0 ]; then failed=1; fi
+            done
+            exit "$failed"
+          fi
+          if [ "$a" = pan ]; then
+            # the frames of a desktop pan on both revisions, without map tiles
+            # (s) or with them (f), there and back; then once each with
+            # Playwright's recording on, as the other specs run (named -film)
+            mkdir -p "$root/results"
+            export FB_MAP_PAN=1
+            detail=full; if [ "$d" = s ]; then detail=simple; fi
+            failed=0; n=0
+            for run in baseline candidate candidate baseline baseline-film candidate-film; do
+              n=$((n + 1)); rev="${run%-film}"
+              export FB_MAP_PAN_TRACE=0; if [ "$run" != "$rev" ]; then FB_MAP_PAN_TRACE=1; fi
+              cmd=(npx playwright test specs/map-pan-diagnostic.spec.js --project=chromium-served --workers=1 --retries=0 --grep "frames of a desktop pan, $detail map at $c zoom" --reporter=line --output="$root/results/$n-$run")
+              ( cd "$root/$rev/tests/e2e" && timeout --signal=INT --kill-after=30s 400s "${cmd[@]}" ) 2>&1 | tee "$root/results/$n-$run.log"
+              status=${PIPESTATUS[0]}
+              echo "map-pan-end {\"order\":$n,\"run\":\"$run\",\"status\":$status}"
               if [ "$status" != 0 ]; then failed=1; fi
             done
             exit "$failed"
