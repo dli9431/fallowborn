@@ -42,6 +42,22 @@
       "path": "js/bookmark_sources.js",
       "patches": [
         {
+          "current": "    if (comparing) roots = roots.filter(function (root) { return root === 'legalTraditions'; });\n    replayStamps = null;\n    roots.forEach(function (root) { before[root] = carried && carried[root] || stamp(view[root]); });\n",
+          "reference": "    replayStamps = null;\n    roots.forEach(function (root) { before[root] = stamp(view[root]); });\n"
+        },
+        {
+          "current": "        if (!references.has(value)) references.set(value,declarationReferences(value));\n",
+          "reference": "        references.set(value,declarationReferences(value));\n"
+        },
+        {
+          "current": "return eventRows || (eventRows = eventReferences(FBDATA.events));",
+          "reference": "return eventReferences(FBDATA.events);"
+        },
+        {
+          "current": "        if (!own(differences,token))\n          differences[token] = ",
+          "reference": "        differences[token] = "
+        },
+        {
           "current": "      var result = Array.isArray(row) ? [] : {};\n      memo.set(row,result);\n      var readKeys = Object.keys, keys = Function.prototype.call.call(readKeys,Object,row), each = keys.forEach;\n      if (copyReadersNative && readKeys === copyKeys && each === copyEach) {\n        // Match forEach even if its getter exposes and edits the key list.\n        for (var i = 0, length = keys.length; i < length; i++) {\n          if (i in keys) { var key = keys[i]; result[key] = clone(row[key]); }\n        }\n      } else {\n        Function.prototype.call.call(each,keys,function (key) { result[key] = clone(row[key]); });\n      }\n      FB.contentValues.copied(row,result);\n      return result;\n    }\n    return clone(o);\n  }\n  function list(o) { return Array.isArray(o) ? o : []; }\n  function canonical(o) {\n    return FB.contentValues.canonical(o);\n  }\n  function error(source,ids,message) {\n    faults.push({source:source,bookmarks:ids.slice(),message:message});\n",
           "reference": "      var result = Array.isArray(row) ? [] : {};\n      memo.set(row,result);\n      Object.keys(row).forEach(function (key) { result[key] = clone(row[key]); });\n      return result;\n    }\n    return clone(o);\n  }\n  function list(o) { return Array.isArray(o) ? o : []; }\n  function canonical(o) {\n    if (Array.isArray(o)) return '[' + o.map(canonical).join(',') + ']';\n    if (o && typeof o === 'object') return '{' + Object.keys(o).sort().map(function (key) { return JSON.stringify(key) + ':' + canonical(o[key]); }).join(',') + '}';\n    return JSON.stringify(o);\n  }\n  function error(source,ids,message) {\n    faults.push({source:source,bookmarks:ids.slice(),message:message});\n"
         }
