@@ -321,12 +321,19 @@ async function prepareSelection(input) {
   P.camera = function () {
     if (input.zoom === null) { M.fitView(); M.request(); } else M.centerOn(input.center, input.zoom, true);
   };
+  /* At rest: nothing left to paint and every tile in view finished, for 250 ms
+     on end. A first quiet moment is not enough: a tile in view that had to make
+     room is asked for again only by the frame after it. */
   P.settle = async function () {
+    const resting = function () { return T.idle() && !(T.active() && T.stats.frame && T.stats.frame.missing); };
     M.request(); await P.frame(); await P.frame();
     const t0 = clock();
-    while (!T.idle() && clock() - t0 < 30000) await P.sleep(20);
-    await P.sleep(250);
-    return T.idle();
+    let since = resting() ? t0 : null;
+    while ((since === null || clock() - since < 250) && clock() - t0 < 30000) {
+      await P.sleep(20);
+      if (!resting()) since = null; else if (since === null) since = clock();
+    }
+    return since !== null && clock() - since >= 250;
   };
   P.camera();
   const settled = await P.settle();
