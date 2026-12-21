@@ -1356,6 +1356,8 @@ letter tells runners apart; for `selection`, `p`, `j` and `g` pick a shorter set
 unaltered game on both revisions instead, and `selectionplay` counts how often a season
 changes a selection. Some arms imitate changes the game has since made (joined outlines,
 kept borders and a kept selection), so compare those against a revision from before them.
+A step of `selection` and `selectionfix` begins once the map has had nothing left to paint and
+every tile in view finished for 250 ms on end.
 `steps:phone:<zoom>:<s or f>` (`map-step-diagnostic.spec.js`) runs both revisions on a small
 phone screen and splits every pan, tap and ownership step into the parts of the map's work,
 the work in timers beside the frames and what was still pending before the step. A revision
