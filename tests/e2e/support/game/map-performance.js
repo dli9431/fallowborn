@@ -30,6 +30,9 @@ const PROFILES = {
 /* Chromium CPU throttling: the page runs this many times slower. */
 const CPU_THROTTLE = 4;
 const SAMPLES = { pan:30, zoom:30, build:7, first:7 };
+/* Frames of one pan with weather or resources, a little more than a full
+   circle; each arm has two, so as many samples as the pan above. */
+const OVERLAY_ROUND = 15;
 /* Counties moved to another realm for each staged ownership change. */
 const STAGED_COUNTIES = 12;
 
@@ -542,8 +545,9 @@ function assertRecorded(report) {
 
 /* Weather and resources on the map (js/map_overlays.js): the same pan with the
    weather layer off, with it on, and in the Resources view with it on, taken
-   in turn in one campaign so the three share a runner's speed. Then the
-   season changes in the Realm view and in the Weather view. Installed in the
+   there and back in one campaign so the three share a runner's speed. Then the
+   season changes in the Realm view, in the Weather view and without the
+   layer. Installed in the
    page as window.e2eOverlays and driven by measureOverlays, which throttles
    the CPU only while something is measured. input = { zoom, center, frames,
    simple }; simple measures the Simple map detail instead of map tiles. */
@@ -697,13 +701,15 @@ async function measureOverlays(page, zoomKey, simple) {
   }
   function prepare(name) { return page.evaluate(function (arm) { return window.e2eOverlays.prepare(arm); }, name); }
   try {
-    await page.evaluate(installOverlayMeasure, { zoom:ZOOMS[zoomKey].zoom, center:CENTER_COUNTY, frames:SAMPLES.pan,
+    await page.evaluate(installOverlayMeasure, { zoom:ZOOMS[zoomKey].zoom, center:CENTER_COUNTY, frames:OVERLAY_ROUND,
       simple:!!simple });
-    for (const name of ['off', 'on', 'resources', 'off', 'on', 'resources']) {
+    // there and back, so that no arm runs later than another on average; an
+    // arm that follows itself, here and before the seasons, has its tiles
+    for (const name of ['on', 'resources', 'off', 'off', 'resources', 'on']) {
       await prepare(name);
       await measured('pan', name);
     }
-    for (const name of ['off', 'on', 'weather']) {
+    for (const name of ['on', 'weather', 'off']) {
       await prepare(name);
       if (name === 'on') await measured('still', name);
       await measured('season', name);
@@ -720,7 +726,7 @@ async function measureOverlays(page, zoomKey, simple) {
   }
 }
 
-module.exports = { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, SAMPLES, measureMap, buildReport,
+module.exports = { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, SAMPLES, OVERLAY_ROUND, measureMap, buildReport,
   assertRecorded, measureOverlays, summarize };
 module.exports.measureLabels = measureLabels;
 module.exports.buildLabelReport = buildLabelReport;

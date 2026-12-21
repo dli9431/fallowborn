@@ -5,13 +5,13 @@ dependsOnRuntime(__filename, [
   'js/map_labels.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { startHistoricalGame } = require('../support/game/historical-start');
-const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, measureOverlays } = require('../support/game/map-performance');
+const { openTitle } = require('../support/game/navigation');
+const { CAMPAIGN_CODE, ZOOMS, PROFILES, CPU_THROTTLE, OVERLAY_ROUND, measureOverlays } = require('../support/game/map-performance');
 
 /* Weather and resources on the map (js/map_overlays.js): the same pan with the
-   weather layer off, on, and on over the Resources view, in turn in one
-   campaign, then a season change without the layer, in the Realm view and in
-   the Weather view, and resting frames that change nothing beside them.
+   weather layer off, on, and on over the Resources view, there and back in one
+   campaign, then a season change in the Realm view, in the Weather view and
+   without the layer, and resting frames that change nothing beside them.
    Both sizes are measured with map tiles (Full), and phones also without them
    (Simple, their default). The timings are recorded for comparison and never
    fail on a slow runner; the assertions pin the behavior: a moving view
@@ -23,6 +23,30 @@ test.describe.configure({ mode:'parallel' });
 test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
   'The map baseline is measured in Chromium.');
 
+/* The campaign from the title by its start code, as a player enters one: only
+   the 476 date is prepared. Preparing the whole catalogue took a third of a
+   case, and no case reads another date. */
+async function startCampaign(page, testInfo) {
+  await openTitle(page, testInfo);
+  await page.getByRole('button', { name:'New Game', exact:true }).click();
+  await page.locator('#btn-bm-seed').click();
+  await page.locator('#ng-seed').fill(CAMPAIGN_CODE);
+  await page.locator('#ng-seed').press('Enter');
+  await expect(page.locator('#chargen:not(.hidden)')).toBeVisible({ timeout:30 * 1000 });
+  await page.getByRole('button', { name:'Begin Your Story', exact:true }).click();
+  await expect(page.getByRole('heading', { name:'Your Story Begins', exact:true })).toBeVisible({ timeout:30 * 1000 });
+  await page.getByRole('button', { name:'Begin', exact:true }).click();
+  await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
+  expect(await page.evaluate(function () {
+    FB.game.setPaused(true);
+    FB.game.uiPrefs.hideTips = true;
+    FB.game.uiPrefs.hideBeginnerHints = true;
+    FB.ui.coachmarkReset();
+    delete FB.state.player.flags.tutorial;
+    return [FB.state.start.id, FB.state.seed];
+  })).toEqual(['476', CAMPAIGN_CODE]);
+}
+
 [['desktop', 'full'], ['phone', 'full'], ['phone', 'simple']].forEach(function (pair) {
   const profileKey = pair[0], detail = pair[1], profile = PROFILES[profileKey];
   test.describe(profileKey + ' ' + profile.width + ' by ' + profile.height + ' at ratio ' + profile.ratio +
@@ -33,7 +57,7 @@ test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
     Object.keys(ZOOMS).forEach(function (zoomKey) {
       test('records pans with the weather layer off, on and over resources at ' + zoomKey + ' zoom, CPU throttled ' +
         CPU_THROTTLE + 'x', async function ({ page }, testInfo) {
-        await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
+        await startCampaign(page, testInfo);
         const raw = await measureOverlays(page, zoomKey, detail === 'simple');
         const name = 'map-overlay-performance-' + profileKey + '-' + detail + '-' + zoomKey;
         await testInfo.attach(name + '.json', { contentType:'application/json',
@@ -50,10 +74,10 @@ test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
 
         expect(raw.unsettled, 'tiles, weather and the kept ground finished in each phase').toEqual([]);
         expect(raw.longTasksSupported).toBe(true);
-        expect(Object.keys(raw.arms)).toEqual(['off', 'on', 'resources']);
+        expect(Object.keys(raw.arms).sort()).toEqual(['off', 'on', 'resources']);
         Object.keys(raw.arms).forEach(function (key) {
           const arm = raw.arms[key];
-          expect(arm.renderMs.length, key).toBe(60);
+          expect(arm.renderMs.length, key).toBe(OVERLAY_ROUND * 2);
           expect([arm.paints, arm.slices, arm.recolors], key + ' prepared nothing while panning').toEqual([0, 0, 0]);
           // the cap limits the tiles, which Simple does not have
           if (detail === 'full') expect(arm.bytes.retained, key).toBeLessThanOrEqual(arm.bytes.cap);
@@ -63,10 +87,10 @@ test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
         expect([raw.arms.off.drawn.strokes, raw.arms.off.drawn.signs]).toEqual([0, 0]);
         expect(raw.arms.resources.drawn.icons).toBeGreaterThan(0);
         expect(raw.seasons.map(function (row) { return [row.view, row.paints]; }), 'one paint for each season')
-          .toEqual([['off', 0], ['on', 1], ['weather', 1]]);
+          .toEqual([['on', 1], ['weather', 1], ['off', 0]]);
         // with map tiles the resting view keeps its ground, so its repaint belongs to the season
         if (detail === 'full') {
-          raw.seasons.slice(1).forEach(function (row) {
+          raw.seasons.slice(0, 2).forEach(function (row) {
             expect(row.ground.late + row.ground.whole, row.view + ': the ground painted for the new season').toBeGreaterThan(0);
           });
         }
