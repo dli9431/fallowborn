@@ -9,8 +9,9 @@
    on one canvas at a quarter of the world grid, pen strokes at fixed places
    in the world, and a sign for each weather front. Stretching the wash over
    the screen in every frame would double the cost of a frame, so it is laid
-   into the finished pictures a frame copies: the views of the map tiles
-   (washTile), or one copy of the world image without them (backdrop).
+   into the finished pictures a frame copies: the kept ground of js/mapview.js
+   over the map tiles (under), the views of the tiles themselves on phones
+   (washTile), or one copy of the world image without tiles (backdrop).
    Resource icons stand in the Resources view, and on every view at close
    zoom. Panning copies finished pictures and paints nothing.
 
@@ -682,14 +683,18 @@ window.FB = window.FB || {};
     const q = sheet.ink[variant];
     ctx.drawImage(sheet.canvas, variant * sheet.size + q[0], q[1], q[2], q[3], left + q[0], top + q[1], q[2], q[3]);
   }
-  /* bare: the frame's backdrop carries no wash, so it is laid here. With a box
-     only the groups that reach into it are drawn; O.stats.strokes counts the
-     last whole drawing. */
+  /* bare: the frame's backdrop carries no wash, so it is laid here, over map
+     tiles in the finer of two stretches except in an animation frame drawn
+     directly. With a box only the groups that reach into it are drawn;
+     O.stats.strokes counts the last whole drawing. */
   O.under = function (ctx, sx, sy, z, bare, box) {
     if (!box) O.stats.strokes = 0;
     if (!live() || !weatherShown() || !season) return;
     const dpr = FB.map.dpr;
-    if (bare && washed()) drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, 'low', box);
+    if (bare && washed()) {
+      const fine = FB.mapTiles.active() && (!!box || !FB.map.inFrame);
+      drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, fine ? 'high' : 'low', box);
+    }
     if (z / dpr >= STROKE_FROM) {
       let count = 0, last = null, sheet = null;
       eachStroke(season, sx, sy, z, box, function (x, y, style, variant) {
@@ -707,7 +712,8 @@ window.FB = window.FB || {};
   O.groundKeys = function (z, tiled) {
     const strokes = z / FB.map.dpr >= STROKE_FROM && live() && weatherShown() && !!season;
     const image = tiled ? null : FB.map.simpleImage();
-    return [strokes ? season : null, strokes && keyedView(), tiled ? 0 : washId, tiled ? 0 : basePaints,
+    return [strokes ? season : null, strokes && keyedView(),
+      tiled && FB.mapTiles.carriesWash() ? 0 : washId, tiled ? 0 : basePaints,
       !image || O.dressed(image)];
   };
 

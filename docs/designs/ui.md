@@ -628,9 +628,12 @@ Cost. The wash is one canvas at a quarter of the world grid each way, painted on
 slices of a few milliseconds between frames while the old one stays up. Nothing is prepared
 during a fast-forward; the next frame after it finds the season that is then current. Stretching
 the wash over the screen in every frame would double the cost of a frame, so it is laid into the
-pictures a frame copies: into the finished view of each map tile, whose realm layer is laid again
-when the season's weather there changes (the new wash shows at once when every tile in view has
-it), or, without tiles, into one kept copy of the world image, painted in bands of rows in tasks of
+pictures a frame copies. On desktop with tiles that is the kept ground, one picture of the view:
+a new season lays the wash over it again and paints no tile, and only a frame drawn without a kept
+ground (a zoom, the first frames of a view) stretches the wash itself. On phones with tiles, where a
+pan may have no room for a kept ground, it is the finished view of each map tile, whose realm layer
+is laid again when the season's weather there changes (the new wash shows at once when every tile in
+view has it). Without tiles it is one kept copy of the world image, painted in bands of rows in tasks of
 its own (the wash is drawn in the frame only until that copy is ready and while the two world images
 cross-fade; a few counties that changed hands are painted into the copy by the frame that shows them,
 and more than one such task paints are drawn over it until it has them). The new colors of the Weather view are computed in bands in the same way, and the

@@ -2493,6 +2493,18 @@ window.FB = window.FB || {};
     };
   }
 
+  /* Today's weather in a county as a route search reads it: [march factor,
+     supply weight]. Several legs lead into one county, and all hosts ask during
+     the orders phase, in which no day passes, so that phase shares one table;
+     any other search keeps its own. */
+  function legWeather(memo, pid) {
+    const shared = orderQueries && orderQueries.state === memo.state ? orderQueries : memo;
+    const table = shared.legWeather || (shared.legWeather = Object.create(null));
+    const date = memo.state && memo.state.date;
+    return table[pid] || (table[pid] = [weatherMarchFactor(memo.state, pid),
+      date && FB.weatherSupplyWeightAt ? FB.weatherSupplyWeightAt(memo.state, pid, date.year, date.season) : 1]);
+  }
+
   function quoteFromMemo(memo, fromPid, toPid) {
     const timing = FB.game && FB.game._fastForwardTiming;
     const crossingClass = FB.waterCrossing
@@ -2508,16 +2520,15 @@ window.FB = window.FB || {};
       /* land legs pay the destination's terrain and today's weather there:
          the day-weighted route search then detours around mountains, mires
          and mud on its own. Sea legs keep their crossing-class clock. */
+      const weather = legWeather(memo, toPid);
       const landDays = Math.max(1, Math.round(memo.landDays *
-        terrainMarchFactor(terrainOf(toPid)) * weatherMarchFactor(memo.state, toPid) *
+        terrainMarchFactor(terrainOf(toPid)) * weather[0] *
         FB.landRouteUnits(fromPid,toPid)));
       /* The search orders routes by cost in hundredths of a day; an AI
          host's land leg adds its weather's supply weight there. */
       let cost = landDays * 100;
       if (memo.routeWeight > 0 && memo.state && memo.state.date) {
-        const weight = FB.weatherSupplyWeightAt(memo.state, toPid,
-          memo.state.date.year, memo.state.date.season);
-        cost = Math.max(1, Math.round(cost * Math.max(0.1, 1 + memo.routeWeight * (weight - 1))));
+        cost = Math.max(1, Math.round(cost * Math.max(0.1, 1 + memo.routeWeight * (weather[1] - 1))));
       }
       return land[routeKey] = {
         cost:cost,

@@ -301,8 +301,9 @@ window.FB = window.FB || {};
   // One ordinary travel unit is the default. Declared dry corridors may
   // require multiple units without being presented as water crossings.
   FB.landRouteUnits = function (from, to) {
-    var key = [from,to].sort().join('|');
-    return FB.world && FB.world.landRouteUnits && FB.world.landRouteUnits[key] || 1;
+    var units = FB.world && FB.world.landRouteUnits;
+    // the key of the two ids in order; route searches ask for every leg
+    return units && units[from < to ? from + '|' + to : to + '|' + from] || 1;
   };
   FB.travelRouteUnits = function (from, route) {
     var total = 0;

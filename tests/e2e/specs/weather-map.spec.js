@@ -142,7 +142,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         resourcesOff:0, resourcesOn:true });
     });
 
-  test('the wash is laid into the map tiles or one copy of the world image, not into every frame',
+  test('the wash is laid over finished map tiles or into one copy of the world image, and paints no tile again',
     async function ({ page }) {
       const result = await page.evaluate(function () {
         const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, s = FB.state, enabled = T.enabled;
@@ -196,9 +196,8 @@ describeSharedPage('weather on the map', sharedBoot, function () {
           const tilesOff = frame();
           O.setWeatherOn(true);
           O.finish();
-          const ground = T.stats.groundPaints;
-          out.relaid = T.flush() > 0;
-          out.groundKept = T.stats.groundPaints === ground;
+          // on desktop a new wash leaves every finished tile as it is
+          out.repainted = T.flush();
           const tilesOn = frame();
           out.tilesChanged = tilesOn !== tilesOff;
           out.tilePans = pan(function () { return T.stats.groundPaints + T.stats.realmPaints; });
@@ -214,7 +213,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         }
       });
       expect(result).toEqual({ found:true, simplePans:0, copy:true, simpleChanged:true, copyFreed:true,
-        relaid:true, groundKept:true, tilesChanged:true, tilePans:0, again:0, restored:true });
+        repainted:0, tilesChanged:true, tilePans:0, again:0, restored:true });
     });
 
   test('switching to the tiled map while the plain picture is painted in steps leaves nothing unfinished',

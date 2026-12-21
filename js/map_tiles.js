@@ -1262,17 +1262,27 @@ window.FB = window.FB || {};
     c.imageSmoothingEnabled = false;
     c.drawImage(e.ground, 0, 0);
     c.drawImage(realmTile, 0, 0, e.w, e.h, 0, 0, e.w, e.h);
-    // the season's weather lies over both (js/map_overlays.js)
-    e.washed = !!FB.mapOverlays && FB.mapOverlays.washTile(c, e);
+    // on a phone the season's weather lies over both (js/map_overlays.js)
+    e.washed = T.carriesWash() && !!FB.mapOverlays && FB.mapOverlays.washTile(c, e);
     // in this painting task, not in the first frame that shows the tile
     FB.map.settleCanvas(e.view);
     e.we = washEpoch;
     e.stamp = ++changes;
   }
-  /* Another season's weather, or none: the finished tiles it changes have
-     their realm layer laid again in painting tasks, and show what they have
-     until then. A tile without weather before and after stays as it is. */
+  /* Whether the views of the tiles hold the season's weather. On phones they
+     do, since a pan there may have no room for the kept ground of js/mapview.js.
+     Elsewhere the weather is laid over the tiles in that kept ground, so a new
+     season paints no tile again. */
+  T.carriesWash = function () { return T.isPhone(); };
+  /* Another season's weather, or none. Where the tiles hold it, the finished
+     ones it changes have their realm layer laid again in painting tasks, and
+     show what they have until then. A tile without weather before and after
+     stays as it is. */
   T.washChanged = function () {
+    if (!T.carriesWash()) {
+      if (T.active()) FB.map.request();
+      return;
+    }
     washEpoch++;
     if (!T.active()) return;
     Object.keys(entries).forEach(function (key) {
