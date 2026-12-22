@@ -8530,11 +8530,12 @@ window.FB = window.FB || {};
     const nextPr = nextPid && FB.world.byId[nextPid];
     let hostStatusText;
     if (nextPr && selA.moveLeft > 0) {
+      const daysLeft = FB.armyLegDaysLeft(s, selA);
       hostStatusText = FB.waterCrossing && FB.waterCrossing(selA.at, nextPid)
         ? FB.T('⚓ Preparing the crossing to {next} — {days} days remaining', {
-          next:nextPr.name, days:selA.moveLeft
+          next:nextPr.name, days:daysLeft
         })
-        : FB.T('🚩 Marching to {next} — {days}d remaining', { next: nextPr.name, days: selA.moveLeft });
+        : FB.T('🚩 Marching to {next} — {days}d remaining', { next: nextPr.name, days: daysLeft });
     } else if (selA.holdManual) {
       hostStatusText = FB.T('🚩 Holding at {place}', { place: selPr ? selPr.name : '?' });
     } else {

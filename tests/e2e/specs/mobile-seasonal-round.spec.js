@@ -8,7 +8,7 @@ const examples={glassroad:require('../fixtures/authoring/mobile-seasonal-round-g
   reedbank:require('../fixtures/authoring/mobile-seasonal-round-reedbank.json')};
 
 test.describe.configure({mode:'parallel'});
-dependsOnRuntime(__filename,['data/mobile_confederations.js','data/climate.js','js/climate.js','js/mobile_confederations.js',
+dependsOnRuntime(__filename,['data/mobile_confederations.js','data/climate.js','js/climate.js','js/weather.js','js/mobile_confederations.js',
   'js/mobile_command.js','js/mobile_camps.js','js/mobile_columns.js','js/expedition_programs.js','js/mods.js','js/schema.js',
   'js/ui_mobile.js','js/ui_misc.js','js/ui_modals.js','js/starts.js','js/main.js','js/bookmark_setup.js','js/federates.js',
   'js/governments.js','js/government_selection.js','js/authority.js','js/treasury.js','js/population.js','js/market.js',
@@ -100,6 +100,8 @@ for (const kind of Object.keys(examples)) test(kind+' daily grazing depletes the
 test('a refused ground leaves a real alternative with paid access, exact travel food, real arrivals and spent-stock restore',async function ({page},info) {
   await start(page,info,'glassroad');
   const departure=await page.evaluate(function () {
+    // Without weather of the day on the road the journey takes exactly its quoted days.
+    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {delete FBDATA.dayWeatherKinds[id].marchMult;});FB.weatherReset();
     const X=roundCase,M=FB.mobile,s=FB.state,rid=X.rid,r=M.row(s,rid),host=M.host(s,rid),at=M.migration(s,rid).at;
     const denied=M.roundAccessTerms(s,rid,'pass_ground'),offer=X.approve(denied),cash=FB.treasuryAvailable(s,rid);
     const blocked=!X.review('round',{groundId:'pass_ground'}).review.allowed;

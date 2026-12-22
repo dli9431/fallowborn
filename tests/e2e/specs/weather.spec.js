@@ -675,7 +675,10 @@ test('the expected factor is the season factor without day effects and the avera
         const factors = record.battleFactors || {}, role = FBDATA.unitClasses[id].role;
         return factors[id] !== undefined ? factors[id] : factors[role] !== undefined ? factors[role] : 1;
       }
-      const unequal = [];
+      const table = FBDATA.dayWeatherKinds, unequal = [];
+      // the shipped days have a march factor only (weather-march.spec.js)
+      Object.keys(table).forEach(function (id) { delete table[id].marchMult; });
+      FB.weatherReset();
       weather.forEach(function (kind) {
         zones.forEach(function (zone) {
           for (let season = 0; season < 4; season++) {
@@ -694,7 +697,8 @@ test('the expected factor is the season factor without day effects and the avera
       });
       const none = FB.weatherExpectedFactor('no_such_kind', zones[0], 0, 'marchMult');
 
-      const rng = FB.getRngState(), table = FBDATA.dayWeatherKinds;
+      const rng = FB.getRngState();
+      FBDATA.weatherKinds.wet.marchMult = 1.35;
       table.clear.marchMult = 0.8;
       table.rain.marchMult = 1.5;
       table.snow.marchMult = 1.6;

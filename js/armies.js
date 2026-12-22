@@ -23,7 +23,9 @@ window.FB = window.FB || {};
        records here — no save-format change.
        `at` is the province the host stands in; `from` the one it left. While
        moveLeft > 0 the host is on the road toward path[0] and `at` advances
-       only when the leg completes; the map marker stays on `at`. size is the
+       only when the leg completes; the map marker stays on `at`. moveLeft
+       counts days of ordinary weather: a day of bad weather takes off less
+       than one, so it may hold a fraction (to the thousandth). size is the
        mustered strength a resting host refills toward. huntPrey (player host
        only) is a realm id whose host is tracked and re-pathed onto each day.
        manual / holdManual (player-realm or commanded patron host) mark a
@@ -664,8 +666,8 @@ window.FB = window.FB || {};
      data/climate.js): marchMult the march days into it, drainMult the daily
      supply use there and battleFactors each class's battle quality. A quote
      of march days takes the factor to expect of this season's weather, so
-     it does not hang on the day it is made; supply use and battles take
-     today's. A county without weather reads 1. */
+     it does not hang on the day it is made; the march itself, supply use and
+     battles take today's. A county without weather reads 1. */
   function expectedMarchFactor(state, pid) {
     const date = state && state.date;
     return date && pid && FB.weatherExpectedAt
@@ -2565,11 +2567,14 @@ window.FB = window.FB || {};
       if (timing) timing.count('Paths: land quotes built');
       /* land legs pay the destination's terrain and its expected weather:
          the day-weighted route search then detours around mountains, mires
-         and mud on its own. Sea legs keep their crossing-class clock. */
+         and mud on its own. Sea legs keep their crossing-class clock.
+         totalDays is what to expect; clockDays is the same leg in ordinary
+         weather, the clock a host starts it with (march). */
       const weather = legWeather(memo, toPid);
-      const landDays = Math.max(1, Math.round(memo.landDays *
-        terrainMarchFactor(terrainOf(toPid)) * weather[0] *
-        FB.landRouteUnits(fromPid,toPid)));
+      const terrain = terrainMarchFactor(terrainOf(toPid));
+      const units = FB.landRouteUnits(fromPid,toPid);
+      const landDays = Math.max(1, Math.round(memo.landDays * terrain * weather[0] * units));
+      const clockDays = Math.max(1, Math.round(memo.landDays * terrain * units));
       /* The search orders routes by cost in hundredths of a day; an AI
          host's land leg adds its weather's supply weight there. */
       let cost = landDays * 100;
@@ -2585,6 +2590,7 @@ window.FB = window.FB || {};
         effectiveCapacity:null,
         cycles:1,
         cycleDays:landDays,
+        clockDays:clockDays,
         totalDays:landDays
       };
     }
@@ -2607,6 +2613,7 @@ window.FB = window.FB || {};
       effectiveCapacity:effectiveCapacity,
       cycles:cycles,
       cycleDays:cycleDays,
+      clockDays:cycles * cycleDays,
       totalDays:cycles * cycleDays
     };
   }
@@ -2616,18 +2623,15 @@ window.FB = window.FB || {};
   };
 
   /* The days this season's expected weather adds to a route, counted leg by
-     leg against the same leg without weather (the same rounding), land legs
-     only. 0 on a route through counties without weather. */
+     leg against the same leg in ordinary weather (the same rounding); a sea
+     leg adds none. 0 on a route through counties without weather, and below
+     0 where clear days are expected to save time. */
   function routeWeatherDays(memo, fromPid, path) {
     let extra = 0, from = fromPid;
     for (let i = 0; i < path.length; i++) {
-      const to = path[i];
-      if (!FB.waterCrossing || !FB.waterCrossing(from, to)) {
-        const plainDays = Math.max(1, Math.round(memo.landDays *
-          terrainMarchFactor(terrainOf(to)) * FB.landRouteUnits(from, to)));
-        extra += quoteFromMemo(memo, from, to).totalDays - plainDays;
-      }
-      from = to;
+      const quote = quoteFromMemo(memo, from, path[i]);
+      extra += quote.totalDays - quote.clockDays;
+      from = path[i];
     }
     return extra;
   }
@@ -3081,9 +3085,33 @@ window.FB = window.FB || {};
   function beginArmyLeg(state, army) {
     if (!army.path || !army.path.length) return;
     army.from = army.at;
+    /* the days in ordinary weather, not the quoted ones: each day's own
+       weather is counted as it comes (march), so the first does not decide
+       the whole leg and none counts twice */
     army.moveLeft = FB.armyLegQuote(
-      state, army, army.at, army.path[0]).totalDays;
+      state, army, army.at, army.path[0]).clockDays;
   }
+
+  /* The county a host's present leg leads into over land, or null at sea,
+     where the weather changes nothing, and for a host without a road. */
+  function landLegTarget(army) {
+    const to = army.path && army.path.length ? army.path[0] : null;
+    return to && !(FB.waterCrossing && FB.waterCrossing(army.at, to)) ? to : null;
+  }
+  function legClock(days) { return Math.round(days * 1000) / 1000; }
+
+  /* The days a host's present leg should still take: its clock, which counts
+     days of ordinary weather, by the weather to expect of the season. */
+  FB.armyLegDaysLeft = function (state, army) {
+    if (!army || !(army.moveLeft > 0)) return 0;
+    return Math.max(1, Math.round(army.moveLeft * expectedMarchFactor(state, landLegTarget(army))));
+  };
+
+  /* Make a host's present leg take days longer than quoted, in the weather to
+     expect. */
+  FB.delayArmyLeg = function (state, army, days) {
+    army.moveLeft = legClock(army.moveLeft + days / expectedMarchFactor(state, landLegTarget(army)));
+  };
 
   /* A new movement order immediately overrides any previous destination and
      routes directly from the host's current position to the new goal. */
@@ -3121,9 +3149,17 @@ window.FB = window.FB || {};
 
   /* ---------- the daily tick (called from G.passDay) ---------- */
 
+  /* A day on the road takes off 1 divided by today's march factor in the
+     county being entered, so hosts that set out together stay together. A leg
+     ends on the day nearest to its true end: what is left once less than half
+     a day's march remains is dropped, as a quote rounds its days. In ordinary
+     weather that is one off each day until none is left. */
   function march(state, army) {
     if (army.moveLeft > 0) {
-      army.moveLeft--;
+      const to = landLegTarget(army);
+      const share = to && FB.weatherFactor ? 1 / FB.weatherFactor(state, to, 'marchMult') : 1;
+      const left = legClock(army.moveLeft - share);
+      army.moveLeft = left * 2 < share ? 0 : left;
       if (army.moveLeft <= 0 && army.path && army.path.length) {
         // the leg completes: the host steps into the next province
         army.from = army.at;

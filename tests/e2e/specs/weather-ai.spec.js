@@ -33,7 +33,14 @@ async function stageWeather(page) {
     /* e2e_fair: mild all year. e2e_frost: a hard frost in every season.
        e2e_hard_winter and e2e_mild_winter: today is autumn, and next
        season is a hard winter or a mild one. e2e_wet_next: next season is
-       wet (march +35%) without hardship. */
+       wet (march +35%) without hardship. The march factors sit on the
+       season kinds here and the days have none, so each cost is one plain
+       product; the shipped days are covered by weather-march.spec.js. */
+    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {
+      delete FBDATA.dayWeatherKinds[id].marchMult;
+    });
+    FBDATA.weatherKinds.wet.marchMult = 1.35;
+    FBDATA.weatherKinds.storms.marchMult = 1.15;
     FB.mods.apply(JSON.parse(JSON.stringify({ climateZones:{
       e2e_fair:{ name:'Fair', seasons:['spring', 'spring', 'spring', 'spring'],
         weather:[{ fair:1 }, { fair:1 }, { fair:1 }, { fair:1 }] },

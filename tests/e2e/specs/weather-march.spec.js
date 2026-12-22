@@ -1,0 +1,218 @@
+'use strict';
+const { dependsOnRuntime } = require('../support/runtime-dependencies');
+dependsOnRuntime(__filename, [
+  'data/climate.js', 'data/map_data.js', 'js/climate.js', 'js/weather.js',
+  'js/armies.js', 'js/save.js', 'js/mods.js'
+]);
+const { test, expect } = require('../support/fixture');
+const { startWarSafety } = require('../support/game/war-safety');
+
+/* A march follows the weather of each day (docs/designs/war.md, Movement). The
+   player's host marches one land leg out of its home county, in one kind of day
+   that holds for the whole leg or through the changing days of a wet season.
+   Only the army tick runs, never a whole game day. */
+
+test.describe.configure({ mode:'parallel' });
+
+async function stageMarch(page, testInfo) {
+  await startWarSafety(page, testInfo);
+  await page.evaluate(function () {
+    const s = FB.state, home = FB.playerHost(s).at;
+    const goal = Object.keys(FB.world.adj[home]).sort().filter(function (id) {
+      return !FB.world.byId[id].wasteland && !FB.waterCrossing(home, id);
+    })[0];
+    if (!goal) throw new Error('The home county needs a land neighbour');
+    s.owner[goal] = 'player'; s.holder[goal] = 'player';
+    FB.invalidateRealmCache();
+    // eight days a leg on any ground, so the leg is a whole number of days
+    FB.armyMarchDays = function () { return 8; };
+    FBDATA.balance.terrainMarchMult[FB.world.byId[goal].terrain] = 1;
+    const zone = FB.climateZoneOf(goal), model = JSON.stringify(FB.playerHost(s));
+    window.e2eMarch = {
+      home:home, goal:goal,
+      // the leg in ordinary weather, from the rules
+      clock:8 * FB.landRouteUnits(home, goal),
+      // one weather kind in every season; days, when given, are its only chances
+      weather:function (kind, days) {
+        const row = {}; row[kind] = 1;
+        const zones = {}; zones[zone] = { name:'Staged', seasons:['spring', 'summer', 'autumn', 'winter'],
+          weather:[row, row, row, row] };
+        FB.mods.apply(JSON.parse(JSON.stringify({ climateZones:zones })));
+        if (days) FBDATA.weatherKinds[kind].days = days;
+        FB.weatherReset();
+      },
+      // hosts at home, ordered by hand to the goal
+      order:function (ids) {
+        const s = FB.state;
+        s.armies = ids.map(function (id) {
+          return Object.assign(JSON.parse(model), { id:id, at:home, from:home, path:[], goal:null, moveLeft:0 });
+        });
+        s.armies.forEach(function (host) {
+          if (!FB.orderArmy(s, host, goal) || host.path.length !== 1) throw new Error('Expected a march of one leg');
+          host.manual = 1;
+        });
+        return s.armies;
+      },
+      day:function () {
+        const s = FB.state;
+        s.turn++;
+        Object.keys(s.realms).forEach(function (id) { s.armyDown[id] = s.turn; });
+        s.armies.forEach(function (host) { host.supply = 100; });
+        FB.armyTick(s);
+      },
+      // days until the first host has arrived
+      arrive:function () {
+        let days = 0;
+        while (FB.state.armies[0].at !== goal && days < 80) { this.day(); days++; }
+        return days;
+      }
+    };
+  });
+}
+
+test('a leg takes its usual days in ordinary weather, longer in rain and snow, and a sea leg ignores the weather',
+  async function ({ page }, testInfo) {
+    await stageMarch(page, testInfo);
+    const result = await page.evaluate(function () {
+      const X = window.e2eMarch, s = FB.state, kinds = FBDATA.dayWeatherKinds;
+      const factors = {}, days = {}, clocks = {}, quotes = {};
+      Object.keys(kinds).forEach(function (kind) {
+        const only = {}; only[kind] = 1;
+        X.weather('fair', only);
+        factors[kind] = kinds[kind].marchMult;
+        const host = X.order(['e2e_host'])[0];
+        clocks[kind] = host.moveLeft;
+        quotes[kind] = FB.armyLegQuote(s, host, X.home, X.goal).totalDays;
+        days[kind] = X.arrive();
+      });
+      // days without a factor of their own: the clock loses one a day and stays whole
+      delete kinds.clear.marchMult;
+      X.weather('fair', { clear:1 });
+      const plain = X.order(['e2e_host'])[0], ticks = [plain.moveLeft];
+      while (plain.at !== X.goal && ticks.length < 80) { X.day(); ticks.push(plain.moveLeft); }
+      // the season's own factor still counts, once
+      FBDATA.weatherKinds.fair.marchMult = 2;
+      X.weather('fair', { clear:1 });
+      X.order(['e2e_host']);
+      const seasonDays = X.arrive();
+      delete FBDATA.weatherKinds.fair.marchMult;
+      // the same road as a sea crossing, in the rain
+      X.weather('fair', { rain:1 });
+      const sailing = X.order(['e2e_host'])[0], crossing = FB.waterCrossing;
+      FB.waterCrossing = function () { return 'narrow'; };
+      let sea;
+      try {
+        sailing.moveLeft = 4;
+        const left = FB.armyLegDaysLeft(s, sailing);
+        X.day();
+        sea = { left:left, after:sailing.moveLeft };
+      } finally { FB.waterCrossing = crossing; }
+      return { clock:X.clock, factors:factors, days:days, clocks:clocks, quotes:quotes,
+        ticks:ticks, seasonDays:seasonDays, sea:sea };
+    });
+    const clock = result.clock;
+    Object.keys(result.factors).forEach(function (kind) {
+      const wanted = Math.max(1, Math.round(clock * result.factors[kind]));
+      expect(result.clocks[kind], kind).toBe(clock);
+      expect(result.days[kind], kind).toBe(wanted);
+      // a season of this kind of day alone: the quote is exact
+      expect(result.quotes[kind], kind).toBe(wanted);
+    });
+    expect(result.days.rain).toBeGreaterThan(clock);
+    expect(result.days.snow).toBeGreaterThan(clock);
+    expect(result.ticks).toEqual(Array.from({ length:clock + 1 }, function (_, i) { return clock - i; }));
+    expect(result.seasonDays).toBe(clock * 2);
+    expect(result.sea).toEqual({ left:4, after:3 });
+  });
+
+test('hosts on one road arrive together through changing weather, and saved marches arrive after a load',
+  async function ({ page }, testInfo) {
+    await stageMarch(page, testInfo);
+    const result = await page.evaluate(function () {
+      const X = window.e2eMarch, kinds = FBDATA.dayWeatherKinds;
+      X.weather('wet');
+      FB.state.date.day = 1;
+      let hosts = X.order(['e2e_first', 'e2e_second']);
+      // a long road, so that the weather turns on the way
+      hosts.forEach(function (host) { host.moveLeft = 30; });
+      const seen = {}, early = [];
+      let left = 30, wanted = 0, days = 0, saved = null;
+      // the rule written out: what is left ends the leg once under half a day's march
+      for (let day = 1; day <= 80; day++) {
+        const at = Object.assign({}, FB.state, { date:Object.assign({}, FB.state.date, { day:day }) });
+        const kind = FB.dayWeatherAt(at, X.goal), share = 1 / kinds[kind].marchMult;
+        seen[kind] = true;
+        left = Math.round((left - share) * 1000) / 1000;
+        wanted = day;
+        if (left * 2 < share) break;
+      }
+      while (hosts[0].at !== X.goal && days < 80) {
+        X.day(); days++;
+        FB.state.date.day++;
+        if (hosts[0].at !== hosts[1].at || hosts[0].moveLeft !== hosts[1].moveLeft) early.push(days);
+        if (days === 5) {
+          // save and load on the road: the clock keeps its fraction
+          const before = hosts[0].moveLeft;
+          FB.save.restore(JSON.parse(FB.save.serialize()));
+          hosts = FB.state.armies;
+          saved = { same:hosts[0].moveLeft === before, whole:before === Math.round(before) };
+        }
+      }
+      const together = { days:days, wanted:wanted, early:early, kinds:Object.keys(seen).length,
+        saved:saved, idle:hosts.map(function (host) { return host.moveLeft; }) };
+
+      // a save from before: a whole clock that was quoted with the season's weather
+      FB.state.date.day = 1;
+      X.order(['e2e_old'])[0].moveLeft = 5;
+      FB.save.restore(JSON.parse(FB.save.serialize()));
+      const loaded = FB.state.armies[0].moveLeft, oldDays = X.arrive();
+      return { together:together, loaded:loaded, oldDays:oldDays, arrived:FB.state.armies[0].at === X.goal };
+    });
+    expect(result.together.kinds).toBeGreaterThan(1);
+    expect(result.together.early).toEqual([]);
+    expect(result.together.days).toBe(result.together.wanted);
+    expect(result.together.saved).toEqual({ same:true, whole:false });
+    expect(result.together.idle).toEqual([0, 0]);
+    expect(result.loaded).toBe(5);
+    expect(result.arrived).toBe(true);
+    expect(result.oldDays).toBeGreaterThanOrEqual(4);
+    expect(result.oldDays).toBeLessThanOrEqual(8);
+  });
+
+test('the days left on a leg are whole, follow the season and take a delay, and the averages keep the balance',
+  async function ({ page }, testInfo) {
+    await stageMarch(page, testInfo);
+    const result = await page.evaluate(function () {
+      const X = window.e2eMarch, s = FB.state;
+      const wanted = { drought:1, fair:1, wet:1.35, storms:1.15, hard_frost:1 }, off = [];
+      Object.keys(wanted).forEach(function (kind) {
+        Object.keys(FBDATA.climateZones).forEach(function (zone) {
+          for (let season = 0; season < 4; season++) {
+            const value = FB.weatherExpectedFactor(kind, zone, season, 'marchMult');
+            if (!(Math.abs(value / wanted[kind] - 1) <= 0.05)) off.push([kind, zone, season, value]);
+          }
+        });
+      });
+      X.weather('wet');
+      const expected = FB.weatherExpectedAt(s, X.goal, s.date.year, s.date.season, 'marchMult');
+      const host = X.order(['e2e_host'])[0], out = [];
+      [10, 6.25, 0.2].forEach(function (left) {
+        host.moveLeft = left;
+        out.push(FB.armyLegDaysLeft(s, host));
+      });
+      host.moveLeft = 10;
+      const rng = FB.getRngState();
+      FB.delayArmyLeg(s, host, 6);
+      const delayed = host.moveLeft;
+      host.moveLeft = 0;
+      return { off:off, kinds:Object.keys(FBDATA.weatherKinds).sort(), expected:expected, out:out,
+        delayed:delayed, still:FB.armyLegDaysLeft(s, host), pure:FB.getRngState() === rng };
+    });
+    expect(result.off).toEqual([]);
+    expect(result.kinds).toEqual(['drought', 'fair', 'hard_frost', 'storms', 'wet']);
+    expect(result.expected).toBeCloseTo(0.2 * 0.93 + 0.66 * 1.41 + 0.14 * 1.2, 9);
+    expect(result.out).toEqual([Math.round(10 * result.expected), Math.round(6.25 * result.expected), 1]);
+    expect(result.delayed).toBeCloseTo(10 + 6 / result.expected, 2);
+    expect(result.still).toBe(0);
+    expect(result.pure).toBe(true);
+  });

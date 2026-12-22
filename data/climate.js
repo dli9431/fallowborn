@@ -113,7 +113,9 @@ FBDATA.climateZones = {
      raises supply use by balance.supplyWinterDrainMult, and scheduled
      games need fairWeather on their start date.
    - marchMult, drainMult (multipliers above 0, at most 4) multiply the
-     terrain's march days into the county and its daily supply use.
+     terrain's march days into the county and its daily supply use. Here they
+     hold all season, on top of those of the kind of day; no shipped weather
+     kind sets marchMult, since the days carry it.
    - battleFactors maps a unit class id or a unit role (data/units.js) to a
      multiplier above 0, at most 4, of that class's battle quality there,
      on top of balance.terrainBattleFactors; a class's own id wins over
@@ -143,11 +145,11 @@ FBDATA.weatherKinds = {
     days:{ clear:92, rain:6, storm:2 } },
   fair:{ name:'Fair', harvestMult:1.05, tint:'#cdd0a4',
     days:{ clear:74, rain:21, storm:5 } },
-  wet:{ name:'Wet', harvestMult:0.85, marchMult:1.35,
+  wet:{ name:'Wet', harvestMult:0.85,
     battleFactors:{ cavalry:0.9, horse_archer:0.9, missile:0.9 },
     siteCapacity:{ water:1.2 }, tint:'#5d9ab8',
     days:{ clear:20, rain:66, storm:14 } },
-  storms:{ name:'Storms', fairWeather:false, marchMult:1.15, seaRisk:0.2,
+  storms:{ name:'Storms', fairWeather:false, seaRisk:0.2,
     battleFactors:{ missile:0.85, horse_archer:0.9 }, tint:'#605c84',
     days:{ clear:30, rain:28, storm:42 } },
   hard_frost:{ name:'Hard frost', hardship:true, fairWeather:false, harvestMult:0.9,
@@ -156,9 +158,8 @@ FBDATA.weatherKinds = {
 };
 
 /* Kinds of day: the weather that changes every few days on top of the
-   season's. No rule reads this table yet. The kinds stand in the order a
-   front's value picks them, like the weather kinds. Fields besides name are
-   optional:
+   season's. The kinds stand in the order a front's value picks them, like the
+   weather kinds. Fields besides name are optional:
    - asSnow names the kind this one becomes on the share of days the zone's
      snowShare gives.
    - lying makes the kind lie on the ground after it fell, until a thaw. Its
@@ -172,16 +173,21 @@ FBDATA.weatherKinds = {
      wash is calm and gets no sign on the map.
    - icon names the kind's picture.
    - marchMult, drainMult and battleFactors have the meaning and ranges they
-     have in a weather kind. No shipped kind of day sets them yet. */
+     have in a weather kind, for the days the kind holds. The shipped kinds set
+     marchMult only.
+   By the days chances above, the average marchMult of a drought or fair season
+   or a hard frost is within 5 percent of 1, of a wet season of 1.35 and of a
+   storms season of 1.15. Snow has the value of rain, so this holds for every
+   snowShare. */
 FBDATA.dayWeatherKinds = {
-  clear:{ name:'Clear', icon:'fair', thaw:{ steps:2, belowSnowShare:0.35 } },
-  rain:{ name:'Rain', icon:'wet', asSnow:'snow', thaw:{ steps:1 },
+  clear:{ name:'Clear', icon:'fair', marchMult:0.93, thaw:{ steps:2, belowSnowShare:0.35 } },
+  rain:{ name:'Rain', icon:'wet', marchMult:1.41, asSnow:'snow', thaw:{ steps:1 },
     wash:'#346c8e', land:0.25, sea:0.1 },
-  storm:{ name:'Storm', icon:'storms', thaw:{ steps:1 },
+  storm:{ name:'Storm', icon:'storms', marchMult:1.2, thaw:{ steps:1 },
     wash:'#26283e', land:0.36, sea:0.42 },
-  snow:{ name:'Snow', icon:'snow', lying:{ land:0.4, sea:0 },
+  snow:{ name:'Snow', icon:'snow', marchMult:1.41, lying:{ land:0.4, sea:0 },
     wash:'#f2f8fb', land:0.52, sea:0.06 },
-  frost:{ name:'Frost', icon:'hard_frost',
+  frost:{ name:'Frost', icon:'hard_frost', marchMult:0.9,
     wash:'#dbe9f1', land:0.3, sea:0 }
 };
 

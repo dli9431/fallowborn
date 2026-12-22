@@ -1018,27 +1018,42 @@ compatibility surface over `FB.world.adj`; field hosts use deterministic
 province-id path. Land legs use `FB.armyMarchDays` multiplied by the destination
 county's terrain (`balance.terrainMarchMult`: mountains double the crossing, marsh and
 tundra half again, desert and forest and hills in between, open steppe slightly
-faster), times the destination's weather this season (`marchMult` in
-`FBDATA.weatherKinds`: wet ground 1.35, storms 1.15) — the day-weighted search
+faster), times the destination's weather this season — the day-weighted search
 therefore detours around bad going and mud on its own. A leg is quoted with the march
 factor to expect of this season's weather there (`FB.weatherExpectedAt` in
 `js/weather.js`: the season kind's `marchMult` times the average of its kinds of day,
-see [time.md](time.md), Weather), so a route planned in a wet autumn is priced by that
+see [time.md](time.md), Weather; about 1.28 in a wet season and 1.18 in one of storms),
+so a route planned in a wet autumn is priced by that
 autumn and a quote never depends on the day it is made or tells which days are bad.
 `FB.armyOrderPlan` also returns `weatherDays`: the days that expected weather adds to the
-route it chose, counted leg by leg against the same leg without weather (the same
-rounding, land legs only; sea crossings keep their own clock). It is derived on the
-finished route, so the search itself and every route stay as before.
+route it chose, counted leg by leg against the same leg in ordinary weather (`clockDays`
+of the quote, the same rounding; a sea crossing adds none). It can fall below zero where
+mostly clear days save time. It is derived on the finished route, so it does not change
+the search.
+
+**A march follows the weather of each day.** A host starts a leg with `clockDays`, its
+days in ordinary weather, in `moveLeft`. Each day on the road takes off 1 divided by
+today's march factor in the county being entered (`FB.weatherFactor`; the kinds of day in
+`FBDATA.dayWeatherKinds`: clear 0.93, rain and snow 1.41, storm 1.2, frost 0.9), so a
+wet spell delays a host and its end frees it, whatever the day it set out. Hosts that
+march together enter the same county and stay together. A leg ends on the day nearest to
+its true end: once less than half a day's march is left, the host arrives, as the quote
+rounds its days. Sea legs take off one a day in any weather. `moveLeft` is kept to the
+thousandth; in ordinary weather it stays whole. A host on the road in an older save keeps
+its clock and pays the weather of the days that are left. `FB.armyLegDaysLeft` turns the
+clock into the days to expect, at least one, for display, and `FB.delayArmyLeg` adds
+quoted days to a leg (a camp's minimum journey).
 
 **Presentation: weather forecast and route days.** The county sheet (Land tab) shows
 Weather this season and Forecast rows (`data-county-weather`, `data-county-forecast`), each with
 the shared Details disclosure (a `settcard`: side tooltip on roomy layouts, the `?`
 toggle elsewhere; `data-county-weather-card`, `data-county-forecast-card`,
 `data-county-weather-details`, `data-county-forecast-details`). Details state what the
-kind does, for example "march +35%, harvest -15%, … in battle -10%, water +20%"
+kind does all season, for example "harvest -15%, … in battle -10%, water +20%"
 (`FB.weatherEffectsText`, `data-county-weather-effects`, `data-county-forecast-effects`),
-listing march days, harvest, supply use, battle quality by unit class, site capacity
-and the hardship and tournament flags that kind sets. The forecast is uncertain
+listing march days where the kind itself changes them (no shipped one does; its days
+do), harvest, supply use, battle quality by unit class, site capacity and the hardship
+and tournament flags that kind sets. The forecast is uncertain
 (`FB.weatherForecast`): next season's kind, right with probability 60% plus 3% for each
 point of stewardship of whoever keeps the player's stores, at most 95%
 (`FB.weatherForecastAccuracy`; the council seat with the `market` decision role, the

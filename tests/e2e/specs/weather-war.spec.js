@@ -60,9 +60,10 @@ test('march days into a county follow its weather',
     });
     expect(result.nb).toBeTruthy();
     expect(result.weather).toEqual({ fair:'fair', wet:'wet', storms:'storms' });
-    expect(result.days.fair).toBe(Math.max(1, Math.round(result.base)));
-    expect(result.days.wet).toBe(Math.max(1, Math.round(result.base * 1.35)));
-    expect(result.days.storms).toBe(Math.max(1, Math.round(result.base * 1.15)));
+    // the average of each season's days: clear 0.93, rain (or snow) 1.41, storm 1.2
+    expect(result.days.fair).toBe(Math.max(1, Math.round(result.base * (0.74 * 0.93 + 0.21 * 1.41 + 0.05 * 1.2))));
+    expect(result.days.wet).toBe(Math.max(1, Math.round(result.base * (0.2 * 0.93 + 0.66 * 1.41 + 0.14 * 1.2))));
+    expect(result.days.storms).toBe(Math.max(1, Math.round(result.base * (0.3 * 0.93 + 0.28 * 1.41 + 0.42 * 1.2))));
     expect(result.days.wet).toBeGreaterThan(result.days.fair);
     // a scratch copy of the state reads the same weather
     expect(result.route).toEqual(result.days);

@@ -1358,7 +1358,7 @@
       if (q.round.path.length) {
         if (!order(s,army,q.round.countyId)) return false;
         army.mobileCourt=true;
-        army.moveLeft+=q.round.delayDays;
+        FB.delayArmyLeg(s,army,q.round.delayDays);
         r.food-=q.round.food;
         r.round.journey={groundId:t.groundId,countyId:q.round.countyId,origin:moving.at,
           hostId:army.id,actorId:principal.characterId,generation:principal.generation,

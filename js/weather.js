@@ -30,7 +30,8 @@
    zone, so snow covers a region. It is derived like the season's weather:
    nothing is saved or drawn, a step is worked out for all counties when it
    is first read, and only the steps around today are kept. The county sheet
-   names it (FB.dayWeatherText); no rule reads it yet.
+   names it (FB.dayWeatherText), and a host on the march loses or gains time
+   by it day by day (march in js/armies.js).
 
    Snow lies on the ground after it fell, until a thaw (FB.snowLiesAt). That
    is always worked out from the same number of steps back, so a loaded game
@@ -44,7 +45,8 @@
    (FB.seasonHasOn in js/climate.js, so supply loss and tournament dates
    follow), and its marchMult, drainMult and battleFactors multiply the
    terrain factors of march days, daily supply use and battle quality
-   (js/armies.js, js/logistics.js).
+   (js/armies.js, js/logistics.js). FB.weatherFactor gives the first two for
+   today, those of the kind of day and of lying snow included.
 
    Weather also takes part in harvests, food and herds: harvestMult scales
    the output of farming enterprises (FB.enterpriseYield in js/economy.js),
@@ -583,11 +585,32 @@ window.FB = window.FB || {};
     return isFinite(value) && value > 0 ? value : 1;
   }
 
+  /* What the weather of the day does to one effect in a county today, read
+     from a record with effectOf: that of the kind of day, and while another
+     kind lies on the ground that of its lying record too. 1 without a kind of
+     day. What lies is worked out only if a lying record changes the effect. */
+  function dayEffect(state, countyId, effectOf) {
+    const today = FB.dayWeatherAt(state, countyId);
+    if (!today) return 1;
+    const kinds = FBDATA.dayWeatherKinds;
+    const lies = Object.keys(kinds).some(function (id) {
+      return plain(kinds[id].lying) && effectOf(kinds[id].lying) !== 1;
+    }) ? FB.snowLiesAt(state, countyId) : null;
+    return effectOf(kinds[today]) * (lies && lies !== today ? effectOf(kinds[lies].lying) : 1);
+  }
+
+  /* The multiplier fields a kind of day may have; harvests follow the season
+     alone. */
+  const DAY_FIELDS = { marchMult:true, drainMult:true };
+
   /* A multiplier field of today's weather in a county (harvestMult,
-     marchMult or drainMult); 1 when the county has no weather or the kind
-     leaves the field out. */
+     marchMult or drainMult): that of the season's weather kind times that of
+     the weather of the day. 1 when the county has no weather or its kinds
+     leave the field out. FB.weatherExpectedAt is its average over a season. */
   FB.weatherFactor = function (state, countyId, field) {
-    return factorOf(todayKind(state, countyId), field);
+    const season = factorOf(todayKind(state, countyId), field);
+    if (!own(DAY_FIELDS, field)) return season;
+    return season * dayEffect(state, countyId, function (record) { return factorOf(record, field); });
   };
 
   /* The battle quality multiplier a record gives a unit class: its

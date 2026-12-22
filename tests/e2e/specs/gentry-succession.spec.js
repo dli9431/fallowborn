@@ -383,8 +383,9 @@ test('a battle-proven founder can manually march and win by real field command',
             FB.fortBlocksArmy(s, marchTarget, commandHost))
         : commandHost.goal === marchTarget &&
           commandHost.path[0] === marchTarget;
+      // how much of the leg a day covers depends on that day's weather
       const manualMarchAdvanced = commandHost.at === marchTarget ||
-        commandHost.moveLeft === Math.max(0, orderedDays - 1);
+        (commandHost.moveLeft > 0 && commandHost.moveLeft < orderedDays);
 
       commandHost.path = [];
       commandHost.goal = null;

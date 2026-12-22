@@ -215,10 +215,11 @@ test('the household steward or the council treasurer sets the forecast skill',
       expect(staged.today).toBe('wet');
       expect(staged.next.kind).toBe('storms');
       expect(staged.next.accuracy).toBe(1);
-      expect(staged.textWet).toContain('march +35%, harvest -15%');
+      // march days belong to the kinds of day, not to the season's weather
+      expect(staged.textWet + staged.textStorms).not.toContain('march');
+      expect(staged.textWet).toContain('harvest -15%');
       expect(staged.textWet).toContain('in battle -10%');
       expect(staged.textWet).toContain('water +20%');
-      expect(staged.textStorms).toContain('march +15%');
       expect(staged.textStorms).toContain('no tournaments');
       expect(staged.pure).toBe(true);
       const pid = staged.pid;
@@ -228,16 +229,16 @@ test('the household steward or the council treasurer sets the forecast skill',
       await expect(forecastCard.locator('[data-county-forecast-confidence]')).toHaveText('100% sure');
       const effects = page.locator('[data-county-weather-effects="' + pid + '"]');
       const forecastEffects = page.locator('[data-county-forecast-effects="' + pid + '"]');
-      await expect(effects).toContainText('march +35%, harvest -15%');
-      await expect(forecastEffects).toContainText('march +15%, ');
+      await expect(effects).toContainText('harvest -15%');
+      await expect(forecastEffects).toContainText('no tournaments');
       await expect(page.locator('[data-county-forecast-keeper="' + pid + '"]'))
         .toContainText('the forecast is certain');
       if (viewport.name === 'desktop') {
         await card.locator('.land-kv').hover();
         await expect(page.locator('#tooltip')).toBeVisible();
-        await expect(page.locator('#tooltip')).toContainText('march +35%, harvest -15%');
+        await expect(page.locator('#tooltip')).toContainText('harvest -15%');
         await forecastCard.locator('.land-kv').hover();
-        await expect(page.locator('#tooltip')).toContainText('march +15%');
+        await expect(page.locator('#tooltip')).toContainText('no tournaments');
         await expect(page.locator('#tooltip')).toContainText('the forecast is certain');
       } else {
         for (const which of ['weather', 'forecast']) {
@@ -247,7 +248,7 @@ test('the household steward or the council treasurer sets the forecast skill',
           await info.dispatchEvent('click');
           await expect(info).toHaveAttribute('aria-expanded', 'true');
           await expect(details).not.toHaveClass(/hidden/);
-          await expect(details).toContainText(which === 'weather' ? 'march +35%' : 'march +15%');
+          await expect(details).toContainText(which === 'weather' ? 'harvest -15%' : 'no tournaments');
           await info.dispatchEvent('click');
           await expect(details).toHaveClass(/hidden/);
         }
@@ -261,6 +262,12 @@ test('the route preview adds the days today’s weather costs', async function (
     const s = FB.state, host = FB.playerHost(s), home = host.at;
     const stage = new Function('return ' + source)();
     const zoneId = FB.climateZoneOf(home);
+    // one factor for a whole wet season and none for a fair one, so that
+    // rounding adds no day to a fair route
+    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {
+      delete FBDATA.dayWeatherKinds[id].marchMult;
+    });
+    FBDATA.weatherKinds.wet.marchMult = 1.35;
     function landRoute(id) {
       const pr = FB.world.byId[id];
       if (!pr || pr.wasteland) return null;

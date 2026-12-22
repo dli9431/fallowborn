@@ -2,7 +2,7 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['js/armies.js', 'js/wars.js', 'js/world.js',
   'js/fortifications.js', 'js/logistics.js', 'js/holywar.js', 'js/ui_panels.js',
-  'data/map_data.js', 'data/units.js']);
+  'data/map_data.js', 'data/units.js', 'data/climate.js', 'js/weather.js']);
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
@@ -39,9 +39,15 @@ async function arrange(page, testInfo) {
     };
     // Deterministic travel speeds isolate coordinated arrival from geography.
     FB.armyLegQuote = function (state, host) {
-      return { totalDays:host.id === 'slow' ? 6 : 2, effectiveCapacity:100000,
+      const days = host.id === 'slow' ? 6 : 2;
+      return { totalDays:days, clockDays:days, effectiveCapacity:100000,
         water:false, legs:1 };
     };
+    // ... and from the weather of the day.
+    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {
+      delete FBDATA.dayWeatherKinds[id].marchMult;
+    });
+    FB.weatherReset();
     const war = FB.registerOrdinaryWar(s, 'player', { enemy:realms[0],
       target:counties[3], legacy:false, casus:{ type:'aggression' } });
     function host(id, realm, at, men) {
