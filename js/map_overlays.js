@@ -682,8 +682,15 @@ window.FB = window.FB || {};
     O.stats.changes++;
     signsNow(ms);
   }
-  /* Called by every frame with its view: the corner of the world on the canvas
-     and the canvas pixels of a world cell. */
+  /* Called at the end of every frame with its view: the corner of the world on
+     the canvas and the canvas pixels of a world cell. Moves the wash, and puts
+     up the signs the frame found places for (O.over). */
+  O.placeLayers = function (sx, sy, z) {
+    const found = foundSigns;
+    foundSigns = null;
+    O.placeWash(sx, sy, z);
+    if (found) putSigns(found.list, sx, sy, z, found.ms);
+  };
   O.placeWash = function (sx, sy, z) {
     const k = z / FB.map.dpr;
     const place = 'matrix(' + [k * CELL, 0, 0, k * CELL, -sx * k, -sy * k].join(',') + ')';
@@ -1019,7 +1026,7 @@ window.FB = window.FB || {};
      sign moves to a free place nearby or is left out. One that stands keeps
      its place, in a moving view and through changes of the weather, as long
      as its own weather still covers it and nothing takes the room. While the
-     view moves no other place is looked for (placeSigns).
+     view moves no other place is looked for (findSigns).
 
      Each sign is a small canvas of its own in a layer above the wash, placed
      from the corner of the world, so a pan only moves the layer. */
@@ -1112,7 +1119,7 @@ window.FB = window.FB || {};
     stopWaiting();
     dropLeaving();
     signs.forEach(function (sign) { freeSign(sign.el); });
-    signs = []; signView = null; O.stats.signs = 0;
+    signs = []; signView = foundSigns = null; O.stats.signs = 0;
     if (signLayer && signLayer.box.parentNode) signLayer.box.parentNode.removeChild(signLayer.box);
     signLayer = null;
   }
@@ -1128,8 +1135,9 @@ window.FB = window.FB || {};
         v.height !== M.canvas.height) { M.request(); return; }
     signFade = 0;
     marks = null;
-    placeSigns(v.x, v.y, v.z, ms);
+    const found = findSigns(v.x, v.y, v.z, ms);
     marks = null;
+    putSigns(found.list, v.x, v.y, v.z, found.ms);
   }
   /* In a crowded view a front can try a hundred places in vain. While the view
      moves, a new sign therefore stands at its front's own place or waits, and
@@ -1144,11 +1152,14 @@ window.FB = window.FB || {};
     // the frame that ends a skip looks again
     if (live() && signView && !(FB.game && FB.game.fastForwarding)) signsNow(signFade);
   }
-  function placeSigns(sx, sy, z, ms, moving) {
+  /* What stands in a view, for putSigns: the list and the fade in ms. Touches no
+     element, so that a frame can go on drawing. */
+  let foundSigns = null;
+  function findSigns(sx, sy, z, ms, moving) {
     const s = fieldShown(), M = FB.map, zooming = !!moving && z !== signZoom;
     signZoom = z;
     stopWaiting();
-    if (!s) { if (signs.length || leaving.length) putSigns([], sx, sy, z, 0); return; }
+    if (!s) return { list:[], ms:0 };
     const dpr = M.dpr, k = z / dpr, cls = signClass(k);
     const width = M.canvas.width, height = M.canvas.height, size = SIGN_PX[cls] * dpr;
     const step = signStep(cls, k), reach = signReach(cls, step);
@@ -1215,8 +1226,8 @@ window.FB = window.FB || {};
         }
       }
     }
-    putSigns(next, sx, sy, z, ms);
     if (waits) waitTimer = setTimeout(signsAtRest, RESTING_MS);
+    return { list:next, ms:ms };
   }
   /* Bring the layer to a list of signs: the new ones fade in and those that
      went fade out in ms milliseconds, or at once with 0. */
@@ -1327,12 +1338,14 @@ window.FB = window.FB || {};
       return { id:sign.id, x:sign.x, y:sign.y, box:[x - h, y - h, x + h, y + h] };
     });
   };
-  /* Above names and below hosts: icons, then signs in the room left. */
+  /* Above names and below hosts: icons, then places for the signs in the room
+     left, which go up at the end of the frame (O.placeLayers). */
   O.over = function (ctx, sx, sy, z) {
+    foundSigns = null;
     if (!live()) { O.stats.icons = O.stats.signs = 0; return; }
     paintIcons(ctx);
     signView = { x:sx, y:sy, z:z, width:FB.map.canvas.width, height:FB.map.canvas.height };
-    placeSigns(sx, sy, z, signFade, FB.map.viewMoved);
+    foundSigns = findSigns(sx, sy, z, signFade, FB.map.viewMoved);
     signFade = 0;
   };
 

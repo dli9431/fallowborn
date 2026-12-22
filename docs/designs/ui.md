@@ -645,8 +645,10 @@ one stays up and the newest day is prepared next. Nothing is prepared during a f
 comes after it finds the day that is then current. The canvases
 lie in an element of its own right above the map canvas (`#map-weather`, which takes no pointer
 input) and the browser stretches them: a frame only sets their transform from the view it draws
-(`FB.mapOverlays.placeWash`), so both move together, and a change of weather draws no frame of the
-map, no map tile and no world image. The element is hidden in the views where color is the key and
+(`FB.mapOverlays.placeLayers`), so both move together, and a change of weather draws no frame of the
+map, no map tile and no world image. A frame does that last, and puts up its signs in the same step:
+after a changed style, the next font set on a canvas makes the browser work out the styles of the page,
+which would stop the drawing halfway. The element is hidden in the views where color is the key and
 exists only while the overlay is switched on. Each sign is a small canvas of its own in a second
 element above it (`#map-weather-signs`), placed from the corner of the world, so a pan moves only
 their common parent. The pictures of the signs and the places they may move to are worked out in the
@@ -656,8 +658,8 @@ search for free icon places at close zoom tries a limited number of places in on
 frame, fewer while the view pans and none while it zooms, and goes on in the next, or once a moving
 view rests. The weather signs do the same: while the view pans, a sign that stands stays and a new
 one is added only where its front's own place is free, while it zooms none is added, and a moment
-after the view rests the missing ones look for another place, without a frame of the map. Which hosts the player commands (`FB.commandedHosts`), a search through offices and
-contracts, is worked out once in a frame for the signs, the icons and the hosts together. All of
+after the view rests the missing ones look for another place, without a frame of the map. Which hosts
+the player commands (`FB.commandedHosts`), a search through offices and contracts, is worked out once in a frame for the signs, the icons and the hosts together. All of
 the overlay's canvases count against the memory cap of the map tiles, so on a dense phone screen
 the weather can make the tiles one level coarser; switched off, it holds no canvases and is
 prepared again when switched on. After a lost canvas context everything is painted again.

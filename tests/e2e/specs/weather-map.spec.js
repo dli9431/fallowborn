@@ -299,6 +299,42 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       expect([result.after, result.frames]).toEqual([true, 0]);
     });
 
+  test('a frame changes no element of the weather before everything on the map is drawn',
+    async function ({ page }) {
+      const result = await page.evaluate(function () {
+        const M = FB.map, O = FB.mapOverlays, dayAt = FB.dayWeatherKindAt, liesAt = FB.snowLiesAt;
+        const names = FB.mapLabels.draw, hosts = FB.renderArmies, seen = [];
+        // where the wash and the signs stand, and how many signs there are
+        function places() {
+          const signs = document.querySelector('#map-weather-signs > div');
+          return [document.querySelector('#map-weather canvas').style.transform, signs.style.transform,
+            signs.children.length].join('|');
+        }
+        FB.dayWeatherKindAt = function () { return 'rain'; };
+        FB.snowLiesAt = function () { return null; };
+        try {
+          O.reset();
+          O.finish();
+          M.centerOn(FB.state.player.provinceId, 1.5 * M.dpr, true);
+          M.render();
+          const before = places(), signs = O.signList().length;
+          FB.mapLabels.draw = function () { seen.push(places()); return names.apply(this, arguments); };
+          FB.renderArmies = function () { seen.push(places()); return hosts.apply(this, arguments); };
+          M.viewX += 60 / M.zoom;
+          M.render();
+          const after = places(), wash = [before, after].map(function (at) { return at.split('|')[0]; });
+          return { signs:signs > 0, seen:seen.map(function (at) { return at === before; }),
+            moved:[wash[0] !== wash[1], before.split('|')[1] !== after.split('|')[1]] };
+        } finally {
+          FB.mapLabels.draw = names; FB.renderArmies = hosts;
+          FB.dayWeatherKindAt = dayAt; FB.snowLiesAt = liesAt;
+          O.reset();
+          M.request();
+        }
+      });
+      expect(result).toEqual({ signs:true, seen:[true, true], moved:[true, true] });
+    });
+
   test('the wash lies in a layer of its own that moves with the map and asks for no map draw',
     async function ({ page }) {
       const result = await page.evaluate(async function () {
