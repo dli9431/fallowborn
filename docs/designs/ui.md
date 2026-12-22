@@ -608,7 +608,7 @@ its picture and name, plus the two main effects of each weather, or the levels o
 its × returns to the Realm view. Under the season's kinds the Weather key lists the kinds of day
 that the overlay shows on the other views, each on the color of its wash. On small screens the key
 starts folded to one 44-pixel line that keeps the colors and pictures of the season and drops the
-names and the days; a tap opens it. The same facts are text on the county sheet (its Weather today,
+names and the days; a tap opens it. The same facts are text on the county sheet (its Weather today, Next days,
 Weather this season, Forecast and Resources rows); Weather today also has the picture of the day.
 In the Map filters panel the Weather view says This season, and the overlay, while it is on, On:
 today’s weather. Switched off, the overlay keeps no element, timer or canvas.

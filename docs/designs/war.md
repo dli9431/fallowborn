@@ -1095,6 +1095,15 @@ both (`FB.armyWeatherText`). It names the kind of day, or the season's weather w
 that costs, such as a drought on a clear day. Weather that helps or changes nothing
 hides the row. A live tick keeps it up to date.
 
+Below it the card has the uncertain outlook on the next days (`FB.dayWeatherOutlook`,
+[time.md](time.md), Weather) for the county the host stands in and for the next one on its
+road, by land or sea: a row "Next days in Kent" each (`data-host-outlook-place`, inside
+`data-host-outlook`) with the two lines of the county sheet, "Spring 11 to 13: Rain 78% sure".
+What such days do is in the Details of Next days on the county sheet
+(`data-county-outlook-card`, `data-county-outlook-details`, `data-weather-outlook-effects`,
+`data-weather-outlook-keeper`). A live tick makes the rows again when the host or the step
+of the day has moved on, and reads no weather otherwise.
+
 An AI host (any host the player neither owns nor commands) also weighs supply: the
 search orders its routes by cost rather than days alone, each land leg's days times
 `1 + balance.aiWeatherRouteWeight * (w - 1)`, where `w` is the destination's supply

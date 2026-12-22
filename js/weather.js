@@ -74,7 +74,8 @@
    certain:true is the weather itself, for rules and tests.
    FB.dayWeatherOutlook does the same for the weather of the day in the next
    steps, about five days, each step less certain than the one before. It is
-   there for the player to read: no rule and no AI may use it.
+   there for the player to read, on the county sheet and on the card of a
+   selected host: no rule and no AI may use it.
 
    AI rulers plan around it from the same factors: a campaign whose target
    has a costly forecast waits (FB.weatherForecastCost, js/wars.js), and an
@@ -1019,6 +1020,30 @@ window.FB = window.FB || {};
       FB.weatherFactor(state, countyId, 'drainMult'), function (classId) {
         return FB.weatherBattleFactor(state, countyId, classId);
       }).join(', ');
+  };
+
+  /* One line of the outlook, an entry of FB.dayWeatherOutlook: the days of its
+     step as the calendar counts them and the kind of day, for example "Spring
+     11 to 13: Rain". It holds for as long as the outlook does, until the next
+     step begins. */
+  FB.dayWeatherOutlookText = function (state, entry) {
+    const steps = FBDATA.dayWeather.steps, season = Math.floor(entry.step / steps);
+    const nth = entry.step - season * steps, weather = FB.dayWeatherKindName(state, entry.kind);
+    const name = FB.seasonName(((season % 4) + 4) % 4);
+    // the days FB.dayWeatherStep counts to the step
+    const from = Math.ceil(nth * SEASON_DAYS / steps) + 1, to = Math.ceil((nth + 1) * SEASON_DAYS / steps);
+    return from === to ? FB.T('{season} {day}: {weather}', { season:name, day:from, weather:weather })
+      : FB.T('{season} {from} to {to}: {weather}', { season:name, from:from, to:to, weather:weather });
+  };
+
+  /* What a kind of day does by itself to a march, to supply and to a battle, on
+     one line; '' when it changes nothing. It leaves out the season's own
+     factors and what lies on the ground, which an outlook does not know. */
+  FB.dayWeatherKindEffectsText = function (state, id) {
+    const kind = own(FBDATA.dayWeatherKinds, id) ? FBDATA.dayWeatherKinds[id] : null;
+    return changeParts(state, factorOf(kind, 'marchMult'), 1, factorOf(kind, 'drainMult'), function (classId) {
+      return battleFactorOf(kind, classId);
+    }).join(', ');
   };
 
   /* The weather that makes a march into a county longer (marchMult) or a host

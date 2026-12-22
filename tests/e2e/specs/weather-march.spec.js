@@ -235,6 +235,63 @@ test('the host card names today’s weather while it slows the host or raises it
     await expect(row).toBeHidden();
   });
 
+test('the host card shows the outlook where the host stands and in the next county on its road, and follows both',
+  async function ({ page }, testInfo) {
+    await stageMarch(page, testInfo);
+    const names = await page.evaluate(function () {
+      const X = window.e2eMarch, s = FB.state;
+      s.player.retainers = []; s.player.familyOffices = {};
+      Object.assign(s.date, { season:0, day:1 });
+      X.weather('fair', { rain:1, clear:1 });
+      FB.selectArmy(X.order(['e2e_host'])[0].id);
+      FB.ui.showTab('prov');
+      FB.ui.selectProvince(X.home);
+      FB.ui.refresh();
+      return { homeId:X.home, goalId:X.goal, home:FB.world.byId[X.home].name, goal:FB.world.byId[X.goal].name };
+    });
+    const box = page.locator('#tab-prov [data-host-outlook="e2e_host"]');
+    const rows = box.locator('[data-host-outlook-place]');
+    async function shows(id, place, days) {
+      const list = await page.evaluate(function (pid) {
+        return FB.dayWeatherOutlook(FB.state, pid).map(function (entry) {
+          return FBDATA.dayWeatherKinds[entry.kind].name + ' ' + Math.round(entry.accuracy * 100) + '% sure';
+        });
+      }, id);
+      expect(list.length).toBe(2);
+      const row = box.locator('[data-host-outlook-place="' + id + '"]');
+      await expect(row.locator(':scope > span')).toHaveText('Next days in ' + place);
+      await expect(row.locator('[data-weather-outlook]')).toHaveText(
+        [days[0] + ': ' + list[0], days[1] + ': ' + list[1]]);
+    }
+    // a live tick with the host and the date as given; kept says whether the rows stayed as they were
+    async function liveTick(day, arrived) {
+      return page.evaluate(function (next) {
+        const X = window.e2eMarch, host = FB.state.armies[0], rng = FB.getRngState();
+        FB.state.date.day = next.day;
+        if (next.arrived) Object.assign(host, { at:X.goal, path:[], goal:null, moveLeft:0 });
+        const row = document.querySelector('#tab-prov [data-host-outlook-place]');
+        FB.ui.refresh({ liveTick:true });
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () { requestAnimationFrame(function () {
+            resolve({ pure:FB.getRngState() === rng, kept:document.contains(row) });
+          }); });
+        });
+      }, { day:day, arrived:!!arrived });
+    }
+    await expect(rows).toHaveCount(2);
+    await shows(names.homeId, names.home, ['Spring 4 to 5', 'Spring 6 to 8']);
+    await shows(names.goalId, names.goal, ['Spring 4 to 5', 'Spring 6 to 8']);
+    expect(await liveTick(2)).toEqual({ pure:true, kept:true });
+    // the step moves on
+    expect(await liveTick(4)).toEqual({ pure:true, kept:false });
+    await shows(names.homeId, names.home, ['Spring 6 to 8', 'Spring 9 to 10']);
+    await shows(names.goalId, names.goal, ['Spring 6 to 8', 'Spring 9 to 10']);
+    // the host arrives within the step, so only its new county is left
+    expect(await liveTick(5, true)).toEqual({ pure:true, kept:false });
+    await expect(rows).toHaveCount(1);
+    await shows(names.goalId, names.goal, ['Spring 6 to 8', 'Spring 9 to 10']);
+  });
+
 test('the days left on a leg are whole, follow the season and take a delay, and the averages keep the balance',
   async function ({ page }, testInfo) {
     await stageMarch(page, testInfo);

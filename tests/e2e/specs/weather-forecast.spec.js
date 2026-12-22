@@ -195,6 +195,99 @@ test('the outlook names the next two steps, the second less surely, follows the 
     expect(result.without).toEqual([]);
   });
 
+test('the county sheet shows the outlook on two lines with their days, and follows the step while days pass',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const pid = await page.evaluate(function () {
+      const s = FB.state;
+      FB.game.setPaused(true);
+      s.player.retainers = []; s.player.familyOffices = {};
+      s.armies = []; // a host's card reads the outlook too
+      Object.assign(s.date, { season:0, day:1 });
+      const found = FB.world.provs.filter(function (pr) {
+        return !pr.wasteland && [1, 4, 90].every(function (day) {
+          const at = Object.assign({}, s, { date:Object.assign({}, s.date, { day:day }) });
+          return FB.dayWeatherOutlook(at, pr.id).every(function (entry) { return entry.accuracy < 1; });
+        });
+      })[0].id;
+      FB.ui.selectProvince(found);
+      // The pause asked for an ordinary refresh; let it be drawn before the ticks.
+      return new Promise(function (resolve) {
+        requestAnimationFrame(function () { requestAnimationFrame(function () {
+          const outlook = FB.dayWeatherOutlook;
+          window.__outlookReads = 0;
+          FB.dayWeatherOutlook = function (state, id, options) {
+            window.__outlookReads++;
+            return outlook(state, id, options);
+          };
+          resolve(found);
+        }); });
+      });
+    });
+    const card = page.locator('#tab-prov [data-county-outlook-card="' + pid + '"]');
+    const lines = card.locator('[data-county-outlook] [data-weather-outlook]');
+    const effects = card.locator('[data-weather-outlook-effects]');
+    async function shows(days) {
+      const wanted = await page.evaluate(function (id) {
+        return FB.dayWeatherOutlook(FB.state, id).map(function (entry) {
+          const march = FBDATA.dayWeatherKinds[entry.kind].marchMult || 1, change = Math.round((march - 1) * 100);
+          return { name:FBDATA.dayWeatherKinds[entry.kind].name,
+            march:change ? 'march ' + (change > 0 ? '+' : '') + change + '%' : 'no effect on march' };
+        });
+      }, pid);
+      expect(wanted.length).toBe(2);
+      await expect(lines).toHaveText([days[0] + ': ' + wanted[0].name + ' 60% sure',
+        days[1] + ': ' + wanted[1].name + ' 51% sure']);
+      await expect(effects).toHaveText([new RegExp(wanted[0].march.replace('+', '\\+')),
+        new RegExp(wanted[1].march.replace('+', '\\+'))]);
+    }
+    // The refresh is drawn in the next frame; the second frame is after it.
+    async function liveTick(date) {
+      return page.evaluate(function (next) {
+        Object.assign(FB.state.date, next);
+        const rng = FB.getRngState(), reads = window.__outlookReads;
+        FB.ui.refresh({ liveTick:true });
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () { requestAnimationFrame(function () {
+            resolve({ reads:window.__outlookReads - reads, pure:FB.getRngState() === rng });
+          }); });
+        });
+      }, date);
+    }
+    await expect(card.locator('.land-kv > span')).toHaveText('Next days');
+    await shows(['Spring 4 to 5', 'Spring 6 to 8']);
+    await expect(card.locator('[data-weather-outlook-keeper]')).toContainText('No one keeps your stores');
+    // a day inside the step reads nothing, a new step moves the lines on
+    expect(await liveTick({ day:2 })).toEqual({ reads:0, pure:true });
+    await shows(['Spring 4 to 5', 'Spring 6 to 8']);
+    expect(await liveTick({ day:4 })).toEqual({ reads:1, pure:true });
+    await shows(['Spring 6 to 8', 'Spring 9 to 10']);
+    // the last days of a season look into the next one
+    expect(await liveTick({ day:90 })).toEqual({ reads:1, pure:true });
+    await shows(['Summer 1 to 3', 'Summer 4 to 5']);
+
+    // the row goes while no weather of the day is ahead and a live tick brings it back
+    await page.evaluate(function () {
+      window.__days = {};
+      Object.keys(FBDATA.weatherKinds).forEach(function (id) {
+        window.__days[id] = FBDATA.weatherKinds[id].days;
+        delete FBDATA.weatherKinds[id].days;
+      });
+      FB.weatherReset();
+      FB.state.date.day = 1;
+      FB.ui.refresh();
+    });
+    await expect(card).toBeHidden();
+    await page.evaluate(function () {
+      Object.keys(window.__days).forEach(function (id) { FBDATA.weatherKinds[id].days = window.__days[id]; });
+      FB.weatherReset();
+    });
+    expect((await liveTick({ day:4 })).pure).toBe(true);
+    await expect(card).toBeVisible();
+    await shows(['Spring 6 to 8', 'Spring 9 to 10']);
+  });
+
 test('the household steward or the council treasurer sets the forecast skill',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
@@ -373,8 +466,10 @@ test('the household steward or the council treasurer sets the forecast skill',
         await expect(page.locator('#tooltip')).toContainText('the forecast is certain');
         await todayCard.locator('.land-kv').hover();
         await expect(page.locator('#tooltip')).toContainText(staged.dayText);
+        await page.locator('[data-county-outlook-card="' + pid + '"] .land-kv').hover();
+        await expect(page.locator('#tooltip')).toContainText('the outlook is a rough guess');
       } else {
-        for (const which of ['today', 'weather', 'forecast']) {
+        for (const which of ['today', 'outlook', 'weather', 'forecast']) {
           const info = page.locator('[data-county-' + which + '-card="' + pid + '"] .settcard-info');
           const details = page.locator('[data-county-' + which + '-details="' + pid + '"]');
           await expect(details).toHaveClass(/hidden/);
@@ -382,7 +477,8 @@ test('the household steward or the council treasurer sets the forecast skill',
           await expect(info).toHaveAttribute('aria-expanded', 'true');
           await expect(details).not.toHaveClass(/hidden/);
           await expect(details).toContainText(
-            { today:staged.dayText, weather:'harvest -15%', forecast:'no tournaments' }[which]);
+            { today:staged.dayText, outlook:'the outlook is a rough guess', weather:'harvest -15%',
+              forecast:'no tournaments' }[which]);
           await info.dispatchEvent('click');
           await expect(details).toHaveClass(/hidden/);
         }

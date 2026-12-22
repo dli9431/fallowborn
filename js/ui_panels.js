@@ -1353,6 +1353,14 @@ window.FB = window.FB || {};
       if (value.textContent !== text) value.textContent = text;
       node.classList.toggle('hidden', !text);
     });
+    document.querySelectorAll('[data-host-outlook]').forEach(function (node) {
+      const id = node.getAttribute('data-host-outlook');
+      const host = (s.armies || []).find(function (a) { return String(a.id) === id; });
+      const key = hostOutlookKey(s, host);
+      if (node.getAttribute('data-outlook-key') === key) return;
+      node.setAttribute('data-outlook-key', key);
+      node.innerHTML = hostOutlookHtml(s, host);
+    });
     document.querySelectorAll('[data-war-recruitment]').forEach(function (node) {
       node.textContent = recruitmentFeedback(s);
     });
@@ -8267,6 +8275,13 @@ window.FB = window.FB || {};
       }
       const details = today && rows.querySelector('[data-county-today-details]');
       if (details) details.innerHTML = todayDetailsHtml(s, pid, text);
+      const outlook = rows.querySelector('[data-county-outlook-card]');
+      if (outlook) {
+        const list = FB.dayWeatherOutlook(s, pid);
+        outlook.classList.toggle('hidden', !list.length);
+        outlook.querySelector('[data-county-outlook]').innerHTML = outlookLinesHtml(s, list);
+        outlook.querySelector('[data-county-outlook-details]').innerHTML = outlookDetailsHtml(s, list);
+      }
       return;
     }
     const open = [], active = document.activeElement;
@@ -8285,17 +8300,53 @@ window.FB = window.FB || {};
     });
   }
 
-  /* The county's weather today and this season and next season's forecast,
-     plain text (js/weather.js). Nothing for a county whose zone has no
-     weather. */
+  /* The outlook on the next days (FB.dayWeatherOutlook), a line for each step
+     with how sure it is, for example "Spring 11 to 13: Rain 78% sure". */
+  function outlookLinesHtml(s, list) {
+    return list.map(function (entry) {
+      return '<span class="weather-outlook-line" data-weather-outlook="' + entry.step + '">' +
+        esc(FB.dayWeatherOutlookText(s, entry)) + ' <span data-weather-outlook-confidence>' +
+        esc(FB.T('{percent}% sure', { percent:Math.round(entry.accuracy * 100) })) + '</span></span>';
+    }).join('');
+  }
+
+  /* What each kind of day in the outlook does, and who reads the weather. */
+  function outlookDetailsHtml(s, list) {
+    if (!list.length) return '';
+    const certain = list.every(function (entry) { return entry.accuracy >= 1; });
+    const keeper = FB.weatherKeeper(s), ability = FB.skillName(FBDATA.weatherRules.forecastSkill);
+    return list.map(function (entry) {
+      return '<div><b>' + esc(FB.dayWeatherOutlookText(s, entry)) + '</b></div><div data-weather-outlook-effects="' +
+        entry.step + '">' + esc(FB.dayWeatherKindEffectsText(s, entry.kind) ||
+          FB.T('no effect on march, supply or battle')) + '</div>';
+    }).join('') + '<div class="hint" data-weather-outlook-keeper>' + esc(certain
+      ? FB.T('No other weather is possible here on these days, so the outlook is certain.')
+      : keeper.source === 'council'
+        ? FB.T('Your council’s treasurer reads the signs of the weather ({ability} {skill}). The higher that skill, the more often the outlook is right.', {
+          ability:ability, skill:keeper.skill })
+        : keeper.source === 'household'
+          ? FB.T('Your household steward reads the signs of the weather ({ability} {skill}). The higher that skill, the more often the outlook is right.', {
+            ability:ability, skill:keeper.skill })
+          : FB.T('No one keeps your stores, so the outlook is a rough guess. A skilled steward would be right more often.')) +
+      '</div>';
+  }
+
+  /* The county's weather today, in the next days and this season and next
+     season's forecast, plain text (js/weather.js). Nothing for a county whose
+     zone has no weather. The row of the next days stays, hidden, while they
+     have no weather of the day, so a live tick can fill it. */
   function countyWeatherRows(s, pid) {
     const today = FB.dayWeatherText ? FB.dayWeatherText(s, pid) : '';
+    const outlook = FB.dayWeatherOutlook ? FB.dayWeatherOutlook(s, pid) : [];
     const weather = FB.weatherText ? FB.weatherText(s, pid) : '';
     const forecast = FB.weatherForecastText ? FB.weatherForecastText(s, pid) : '';
     const next = forecast && FB.weatherForecast ? FB.weatherForecast(s, pid) : null;
     return (today ? weatherRow('Weather today', pid, 'today',
       '<span class="land-weather-sign" data-weather-sign="' + esc(dayWeatherSign(s, pid)) + '"></span>' +
       '<span data-county-today="' + esc(pid) + '">' + esc(today) + '</span>', todayDetailsHtml(s, pid, today)) : '') +
+      (weather || outlook.length ? weatherRow('Next days', pid, 'outlook',
+      '<span data-county-outlook="' + esc(pid) + '">' + outlookLinesHtml(s, outlook) + '</span>',
+      outlookDetailsHtml(s, outlook), !outlook.length) : '') +
       (weather ? weatherRow('Weather this season', pid, 'weather',
       '<span data-county-weather="' + esc(pid) + '">' + esc(weather) + '</span>',
       weatherDetailsHtml(s, FB.weatherAt(s, pid), s.date.season, 'weather', pid)) : '') +
@@ -8309,9 +8360,10 @@ window.FB = window.FB || {};
 
   /* One weather row with its effects behind the shared Details disclosure
      (a hover tooltip on roomy layouts, the ? toggle elsewhere). */
-  function weatherRow(label, pid, which, valueHtml, detailsHtml) {
+  function weatherRow(label, pid, which, valueHtml, detailsHtml, hidden) {
     const id = 'county-' + which + '-details-' + String(pid).replace(/[^A-Za-z0-9_-]/g, '_');
-    return '<div class="settcard land-weather-card" data-county-' + which + '-card="' + esc(pid) + '">' +
+    return '<div class="settcard land-weather-card' + (hidden ? ' hidden' : '') +
+      '" data-county-' + which + '-card="' + esc(pid) + '">' +
       '<div class="land-weather-row">' + landKv(label, valueHtml) +
       '<span class="settcard-actions"><button type="button" class="btn small settcard-info" ' +
       'aria-expanded="false" aria-controls="' + esc(id) + '" title="' + esc(FB.T('Details')) +
@@ -8624,6 +8676,30 @@ window.FB = window.FB || {};
       '"><span>' + esc(FB.T('Weather today')) + '</span><b>' + esc(text) + '</b></div>';
   }
 
+  /* The outlook on the next days where a host stands and in the next county on
+     its road, two lines each. The key says what the rows were made for: a live
+     tick makes them again only when the host or the step of the day moved on. */
+  function hostOutlookPlaces(host) {
+    const next = host.path && host.path.length ? host.path[0] : null;
+    return next && next !== host.at ? [host.at, next] : [host.at];
+  }
+  function hostOutlookKey(s, host) {
+    return host ? hostOutlookPlaces(host).concat(FB.dayWeatherStep(s.date)).join('/') : '';
+  }
+  function hostOutlookHtml(s, host) {
+    if (!host || !FB.dayWeatherOutlook) return '';
+    return hostOutlookPlaces(host).map(function (pid) {
+      const list = FB.dayWeatherOutlook(s, pid), place = FB.world.byId[pid];
+      if (!list.length || !place) return '';
+      return '<div class="kv land-kv" data-host-outlook-place="' + esc(pid) + '"><span>' +
+        esc(FB.T('Next days in {place}', { place:place.name })) + '</span><b>' + outlookLinesHtml(s, list) + '</b></div>';
+    }).join('');
+  }
+  function hostOutlookRows(s, host) {
+    return '<div class="host-outlook" data-host-outlook="' + esc(String(host.id)) + '" data-outlook-key="' +
+      esc(hostOutlookKey(s, host)) + '">' + hostOutlookHtml(s, host) + '</div>';
+  }
+
   function renderWarCard(s, selA, pr) {
     if (!selA) return '';
     const isPlayerHost = selA.realm === 'player';
@@ -8812,6 +8888,7 @@ window.FB = window.FB || {};
         '" data-route-days="' + route.plan.totalDays + '" data-route-weather-days="' +
         route.weatherDays + '">' + esc(route.text) + '</span>') : '') +
       hostWeatherRow(s, selA) +
+      hostOutlookRows(s, selA) +
       landKv('Troops', esc(troopSummary), true) +
       landKv('Supply & Upkeep', esc(supplyUpkeepLine)) +
       '<div data-host-provision="' + esc(String(selA.id)) + '">' +

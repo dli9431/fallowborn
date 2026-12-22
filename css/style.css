@@ -2212,6 +2212,7 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
 .land-weather-row { display: flex; align-items: center; gap: 8px; }
 .land-weather-row > .land-kv { flex: 1 1 auto; min-width: 0; }
 .land-weather-sign canvas { margin: -4px 4px -4px 0; vertical-align: middle; }
+.weather-outlook-line { display: block; }
 .land-kv-detail > b { text-align: left; }
 .land-kv-detail > span { color: var(--helper-text-color); font-size: var(--ui-label-size); }
 .land-section .progressnote { margin: 6px 0 0; }
@@ -2327,6 +2328,10 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
 }
 .war-card .land-kv:last-of-type {
   border-bottom: none;
+}
+/* The outlook rows have a wrapper of their own in the middle of the card. */
+.war-card .host-outlook .land-kv:last-of-type {
+  border-bottom: 1px solid rgba(218, 165, 32, 0.1);
 }
 /* These rows stack vertically; horizontal .kv bases would become tall gaps. */
 .war-card .land-kv > * { flex: 0 1 auto; }
