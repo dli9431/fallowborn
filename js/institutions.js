@@ -253,8 +253,9 @@ window.FB = window.FB || {};
     }
   }
 
-  function electiveCouncilSeatIds(state) {
-    if (!FB.systemEnabled(state, 'royal_council')) return [];
+  /* The seats named by the confirmation privileges on record, before asking
+     whether the royal council is in use at all. */
+  function confirmationSeatIds(state) {
     const records = state && Array.isArray(state.privileges) ? state.privileges : [], seats = [];
     for (const record of records) {
       const def = record && privilegeDef(record.defId), effect = def && def.effect;
@@ -263,6 +264,9 @@ window.FB = window.FB || {};
       for (const id of effect.seats || []) if (seats.indexOf(id) < 0) seats.push(id);
     }
     return seats;
+  }
+  function electiveCouncilSeatIds(state) {
+    return FB.systemEnabled(state, 'royal_council') ? confirmationSeatIds(state) : [];
   }
 
   FB.electiveCouncilSeatIds = electiveCouncilSeatIds;
@@ -276,11 +280,15 @@ window.FB = window.FB || {};
     return null;
   }
 
+  /* Both term passes run in the daily repair. Without a term on record, or a
+     seat that needs one, they change nothing, so whether the council is in
+     use is asked last. */
   function ensureCouncilTerms(state, store) {
-    if (!FB.systemEnabled(state, 'royal_council')) return;
-    var seats = electiveCouncilSeatIds(state);
     var council = state.council;
     if (!council || !council.seats) return;
+    var seats = confirmationSeatIds(state);
+    if (!seats.length && !Object.keys(store.councilTerms).length) return;
+    if (!FB.systemEnabled(state, 'royal_council')) return;
     for (var i = 0; i < seats.length; i++) {
       var seatId = seats[i];
       var holderId = council.seats[seatId];
@@ -300,6 +308,7 @@ window.FB = window.FB || {};
   }
 
   function expireCouncilTerms(state, store, silent) {
+    if (!Object.keys(store.councilTerms).length) return;
     if (!FB.systemEnabled(state, 'royal_council')) return;
     var council = state.council;
     for (var seatId in store.councilTerms) {
@@ -1072,9 +1081,15 @@ window.FB = window.FB || {};
     return candidates.length ? candidates[0].id : null;
   }
 
-  function modifierRecord(state, modifierId, pid) {
-    var records = FB.countyModifierRecords
-      ? FB.countyModifierRecords(state, pid) : [];
+  /* read, when given, keeps each county's records for one pass that changes no
+     county modifier, so many privileges in a county read them once. */
+  function modifierRecord(state, modifierId, pid, read) {
+    var records = read && read[pid];
+    if (!records) {
+      records = FB.countyModifierRecords
+        ? FB.countyModifierRecords(state, pid) : [];
+      if (read) read[pid] = records;
+    }
     for (var i = 0; i < records.length; i++) {
       if (records[i].id === modifierId) return records[i];
     }
@@ -1179,9 +1194,9 @@ window.FB = window.FB || {};
     };
   }
 
-  function privilegeEffectStillActive(state, record) {
+  function privilegeEffectStillActive(state, record, read) {
     if (record.effectKind === 'modifier') {
-      return !!modifierRecord(state, record.effectId, record.scopeId);
+      return !!modifierRecord(state, record.effectId, record.scopeId, read);
     }
     if (record.effectKind === 'guild_monopoly') {
       return !!(FB.guildMonopolyByContract &&
@@ -1202,6 +1217,7 @@ window.FB = window.FB || {};
     var records = privilegeStore(state, true);
     var repaired = [];
     var seen = {};
+    var read = Object.create(null);
     for (var i = 0; i < records.length; i++) {
       var record = records[i];
       if (!record || typeof record !== 'object' || Array.isArray(record) ||
@@ -1211,7 +1227,7 @@ window.FB = window.FB || {};
           typeof record.scopeId !== 'string' ||
           (isFinite(Number(record.endTurn)) &&
            Number(record.endTurn) <= state.turn) ||
-          !privilegeEffectStillActive(state, record) || seen[record.id]) {
+          !privilegeEffectStillActive(state, record, read) || seen[record.id]) {
         continue;
       }
       seen[record.id] = 1;
@@ -2433,6 +2449,14 @@ window.FB = window.FB || {};
       var id = entries[i].id;
       var def = entries[i].def;
       var record = store[id];
+      // A sound record is kept as it is, in use or not.
+      if (record && typeof record === 'object' && !Array.isArray(record) &&
+          realmPolicyLevelDef(def, record.level) &&
+          typeof record.setTurn === 'number' && isFinite(record.setTurn) &&
+          typeof record.setYear === 'number' && isFinite(record.setYear)) {
+        valid[id] = record;
+        continue;
+      }
       if (!FB.systemContentEnabled(state, def)) {
         if (record) valid[id] = record;
         continue;
@@ -2558,10 +2582,10 @@ window.FB = window.FB || {};
      itself carries the Chronicle notice. */
   FB.realmPolicySync = function (state) {
     if (!state || !state.player || !FB.world || !FB.world.byId) return;
-    var entries = realmPolicyEntryList(state);
     var managed = realmPolicyManagedModifierIds(realmPolicyEntryList());
     var desired = {};
     if (FB.realmPolicyActive(state)) {
+      var entries = realmPolicyEntryList(state);
       var minority = null;
       for (var i = 0; i < entries.length; i++) {
         var def = entries[i].def;
@@ -3223,6 +3247,8 @@ window.FB = window.FB || {};
     });
   }
   FB.ensureLocalInstitutions = function (s, seeds, options) {
+    // Only a campaign without a ledger opens one; see creating below.
+    if (s.localInstitutions) return s.localInstitutions;
     if (!FB.systemAvailable(s, 'civic_institutions') && !FB.systemAvailable(s, 'episcopal_sees') &&
         !Object.keys(FB.localInstitutionDefinitions(s)).some(function (id) {
           return enabled(s, FB.localInstitutionDefinitions(s)[id]);

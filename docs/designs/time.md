@@ -975,6 +975,8 @@ inheritance, and the four explicit ungated technology reviews.
 
 Institution daily repair tracks transient revisions for the owned policy, election, privilege, and demand stores, plus their identities and the next exact expiry. Mutating institution APIs invalidate that revision; external career, council, monopoly, faith, and realm inputs remain checked. Bulk saved histories are not serialized on quiet days. Code that edits institution records directly must call `FB.ensureInstitutions` afterward; replacing an entire store is detected automatically. These caches never enter saves.
 
+Any realm or modifier change starts that repair, so on most of those days it finds nothing to do. Its parts ask whether a system is in use only when a record depends on the answer: FB.ensureLocalInstitutions returns an existing ledger as it is, council terms ask only when a term or a confirmation privilege is on record, and a sound royal policy record is kept without asking. The realm and modifier revisions stay in the daily check on purpose. They also bring the days on which changes the check does not name, such as the death of a guild officer, are noticed, and those days are part of the game.
+
 ## Calendar and local seasons
 
 The calendar is global. state.date.season counts 0 Spring to 3 Winter for the whole map, the top bar names it, and every date, deadline, due date and season boundary uses it. What a season means is local: each county's climate zone (assigned by its geography base, with optional bookmark overrides) maps the calendar season to a season kind (data/climate.js), and engine rules read the kind's properties instead of the calendar index.

@@ -4,7 +4,8 @@ dependsOnRuntime(__filename, [
   'js/economy.js', 'js/politics.js', 'js/institutions.js', 'js/events.js',
   'js/travel.js', 'js/market.js', 'js/ui_modals.js', 'js/wars.js',
   'js/modifiers.js', 'js/model.js', 'js/armies.js', 'js/world.js', 'js/main.js', 'js/actions.js',
-  'data/economy.js', 'data/markets.js', 'data/political_institutions.js', 'js/ai_decisions.js'
+  'data/economy.js', 'data/markets.js', 'data/political_institutions.js', 'js/ai_decisions.js',
+  'js/systems.js', 'data/policies.js', 'data/modifiers.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
@@ -87,6 +88,77 @@ test('institution history is not serialized daily and repairs honor mutations an
   });
   expect(result).toEqual({ quietRepairs:0, serializations:0, expired:true,
     mutationRepaired:true, replacementRepaired:true });
+});
+
+test('institution repair asks which systems are in use only for records that need it', async function ({ page }) {
+  const result = await page.evaluate(function () {
+    const s = FB.state, pid = s.player.provinceId, policyId = 'religious_tolerance';
+    const enabled = FB.systemEnabled, available = FB.systemAvailable, records = FB.countyModifierRecords;
+    FB.addModifier(s, 'market_charter', pid, { silent:true });
+    FB.addModifier(s, 'tax_concession', pid, { silent:true });
+    s.localInstitutions = s.localInstitutions || {};
+    FB.ensureInstitutions(s, { silent:true });
+    let asked = [], reads = 0;
+    FB.systemEnabled = function (state, id) { asked.push(id); return enabled.apply(this, arguments); };
+    FB.systemAvailable = function (state, id) { asked.push(id); return available.apply(this, arguments); };
+    FB.countyModifierRecords = function (state, county) {
+      if (county === pid) reads++;
+      return records.apply(this, arguments);
+    };
+    function repair() {
+      asked = []; reads = 0;
+      return FB.ensureInstitutions(s, { silent:true, skipLegacyRepairs:true });
+    }
+    function charters() {
+      return s.privileges.filter(function (row) {
+        return row.effectKind === 'modifier' && row.scopeId === pid &&
+          ['market_charter', 'tax_concession'].indexOf(row.effectId) >= 0;
+      }).map(function (row) { return row.effectId; }).sort();
+    }
+    const out = {};
+    try {
+      const ledger = s.localInstitutions, before = JSON.stringify(s), policy = s.realmPolicies[policyId];
+      repair();
+      out.quiet = before === JSON.stringify(s) && ledger === s.localInstitutions &&
+        policy === s.realmPolicies[policyId];
+      out.askedCouncil = asked.indexOf('royal_council') >= 0;
+      out.reads = reads;
+      out.charters = charters();
+      asked = [];
+      out.ledger = FB.ensureLocalInstitutions(s) === ledger;
+      out.ledgerAsked = asked.length;
+
+      // A lapsed effect still ends its own privilege and no other.
+      s.modifiers.county[pid] = s.modifiers.county[pid].filter(function (row) { return row.id !== 'market_charter'; });
+      repair();
+      out.afterLapse = charters();
+
+      // A term on record is still judged by whether the council is in use.
+      s.elections.councilTerms.treasurer = { holderKind:'realm', holderId:'no_such_realm',
+        startTurn:s.turn, endTurn:s.turn + 100, electionId:null };
+      repair();
+      out.termAsked = asked.indexOf('royal_council') >= 0;
+      out.termRemoved = !s.elections.councilTerms.treasurer === enabled(s, 'royal_council');
+
+      // A damaged policy record is still healed.
+      s.realmPolicies[policyId] = { level:'no_such_level', setTurn:'4' };
+      repair();
+      out.healed = s.realmPolicies[policyId];
+
+      // A campaign without a ledger still asks before it opens one.
+      delete s.localInstitutions;
+      asked = [];
+      FB.ensureLocalInstitutions(s);
+      out.openingAsked = asked.length > 0;
+    } finally {
+      FB.systemEnabled = enabled; FB.systemAvailable = available; FB.countyModifierRecords = records;
+    }
+    return out;
+  });
+  expect(result).toEqual({ quiet:true, askedCouncil:false, reads:1,
+    charters:['market_charter', 'tax_concession'], ledger:true, ledgerAsked:0,
+    afterLapse:['tax_concession'], termAsked:true, termRemoved:true,
+    healed:{ level:'confessional_preference', setTurn:0, setYear:0 }, openingAsked:true });
 });
 
 test('simple event receipts match full snapshots without enumerating world characters', async function ({ page }) {
