@@ -241,12 +241,14 @@ test('a JSON mod adds a kind of season and a kind of day, for a zone, an event, 
       O.finish();
       FB.map.centerOn(ashen, 4, true);
       FB.map.render();
-      out.strokes = O.stats.strokes;
       out.look = O.catalogFaults();
       FB.ui.setMapMode('weather');
       O.finish();
       FB.map.render();
-      out.key = Array.prototype.map.call(document.querySelectorAll('#map-key li'), function (row) { return row.title; });
+      out.signs = O.signList().filter(function (sign) { return sign.id === 'e2e_ash'; }).length;
+      function titles(rows) { return Array.prototype.map.call(document.querySelectorAll(rows), function (row) { return row.title; }); }
+      out.key = titles('#map-key ul:not(.map-key-days) li');
+      out.dayKey = titles('#map-key ul.map-key-days li');
       FB.ui.setMapMode('realm');
       return out;
     }, RULES);
@@ -264,7 +266,9 @@ test('a JSON mod adds a kind of season and a kind of day, for a zone, an event, 
     expect(result.expected).toBeCloseTo(1.5 * (0.93 + 2) / 2, 9);
     expect(result.fires).toEqual({ fair:false, e2e_ash:true });
     expect(result.sheet).toEqual(['Ash winds', 'Ashfall']);
-    expect(result.strokes).toBe(0);
+    expect(result.signs).toBe(0);
+    expect(result.dayKey).toHaveLength(DAYS.length + 1);
+    expect(result.dayKey).toContain('Ashfall');
     expect(result.look).toEqual([]);
     expect(result.key).toHaveLength(KINDS.length + 1);
     expect(result.key).toEqual(expect.arrayContaining(['Bright', 'Ash winds']));

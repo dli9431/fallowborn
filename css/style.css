@@ -762,6 +762,11 @@ body.picking .map-key { display: none; }
   align-items: center; font-size: 14px; line-height: 1.2;
 }
 .map-key-resources ul { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.map-key ul.map-key-days { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.map-key-subhead {
+  margin: 8px 0 6px; padding-top: 8px; border-top: 1px solid #4f4636;
+  color: var(--helper-text-color); font-size: var(--ui-label-size);
+}
 .map-key-swatch {
   display: flex; align-items: center; justify-content: center; box-sizing: border-box;
   width: 38px; height: 30px; overflow: hidden; border: 1px solid #1a120b; border-radius: 4px;
@@ -2202,6 +2207,7 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
 /* A county weather row: the value row with its Details toggle beside it. */
 .land-weather-row { display: flex; align-items: center; gap: 8px; }
 .land-weather-row > .land-kv { flex: 1 1 auto; min-width: 0; }
+.land-weather-sign canvas { margin: -4px 4px -4px 0; vertical-align: middle; }
 .land-kv-detail > b { text-align: left; }
 .land-kv-detail > span { color: var(--helper-text-color); font-size: var(--ui-label-size); }
 .land-section .progressnote { margin: 6px 0 0; }
@@ -6253,7 +6259,8 @@ textarea.modjson, textarea.savetext {
   }
   .map-key.folded .map-key-head { display: contents; }
   .map-key.folded .map-key-fold { width: 100%; padding-right: 14px; text-align: right; }
-  .map-key.folded .map-key-head b, .map-key.folded .map-key-foot, .map-key.folded .map-key-name { display: none; }
+  .map-key.folded .map-key-head b, .map-key.folded .map-key-foot, .map-key.folded .map-key-name,
+  .map-key.folded .map-key-subhead, .map-key.folded ul.map-key-days { display: none; }
   .map-key.folded .map-key-head span { order: 2; flex: 0 1 auto; white-space: nowrap; overflow: hidden; }
   .map-key.folded ul { display: flex; flex: 0 1 auto; gap: 3px; min-width: 0; }
   .map-key.folded li { display: block; flex: 0 1 26px; min-width: 14px; }

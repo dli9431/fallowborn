@@ -7401,8 +7401,9 @@ window.FB = window.FB || {};
       option.classList.toggle('hidden', layer === 'events' && !available);
       option.disabled = !available;
       option.setAttribute('aria-pressed', on ? 'true' : 'false');
-      option.querySelector('[data-map-filter-status]').textContent =
-        available ? FB.T(on ? 'On' : 'Off') : FB.T('No weather here');
+      // the overlay shows the day; the Weather view above it says that it shows the season
+      option.querySelector('[data-map-filter-status]').textContent = !available ? FB.T('No weather here')
+        : on && layer === 'weather' ? FB.T('On: today’s weather') : FB.T(on ? 'On' : 'Off');
       mapOptionKey(option, FILTER_MAP_MODES.length + MAP_LAYERS.indexOf(layer));
     }
   };
@@ -7538,11 +7539,11 @@ window.FB = window.FB || {};
      a phone it starts folded to one line of colors and pictures; a tap opens
      the names. Its colors and levels are also text on the county sheet. */
   let mapKeyOpen = false, mapKeyShown = '';
-  function swatch(group, id, tint) {
+  function swatch(group, id, tint, moving) {
     const box = document.createElement('span');
     box.className = 'map-key-swatch';
     box.style.background = tint;
-    box.appendChild(FB.mapIcons.element(group, id, 20));
+    box.appendChild(moving ? FB.mapIcons.movingElement(id, 20) : FB.mapIcons.element(group, id, 20));
     return box;
   }
   function mapKeyRow(list, picture, name, effects) {
@@ -7568,6 +7569,24 @@ window.FB = window.FB || {};
         FB.weatherKindName(FB.state, id),
         FB.weatherEffectParts(FB.state, id, { battle:false }).slice(0, 2).join(', '));
     });
+  }
+  /* Under the season's kinds, the kinds of day that the overlay shows on the
+     other views, on the color of their wash. They are few, so they move. */
+  function dayKeyRows(key) {
+    const kinds = FBDATA.dayWeatherKinds || {}, ids = Object.keys(kinds);
+    if (!ids.length || FB.dayWeatherStep(FB.state.date) === null) return;
+    const head = document.createElement('div'), list = document.createElement('ul');
+    head.className = 'map-key-subhead';
+    head.id = 'map-key-days-title';
+    head.textContent = FB.T('Weather of the day, on the other views');
+    list.className = 'map-key-days';
+    list.setAttribute('aria-labelledby', head.id);
+    ids.forEach(function (id) {
+      mapKeyRow(list, swatch('weather', kinds[id].icon, kinds[id].wash || FBDATA.mapOverlays.resources.none, true),
+        FB.dayWeatherKindName(FB.state, id), '');
+    });
+    key.appendChild(head);
+    key.appendChild(list);
   }
   function resourceKeyRows(list, foot) {
     FB.countyResourceIds().forEach(function (id) {
@@ -7615,8 +7634,10 @@ window.FB = window.FB || {};
         (mapKeyOpen ? '▴' : '▾') + '</button>';
       key.appendChild(head);
       key.appendChild(list);
-      if (weather) weatherKeyRows(list);
-      else {
+      if (weather) {
+        weatherKeyRows(list);
+        dayKeyRows(key);
+      } else {
         const foot = document.createElement('div');
         foot.className = 'map-key-foot';
         resourceKeyRows(list, foot);
@@ -8171,6 +8192,19 @@ window.FB = window.FB || {};
     return landKv('Local season', esc(FB.localSeasonText(s, pid))) + countyWeatherRows(s, pid);
   }
 
+  // the picture of today's kind of day, or '' for none
+  function dayWeatherSign(s, pid) {
+    const def = (FBDATA.dayWeatherKinds || {})[FB.dayWeatherAt(s, pid)];
+    return def && FB.mapIcons.has('weather', def.icon) ? def.icon : '';
+  }
+  // put the pictures into places that have none yet
+  function paintWeatherSigns(root) {
+    root.querySelectorAll('[data-weather-sign]').forEach(function (place) {
+      const id = place.getAttribute('data-weather-sign');
+      if (id && !place.firstChild) place.appendChild(FB.mapIcons.movingElement(id, 18));
+    });
+  }
+
   /* The panel is kept while days pass. Today's weather is read again only when
      its step changes (FB.dayWeatherStep), and all the rows when the season
      does, with open Details and the focus kept. */
@@ -8189,6 +8223,12 @@ window.FB = window.FB || {};
       const today = rows.querySelector('[data-county-today]');
       const text = today ? FB.dayWeatherText(s, pid) : '';
       if (today && today.textContent !== text) today.textContent = text;
+      const place = today && rows.querySelector('[data-weather-sign]'), sign = place ? dayWeatherSign(s, pid) : '';
+      if (place && place.getAttribute('data-weather-sign') !== sign) {
+        place.setAttribute('data-weather-sign', sign);
+        place.textContent = '';
+        paintWeatherSigns(rows);
+      }
       const details = today && rows.querySelector('[data-county-today-details]');
       if (details) details.innerHTML = todayDetailsHtml(s, pid, text);
       return;
@@ -8200,6 +8240,7 @@ window.FB = window.FB || {};
     });
     rows.setAttribute('data-season', season);
     rows.innerHTML = countySeasonRows(s, pid);
+    paintWeatherSigns(rows);
     if (SH.bindCardInfoToggles) SH.bindCardInfoToggles(rows);
     rows.querySelectorAll('.settcard-info').forEach(function (btn) {
       const id = btn.getAttribute('aria-controls');
@@ -8217,6 +8258,7 @@ window.FB = window.FB || {};
     const forecast = FB.weatherForecastText ? FB.weatherForecastText(s, pid) : '';
     const next = forecast && FB.weatherForecast ? FB.weatherForecast(s, pid) : null;
     return (today ? weatherRow('Weather today', pid, 'today',
+      '<span class="land-weather-sign" data-weather-sign="' + esc(dayWeatherSign(s, pid)) + '"></span>' +
       '<span data-county-today="' + esc(pid) + '">' + esc(today) + '</span>', todayDetailsHtml(s, pid, today)) : '') +
       (weather ? weatherRow('Weather this season', pid, 'weather',
       '<span data-county-weather="' + esc(pid) + '">' + esc(weather) + '</span>',
@@ -9211,6 +9253,7 @@ window.FB = window.FB || {};
     }
     FB.localizeTree(box);
     FB.paintFaces(box, s);
+    paintWeatherSigns(box);
     bindFaithDetails(box);
     if (SH.bindCardInfoToggles) SH.bindCardInfoToggles(box);
     const b = $('btn-center-home');

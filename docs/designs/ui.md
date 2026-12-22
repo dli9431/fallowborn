@@ -592,11 +592,11 @@ boxes come from the first whole paint (`FB.provinceBounds` reads the same ones).
 
 ### Weather and resources on the map
 
-`js/map_overlays.js` (`FB.mapOverlays`) draws this season's weather and the county resources,
-in both the plain and the tiled map. Its pictures are painted by `js/map_icons.js`
-(`FB.mapIcons`) and its look is data (`FBDATA.mapOverlays`, see MODDING.md). It only reads
-`FB.weatherAt` and `FB.countyResourcesAt`; no simulation, save, timing or random draw depends
-on what is shown.
+`js/map_overlays.js` (`FB.mapOverlays`) draws the weather of the day and of the season and the
+county resources, in both the plain and the tiled map. Its pictures are painted by
+`js/map_icons.js` (`FB.mapIcons`) and its look is data (`FBDATA.mapOverlays` and the washes of
+`FBDATA.dayWeatherKinds`, see MODDING.md). It only reads `js/weather.js` and
+`FB.countyResourcesAt`; no simulation, save, timing or random draw depends on what is shown.
 
 The **Weather** and **Resources** views replace the realm colors with the tint of each
 county's weather or strongest resource, stronger for a higher level and grey for a county
@@ -604,9 +604,13 @@ with none. Realm borders and names stay, and nothing is shaded around the select
 Every color is paired with a picture: a weather sign or a resource icon with one to three
 gold lozenges for its level. A key in the top left corner of the map lists each color with
 its picture and name, plus the two main effects of each weather, or the levels of resources;
-its × returns to the Realm view. On small screens the key starts folded to one 44-pixel line
-that keeps colors and pictures and drops the names; a tap opens it. The same facts are text on
-the county sheet (its Weather this season, Forecast and Resources rows).
+its × returns to the Realm view. Under the season's kinds the Weather key lists the kinds of day
+that the overlay shows on the other views, each on the color of its wash. On small screens the key
+starts folded to one 44-pixel line that keeps the colors and pictures of the season and drops the
+names and the days; a tap opens it. The same facts are text on the county sheet (its Weather today,
+Weather this season, Forecast and Resources rows); Weather today also has the picture of the day.
+In the Map filters panel the Weather view says This season, and the overlay, while it is on, On:
+today’s weather. Switched off, the overlay keeps no element, timer or canvas.
 
 The **weather overlay** is a soft, uneven wash over the rain, storms, snow and frost of the day,
 above the borders, names and hosts, which it tints slightly. It reaches a little over the sea near
@@ -651,10 +655,15 @@ the overlay's canvases count against the memory cap of the map tiles, so on a de
 the weather can make the tiles one level coarser; switched off, it holds no canvases and is
 prepared again when switched on. After a lost canvas context everything is painted again.
 
-Falling rain and snow is a preview that players cannot switch on:
-`FB.mapOverlays.setMotion(true)` in the console moves at most a few dozen sprites on a desktop
-with the tiled map. It is off by default and never runs on phones, on the plain map, during a
-fast-forward or with reduced motion.
+The signs move: drops fall, the bolt flashes, flakes sink, a glint runs over the frost and the air
+ripples above the drought. Each loop is a sheet of eight pictures (`FB.mapIcons.drawLoop`), painted
+one or two at a time as they are first needed and copied into the sign's own small canvas eight
+times a second. A step of the loops draws no frame of the map. Rain and storm show each picture for
+one step, the others for two, and nothing fades inside a loop. At most twelve signs in view move, of
+at most six pictures and sizes; the others stand still. All of them stand still with reduced motion,
+with Map detail set to Simple, on phones, on a hidden page and during a fast-forward
+(`FB.mapIcons.mayMove`). The few signs in the key and on the county sheet move under the same rules
+as long as they are on the page (`FB.mapIcons.movingElement`); there the rays of the clear sun turn.
 
 ### Map tiles
 

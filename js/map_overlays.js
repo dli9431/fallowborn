@@ -37,6 +37,8 @@ window.FB = window.FB || {};
   const SIGN_PX = [23, 28, 32], SIGN_STEP = [110, 170, 270], SIGN_REACH = [70, 165, 210];
   const SIGN_SCALES = [1, 0.75]; // the smaller one for a narrow place, but not far out
   const SIGN_PLACES = 80;      // other places a sign may move to
+  // signs that move at a time, of how many pictures and sizes, and pictures painted in one step
+  const MOVE_MOST = 12, MOVE_KINDS = 6, MOVE_PAINTS = 2;
   const ICON_PX = [19, 22, 24];
   const ICON_REACH = [62, 50]; // far and middle: one icon per resource within this
   const ICON_GAP = 30;         // and between icons of different resources
@@ -45,9 +47,9 @@ window.FB = window.FB || {};
   const SHIFT_MOST = 1;        // more world cells than the edge shift moves a point (js/map_paint.js)
 
   /* paints: how many days or seasons of weather were prepared; changes: how
-     often another day was put on the map */
+     often another day was put on the map; copies: pictures of moving signs */
   const O = { view:null,
-    stats:{ paints:0, changes:0, slices:0, slowestSlice:0, recolors:0, signs:0, icons:0, tries:0 } };
+    stats:{ paints:0, changes:0, slices:0, slowestSlice:0, recolors:0, signs:0, icons:0, tries:0, copies:0 } };
   FB.mapOverlays = O;
   const calm = typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -594,6 +596,8 @@ window.FB = window.FB || {};
     }
     if (wash) show(wash.layer, !!s && s === shown && !keyedView());
     if (signLayer) show(signLayer.box, !!s);
+    keepMoving();
+    FB.mapIcons.wake();
   }
   /* How long the change to a step takes: as long as the shorter steps last at
      the game's speed, so that one fade ends before the next begins. None after
@@ -1041,6 +1045,7 @@ window.FB = window.FB || {};
     el.width = 0; el.height = 0;
   }
   function dropSigns() {
+    if (moveTimer !== null) { clearTimeout(moveTimer); moveTimer = null; }
     dropLeaving();
     signs.forEach(function (sign) { freeSign(sign.el); });
     signs = []; signView = null; O.stats.signs = 0;
@@ -1122,7 +1127,8 @@ window.FB = window.FB || {};
           if (p && (x < h || y < h || x > width - h || y > height - h)) continue;
           if (taken(x, y, h) || crowded(front.id, places[p])) continue;
           placed = true;
-          stand({ id:front.id, x:places[p].x, y:places[p].y, scale:n, cls:cls, el:null, px:0, dpr:0, at:'' }, x, y, h);
+          stand({ id:front.id, x:places[p].x, y:places[p].y, scale:n, cls:cls, el:null, px:0, dpr:0, at:'',
+            picture:0, moves:false }, x, y, h);
           break;
         }
       }
@@ -1157,7 +1163,8 @@ window.FB = window.FB || {};
     signs = next;
     const at = 'translate(' + Math.round(-sx * z) / dpr + 'px,' + Math.round(-sy * z) / dpr + 'px)';
     if (at !== signLayer.at) { signLayer.at = at; signLayer.world.style.transform = at; }
-    let count = 0;
+    let count = 0, moving = 0;
+    const loops = {};
     signs.forEach(function (sign) {
       const px = Math.round(SIGN_PX[sign.cls] * SIGN_SCALES[sign.scale] * dpr), full = FB.mapIcons.cellSize(px);
       const x = Math.round(sign.x * z - full / 2), y = Math.round(sign.y * z - full / 2), isNew = !sign.el;
@@ -1166,7 +1173,8 @@ window.FB = window.FB || {};
         sign.px = px; sign.dpr = dpr;
         sign.el.width = sign.el.height = full; // clears it
         sign.el.style.width = sign.el.style.height = full / dpr + 'px';
-        FB.mapIcons.draw(sign.el.getContext('2d'), 'weather', sign.id, full / 2, full / 2, px, dpr);
+        sign.picture = 0;
+        holdStill(sign);
       }
       const place = 'translate(' + x / dpr + 'px,' + y / dpr + 'px)';
       if (place !== sign.at) { sign.at = place; sign.el.style.transform = place; }
@@ -1174,11 +1182,59 @@ window.FB = window.FB || {};
         if (ms) sign.el.style.animation = 'map-weather-in ' + ms + 'ms linear';
         signLayer.world.appendChild(sign.el);
       }
-      if (x + full > sx * z && y + full > sy * z && x < sx * z + width && y < sy * z + height) count++;
+      const seen = x + full > sx * z && y + full > sy * z && x < sx * z + width && y < sy * z + height;
+      const loop = sign.id + '.' + px;
+      sign.moves = seen && moving < MOVE_MOST && (loops[loop] || Object.keys(loops).length < MOVE_KINDS);
+      if (sign.moves) { loops[loop] = true; moving++; }
+      else holdStill(sign);
+      if (seen) count++;
     });
     O.stats.signs = count;
     showLayers();
   }
+  /* The signs in view move, a few of them, in their own canvases only: a step
+     of the loops draws no frame of the map. picture: the one of its loop a
+     sign shows, or -1 for the still one. */
+  let moveTimer = null, moveStep = 0;
+  function holdStill(sign) {
+    if (sign.picture === -1) return;
+    const full = sign.el.width, ctx = sign.el.getContext('2d');
+    sign.picture = -1;
+    ctx.clearRect(0, 0, full, full);
+    FB.mapIcons.draw(ctx, 'weather', sign.id, full / 2, full / 2, sign.px, sign.dpr);
+  }
+  function mayMove() {
+    return !!signLayer && signLayer.box.style.display !== 'none' && live() &&
+      signs.some(function (sign) { return sign.moves; }) && FB.mapIcons.mayMove();
+  }
+  function keepMoving() {
+    if (mayMove()) {
+      if (moveTimer === null) moveTimer = setTimeout(moveSigns, FB.mapIcons.STEP_MS);
+    } else if (moveTimer !== null) {
+      clearTimeout(moveTimer);
+      moveTimer = null;
+      signs.forEach(holdStill);
+    }
+  }
+  function moveSigns() {
+    if (mayMove()) {
+      let paints = MOVE_PAINTS;
+      moveStep++;
+      signs.forEach(function (sign) {
+        const picture = FB.mapIcons.loopPicture(sign.id, moveStep);
+        if (!sign.moves || sign.picture === picture) return;
+        const done = FB.mapIcons.drawLoop(sign.el.getContext('2d'), sign.id, picture, sign.px, paints > 0);
+        if (!done) return;
+        if (done === 2) paints--;
+        sign.picture = picture;
+        O.stats.copies++;
+      });
+      moveTimer = null;
+    }
+    keepMoving();
+  }
+  O.moving = function () { return moveTimer !== null; };
+  if (FB.mapIcons) FB.mapIcons.onMotionChange(function () { if (signLayer) keepMoving(); });
   /* The signs on the map, for tests: where each stands in the world, and its
      box in canvas pixels of the last view. */
   O.signList = function () {

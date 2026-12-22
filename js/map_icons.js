@@ -14,7 +14,11 @@ window.FB = window.FB || {};
   'use strict';
 
   const INK = '#2c1d12', EDGE = '#f6ecd0', GOLD = '#f0c04a';
-  const MAX_SHEETS = 8;
+  const MAX_SHEETS = 8, MAX_LOOPS = 12;
+  /* The loops of the weather signs: 8 pictures at 8 steps a second. Rain and
+     storm show each for one step, the others for two. At more than 12 steps a
+     second the bolt would flash more often than 3 times. */
+  const PICTURES = 8, STEP_MS = 125, HOLD = { wet:1, storms:1 };
 
   const I = {};
   FB.mapIcons = I;
@@ -163,27 +167,63 @@ window.FB = window.FB || {};
     line(c, arms, '#355f7d', 5.4);
     line(c, arms, '#ffffff', 2.8);
   }
+  function wave(t) { return Math.sin(t * Math.PI * 2); }
+  /* Slanted drops, each [x, y, length, phase]. x and y are where the still
+     drop starts. A falling one comes out from behind the cloud and runs out
+     below. */
+  function drops(t, list) {
+    const top = 34, bottom = 58;
+    return list.map(function (d) {
+      let from = d[1], to = d[1] + d[2];
+      if (t !== null) {
+        const head = top + ((t + d[3]) % 1) * (bottom - top + d[2]);
+        from = Math.max(top, head - d[2]); to = Math.min(bottom, head);
+      }
+      function x(y) { return d[0] - (y - d[1]) * 5 / d[2]; }
+      return 'M' + x(from) + ' ' + from + ' L' + x(to) + ' ' + to;
+    }).join(' ');
+  }
+  function glint(c, x, y, size) {
+    if (size < 0.05) return;
+    const r = 11 * size, w = 2.6 * size;
+    const star = 'M' + x + ' ' + (y - r) + ' L' + (x + w) + ' ' + (y - w) + ' L' + (x + r) + ' ' + y +
+      ' L' + (x + w) + ' ' + (y + w) + ' L' + x + ' ' + (y + r) + ' L' + (x - w) + ' ' + (y + w) +
+      ' L' + (x - r) + ' ' + y + ' L' + (x - w) + ' ' + (y - w) + ' Z';
+    line(c, star, '#355f7d', 3.4);
+    fill(c, star, '#ffffff');
+  }
+  /* Each sign is a still picture with t null, and a loop with t from 0 up to 1.
+     Nothing fades inside a loop, because paintCell grows the outline from the
+     shape: a part leaves by shrinking or by going behind the cloud. */
   const SIGNS = {
     // flakes under a pale cloud
-    snow:function (c) {
-      for (const f of [[17, 50], [32, 55], [47, 50]]) flake(c, f[0], f[1], 5);
+    snow:function (c, t) {
+      for (const f of [[17, 50, 0], [32, 55, 0.375], [47, 50, 0.75]]) {
+        if (t === null) { flake(c, f[0], f[1], 5); continue; }
+        const p = (t + f[2]) % 1;
+        flake(c, f[0] + wave(p) * 2.6, 32 + p * 26, 5 * Math.min(1, (1 - p) / 0.25));
+      }
       cloud(c, '#d5dfe5', '#fbfdfe', '#a8bcc9');
     },
-    wet:function (c) {
-      const drops = 'M20 44 L15 57 M33 46 L28 59 M46 44 L41 57';
-      line(c, drops, INK, 6);
-      line(c, drops, '#4f9ac4', 3.6);
+    wet:function (c, t) {
+      const d = drops(t, [[20, 44, 13, 0], [33, 46, 13, 0.375], [46, 44, 13, 0.75]]);
+      line(c, d, INK, 6);
+      line(c, d, '#4f9ac4', 3.6);
       cloud(c, '#b9ccd6', '#eef5f7', '#8ba6b4');
     },
-    storms:function (c) {
-      const drops = 'M15 43 L10 55 M52 43 L47 55', bolt = 'M35 34 L23 50 L31 50 L26 63 L43 44 L34 44 L40 34 Z';
-      line(c, drops, INK, 5.6);
-      line(c, drops, '#4f9ac4', 3.2);
-      cloud(c, '#5a5d75', '#8488a0', '#3c3e54');
-      fill(c, bolt, '#ffd24f');
+    // in the loop the bolt flashes twice and lights the cloud
+    storms:function (c, t) {
+      const d = drops(t, [[15, 43, 12, 0.1], [52, 43, 12, 0.6]]);
+      const bolt = 'M35 34 L23 50 L31 50 L26 63 L43 44 L34 44 L40 34 Z';
+      const picture = t === null ? -1 : Math.round(t * PICTURES), flash = picture === 1 || picture === 3;
+      line(c, d, INK, 5.6);
+      line(c, d, '#4f9ac4', 3.2);
+      if (flash) cloud(c, '#8286a3', '#b9bdd4', '#5a5d78');
+      else cloud(c, '#5a5d75', '#8488a0', '#3c3e54');
+      fill(c, bolt, flash ? '#fffce6' : '#ffd24f');
       line(c, bolt, INK, 2);
     },
-    hard_frost:function (c) {
+    hard_frost:function (c, t) {
       const arm = 'M0 0 L0 -27 M0 -13 L-7.5 -20 M0 -13 L7.5 -20 M0 -20 L-5 -25 M0 -20 L5 -25';
       for (const pass of [['#355f7d', 8.2], ['#ffffff', 4.2]]) {
         for (let i = 0; i < 6; i++) {
@@ -193,26 +233,40 @@ window.FB = window.FB || {};
         }
       }
       oval(c, 32, 32, 3, 3, '#9cc6dc');
+      if (t !== null) {
+        glint(c, 53, 20, Math.max(0, wave(t)));
+        glint(c, 11, 44, Math.max(0, -wave(t)));
+      }
     },
-    // a hot sun over cracked earth
-    drought:function (c) {
+    // a hot sun over cracked earth; in the loop the air ripples above it
+    drought:function (c, t) {
       for (let i = 0; i < 9; i++) {
+        const tip = 25 + (t === null ? 0 : 2.4 * wave(t + (i % 2) / 2));
         c.save(); c.translate(32, 25); c.rotate((i - 4) * Math.PI / 8 * 1.02);
-        fill(c, 'M-3.4 -16 L0 -25 L3.4 -16 Z', '#d9731f');
+        fill(c, 'M-3.4 -16 L0 ' + (-tip) + ' L3.4 -16 Z', '#d9731f');
         c.restore();
       }
       oval(c, 32, 25, 13.5, 13.5, INK);
       oval(c, 32, 25, 12, 12, '#f2a233');
       oval(c, 28.5, 21.5, 6, 5.4, '#ffd476');
+      if (t !== null) {
+        let ripple = '';
+        for (let x = 9; x <= 55; x++) {
+          const u = (x - 3) / 58, ground = 41 - 14 * u * (1 - u);
+          ripple += (ripple ? ' L' : 'M') + x + ' ' + (ground - 4.6 + 1.5 * wave(x / 14 - t));
+        }
+        line(c, ripple, '#ffeec4', 2.6);
+      }
       fill(c, 'M3 41 Q32 34 61 41 L58 60 Q32 64 6 60 Z', '#c48e50');
       fill(c, 'M3 41 Q32 34 61 41 L60.4 45 Q32 39 3.6 45 Z', '#e6bd80');
       line(c, 'M3 41 Q32 34 61 41', INK, 1.7);
       line(c, 'M14 41 L20 49 L14 60 M20 49 L33 47 L30 38 M33 47 L39 54 L36 61 M39 54 L49 49 L46 39 M49 49 L58 52',
         '#54301a', 2.4);
     },
-    fair:function (c) {
+    // a long and a short ray repeat every 60 degrees, so one loop turns them that far
+    fair:function (c, t) {
       for (let i = 0; i < 12; i++) {
-        c.save(); c.translate(32, 32); c.rotate(i * Math.PI / 6);
+        c.save(); c.translate(32, 32); c.rotate((i + (t === null ? 0 : t * 2)) * Math.PI / 6);
         fill(c, i % 2 ? 'M-3.2 -17 L0 -24 L3.2 -17 Z' : 'M-4.2 -17 L0 -30 L4.2 -17 Z', '#e0a52c');
         c.restore();
       }
@@ -230,17 +284,28 @@ window.FB = window.FB || {};
   I.has = function (group, id) { return own(GROUPS[group].art, id); };
 
   /* ---------- the sheets ---------- */
-  let sheets = {}, sheetOrder = [], marks = null, ratio = 0;
+  let sheets = {}, sheetOrder = [], loops = {}, loopOrder = [], marks = null, ratio = 0;
 
   function release(canvas) { if (canvas) { canvas.width = 0; canvas.height = 0; } }
   /* Free every sheet; they are painted again when next needed. */
   I.reset = function () {
     Object.keys(sheets).forEach(function (key) { release(sheets[key].canvas); });
+    freeLoops();
     if (marks) release(marks.canvas);
     sheets = {}; sheetOrder = []; marks = null; ratio = 0;
   };
+  // free the loops at one size, or all of them
+  function freeLoops(px) {
+    loopOrder = loopOrder.filter(function (key) {
+      if (px && loops[key].px !== px) return true;
+      release(loops[key].canvas);
+      delete loops[key];
+      return false;
+    });
+  }
   /* Free the weather signs, for a map that shows no weather. */
   I.freeWeather = function () {
+    freeLoops();
     sheetOrder = sheetOrder.filter(function (key) {
       if (key.indexOf('weather.') !== 0) return true;
       release(sheets[key].canvas);
@@ -256,12 +321,14 @@ window.FB = window.FB || {};
     Object.keys(sheets).sort().forEach(function (key) {
       rows.push({ name:'mapIcons.' + key, canvas:sheets[key].canvas });
     });
+    loopOrder.forEach(function (key) { rows.push({ name:'mapIcons.loop.' + key, canvas:loops[key].canvas }); });
     if (marks) rows.push({ name:'mapIcons.levels', canvas:marks.canvas });
     return rows;
   };
   I.bytes = function () {
     let total = 0;
     for (const key in sheets) total += sheets[key].canvas.width * sheets[key].canvas.height * 4;
+    for (const key in loops) total += loops[key].canvas.width * loops[key].canvas.height * 4;
     if (marks) total += marks.canvas.width * marks.canvas.height * 4;
     return total;
   };
@@ -275,13 +342,14 @@ window.FB = window.FB || {};
     return canvas;
   }
   /* One picture, px device pixels large, into a cell at x: the drawing, its
-     ink line and its parchment edge, both grown from its own outline. */
-  function paintCell(ctx, draw, px, x) {
+     ink line and its parchment edge, both grown from its own outline. t is the
+     place in a loop, null for the still picture. */
+  function paintCell(ctx, draw, px, x, t) {
     const pad = padOf(px), full = px + pad * 2;
     const raw = canvasOf(full, full), shape = canvasOf(full, full);
     const r = raw.getContext('2d'), s = shape.getContext('2d');
     r.translate(pad, pad); r.scale(px / 64, px / 64);
-    draw(r);
+    draw(r, t === undefined ? null : t);
     const ink = Math.max(0.75, px * 0.034), edge = ink + Math.max(1.1, px * 0.05);
     for (const pass of [[EDGE, edge], [INK, ink]]) {
       s.globalCompositeOperation = 'copy';
@@ -331,6 +399,56 @@ window.FB = window.FB || {};
       Math.round(x - full / 2), Math.round(y - full / 2), full, full);
   };
 
+  /* ---------- loops of the weather signs ---------- */
+  I.STEP_MS = STEP_MS;
+  const calm = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  /* Whether pictures may move now: not with reduced motion, on a hidden page,
+     during a skip, on a phone, or with Map detail set to Simple. */
+  I.mayMove = function () {
+    const T = FB.mapTiles;
+    return !(calm && calm.matches) && !document.hidden && !(FB.game && FB.game.fastForwarding) &&
+      !!T && T.active() && !T.isPhone();
+  };
+  // which picture a sign's loop shows at a step
+  I.loopPicture = function (id, step) { return Math.floor(step / (HOLD[id] || 2)) % PICTURES; };
+  /* Copy one picture of a sign's loop into a canvas of its own, over what is
+     there. 0 when it is not painted yet and paint is false, so that a caller
+     can spread the painting; else 1, or 2 when it had to be painted. */
+  I.drawLoop = function (ctx, id, picture, px, paint) {
+    const key = id + '.' + px, full = I.cellSize(px);
+    let sheet = loops[key], result = 1;
+    if (!sheet) {
+      if (!paint) return 0;
+      if (loopOrder.length >= MAX_LOOPS) {
+        const oldest = loopOrder.shift();
+        release(loops[oldest].canvas);
+        delete loops[oldest];
+      }
+      const canvas = canvasOf(full * PICTURES, full);
+      sheet = loops[key] = { canvas:canvas, ctx:canvas.getContext('2d'), px:px, done:{} };
+    } else loopOrder.splice(loopOrder.indexOf(key), 1);
+    loopOrder.push(key); // the one used last is freed last
+    if (!sheet.done[picture]) {
+      if (!paint) return 0;
+      sheet.done[picture] = true;
+      sheet.ctx.save();
+      sheet.ctx.beginPath(); sheet.ctx.rect(picture * full, 0, full, full); sheet.ctx.clip();
+      paintCell(sheet.ctx, SIGNS[id], px, picture * full, picture / PICTURES);
+      sheet.ctx.restore();
+      result = 2;
+    }
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.drawImage(sheet.canvas, picture * full, 0, full, full, 0, 0, full, full);
+    return result;
+  };
+  /* Call when moving may have become allowed or forbidden. */
+  I.onMotionChange = function (act) {
+    document.addEventListener('visibilitychange', act);
+    if (calm && calm.addEventListener) calm.addEventListener('change', act);
+    else if (calm && calm.addListener) calm.addListener(act);
+  };
+
   /* ---------- level marks ---------- */
   const MARK_W = 22, MARK_H = 10;
   function paintMarks(c, level, x, y, u) {
@@ -376,6 +494,47 @@ window.FB = window.FB || {};
       if (GROUPS[group].art[name]) paintCell(c, GROUPS[group].art[name], px, 0);
     });
   };
+  /* A weather sign for a panel whose loop runs as long as it is on the page
+     and pictures may move. Only for a few at a time. */
+  let movers = [], moverSizes = [], moverTimer = null, moverStep = 0;
+  I.movingElement = function (id, size) {
+    const canvas = I.element('weather', id, size), px = Math.floor(size * (window.devicePixelRatio || 1));
+    if (!I.has('weather', id)) return canvas;
+    movers.push({ canvas:canvas, id:id, px:px, picture:-1 });
+    if (moverSizes.indexOf(px) < 0) moverSizes.push(px);
+    I.wake();
+    return canvas;
+  };
+  I.wake = function () {
+    if (movers.length && moverTimer === null && I.mayMove()) moverTimer = setTimeout(moveElements, STEP_MS);
+  };
+  function moveElements() {
+    moverTimer = null;
+    movers = movers.filter(function (m) { return document.body.contains(m.canvas); });
+    if (!movers.length) {
+      moverSizes.forEach(freeLoops);
+      moverSizes = [];
+      return;
+    }
+    const moving = I.mayMove();
+    let paints = 2;
+    moverStep++;
+    movers.forEach(function (m) {
+      const ctx = m.canvas.getContext('2d'), picture = moving ? I.loopPicture(m.id, moverStep) : -1;
+      if (picture === m.picture) return;
+      if (moving) {
+        const done = I.drawLoop(ctx, m.id, picture, m.px, paints > 0);
+        if (!done) return;
+        if (done === 2) paints--;
+      } else {
+        ctx.clearRect(0, 0, m.canvas.width, m.canvas.height);
+        paintCell(ctx, SIGNS[m.id], m.px, 0);
+      }
+      m.picture = picture;
+    });
+    I.wake();
+  }
+  I.onMotionChange(I.wake);
   I.levelElement = function (level) {
     return element(MARK_W, MARK_H, function (c, dpr) {
       paintMarks(c, level, MARK_W * dpr / 2, MARK_H * dpr / 2, dpr);

@@ -494,8 +494,12 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         await expect(panel.locator('[data-map-mode="weather"]')).toHaveAttribute('aria-pressed', 'true');
         await page.keyboard.press('x');
         await expect(panel.locator('[data-map-mode="resources"]')).toHaveAttribute('aria-pressed', 'true');
+        // the overlay shows the day, the view the season
+        await expect(panel.locator('[data-map-layer="weather"] [data-map-filter-status]')).toHaveText('On: today’s weather');
+        await expect(panel.locator('[data-map-mode="weather"] [data-map-filter-status]')).toHaveText('This season');
         await page.keyboard.press('Shift+W');
         await expect(panel.locator('[data-map-layer="weather"]')).toHaveAttribute('aria-pressed', 'false');
+        await expect(panel.locator('[data-map-layer="weather"] [data-map-filter-status]')).toHaveText('Off');
         expect(await page.evaluate(function () { return FB.game.uiPrefs.weatherOverlay; })).toBe(false);
         // at peace the War view is unavailable: its letter does nothing, and reaches no deed
         await page.keyboard.press('d');
@@ -523,15 +527,19 @@ describeSharedPage('weather on the map', sharedBoot, function () {
     async function ({ page }) {
       await page.evaluate(function () { FB.ui.setMapMode('weather'); });
       const key = page.locator('#map-key'), kinds = await page.evaluate(function () {
-        return Object.keys(FBDATA.weatherKinds).length;
+        return { seasons:Object.keys(FBDATA.weatherKinds).length,
+          days:Object.keys(FBDATA.dayWeatherKinds).map(function (id) { return FB.dayWeatherKindName(FB.state, id); }) };
       });
       await expect(key).toBeVisible();
-      await expect(key.locator('li')).toHaveCount(kinds);
+      await expect(key.locator('ul:not(.map-key-days) li')).toHaveCount(kinds.seasons);
+      await expect(key.locator('.map-key-days .map-key-name')).toHaveText(kinds.days);
+      await expect(key.locator('.map-key-days canvas')).toHaveCount(kinds.days.length);
       await expect(key.locator('.map-key-name').first()).toBeVisible();
       await page.setViewportSize({ width:390, height:844 });
       const fold = page.locator('#map-key-fold');
       await expect(fold).toHaveAttribute('aria-expanded', 'false');
       await expect(key.locator('.map-key-name').first()).toBeHidden();
+      await expect(key.locator('.map-key-days')).toBeHidden();
       const box = await fold.boundingBox();
       expect(box.height).toBeGreaterThanOrEqual(44);
       await fold.focus();
@@ -546,6 +554,115 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       await expect(key).toBeHidden();
       await expect(page.locator('#btn-mapmode')).toBeFocused();
       await expect(page.locator('#btn-mapmode')).toHaveAttribute('title', 'Map filters: Realm (R)');
+    });
+
+  test('signs move without a draw of the map, and hold still in Simple, on a phone, a hidden page, in a skip and with reduced motion',
+    async function ({ page }) {
+      // rain everywhere, seen from far enough out for several signs, with map tiles on
+      await page.evaluate(async function () {
+        const M = FB.map, O = FB.mapOverlays;
+        window.e2eMoving = { tiles:FB.mapTiles.enabled, dayAt:FB.dayWeatherKindAt };
+        FB.dayWeatherKindAt = function () { return 'rain'; };
+        FB.mapTiles.setEnabled(true);
+        O.reset();
+        O.finish();
+        M.centerOn(FB.state.player.provinceId, 1.5 * M.dpr, true);
+        M.render();
+        for (let i = 0; i < 300 && (M._raf || O.pending() || !FB.mapTiles.idle() || M.groundPending()); i++) {
+          await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+        }
+      });
+      // how many pictures were copied in a while, and whether the timer runs at its end
+      function watch() {
+        return page.evaluate(async function () {
+          const O = FB.mapOverlays, M = FB.map, copies = O.stats.copies, frames = M.frameCount;
+          await new Promise(function (resolve) { setTimeout(resolve, 600); });
+          return { copied:O.stats.copies > copies, moving:O.moving(), frames:M.frameCount - frames };
+        });
+      }
+      const still = { copied:false, moving:false, frames:0 };
+      try {
+        expect(await watch()).toEqual({ copied:true, moving:true, frames:0 });
+        expect(await page.evaluate(function () {
+          return FB.mapOverlays.canvases().some(function (row) { return /^mapIcons\.loop\./.test(row.name); });
+        })).toBe(true);
+        await page.emulateMedia({ reducedMotion:'reduce' });
+        await page.evaluate(function () { return new Promise(function (resolve) { setTimeout(resolve, 200); }); });
+        expect(await watch(), 'reduced motion').toEqual(still);
+        await page.emulateMedia({ reducedMotion:null });
+        expect((await watch()).copied, 'moves again').toBe(true);
+        for (const name of ['phone', 'hidden', 'skip', 'simple']) {
+          await page.evaluate(async function (which) {
+            const T = FB.mapTiles;
+            window.e2eMoving.isPhone = T.isPhone;
+            if (which === 'phone') T.isPhone = function () { return true; };
+            else if (which === 'hidden') Object.defineProperty(document, 'hidden', { configurable:true, value:true });
+            else if (which === 'skip') FB.game.fastForwarding = true;
+            else T.setEnabled(false);
+            // the next step notices it, and in Simple the frames that follow the change are over
+            await new Promise(function (resolve) { setTimeout(resolve, 400); });
+          }, name);
+          const seen = await watch();
+          expect([seen.copied, seen.moving], name).toEqual([false, false]);
+          await page.evaluate(function () {
+            FB.mapTiles.isPhone = window.e2eMoving.isPhone;
+            delete document.hidden;
+            FB.game.fastForwarding = false;
+            FB.mapTiles.setEnabled(true);
+            FB.map.render();
+          });
+          expect((await watch()).copied, 'moves again after ' + name).toBe(true);
+        }
+        // switched off, no layer, timer or canvas of the overlay is left
+        expect(await page.evaluate(function () {
+          const O = FB.mapOverlays;
+          O.setWeatherOn(false);
+          return { layers:document.querySelectorAll('#map-weather, #map-weather-signs').length, moving:O.moving(),
+            pending:O.pending(), signs:O.signList().length,
+            canvases:O.canvases().filter(function (row) { return /^mapOverlays\.|\.weather\./.test(row.name); }).length };
+        })).toEqual({ layers:0, moving:false, pending:false, signs:0, canvases:0 });
+        expect((await watch()).copied, 'nothing moves while it is off').toBe(false);
+      } finally {
+        await page.emulateMedia({ reducedMotion:null });
+        await page.evaluate(function () {
+          if (window.e2eMoving.isPhone) FB.mapTiles.isPhone = window.e2eMoving.isPhone;
+          delete document.hidden;
+          FB.game.fastForwarding = false;
+          FB.dayWeatherKindAt = window.e2eMoving.dayAt;
+          FB.mapTiles.setEnabled(window.e2eMoving.tiles);
+          delete window.e2eMoving;
+          FB.mapOverlays.reset();
+        });
+      }
+    });
+
+  test('the county sheet shows the picture of today’s weather and changes it with the day',
+    async function ({ page }) {
+      const result = await page.evaluate(function () {
+        const s = FB.state, dayAt = FB.dayWeatherKindAt, day = s.date.day, out = [];
+        FB.dayWeatherKindAt = function (state, id, step) { return step % 2 ? 'storm' : 'clear'; };
+        function shown() {
+          const place = document.querySelector('#tab-prov [data-weather-sign]');
+          return place ? [place.getAttribute('data-weather-sign'), place.querySelectorAll('canvas').length] : null;
+        }
+        try {
+          s.date.day = 1;
+          FB.ui.selectProvince(s.player.provinceId);
+          out.push(FB.dayWeatherStep(s.date) % 2, shown());
+          s.date.day = 4;
+          FB.ui.refresh({ liveTick:true });
+          return new Promise(function (resolve) {
+            requestAnimationFrame(function () { requestAnimationFrame(function () {
+              out.push(shown());
+              FB.dayWeatherKindAt = dayAt;
+              s.date.day = day;
+              FB.ui.refresh();
+              resolve(out);
+            }); });
+          });
+        } catch (error) { FB.dayWeatherKindAt = dayAt; s.date.day = day; throw error; }
+      });
+      expect(result).toEqual([0, ['fair', 1], ['storms', 1]]);
     });
 
   test('a world without weather offers neither the view nor the layer, and a faulty look table is named',
