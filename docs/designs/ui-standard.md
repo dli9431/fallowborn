@@ -85,7 +85,7 @@ Neutral text has two roles, ivory main text and parchment helper text, kept dist
 
 Readability is a layout budget. Wrap text rather than shrink it; compact layouts keep or increase sizes. Action buttons never flex-shrink their text out of their borders.
 
-Desktop scroll containers use the shared narrow bronze thumb on a transparent track, and modal scroll bodies keep a small gutter before it; touch devices keep native overlay scrolling.
+Desktop scroll containers use the shared narrow bronze thumb on a transparent track, and modal scroll bodies keep a small gutter before it and a few pixels on the left, so the border and focus ring of a control at the edge are not cut off; touch devices keep native overlay scrolling.
 
 Desktop rows put short facts in aligned label/value columns; a fact with an explanatory value takes a full-width stacked row. Narrow and short layouts stack the label above the value without horizontal overflow.
 

@@ -2869,6 +2869,9 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
 #genmodal #gm-body {
   display: flex; flex-direction: column; min-height: 0; overflow-y: auto;
   padding-right: 10px;
+  /* what scrolls is clipped at the padding edge: room for the border and focus
+     ring of a control at the left edge, with the content where it was */
+  margin-left: -4px; padding-left: 4px;
   -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
 }
 .gm-heading, .equip-picker-heading { display: flex; gap: 8px; }

@@ -183,6 +183,13 @@ test('Self rank shows demesne details and Settings changes text and map presenta
 
     await expect(page.locator('#set-realm-highlight-change')).toBeVisible();
     await expect(page.locator('#gm-body')).toHaveCSS('padding-right', '10px');
+    // a checkbox at the left edge keeps clear of where the sheet is clipped
+    expect(await page.evaluate(function () {
+      const edge = document.getElementById('gm-body').getBoundingClientRect().left;
+      return Math.min.apply(null, Array.from(document.querySelectorAll('#gm-body .autorow input'), function (box) {
+        return box.getBoundingClientRect().left - edge;
+      }));
+    })).toBeGreaterThanOrEqual(3);
     await page.locator('#set-realm-highlight-change').scrollIntoViewIfNeeded();
 
     const pickerTarget = await page.evaluate(function () {
