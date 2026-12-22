@@ -722,7 +722,10 @@ test('ruler lookups find the delegate without reviewing other polities', async f
 test('ruler lookups inside one day match plain ones and follow a new delegate and a new coalition leader', async function ({ page }, testInfo) {
   const rid = await start(page, testInfo);
   const opening = await page.evaluate(function () {
-    const s = FB.state, M = FB.mobile, custody = FB.justiceCustodyOf, day = {};
+    const s = FB.state, M = FB.mobile, custody = FB.justiceCustodyOf, day = {}, me = s.chars[s.player.charId];
+    // The opening may hold no one but rulers and the player.
+    FB.makeCharacter(s, { name:'Common Person', station:1, born:s.date.year - 30,
+      culture:me.culture, religion:me.religion, traits:[] });
     const living = Object.keys(s.chars).filter(function (id) { return !s.chars[id].dead; });
     function read(token, ids) {
       FB.dayRead = token;
@@ -738,7 +741,10 @@ test('ruler lookups inside one day match plain ones and follow a new delegate an
     // The leader is read live, so the same day sees the next one at once.
     const coalition = Object.keys(s.authority.governments).find(function (id) {
       const row = M.row(s, id), leader = row && !row.command && M.leader(s, id);
-      return leader && read(null, [leader.id])[0] === id;
+      if (!leader || read(null, [leader.id])[0] !== id) return false;
+      // One who rules nothing else, so that losing the coalition leaves no realm.
+      try { row.leaderId = null; return read(null, [leader.id])[0] === null; }
+      finally { row.leaderId = leader.id; }
     });
     const row = coalition && M.row(s, coalition), old = row && row.leaderId;
     const next = row && strangers.find(function (id) { return !s.chars[id].captive && !s.chars[id].exiled; });

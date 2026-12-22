@@ -3,6 +3,102 @@
   "sourceSha256": "503cca79163ba9eb237693c3da34d2b2c3fa9fb6c77f24a1d3e2e1d8a04f8c27",
   "patches": [
     {
+      "current": "    var units = FB.world && FB.world.landRouteUnits;\n    // the key of the two ids in order; route searches ask for every leg\n    return units && units[from < to ? from + '|' + to : to + '|' + from] || 1;\n",
+      "reference": "    var key = [from,to].sort().join('|');\n    return FB.world && FB.world.landRouteUnits && FB.world.landRouteUnits[key] || 1;\n"
+    },
+    {
+      "current": "  /* The sovereigns for whom realmControlsClaimCounties is true: whoever owns\n     every county of at least one set. */\n  function claimCountyOwners(state, sets) {\n    var owners = Object.create(null);\n    if (!Array.isArray(sets)) return owners;\n    for (var i = 0; i < sets.length; i++) {\n      var set = sets[i], owner = Array.isArray(set) && set.length ? state.owner[set[0]] : null;\n      if (owner && !owners[owner] && set.every(function (pid) {\n        return FB.world.byId[pid] && state.owner[pid] === owner;\n      })) owners[owner] = true;\n    }\n    return owners;\n  }\n\n",
+      "reference": ""
+    },
+    {
+      "current": "      const religionId = religionIds[religionIndex];\n",
+      "reference": "      const religionId = religionIds[religionIndex];\n      const source = FB.faithValue(state, religionId, 'head.officeId').sourceId;\n      if (source && source !== religionId) continue;\n"
+    },
+    {
+      "current": "      if (!vacancy || state.turn - vacancy.turn < wait) continue;\n      const rel = FB.religionOf(religionId, state);\n      const meta = rel && rel.head;\n      if (!meta) continue;\n      const source = FB.faithValue(state, religionId, 'head.officeId').sourceId;\n      if (source && source !== religionId) continue;\n",
+      "reference": "      const rel = FB.religionOf(religionId, state);\n      const meta = rel && rel.head;\n      if (!vacancy || !meta || state.turn - vacancy.turn < wait) continue;\n"
+    },
+    {
+      "current": "        // Hardly any realm holds the counties of the claim, so ask that first.\n        const candidates = [], owners = claimCountyOwners(state, meta.claimCounties);\n        for (const rid in owners) {\n",
+      "reference": "        const candidates = [];\n        for (const rid in state.realms) {\n"
+    },
+    {
+      "current": "     counties use the player's own construction deeds.\n     With work, an empty object the caller keeps, one call does one piece and\n     work.open stays true until the last. Nothing may act in between. */\n  FB.aiBuildingsYear = function (state, annualBudget, work) {\n    const whole = !work;\n    if (whole) work = {};\n    if (!work.steps) work.steps = aiBuildingsYear(state, annualBudget, whole);\n    do {\n      work.open = !work.steps.next().done;\n    } while (whole && work.open);\n  };\n\n  /* Each yield is a place where the pass may wait for the next frame: while the\n     fiscal snapshot is read, before a realm chooses and after each purchase,\n     which may read every account again. */\n  function* aiBuildingsYear(state, annualBudget, whole) {\n",
+      "reference": "     counties use the player's own construction deeds. */\n  FB.aiBuildingsYear = function (state, annualBudget) {\n"
+    },
+    {
+      "current": "    const changed = developmentChangesFor(state);\n    yield;\n",
+      "reference": "    const changed = developmentChangesFor(state);\n"
+    },
+    {
+      "current": "    const fiscalContext = { accountsOnly:true };\n    const snapshot = state.treasuryAccounting && state.treasuryAccounting.mode === 'active'\n      ? yield* FB.dayPhases.inPieces(whole, function (work) {\n        return FB.treasurySnapshot(state, fiscalContext, work);\n      }) : null;\n    if (annualBudget) annualBudget.snapshot = snapshot;\n    yield;\n",
+      "reference": "    const snapshot = state.treasuryAccounting && state.treasuryAccounting.mode === 'active'\n      ? FB.treasurySnapshot(state) : null;\n    if (annualBudget) annualBudget.snapshot = snapshot;\n"
+    },
+    {
+      "current": "\n    yield;\n    const realmIds = Object.keys(state.realms);\n",
+      "reference": "\n    const realmIds = Object.keys(state.realms);\n"
+    },
+    {
+      "current": "    const profiled = Object.create(null); // whether a building has profiles\n",
+      "reference": ""
+    },
+    {
+      "current": "      yield;\n      const reserveSeasons = FB.balanceFor(state, rid, 'realmReserveSeasons');\n      const maxPerYear = FB.balanceFor(state,rid,'aiMaxBuildingsPerYear');\n      // Read once a realm: no purchase below changes its ruler, aim or policy.\n",
+      "reference": "      const reserveSeasons = FB.balanceFor(state, rid, 'realmReserveSeasons');\n      const maxPerYear = FB.balanceFor(state,rid,'aiMaxBuildingsPerYear');\n"
+    },
+    {
+      "current": "        const priorities = FB.aiDecisions.buildingPriorities(state,rid,pid,buildingPriority,investment);\n        for (let bi = 0; bi < priorities.length; bi++) {\n          const priority = priorities[bi], bid = priority.id;\n          if (profiled[bid] === undefined) profiled[bid] = !!FB.buildingProfiles.ids(bid).length;\n          if (profiled[bid]) {\n            for (let slot=0; slot<settlements.length; slot++) {\n              const options = FB.buildingProfiles.aiChoices(state,{kind:'realm',id:rid},pid,slot,bid,investment).filter(function (q) {\n",
+      "reference": "        const priorities = FB.aiDecisions.buildingPriorities(state,rid,pid,buildingPriority);\n        for (let bi = 0; bi < priorities.length; bi++) {\n          const priority = priorities[bi], bid = priority.id;\n          if (FB.buildingProfiles.ids(bid).length) {\n            for (let slot=0; slot<settlements.length; slot++) {\n              const options = FB.buildingProfiles.aiChoices(state,{kind:'realm',id:rid},pid,slot,bid).filter(function (q) {\n"
+    },
+    {
+      "current": "            yield;\n",
+      "reference": ""
+    },
+    {
+      "current": "          builtThisYear++;\n          yield;\n",
+      "reference": "          builtThisYear++;\n"
+    },
+    {
+      "current": "      }\n    }\n  }\n\n  /* The yearly realm simulation asks the same two global questions many\n",
+      "reference": "      }\n    }\n  };\n\n  /* The yearly realm simulation asks the same two global questions many\n"
+    },
+    {
+      "current": "  /* Systems loaded later add what they do once the year has settled its realms:\n     functions of the state, run in the order they were added. */\n  FB.worldYearParts = [];\n\n  /* The world's year. FB.worldTick(state) does all of it at once and returns the\n     annual context. With a second argument, an empty object the caller keeps, it\n     does one piece a call: year.open stays true until the last piece, whose call\n     returns the context. Nothing outside may act on the campaign in between. */\n  FB.worldTick = function (state, year) {\n    const whole = !year;\n    if (whole) year = {};\n    if (!year.work) {\n      year.open = true;\n      year.label = 'World annual phase: preparation';\n      year.work = worldYear(state, year, whole);\n    }\n    const timing = FB.game && FB.game._fastForwardTiming;\n    let row = timing && year.label ? timing.enter(year.label) : null;\n    try {\n      for (;;) {\n        const piece = year.work.next();\n        if (piece.done) return piece.value;\n        if (piece.value !== undefined) {\n          year.label = piece.value;\n          if (row) timing.leave(row);\n          row = whole && timing && year.label ? timing.enter(year.label) : null;\n        }\n        if (!whole) return null;\n      }\n    } finally { if (row) timing.leave(row); }\n  };\n\n  /* Each yield is a place where the year may wait for the next frame. One with a\n     text begins the part of that name; a plain one goes on with the same part.\n     Everything the parts share lives here, so a wait changes nothing. */\n  function* worldYear(state, year, whole) {\n    const timing = FB.game && FB.game._fastForwardTiming;\n",
+      "reference": "  FB.worldTick = function (state) {\n    const timing = FB.game && FB.game._fastForwardTiming;\n    let phase = timing && timing.enter('World annual phase: preparation');\n"
+    },
+    {
+      "current": "      yield;\n      FB.checkAllCrownRecognition(state);\n      yield;\n      if (FB.realmStandingYearly) FB.realmStandingYearly(state);\n      yield 'World annual phase: fortifications and population';\n      if (FB.fortAIYear) FB.fortAIYear(state);\n      yield;\n      if (FB.populationYear) FB.populationYear(state);\n      yield 'World annual phase: religion';\n      if (FB.religionYear && FB.systemAvailable(state, 'ruler_conversion')) FB.religionYear(state);\n      yield;\n      if (FB.papacyYearly && FB.systemAvailable(state, 'papacy')) FB.papacyYearly(state);\n      yield;\n      if (FB.greatHolyWarYearly && FB.systemAvailable(state, 'great_holy_wars')) FB.greatHolyWarYearly(state);\n      yield 'World annual phase: indexes and family links';\n",
+      "reference": "      FB.checkAllCrownRecognition(state);\n      if (FB.realmStandingYearly) FB.realmStandingYearly(state);\n      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: fortifications and population'); }\n      if (FB.fortAIYear) FB.fortAIYear(state);\n      if (FB.populationYear) FB.populationYear(state);\n      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: religion'); }\n      if (FB.religionYear && FB.systemAvailable(state, 'ruler_conversion')) FB.religionYear(state);\n      if (FB.papacyYearly && FB.systemAvailable(state, 'papacy')) FB.papacyYearly(state);\n      if (FB.greatHolyWarYearly && FB.systemAvailable(state, 'great_holy_wars')) FB.greatHolyWarYearly(state);\n      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: indexes and family links'); }\n"
+    },
+    {
+      "current": "      yield 'World annual phase: realm families and rulers';\n",
+      "reference": "      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: realm families and rulers'); }\n"
+    },
+    {
+      "current": "        if (!r.alive || r.rebelFaction) continue;\n        yield;\n",
+      "reference": "        if (!r.alive || r.rebelFaction) continue;\n"
+    },
+    {
+      "current": "      yield 'World annual phase: vassal breakaways';\n",
+      "reference": "      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: vassal breakaways'); }\n"
+    },
+    {
+      "current": "        if (!r.alive || !r.liege || id === 'player') continue;\n        yield;\n",
+      "reference": "        if (!r.alive || !r.liege || id === 'player') continue;\n"
+    },
+    {
+      "current": "      yield 'World annual phase: alliances';\n",
+      "reference": "      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: alliances'); }\n"
+    },
+    {
+      "current": "        if (id === 'player' || !r.alive || r.liege) continue;\n        yield;\n        if (!FB.realmRank.isRoyal(r, state) || yearWars.has(id) ||\n",
+      "reference": "        if (id === 'player' || !r.alive || r.liege || !FB.realmRank.isRoyal(r, state) || yearWars.has(id) ||\n"
+    },
+    {
+      "current": "      yield 'World annual phase: ruler agency';\n      if (FB.rulerAgencyYearly) FB.rulerAgencyYearly(state, familyLinks);\n\n      yield 'World annual phase: AI buildings';\n      const annualBudget = {};\n      yield* FB.dayPhases.inPieces(whole, function (work) {\n        return FB.aiBuildingsYear(state, annualBudget, work);\n      });\n      yield;\n      if (FB.buildingSeasons.runAI(state)) annualBudget.snapshot = null;\n      yield;\n      if (FB.buildingOperations.runAI(state)) annualBudget.snapshot = null;\n      yield;\n      if (FB.treasurySurplusYear) {\n        yield* FB.dayPhases.inPieces(whole, function (work) {\n          return FB.treasurySurplusYear(state, annualBudget.snapshot, work);\n        });\n      }\n\n      for (const part of FB.worldYearParts) {\n        yield ''; // these have no timing row of their own\n        part(state);\n      }\n      return annualContext;\n    } finally { year.open = false; }\n  }\n",
+      "reference": "      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: ruler agency'); }\n      if (FB.rulerAgencyYearly) FB.rulerAgencyYearly(state, familyLinks);\n\n      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: AI buildings'); }\n      const annualBudget = {};\n      FB.aiBuildingsYear(state, annualBudget);\n      if (FB.buildingSeasons.runAI(state)) annualBudget.snapshot = null;\n      if (FB.buildingOperations.runAI(state)) annualBudget.snapshot = null;\n      if (FB.treasurySurplusYear) FB.treasurySurplusYear(state, annualBudget.snapshot);\n      return annualContext;\n    } finally { if (timing) timing.leave(phase); }\n  };\n"
+    },
+    {
       "current": "      // a community or city stays holder; only control of its county is won\n      const kept = !!FB.governments.support && FB.governments.support.keepsCounty(state, pid);\n",
       "reference": ""
     },
@@ -144,6 +240,12 @@
     }
   ],
   "laterRules": [
+    {
+      "commit": "the world year in pieces",
+      "reason": "Systems loaded after the world add their yearly part to this list as they load.",
+      "before": "  FB.worldTick = function (state) {\n",
+      "after": "  FB.worldYearParts = [];\n\n  FB.worldTick = function (state) {\n"
+    },
     {
       "commit": "the shared composition review",
       "reason": "Compositions call this reader for their mandatory graph. Both runs must review each date the same number of times.",

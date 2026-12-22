@@ -301,8 +301,11 @@ test('a day left open is finished before anything outside acts on the campaign o
         await freeOfInput();
         rows[name + ' holds'] = held && G.passDay(opts, always) === 'day' && ended === before.ended + 1;
       }
+      // F held down during the skip it started; without one it would begin a skip.
       const repeated = leaveOpen();
-      document.body.dispatchEvent(new KeyboardEvent('keydown', { key:'f', repeat:true, bubbles:true }));
+      G.fastForwarding = true;
+      try { document.body.dispatchEvent(new KeyboardEvent('keydown', { key:'f', repeat:true, bubbles:true })); }
+      finally { G.fastForwarding = false; }
       rows['repeated F'] = G.dayOpen();
       G.finishOpenDay();
       settled('finish', repeated, 1);

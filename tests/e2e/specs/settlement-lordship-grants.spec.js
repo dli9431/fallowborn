@@ -769,11 +769,17 @@ test('a grant recipient meets every condition and only people under the grantor 
     const weighed = all.reduce(function (sum, rid) {
       return sum + living.filter(function (id) { return suitable(id, rid); }).length;
     }, 0);
-    let asked = 0, actual;
+    // Standing looks the realm up itself for everyone; only the rule's own questions count.
+    const social = FB.socialStation, isFree = social.isFree, isGentle = social.isGentle;
+    let asked = 0, standing = 0, actual;
+    function aside(read) {
+      return function () { standing++; try { return read.apply(social, arguments); } finally { standing--; } };
+    }
     try {
-      FB.realmIdForRulerCharacter = function () { asked++; return lookup.apply(FB, arguments); };
+      FB.realmIdForRulerCharacter = function () { if (!standing) asked++; return lookup.apply(FB, arguments); };
+      social.isFree = aside(isFree); social.isGentle = aside(isGentle);
       actual = all.map(function (rid) { return living.filter(function (id) { return FB.settlementGrantRecipient(s, id, rid); }); });
-    } finally { FB.realmIdForRulerCharacter = lookup; }
+    } finally { FB.realmIdForRulerCharacter = lookup; social.isFree = isFree; social.isGentle = isGentle; }
     return { same:JSON.stringify(actual) === JSON.stringify(expected), local:actual[0].indexOf(local.id) >= 0,
       rulers:living.some(function (id) { return !!lookup(s, id); }), fewer:asked < weighed };
   });
