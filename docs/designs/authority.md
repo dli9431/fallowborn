@@ -325,6 +325,9 @@ all powers. `permission` maps exact operations to those powers while the
 legacy settlement grant adapter keeps its original quote. `consent` answers
 the old Council threshold and the two-party federate approval. `legitimacy`
 returns live source records rather than one universal number.
+Recognitions, claimants and rights leave `js/authority.js` as detached copies.
+Its own readers use the saved records in place and must not change them or
+hand them out.
 
 Field command requires the exact live host; realm ownership remains with its
 original realm. Judicial vicar and fiscal agent appointments can belong to

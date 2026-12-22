@@ -303,6 +303,10 @@
     return null;
   }
   Q.legitimacy = function (s, subject, place, sourceId) {
+    return legitimacyRecords(s, subject, place, sourceId).map(copy);
+  };
+  var legitimacyTransaction = null, appointmentsPending = false;
+  function legitimacyRecords(s, subject, place, sourceId) {
     if (!ref(s, subject)) return [];
     var at = place && scope(s, place), out = [], offices;
     if (place && !at) return out;
@@ -311,11 +315,16 @@
       if (!same(row.subject, subject) || !activeRecognition(s, row, readOffices) ||
           sourceId && row.source !== sourceId ||
           at && row.scope && !same(row.scope, at)) continue;
-      out.push(copy(row));
+      out.push(row);
     }
     return out;
-  };
-  var legitimacyTransaction = null, appointmentsPending = false;
+  }
+  /* The saved records behind Q.legitimacy, for readers in this file that neither
+     change a record nor hand it out. A replaced query answers here as well. */
+  var ownLegitimacy = Q.legitimacy;
+  function readLegitimacy(s, subject, place, sourceId) {
+    return (Q.legitimacy === ownLegitimacy ? legitimacyRecords : Q.legitimacy)(s, subject, place, sourceId);
+  }
   function legitimacySnapshot(s) {
     var subjects = [], out = [];
     list(s,'recognitions').forEach(function (r) {
@@ -346,7 +355,7 @@
   };
   function legitimacyBand(s,subject) {
     var sources = [];
-    Q.legitimacy(s,subject).forEach(function (r) {if (sources.indexOf(r.source) < 0) sources.push(r.source);});
+    readLegitimacy(s,subject).forEach(function (r) {if (sources.indexOf(r.source) < 0) sources.push(r.source);});
     return sources.length > 1 ? 'multiple_sources' : sources.length ? 'single_source' : 'none';
   }
   function legitimacyMoment(s,subject,before) {
@@ -982,18 +991,19 @@
   Q.rights = function (s, actor) {
     return list(s, 'rights').filter(function (row) {
       return same(row.beneficiary, actor);
-    }).map(function (row) {
-      return copy(Object.assign({}, row, { effective:activeRight(s, row) }));
-    });
+    }).map(function (row) { return rightView(s, row); });
   };
+  function rightView(s, row) {
+    return copy(Object.assign({}, row, { effective:activeRight(s, row) }));
+  }
   /* Recovery of county jurisdiction, independent of revenue or appointments.
      Return detached evidence so a war quote can revalidate the exact right. */
   Q.territorialClaims = function (s, actor, provinceId) {
     if (!ref(s, actor)) return [];
-    return Q.rights(s, actor).filter(function (row) {
-      return row.effective && row.power === 'peace' && row.scope.kind === 'county' &&
-        (!provinceId || row.scope.id === provinceId);
-    });
+    return list(s, 'rights').filter(function (row) {
+      return same(row.beneficiary, actor) && row.power === 'peace' && activeRight(s, row) &&
+        row.scope.kind === 'county' && (!provinceId || row.scope.id === provinceId);
+    }).map(function (row) { return rightView(s, row); });
   };
   FB.authorityEstablishRight = function (s, terms) {
     terms = terms || {};
@@ -1338,7 +1348,7 @@
     });
   }
   function officeImperialMandate(s, ruler, requirement) {
-    return !requirement || !requirement.imperialOnly || ruler && FB.officeClaimants(s).some(function (claim) {
+    return !requirement || !requirement.imperialOnly || ruler && claimantRecords(s).some(function (claim) {
       return same(claim.holder, { kind:'character', id:ruler.id }) && claim.legitimacy.length > 0;
     });
   }
@@ -1411,7 +1421,7 @@
     var t = q.terms, patron = Q.realmReference(t.institutionId);
     var source = officeCommissionSource(FBDATA.authorityOffices[t.officeId]);
     if (!source) return false;
-    var proof = Q.legitimacy(s, t.holder, t.scope, source).filter(function (row) {
+    var proof = readLegitimacy(s, t.holder, t.scope, source).filter(function (row) {
       return same(row.issuer, patron) && same(row.scope, t.scope);
     })[0];
     if (!proof) {
@@ -1479,7 +1489,10 @@
     }
     return FB.authorityAppointmentTransition(s, q.id, q.action);
   };
-  FB.officeClaimants = function (s) {
+  FB.officeClaimants = function (s) { return claimantRecords(s).map(copy); };
+  /* The same list with the saved holders, scopes and recognitions themselves,
+     for readers in this file that change none of them. */
+  function claimantRecords(s) {
     if (!FB.systemAvailable(s, 'roman_offices')) return [];
     var out = [], claimOffices = FB.officeMandates ? FB.officeMandates.claimOffices() : {};
     for (var row of list(s, 'appointments')) if ((row.officeId === 'imperial_office' || claimOffices[row.officeId]) &&
@@ -1490,15 +1503,15 @@
           other.officeId === row.officeId && other.institutionId === row.institutionId && same(other.holder, row.holder);
       });
       var effective = claims.some(function (claim) { return activeAppointment(s, claim); });
-      out.push({ officeId:row.officeId, institutionId:row.institutionId, holder:copy(row.holder), scope:copy(row.scope),
+      out.push({ officeId:row.officeId, institutionId:row.institutionId, holder:row.holder, scope:row.scope,
         status:effective ? 'active' : 'contested',
-        legitimacy:Q.legitimacy(s, row.holder, row.scope),
-        history:copy(list(s, 'recognitions').filter(function (proof) {
+        legitimacy:readLegitimacy(s, row.holder, row.scope),
+        history:list(s, 'recognitions').filter(function (proof) {
           return same(proof.subject, row.holder) && (!proof.scope || same(proof.scope, row.scope));
-        })) });
+        }) });
     }
     return out;
-  };
+  }
   FB.legitimacySourceHasMandate = function (sourceId, mandate) {
     var def = FBDATA.legitimacySources[sourceId];
     return !!def && def.mandate === mandate;
@@ -1509,7 +1522,7 @@
     return null;
   };
   FB.legitimacyByMandate = function (s, subject, scope, mandate) {
-    return Q.legitimacy(s,subject,scope).filter(function (row) { return FB.legitimacySourceHasMandate(row.source,mandate); });
+    return readLegitimacy(s,subject,scope).filter(function (row) { return FB.legitimacySourceHasMandate(row.source,mandate); }).map(copy);
   };
   FB.officeRecognitionMandates = function (s, actor) {
     var a = ref(s, actor), out = [];
@@ -1544,7 +1557,7 @@
     return out;
   };
   FB.officeClaimQuote = function (s, actor, claimant, mandate, action) {
-    var claims = FB.officeClaimants(s), claim = claimant && claims.filter(function (row) {
+    var claims = claimantRecords(s), claim = claimant && claims.filter(function (row) {
       return (!claimant.officeId || row.officeId === claimant.officeId) && row.institutionId === claimant.institutionId && same(row.holder, claimant.holder);
     })[0], a = ref(s, actor), available = FB.officeRecognitionMandates(s, actor);
     var valid = mandate && available.some(function (row) { return sameQuote(row, mandate); });
@@ -1624,10 +1637,10 @@
       return row.institutionId === rid && row.officeId === 'imperial_office' && row.status !== 'removed' &&
         row.appointerGeneration !== FB.realmRulerGeneration(s, rid);
     });
-    var claims = FB.officeClaimants(s).filter(function (row) { return row.institutionId === rid; });
+    var claims = claimantRecords(s).filter(function (row) { return row.institutionId === rid; });
     if (claims.length || successionClaim) {
       var at = Q.realmReference(rid), source = FB.legitimacySourceFor(s,'succession',actor,FBDATA.authorityOffices.imperial_office.recognitionSources);
-      var proof = source && Q.legitimacy(s,holder,at,source)[0];
+      var proof = source && readLegitimacy(s,holder,at,source)[0];
       /* An explicit deposition or vacancy is not undone just because a
          seasonal AI pass found no active emperor. */
       if (successionClaim && source && !list(s, 'appointments').some(function (row) {
@@ -1637,7 +1650,7 @@
         FB.authorityAppoint(s, { officeId:'imperial_office', institutionId:rid, appointer:actor,
           holder:holder, scope:at, recognitionId:proof && proof.id });
       }
-      var current = FB.officeClaimants(s).filter(function (row) {
+      var current = claimantRecords(s).filter(function (row) {
         return row.institutionId === rid && same(row.holder, holder);
       })[0];
       if (current) {
