@@ -6213,8 +6213,21 @@ FB.CHANGELOG = [
       FB.hashSeed(c.id + ':' + s.date.year) % 4];
   }
 
-  /* ---------- yearly aging, mortality, coming of age ---------- */
-  function yearlyLife(s, annualContext) {
+  /* ---------- yearly aging, mortality, coming of age ----------
+     yearlyLife(s, annualContext) does all of it at once. With a third argument,
+     an empty object the caller keeps, it does one piece a call: life.open stays
+     true until the last piece. Nothing outside may act on the campaign in between. */
+  function yearlyLife(s, annualContext, life) {
+    const whole = !life;
+    if (whole) life = {};
+    if (!life.work) life.work = yearOfLife(s, annualContext);
+    do {
+      life.open = !life.work.next().done;
+    } while (whole && life.open);
+  }
+  /* Each yield is a place where the year may wait for the next frame. The family
+     links and the mortality inputs are read once, before the first death. */
+  function* yearOfLife(s, annualContext) {
     const p = s.player;
     const me = s.chars[p.charId];
     const year = s.date.year;
@@ -6270,6 +6283,7 @@ FB.CHANGELOG = [
 
     // the wider family weds, bears children, and is mourned
     kinLifeTick(s);
+    yield;
     const familyLinks = FB.familyLinksSnapshot
       ? FB.familyLinksSnapshot(s) : null;
     const kinRel = familyLinks ? familyLinks.kinById : FB.kinOf(s).byId;
@@ -6469,8 +6483,10 @@ FB.CHANGELOG = [
             }
           }
         }, { relation: kinRel[c.id].toLowerCase(), name: c.name, age: a }));
+        yield; // a death settles recognitions and offices, by far the longest work here
       }
     }
+    yield;
 
     if (FB.localFolkYear) FB.localFolkYear(s);
     if (FB.schoolingYearEvents) FB.schoolingYearEvents(s, schoolingAnnual);

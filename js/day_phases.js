@@ -319,7 +319,7 @@ window.FB = window.FB || {};
   add('play.storyYear', 910, 'newYear', 'play', function () { return FB.stories; }, function (s) { FB.stories.year(s); });
   add('play.tournamentSeason', 920, 'seasonBoundary', 'play', function (s) { return FB.tournaments && FB.systemAvailable(s, 'tournaments'); }, function (s) { FB.tournaments.season(s); });
   add('play.autosave', 930, 'seasonBoundary', 'play', null, function () { FB.save.autosave(); });
-  add('play.yearlyLife', 940, 'newYear', 'play', null, function (s, p, c) { c.helpers.yearlyLife(s, c.annualContext); });
+  add('play.yearlyLife', 940, 'newYear', 'play', null, function (s, p, c) { pieces(s, c, function (state, life) { c.helpers.yearlyLife(state, c.annualContext, life); }); });
   add('play.yearlyDeath', 950, 'newYear', 'play', null, function (s, p, c) { if (p.dead) c.stop('dead'); });
 
   add('play.fiscalDay', 960, 'daily', 'play', null, function (s) { FB.fiscalDay(s); });

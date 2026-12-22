@@ -12,7 +12,7 @@ dependsOnRuntime(__filename, [
   'js/place_names.js',
   'index.html', 'js/main.js', 'js/day_phases.js', 'js/systems.js', 'js/util.js',
   'js/events.js', 'js/intrigue.js', 'js/world.js', 'js/fiscal.js', 'js/save.js', 'js/save_v4.js',
-  'js/ui_misc.js', 'js/music.js'
+  'js/ui_misc.js', 'js/music.js', 'js/model.js', 'js/modifiers.js', 'js/authority.js'
 ]);
 const root = path.resolve(__dirname, '../../..');
 
@@ -435,6 +435,66 @@ test('preflight blockers stop before focus, date, RNG, UID or campaign mutation'
         calls:cause === 'intrigue' ? ['intrigue death'] : ['market', 'fiscalDay', 'living save'] });
     });
 });
+
+/* A skip may wait after each death of the year. The registered phase is run as
+   the dispatcher runs it, first whole and then piece by piece. */
+test('a yearly life done death by death ends like one done at once, also when the protagonist dies',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function () {
+      const G = FB.game, D = FB.dayPhases, runDay = D.run, kill = FB.killChar, support = FB.countySupportYear;
+      const phase = D.list().find(function (row) { return row.id === 'play.yearlyLife'; });
+      G.setPaused(true); FB.ui.closeModal();
+      // The year end is a private helper of the clock, handed to every day.
+      let helpers = null;
+      D.run = function (opts, given) { helpers = given; };
+      try { G.passDay({}); } finally { D.run = runDay; }
+      const first = FB.state, me = first.chars[first.player.charId], elders = [];
+      for (let i = 0; i < 40; i++) {
+        elders.push(FB.makeCharacter(first, { sex:i % 2 ? 'f' : 'm', culture:me.culture,
+          religion:me.religion, born:784, traits:[] }).id);
+      }
+      me.born = 840; me.health = 8;
+      first.turn = 360; first.date = { year:868, season:0, day:1 };
+      const saved = FB.save.serialize();
+      function run(inPieces, old) {
+        FB.save.restore(JSON.parse(saved));
+        const s = FB.state, context = { game:G, helpers:helpers, inPieces:inPieces, unfinished:false,
+          annualContext:null, work:null };
+        let calls = 0, killed = 0, most = 0, drift = [];
+        if (old) s.chars[s.player.charId].born = 760; // guaranteed ordinary age mortality
+        FB.killChar = function () { killed++; return kill.apply(FB, arguments); };
+        FB.countySupportYear = function () { drift.push(killed); return support.apply(FB, arguments); };
+        let before = 0;
+        do {
+          context.unfinished = false; before = killed;
+          phase.run(s, s.player, context);
+          calls++; most = Math.max(most, killed - before);
+        } while (context.unfinished && calls < 5000);
+        return { calls:calls, killed:killed, most:most, drift:drift, dead:!!s.player.dead,
+          gone:elders.filter(function (id) { return s.chars[id].dead; }).length,
+          state:JSON.stringify(s), rng:FB.getRngState(), uid:FB.getUidCounter() };
+      }
+      function same(a, b) { return a.state === b.state && a.rng === b.rng && a.uid === b.uid; }
+      try {
+        const whole = run(false), pieces = run(true), oldWhole = run(false, true), oldPieces = run(true, true);
+        return { whole:whole.calls, pieces:pieces.calls, killed:[whole.killed, pieces.killed], gone:pieces.gone,
+          most:pieces.most, drift:[whole.drift, pieces.drift], dead:[whole.dead, pieces.dead],
+          same:same(whole, pieces), oldDead:[oldWhole.dead, oldPieces.dead],
+          oldKilled:[oldWhole.killed, oldPieces.killed], oldDrift:[oldWhole.drift, oldPieces.drift],
+          oldSame:same(oldWhole, oldPieces) };
+      } finally { FB.killChar = kill; FB.countySupportYear = support; }
+    });
+    expect(result.whole).toBe(1);
+    expect(result.gone).toBeGreaterThan(2);
+    expect(result.pieces).toBeGreaterThan(result.gone);
+    expect(result.killed[0]).toBe(result.killed[1]);
+    // The yearly drift comes once, after the last death.
+    expect(result.drift).toEqual([[result.killed[0]], [result.killed[0]]]);
+    expect(result).toMatchObject({ most:1, dead:[false, false], same:true,
+      oldDead:[true, true], oldKilled:[0, 0], oldDrift:[[], []], oldSame:true });
+  });
 
 test('manual deeds, recurring deeds and travel keep the existing focus branches',
   async function ({ page }, testInfo) {

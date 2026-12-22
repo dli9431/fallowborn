@@ -140,8 +140,8 @@ passes `pauseDay`; the ordinary clock and every deed do a whole day at once.
 
 A day that may stay open is started in pieces, and then a long phase may do its work
 in pieces too: it sets `c.unfinished`, keeps its place on the context, and the next
-`step` runs it again without asking its conditions. Two phases do so: the world's year
-and, in play, the season of offices and contracts.
+`step` runs it again without asking its conditions. Three phases do so: the world's year
+and, in play, the season of offices and contracts and the yearly life of the characters.
 
 `FB.worldTick(state)` does all of it; `FB.worldTick(state, year)`, with an
 object the caller keeps, does one piece a call and may wait between its parts and
@@ -156,6 +156,12 @@ each court that fills its offices, and before each later part. The list of court
 made once, before the first court acts. The church systems (lands, holy peace, factions
 and the choices of religious rulers) are functions in `FB.authoritySeasonParts`, run in
 script order; do not wrap `FB.authoritySeason`.
+
+The yearly life (`yearlyLife` in `js/main.js`) may wait after the wider family's
+weddings and births, after each death, and before the yearly drift of support,
+standing and councils. The family links and the mortality inputs are read once, before
+the first of these deaths, whether the year is done at once or in pieces. When the
+protagonist dies the rest of it is left out, as before.
 
 Readers that run on a timer, a frame or a hover must not look at half a day either,
 since a lookup could fill a cache of that turn too early. They wait while
@@ -1017,8 +1023,8 @@ of work, looked at after every phase, so one day may take several frames. A seas
 or yearly phase never starts in a frame that has already done daily work: it waits for
 the next one, which may then use 40 milliseconds. The larger budget keeps the last day
 of a season from spending most of its time waiting for frames. A single phase is never
-interrupted, except the two that can be done in pieces: the world's year and the season
-of offices. A phase or a piece of one can exceed either budget. Events, death, pause and season boundaries
+interrupted, except the three that can be done in pieces: the world's year, the season
+of offices and the yearly life. A phase or a piece of one can exceed either budget. Events, death, pause and season boundaries
 are still checked after each whole day: a day that is open goes on to its end even when
 the game was paused meanwhile, and its result is collected before the skip stops. A
 frame in which no day may open, because an input is being handled, counts as no day.
