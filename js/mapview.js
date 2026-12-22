@@ -1347,12 +1347,9 @@ window.FB = window.FB || {};
       borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys(z, tiled) : []);
   }
   function keysDiffer(a, b) { return a.some(function (key, i) { return key !== b[i]; }); }
-  // of FB.mapOverlays.groundKeys, which begin at 9: the season of the strokes and that of the wash
-  const SEASON_KEY = 9, WASH_KEY = 11;
+  const SEASON_KEY = 9; // the first of FB.mapOverlays.groundKeys
   function anotherSeason(a, b) {
-    return a.every(function (key, i) {
-      return key === b[i] || ((i === SEASON_KEY || i === WASH_KEY) && key && b[i]);
-    });
+    return a.every(function (key, i) { return key === b[i] || (i === SEASON_KEY && key && b[i]); });
   }
   /* A browser paints a canvas when it is first copied after a change. This
      makes it do so now, in the task that drew on it, not in the next frame. */
@@ -2654,11 +2651,9 @@ window.FB = window.FB || {};
   function flatShare(z) { return z >= SITE_Z_MID ? FB.clamp((z - SITE_Z_MID) / 2, 0, 1) : 0; }
   /* Whether the backdrop just drawn lacks the season's wash, so that it is laid
      over the frame: while two world images cross-fade, and until the dressed
-     copy of the one in use is painted, and over map tiles that do not carry it
-     themselves. */
+     copy of the one in use is painted. The tiles carry it themselves. */
   function washBare(tiled) {
-    if (!FB.mapOverlays) return false;
-    if (tiled) return !FB.mapTiles.carriesWash();
+    if (tiled || !FB.mapOverlays) return false;
     const image = M.simpleImage();
     return !image || !FB.mapOverlays.dressed(image);
   }

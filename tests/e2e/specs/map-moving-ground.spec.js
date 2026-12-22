@@ -200,24 +200,22 @@ test('a new season comes into a resting Full view without a frame drawn whole', 
       O.setView(view);
       H.show(false, 14);
       for (let i = 0; i < 4; i++) H.frame(true);
-      const old = H.pixels(), before = [g.frames, g.whole, T.stats.realmPaints];
+      const old = H.pixels(), before = [g.frames, g.whole];
       d.season = (season + 1) % 4;
       O.frame(); O.finish();
-      for (let i = 0; i < 3; i++) H.frame(true); // the Weather view's tiles still have to be painted
+      for (let i = 0; i < 3; i++) H.frame(true); // the tiles still have to be painted
       T.flush();
       for (let i = 0; i < 3; i++) H.frame(true);
-      const kept = g.frames - before[0], whole = g.whole - before[1], tiles = T.stats.realmPaints - before[2], now = H.pixels();
+      const kept = g.frames - before[0], whole = g.whole - before[1], now = H.pixels();
       H.frame(false); // drawn whole at rest, as smooth as the kept picture
       const all = H.pixels();
       d.season = season;
       O.frame(); O.finish(); T.flush();
-      return { view:view, kept:kept, whole:whole, tiles:tiles, changed:H.differing(old, all) > 0.004, off:H.differing(now, all) };
+      return { view:view, kept:kept, whole:whole, changed:H.differing(old, all) > 0.004, off:H.differing(now, all) };
     });
   });
   result.forEach(function (row) {
     expect([row.kept, row.whole, row.changed], (row.view || 'realm') + ' view').toEqual([6, 0, true]);
-    // the wash lies over the tiles; only the county colors of the Weather view are in them
-    expect(row.tiles > 0, (row.view || 'realm') + ' view paints tiles again').toBe(row.view === 'weather');
     expect(row.off, (row.view || 'realm') + ' view in the new season').toBeLessThan(0.0005);
   });
 });
@@ -432,30 +430,6 @@ test.describe('on a phone short of memory', function () {
     });
     expect(result).toEqual([{ zoom:1.2, moving:false, resting:false, bytes:false },
       { zoom:4, moving:false, resting:false, bytes:false }, { zoom:14, moving:true, resting:true, bytes:true }]);
-  });
-
-  test('Full holds the weather in its tiles, and a new season lays it into them again', async function ({ page }, testInfo) {
-    await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
-    await page.evaluate(prepare);
-    const result = await page.evaluate(function () {
-      const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, H = window.groundCheck, d = FB.state.date, season = d.season;
-      M.request = function () {}; // the frames are drawn here alone
-      H.show(false, 4);
-      const ground = T.stats.groundPaints, realm = T.stats.realmPaints;
-      let most = 0;
-      for (let i = 1; i <= 4; i++) {
-        d.season = (season + i) % 4;
-        O.frame(); O.finish(); T.flush();
-        H.frame(true); H.frame(true); H.frame(true);
-        const kept = H.pixels();
-        H.frame(false);
-        most = Math.max(most, H.differing(kept, H.pixels()));
-      }
-      return { tiled:T.active(), carries:T.carriesWash(), ground:T.stats.groundPaints - ground,
-        relaid:T.stats.realmPaints > realm, off:most };
-    });
-    expect(result).toEqual({ tiled:true, carries:true, ground:0, relaid:true, off:expect.any(Number) });
-    expect(result.off).toBeLessThan(0.0005);
   });
 
   test('a pan that came to rest gives its margin back, and a conquest then paints no ground again',

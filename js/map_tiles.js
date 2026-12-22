@@ -9,7 +9,8 @@
    painter the ground keeps the plain look of the base image. The realm layer
    is painted in one shared canvas and laid over the ground into the tile's
    view, so a tile keeps two canvases (its ground and its view) and a frame
-   copies one opaque image per tile. A frame only copies finished tiles;
+   copies one opaque image per tile. With memory to spare on desktop, a tile
+   with weather also keeps its view without it. A frame only copies finished tiles;
    missing ones are painted after the frame, and until then the simple base
    image fills their place so the map never shows a hole.
 
@@ -73,7 +74,7 @@ window.FB = window.FB || {};
     TILE:TILE, LEVELS:LEVELS, PHONE_TILE_RATIO:PHONE_TILE_RATIO, CAP_BYTES:CAP_BYTES,
     /* counters for tests and the performance diagnostic; frame describes the
        last drawn frame */
-    stats:{ groundPaints:0, realmPaints:0, evictions:0, capBlocked:0, frame:null, prepareMs:null,
+    stats:{ groundPaints:0, realmPaints:0, rewashes:0, evictions:0, capBlocked:0, frame:null, prepareMs:null,
       prepareWhere:null, workerPaints:0, workerMs:null, bandPaints:0, workerFailures:0,
       slices:0, sliceMaxMs:0, change:null, planLayouts:0, planReuses:0,
       boundsWhere:null, boundsMs:null, boundsChangeReads:0 }
@@ -196,6 +197,7 @@ window.FB = window.FB || {};
 
   /* ---------- memory ---------- */
   function freeEntry(e) {
+    dropBare(e);
     tileBytes -= bytesOf(e.ground) + bytesOf(e.view);
     if (e.ground) { e.ground.width = 0; e.ground.height = 0; }
     if (e.view) { e.view.width = 0; e.view.height = 0; }
@@ -290,6 +292,7 @@ window.FB = window.FB || {};
       const e = entries[key];
       if (e.ground) rows.push({ name:'mapTiles.' + key + '.ground', canvas:e.ground });
       if (e.view) rows.push({ name:'mapTiles.' + key + '.view', canvas:e.view });
+      if (e.bare) rows.push({ name:'mapTiles.' + key + '.bare', canvas:e.bare });
     });
     return rows;
   };
@@ -306,11 +309,17 @@ window.FB = window.FB || {};
     }
     return d;
   }
-  /* Drop the farthest tiles that are neither in view nor nearer than the
-     given distance, until the extra bytes fit under the cap. */
+  /* Drop copies without weather, then the farthest tiles that are neither in
+     view nor nearer than the given distance, until the extra bytes fit under
+     the cap. */
   function makeRoom(extra, nearer, keep, evenVisible) {
     const cap = T.capBytes();
     let used = fixedBytes(true) + tileBytes;
+    if (used + extra > cap) {
+      Object.keys(entries).forEach(function (key) {
+        if (used + extra > cap) used -= dropBare(entries[key]);
+      });
+    }
     while (used + extra > cap) {
       let worst = null, worstD = -1;
       Object.keys(entries).forEach(function (key) {
@@ -343,12 +352,14 @@ window.FB = window.FB || {};
      away than itself. */
   function ringRoom() {
     const far = [];
+    let spare = 0; // the copies without weather, which makeRoom drops first
     Object.keys(entries).forEach(function (key) {
-      if (visible[key]) return;
       const e = entries[key];
+      spare += bytesOf(e.bare);
+      if (visible[key]) return;
       far.push({ d:distanceOf(e.s, e.flat, e.tx, e.ty), bytes:bytesOf(e.ground) + bytesOf(e.view) });
     });
-    return { free:T.capBytes() - fixedBytes(true) - tileBytes, far:far };
+    return { free:T.capBytes() - fixedBytes(true) - tileBytes + spare, far:far };
   }
   /* Whether makeRoom would find these bytes for a ring tile, without
      dropping anything to find out. */
@@ -1262,27 +1273,63 @@ window.FB = window.FB || {};
     c.imageSmoothingEnabled = false;
     c.drawImage(e.ground, 0, 0);
     c.drawImage(realmTile, 0, 0, e.w, e.h, 0, 0, e.w, e.h);
-    // on a phone the season's weather lies over both (js/map_overlays.js)
-    e.washed = T.carriesWash() && !!FB.mapOverlays && FB.mapOverlays.washTile(c, e);
+    layWash(e, c, true);
+  }
+  /* The season's weather over a view that holds none (js/map_overlays.js).
+     fresh: the layers below it were laid just now. */
+  function layWash(e, c, fresh) {
+    const O = FB.mapOverlays, washes = !!O && O.washTouches(e.x0, e.y0, e.cw, e.ch);
+    if (!washes) dropBare(e);
+    else if (fresh || !e.bare) keepBare(e);
+    e.washed = washes && O.washTile(c, e);
     // in this painting task, not in the first frame that shows the tile
     FB.map.settleCanvas(e.view);
     e.we = washEpoch;
     e.stamp = ++changes;
   }
-  /* Whether the views of the tiles hold the season's weather. On phones they
-     do, since a pan there may have no room for the kept ground of js/mapview.js.
-     Elsewhere the weather is laid over the tiles in that kept ground, so a new
-     season paints no tile again. */
-  T.carriesWash = function () { return T.isPhone(); };
-  /* Another season's weather, or none. Where the tiles hold it, the finished
-     ones it changes have their realm layer laid again in painting tasks, and
-     show what they have until then. A tile without weather before and after
-     stays as it is. */
-  T.washChanged = function () {
-    if (!T.carriesWash()) {
-      if (T.active()) FB.map.request();
-      return;
+  /* A copy of the view before the weather is laid over it, so that the next
+     season's needs no realm layer. Only with bytes to spare beside a kept
+     ground that grows for a pan, and never on a phone, whose cap the tiles
+     need; makeRoom takes the copies back first. */
+  function keepBare(e) {
+    if (!e.bare) {
+      if (T.isPhone() ||
+          fixedBytes(true) + bytesOf(FB.map.canvas) + tileBytes + e.w * e.h * 4 > T.capBytes()) return;
+      e.bare = newTileCanvas(e);
     }
+    const c = e.bare.getContext('2d');
+    if (!c) { dropBare(e); return; }
+    c.drawImage(e.view, 0, 0);
+  }
+  function dropBare(e) {
+    if (!e.bare) return 0;
+    const held = bytesOf(e.bare);
+    tileBytes -= held;
+    e.bare.width = 0; e.bare.height = 0;
+    e.bare = null;
+    return held;
+  }
+  /* Give a tile that lacks nothing but the current weather its new wash,
+     over the copy without any or over a view that had none. False when its
+     realm layer has to be painted for it. */
+  function rewash(e) {
+    if (!ready(e) || (e.washed && !e.bare)) return false;
+    const c = e.view.getContext('2d');
+    if (!c) return false;
+    if (e.washed) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.imageSmoothingEnabled = false;
+      c.drawImage(e.bare, 0, 0);
+    }
+    layWash(e, c, false);
+    T.stats.rewashes++;
+    return true;
+  }
+  /* Another season's weather, or none: the finished tiles it changes get
+     theirs in painting tasks (rewash), and show what they have until then. A
+     tile without weather before and after stays as it is. */
+  T.washChanged = function () {
     washEpoch++;
     if (!T.active()) return;
     Object.keys(entries).forEach(function (key) {
@@ -1330,7 +1377,7 @@ window.FB = window.FB || {};
     if (!e) {
       e = { key:want.key, s:want.s, flat:want.flat, tx:want.tx, ty:want.ty,
         x0:geo.x0, y0:geo.y0, cw:geo.cw, ch:geo.ch, w:geo.w, h:geo.h,
-        ground:null, view:null, ge:-1, re:-1, we:-1, washed:false };
+        ground:null, view:null, bare:null, ge:-1, re:-1, we:-1, washed:false };
       entries[want.key] = e;
       entryCount++;
     }
@@ -1358,7 +1405,7 @@ window.FB = window.FB || {};
       T.stats.groundPaints++;
       T.stats.groundMs = now() - t0;
     }
-    if (!finished(e)) {
+    if (!finished(e) && !rewash(e)) {
       const t0 = now();
       paintLayer(e, 'realm');
       e.re = realmEpoch;
@@ -1433,7 +1480,7 @@ window.FB = window.FB || {};
       T.stats.bandPaints++;
       return nextLayer(j);
     }
-    if (j.epoch !== realmEpoch || finished(e) || e.ge !== groundEpoch) return true;
+    if (j.epoch !== realmEpoch || finished(e) || e.ge !== groundEpoch || rewash(e)) return true;
     const rows = cellLayerRows(e);
     if (j.row < rows) {
       const to = Math.min(rows, j.row + CELL_ROWS);

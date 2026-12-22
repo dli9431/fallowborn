@@ -142,7 +142,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         resourcesOff:0, resourcesOn:true });
     });
 
-  test('the wash is laid over finished map tiles or into one copy of the world image, and paints no tile again',
+  test('the wash is laid into the map tiles or one copy of the world image, not into every frame',
     async function ({ page }) {
       const result = await page.evaluate(function () {
         const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, s = FB.state, enabled = T.enabled;
@@ -196,15 +196,24 @@ describeSharedPage('weather on the map', sharedBoot, function () {
           const tilesOff = frame();
           O.setWeatherOn(true);
           O.finish();
-          // on desktop a new wash leaves every finished tile as it is
-          out.repainted = T.flush();
+          // the finished layers stay as they are: only the wash is laid
+          const layers = T.stats.groundPaints + T.stats.realmPaints;
+          out.relaid = T.flush() > 0;
+          out.layersKept = T.stats.groundPaints + T.stats.realmPaints === layers;
           const tilesOn = frame();
           out.tilesChanged = tilesOn !== tilesOff;
           out.tilePans = pan(function () { return T.stats.groundPaints + T.stats.realmPaints; });
           out.again = T.flush();
+          // tiles painted whole in this season look the same
+          T.visibleKeys().forEach(function (key) { T.drop(key); });
+          M.render();
+          T.flush();
+          out.sameWhole = frame() === tilesOn;
+          const painted = T.stats.groundPaints + T.stats.realmPaints;
           O.setWeatherOn(false);
           T.flush();
           out.restored = frame() === tilesOff;
+          out.layersKeptOff = T.stats.groundPaints + T.stats.realmPaints === painted;
           return out;
         } finally {
           s.date.year = year; s.date.season = season;
@@ -213,7 +222,8 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         }
       });
       expect(result).toEqual({ found:true, simplePans:0, copy:true, simpleChanged:true, copyFreed:true,
-        repainted:0, tilesChanged:true, tilePans:0, again:0, restored:true });
+        relaid:true, layersKept:true, tilesChanged:true, tilePans:0, again:0, sameWhole:true, restored:true,
+        layersKeptOff:true });
     });
 
   test('switching to the tiled map while the plain picture is painted in steps leaves nothing unfinished',
