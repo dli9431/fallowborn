@@ -18,10 +18,14 @@ dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'js/logistics.js',
   'js/climate.js',
   'js/title_ids.js',
+  'js/weather.js',
+  'js/county_resources.js',
   'data/markets.js',
   'data/market_profiles.js',
   'data/technology.js',
-  'data/climate.js'
+  'data/climate.js',
+  'data/county_resources.js',
+  'tests/e2e/fixtures/weather-neutral'
 ]));
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
@@ -32,6 +36,10 @@ const { engineSources } = require('../support/source-literals');
 const { quotedCounts } = require('../support/content-id-reviews');
 
 test.describe.configure({ mode:'parallel' });
+
+/* The mod that takes away weather and the effect of county resources, which
+   the recorded seasons predate (weather-neutral.spec.js). */
+const NEUTRAL_MOD = path.resolve(__dirname, '..', 'fixtures', 'weather-neutral', 'weather-neutral-mod.json');
 
 const SEASONS = [
   { id:'867', code:'ECONOMY-867-aethelred_wessex_867-winchester-m-Æthelred_I' },
@@ -134,7 +142,7 @@ const AUTOMATION = {
 
 async function startRuler(page, testInfo, season) {
   await useReleasedStartRules(page);
-  await openGame(page, testInfo);
+  await openGameWithMods(page, testInfo, [fs.readFileSync(NEUTRAL_MOD, 'utf8')]);
   /* The recorded values hold with only the data-systems default rows. */
   await keepDataSystemDefaults(page);
   const full = page.locator('#btn-choose-beginning');
@@ -214,13 +222,20 @@ function runMarketSeasons() {
 
   const counties = Object.keys(FB.world.byId).filter(land).sort();
   function capture() {
+    /* The recorded views predate the resources figure of each good. It must
+       be zero here, and is counted and left out of the view. */
+    let raised = 0;
     const views = counties.map(function (pid) {
       const view = FB.marketCounty(s, pid);
+      Object.keys(view.goods).forEach(function (id) {
+        if (view.goods[id].resources) raised++;
+        delete view.goods[id].resources;
+      });
       return [pid, view.goods, view.endowments.tags, view.shocks];
     });
     const source = FB.marketProvisionSource(s, p.provinceId);
     return { turn:s.turn, date:[s.date.year, s.date.season, s.date.day], rng:FB.getRngState() >>> 0,
-      uid:FB.getUidCounter(), hosts:(s.armies || []).length, wars:FB.ordinaryWars(s).length,
+      uid:FB.getUidCounter(), hosts:(s.armies || []).length, wars:FB.ordinaryWars(s).length, raised:raised,
       market:JSON.stringify(s.market), views:JSON.stringify(views),
       home:JSON.stringify([FB.marketHouseholdDemand(s), source, FB.marketPrice(s, p.provinceId, 'provisions')]) };
   }
@@ -245,6 +260,7 @@ function runMarketSeasons() {
 
 function fingerprint(capture) {
   const out = Object.assign({}, capture);
+  delete out.raised;
   ['market', 'views', 'home'].forEach(function (key) {
     out[key] = crypto.createHash('sha256').update(capture[key]).digest('hex');
   });
@@ -256,7 +272,10 @@ for (const season of SEASONS) {
     async function ({ page }, testInfo) {
       test.skip(!testInfo.project.name.endsWith('-served'), 'One served browser records the fingerprints.');
       await startRuler(page, testInfo, season);
-      const fingerprints = (await page.evaluate(runMarketSeasons)).map(fingerprint);
+      const captures = await page.evaluate(runMarketSeasons);
+      expect(captures.map(function (row) { return row.raised; }), 'goods raised by county resources')
+        .toEqual([0, 0, 0, 0]);
+      const fingerprints = captures.map(fingerprint);
       await testInfo.attach(season.id + '-market-fingerprints', {
         body:JSON.stringify(fingerprints), contentType:'application/json'
       });
