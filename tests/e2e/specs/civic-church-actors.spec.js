@@ -312,6 +312,108 @@ test('seasonal AI uses the same ballots, responds to extraction and does not rep
     changedTerms:true, taxDemand:true, carthageVacant:true });
 });
 
+test('continuing agreements match the complete facts as treatment, people and terms change', async function ({ page }, testInfo) {
+  await start476(page, testInfo);
+  const result = await page.evaluate(function () {
+    const s = FB.state, defs = FB.localInstitutionDefinitions(s);
+    const ids = FB.localInstitutionList(s).map(function (item) { return item.id; });
+    const player = { kind:'character', id:s.player.charId }, italy = { kind:'realm', id:'italy' };
+    // Every condition of an agreement, read from the complete facts of a quote.
+    function complete(id, subject) {
+      const def = defs[id], church = !!def.officeId || def.kind === 'congregation';
+      const f = FB.localInstitutionQuote(s, id, subject, 'petition').facts, p = f && f.pending;
+      const scope = def.provinceId ? { kind:'county', id:def.provinceId } : null;
+      return !!(p && p.stage === 'ratified' && f.representativeId && (church || f.consent) &&
+        p.representativeId === f.representativeId && p.owner === f.owner &&
+        p.ownerGeneration === f.ownerGeneration && p.subjectGeneration === f.subjectGeneration &&
+        (!p.terms.tolerance || !f.persecution) && (!p.terms.taxRelief || !f.extraction) &&
+        (church || f.faithId === def.religion || f.mediationIds.length > 0) && s.turn < p.expiresTurn &&
+        (!p.terms.contractId || (FB.political.contract(s, p.terms.contractId) || {}).effective) &&
+        FB.legitimacyByMandate(s, subject, scope, church ? 'religious_head' : 'community')
+          .some(function (row) { return row.id === p.recognitionId; }));
+    }
+    function check() {
+      let same = true, held = 0;
+      ids.forEach(function (id) {
+        const owner = defs[id].provinceId && FB.settlementCountyHolder(s, defs[id].provinceId);
+        [player, italy].concat(owner ? [{ kind:'realm', id:owner }] : []).forEach(function (subject) {
+          const consent = FB.localInstitutionConsent(s, id, subject);
+          if (consent !== complete(id, subject)) same = false;
+          if (consent) held++;
+        });
+      });
+      return { same:same, held:held, milan:FB.localInstitutionConsent(s, 'milan_council', italy) };
+    }
+    const out = { none:check() };
+    s.turn = 90; FB.localInstitutionsSeason(s);
+    const before = JSON.stringify(s), rng = FB.getRngState();
+    out.settled = check();
+    out.clean = before === JSON.stringify(s) && rng === FB.getRngState();
+    FB.addModifier(s, 'fiscal_extraction', 'milano');
+    out.extraction = check();
+    FB.removeModifier(s, 'fiscal_extraction', 'milano');
+    const identity = FB.political.governingIdentity(s, 'italy');
+    FB.authoritySetIdentity(s, 'italy', Object.assign({}, identity, { tolerance:'persecution' }));
+    out.persecution = check();
+    FB.authoritySetIdentity(s, 'italy', identity);
+    const speaker = s.chars[s.localInstitutions.milan_council.representativeId];
+    speaker.dead = true; out.vacant = check(); delete speaker.dead;
+    out.recovered = check();
+    s.turn = s.localInstitutions.milan_council.petitions['realm:italy'].expiresTurn;
+    out.expired = check();
+    out.nobody = FB.localInstitutionConsent(s, 'milan_council', null) || FB.localInstitutionConsent(s, 'missing', italy);
+    return out;
+  });
+  for (const key of ['none','settled','extraction','persecution','vacant','recovered','expired'])
+    expect(result[key].same, key).toBe(true);
+  expect(result.none.milan).toBe(false);
+  expect(result.settled.held).toBeGreaterThan(result.none.held);
+  expect(result.clean).toBe(true);
+  expect([result.settled.milan, result.extraction.milan, result.persecution.milan, result.vacant.milan,
+    result.recovered.milan, result.expired.milan, result.nobody]).toEqual([true, false, false, false, true, false, false]);
+});
+
+test('seasonal agreements that share their facts end in the same campaign as separate readings', async function ({ page }, testInfo) {
+  await start476(page, testInfo);
+  const result = await page.evaluate(function () {
+    const Q = FB.political, base = JSON.stringify(FB.state), rng = FB.getRngState(), uid = FB.getUidCounter();
+    const consent = FB.localInstitutionConsent, quote = FB.localInstitutionQuote;
+    const civic = Q.civicConsent, worship = Q.worshipProtected, governance = Q.communityGovernance;
+    function run(separate) {
+      const s = JSON.parse(base);
+      let reads = 0;
+      FB.state = s; FB.setRngState(rng); FB.setUidCounter(uid); FB.rebuildRulerIndex(s);
+      try {
+        Q.communityGovernance = function () { reads++; return governance.apply(Q, arguments); };
+        if (separate) {
+          // Dropping the passed answer makes every reader look for itself.
+          FB.localInstitutionConsent = function (state, id, subject) { return consent(state, id, subject); };
+          FB.localInstitutionQuote = function (state, id, subject, action, terms) { return quote(state, id, subject, action, terms); };
+          Q.civicConsent = function (state, pid) { return civic(state, pid); };
+          Q.worshipProtected = function (state, pid) { return worship(state, pid); };
+        }
+        s.turn = 90; FB.localInstitutionsSeason(s);
+        const settled = Object.keys(s.localInstitutions).filter(function (id) { return s.localInstitutions[id].history.length; }).length;
+        FB.addModifier(s, 'fiscal_extraction', 'milano');
+        s.turn = 180; FB.localInstitutionsSeason(s);
+        // A petition left open is taken up again, and one past its term is renewed.
+        const open = s.localInstitutions.milan_council.petitions['realm:italy'];
+        open.stage = 'petition'; open.retryTurn = 180;
+        s.turn = 270; FB.localInstitutionsSeason(s);
+        s.turn = 720; FB.localInstitutionsSeason(s);
+        return { state:JSON.stringify(s), rng:FB.getRngState(), uid:FB.getUidCounter(), settled:settled, reads:reads };
+      } finally {
+        FB.localInstitutionConsent = consent; FB.localInstitutionQuote = quote;
+        Q.civicConsent = civic; Q.worshipProtected = worship; Q.communityGovernance = governance;
+      }
+    }
+    const shared = run(false), separate = run(true);
+    return { state:shared.state === separate.state, rng:shared.rng === separate.rng, uid:shared.uid === separate.uid,
+      settled:shared.settled > 0, fewer:shared.reads < separate.reads };
+  });
+  expect(result).toEqual({ state:true, rng:true, uid:true, settled:true, fewer:true });
+});
+
 test('pending and ratified records round trip, legacy cast is reused, and malformed records fail closed', async function ({ page }, testInfo) {
   await start476(page, testInfo);
   const result = await page.evaluate(function () {

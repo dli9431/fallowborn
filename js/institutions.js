@@ -3348,12 +3348,22 @@ window.FB = window.FB || {};
       taxRelief:terms.taxRelief === true, contractId:typeof terms.contractId === 'string' ? terms.contractId : null };
   }
   function treatment(s, pid) {
-    var local = pid && FB.political.communityGovernance(s, pid);
-    return { governance:local || null,
-      consent:!pid || FB.political.civicConsent(s, pid).allowed,
+    // One reading of the county answers all three questions.
+    var local = pid && FB.political.communityGovernance(s, pid) || null;
+    return { governance:local,
+      consent:!pid || FB.political.civicConsent(s, pid, local).allowed,
       extraction:!!pid && (FB.hasModifier(s, 'fiscal_extraction', pid) ||
         !!(local && local.identity && local.identity.taxation === 'discriminatory' && local.otherCultureShare > 0)),
-      persecution:!!pid && !FB.political.worshipProtected(s, pid) };
+      persecution:!!pid && !FB.political.worshipProtected(s, pid, local) };
+  }
+  function faithOf(actor, subject) {
+    return actor && (subject.kind === 'realm' ? actor.realmReligionId : actor.religionId);
+  }
+  // Church support for the subject here from an office of the institution's faith.
+  function mediations(s, def, subject, offices) {
+    return FB.legitimacyByMandate(s, subject, county(def), 'religious_head').filter(function (rec) {
+      return offices[rec.issuer.id] && offices[rec.issuer.id].religionId === def.religion;
+    }).map(function (rec) { return rec.id; });
   }
   function facts(s, id, subject) {
     var offices = FB.religiousOffices(s);
@@ -3361,12 +3371,10 @@ window.FB = window.FB || {};
     var owner = controller(s, def);
     var actor = FB.political.actor(s, subject);
     var pending = record.petitions[subjectKey(subject)] || null;
-    var mediationIds = FB.legitimacyByMandate(s, subject, county(def), 'religious_head').filter(function (rec) {
-      return offices[rec.issuer.id] && offices[rec.issuer.id].religionId === def.religion;
-    }).map(function (rec) { return rec.id; });
+    var mediationIds = mediations(s, def, subject, offices);
     var policy = treatment(s, def.provinceId);
     return { representativeId:rep && rep.id || null, owner:owner,
-      faithId:actor && (subject.kind === 'realm' ? actor.realmReligionId : actor.religionId), mediationIds:mediationIds,
+      faithId:faithOf(actor, subject), mediationIds:mediationIds,
       ownerGeneration:owner ? FB.realmRulerGeneration(s, owner) : null,
       subjectGeneration:actor ? generation(s, subject) : null,
       standing:record.standing[subjectKey(subject)] || 0, pending:pending && copy(pending),
@@ -3376,12 +3384,15 @@ window.FB = window.FB || {};
       funds:subject.kind === 'character' ? subject.id === s.player.charId ? s.player.gold : 0 :
         subject.id === 'player' ? s.player.gold : FB.treasuryAvailable(s, subject.id) };
   }
-  FB.localInstitutionQuote = function (s, id, subject, action, terms) {
+  /* known: the facts of a quote for the same institution and subject since which
+     only their petition was written. The petition itself is always read anew. */
+  FB.localInstitutionQuote = function (s, id, subject, action, terms, known) {
     var def = FB.localInstitutionDefinitions(s)[id], record = row(s, id);
     var out = { allowed:false, reason:FB.T('This institution is unavailable.'), action:action,
       institutionId:id, subject:subject && copy(subject), cost:0, stamp:null };
     if (!enabled(s, def) || def.profileId || !record || !present(s, def) || !FB.political.actor(s, subject)) return out;
-    var f = facts(s, id, subject), pending = f.pending;
+    var asked = record.petitions[subjectKey(subject)] || null;
+    var f = known ? Object.assign({}, known, { pending:asked && copy(asked) }) : facts(s, id, subject), pending = f.pending;
     out.terms = termsCopy(terms || pending && pending.terms);
     out.facts = f;
     out.cost = action === 'ratify' && out.terms.provision ? 5 : 0;
@@ -3400,7 +3411,7 @@ window.FB = window.FB || {};
       if (!authorized && !localContract)
         reason = FB.T('Only the local household, controlling ruler, or a contracted service partner may petition.');
       else if (pendingLive && (['petition','bargain'].indexOf(pending.stage) >= 0 ||
-          pending.stage === 'ratified' && FB.localInstitutionConsent(s, id, subject)))
+          pending.stage === 'ratified' && FB.localInstitutionConsent(s, id, subject, f)))
         reason = FB.T('A petition or current agreement already exists.');
       else if (pending && s.turn < pending.retryTurn) reason = FB.T('Wait until the next season before petitioning again.');
     } else if (['bargain','ratify','refuse'].indexOf(action) < 0 || !pendingLive ||
@@ -3435,18 +3446,28 @@ window.FB = window.FB || {};
     out.stamp = JSON.stringify([id, subject, action, out.terms, f, contract]);
     return out;
   };
-  FB.localInstitutionConsent = function (s, id, subject) {
-    var def = FB.localInstitutionDefinitions(s)[id], r = row(s, id);
-    if (!enabled(s, def) || !r || !present(s, def) || !FB.political.actor(s, subject)) return false;
-    var f = facts(s, id, subject), p = f.pending;
-    return !!(p && p.stage === 'ratified' && f.representativeId && (church(def) || f.consent) &&
-      p.representativeId === f.representativeId && p.owner === f.owner &&
-      p.ownerGeneration === f.ownerGeneration && p.subjectGeneration === f.subjectGeneration &&
-      (!p.terms.tolerance || !f.persecution) && (!p.terms.taxRelief || !f.extraction) &&
-      (church(def) || f.faithId === def.religion || f.mediationIds.length > 0) &&
-      s.turn < p.expiresTurn && (!p.terms.contractId || (FB.political.contract(s, p.terms.contractId) || {}).effective) &&
-      FB.legitimacyByMandate(s, subject, county(def), church(def) ? 'religious_head' : 'community')
-        .some(function (r) { return r.id === p.recognitionId; }));
+  /* Asks the cheap questions first: most lapsed or missing agreements need no
+     look at the county or its recognitions. Every condition is a plain read, so
+     their order does not matter. policy is the county's treatment when the
+     caller has just read it. */
+  FB.localInstitutionConsent = function (s, id, subject, policy) {
+    var r = row(s, id), p = subject && r && r.petitions && r.petitions[subjectKey(subject)];
+    if (!p || p.stage !== 'ratified' || !(s.turn < p.expiresTurn)) return false;
+    var def = FB.localInstitutionDefinitions(s)[id];
+    if (!enabled(s, def) || !present(s, def)) return false;
+    var actor = FB.political.actor(s, subject);
+    if (!actor) return false;
+    var offices = FB.religiousOffices(s), rep = representative(s, def, r, offices), owner = controller(s, def);
+    if (!rep || !rep.id || p.representativeId !== rep.id || p.owner !== owner ||
+        p.ownerGeneration !== (owner ? FB.realmRulerGeneration(s, owner) : null) ||
+        p.subjectGeneration !== generation(s, subject)) return false;
+    if (p.terms.contractId && !(FB.political.contract(s, p.terms.contractId) || {}).effective) return false;
+    policy = policy || treatment(s, def.provinceId);
+    if (!church(def) && !policy.consent || p.terms.tolerance && policy.persecution ||
+        p.terms.taxRelief && policy.extraction) return false;
+    if (!church(def) && faithOf(actor, subject) !== def.religion && !mediations(s, def, subject, offices).length) return false;
+    return FB.legitimacyByMandate(s, subject, county(def), church(def) ? 'religious_head' : 'community')
+      .some(function (rec) { return rec.id === p.recognitionId; });
   };
   FB.localInstitutionRights = function (s, id, issuerId) {
     var def = FB.localInstitutionDefinitions(s)[id], r = row(s, id);
@@ -3525,12 +3546,15 @@ window.FB = window.FB || {};
   }
   FB.localInstitutionSettle = function (s, id, subject, terms) {
     if (FB.localInstitutionConsent(s, id, subject)) return copy(row(s, id).petitions[subjectKey(subject)]);
-    var actions = ['petition','bargain','ratify'];
+    // Petitioning and bargaining write only the petition, so the stages share
+    // the other facts. Ratifying is the last and nothing is asked after it.
+    var actions = ['petition','bargain','ratify'], known;
     for (var i = 0; i < actions.length; i++) {
       var p = row(s, id) && row(s, id).petitions[subjectKey(subject)];
-      var q = FB.localInstitutionQuote(s, id, subject, actions[i], terms);
+      var q = FB.localInstitutionQuote(s, id, subject, actions[i], terms, known);
+      known = q.facts;
       if (actions[i] === 'petition' && !q.allowed && p && ['petition','bargain'].indexOf(p.stage) >= 0 &&
-          FB.localInstitutionQuote(s, id, subject, 'bargain', terms).allowed) continue;
+          FB.localInstitutionQuote(s, id, subject, 'bargain', terms, known).allowed) continue;
       if (!q.allowed || !applyFresh(s, q)) return null;
     }
     return FB.localInstitutionConsent(s, id, subject) ? copy(row(s, id).petitions[subjectKey(subject)]) : null;
@@ -3591,7 +3615,7 @@ window.FB = window.FB || {};
       if (FB.isRealmAtWar(s, owner)) r.demands.push('protection');
       if (!FB.hasModifier(s, 'civic_provisioning', def.provinceId)) r.demands.push('provision');
       if (policy.extraction) r.demands.push('taxRelief');
-      if (owner === 'player' || p && (s.turn < p.retryTurn || FB.localInstitutionConsent(s, id, subject))) return;
+      if (owner === 'player' || p && (s.turn < p.retryTurn || FB.localInstitutionConsent(s, id, subject, policy))) return;
       if (!church(def) && FB.political.actor(s, subject).realmReligionId !== def.religion) {
         Object.keys(defs).some(function (seeId) {
           var see = defs[seeId];

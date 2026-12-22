@@ -200,14 +200,16 @@
       otherCultureShare:culture, tolerance:tolerance, annualSupport:delta,
       consentSupport:FB.countyPopularSupport(s, pid) + delta };
   };
-  Q.worshipProtected = function (s, pid) {
-    var local = Q.communityGovernance(s, pid);
+  /* A caller that has just read the county's community governance may pass it
+     to the next two reads, null when there is none. */
+  Q.worshipProtected = function (s, pid, local) {
+    if (local === undefined) local = Q.communityGovernance(s, pid);
     return !!local && local.tolerance !== 'persecution' &&
       !FB.countyModifierSnapshot(s, pid).some(function (record) { return record.id === 'persecuted_minorities'; });
   };
   /* A civic grant remains recorded even when communities refuse the bargain. */
-  Q.civicConsent = function (s, pid) {
-    var local = Q.communityGovernance(s, pid);
+  Q.civicConsent = function (s, pid, local) {
+    if (local === undefined) local = Q.communityGovernance(s, pid);
     if (!local) return { allowed:false, support:null, reason:'missing_scope' };
     var allowed = !local.identity || !local.identity.declared || local.consentSupport >= -25;
     return { allowed:allowed, support:local.consentSupport,
