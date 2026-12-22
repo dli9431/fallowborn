@@ -2147,8 +2147,12 @@
   }
   function dayMobileRealm(s,root,known,cid) {
     for (var n = 0; n < known.length; n++) {
-      var realmId = known[n];
-      if (!(root[realmId] && root[realmId].mobile) || !M.active(s,realmId)) continue;
+      var realmId = known[n], row = root[realmId] && root[realmId].mobile;
+      if (!row) continue;
+      // The native reader answers with the recorded leader or nobody. Most
+      // people lead nothing, so compare that person before the full check.
+      var recorded = s.chars[row.leaderId];
+      if (!recorded || recorded.id !== cid || !M.active(s,realmId)) continue;
       var person = M.leader(s,realmId);
       if (person && person.id === cid) return realmId;
     }

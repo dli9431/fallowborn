@@ -166,12 +166,30 @@
   };
   var snapshot = FB.realmRulerCharacterSnapshot, rulerRealm = FB.realmIdForRulerCharacter;
   FB.realmRulerCharacterSnapshot = function (s, rid) { return C.isDelegated(s, rid) ? C.delegate(s, rid) : snapshot(s, rid); };
+  /* Everyone named by a mandate, listed once in a simulated day. The list only
+     rules people out: whoever is on it still goes through the live records, so
+     a mandate that ended needs no reset. Giving one resets it, because the
+     installer in government_support.js invalidates the forms. */
+  var mandated = null, invalidateForms = G.invalidate;
+  G.invalidate = function () { mandated = null; return invalidateForms.apply(G, arguments); };
+  function mandatedToday(s, polities, day) {
+    if (!mandated || mandated.day !== day || mandated.state !== s || mandated.polities !== polities) {
+      var ids = Object.create(null);
+      for (var rid in polities) {
+        var r = polities[rid];
+        if (r && r.mandate) ids[r.mandate.delegateId] = true;
+      }
+      mandated = { day:day, state:s, polities:polities, ids:ids };
+    }
+    return mandated.ids;
+  }
   FB.realmIdForRulerCharacter = function (s, value) {
     var id = typeof value === 'string' ? value : value && value.id;
     // A delegated realm's ruler is always its active mandate holder, so
     // compare that id before the full delegate check copies the members.
     // Asked for most living people each season: a plain loop, stopped at the first match.
     var polities = s && s.governmentSupport && s.governmentSupport.polities;
+    if (polities && FB.dayRead && !mandatedToday(s, polities, FB.dayRead)[id]) return rulerRealm(s, value);
     for (var rid in polities) {
       var r = polities[rid];
       if (!r || !r.mandate || r.mandate.delegateId !== id) continue;

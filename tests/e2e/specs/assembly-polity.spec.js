@@ -8,7 +8,8 @@ dependsOnRuntime(__filename, [
   'data/lexicons.js', 'data/actions.js', 'data/technology.js', 'data/political_institutions.js',
   'js/government_support.js', 'js/government_collective.js', 'js/government_assembly.js',
   'js/government_continuity.js', 'js/government_levy.js', 'js/government_revenue.js',
-  'js/government_selection.js', 'js/government_lineage.js',
+  'js/government_selection.js', 'js/government_lineage.js', 'js/mobile_confederations.js',
+  'js/government_civic.js', 'js/ecclesiastical_strategies.js',
   'js/governments.js', 'js/authority.js', 'js/world.js', 'js/station.js', 'js/lexicon.js',
   'js/papacy.js', 'data/papacy.js', 'js/treasury.js', 'js/wars.js', 'js/armies.js', 'js/fortifications.js', 'js/events.js', 'js/economy.js',
   'js/modifiers.js', 'js/actions.js', 'js/ui_assembly.js', 'js/ui_misc.js',
@@ -584,4 +585,56 @@ test('ruler lookups find the delegate without reviewing other polities', async f
       pure:before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter() };
   }, rid);
   expect(result).toEqual({ found:rid, foundById:rid, strangers:true, checked:true, reviews:0, pure:true });
+});
+
+test('ruler lookups inside one day match plain ones and follow a new delegate and a new coalition leader', async function ({ page }, testInfo) {
+  const rid = await start(page, testInfo);
+  const opening = await page.evaluate(function () {
+    const s = FB.state, M = FB.mobile, custody = FB.justiceCustodyOf, day = {};
+    const living = Object.keys(s.chars).filter(function (id) { return !s.chars[id].dead; });
+    function read(token, ids) {
+      FB.dayRead = token;
+      try { return ids.map(function (id) { return FB.realmIdForRulerCharacter(s, id); }); }
+      finally { FB.dayRead = null; }
+    }
+    const before = JSON.stringify(s), plain = read(null, living), inside = read(day, living);
+    const pure = before === JSON.stringify(s);
+    const strangers = living.filter(function (id, i) { return plain[i] === null && id !== s.player.charId; });
+    let checks = 0;
+    FB.justiceCustodyOf = function () { checks++; return custody.apply(this, arguments); };
+    try { read(day, strangers); } finally { FB.justiceCustodyOf = custody; }
+    // The leader is read live, so the same day sees the next one at once.
+    const coalition = Object.keys(s.authority.governments).find(function (id) {
+      const row = M.row(s, id), leader = row && !row.command && M.leader(s, id);
+      return leader && read(null, [leader.id])[0] === id;
+    });
+    const row = coalition && M.row(s, coalition), old = row && row.leaderId;
+    const next = row && strangers.find(function (id) { return !s.chars[id].captive && !s.chars[id].exiled; });
+    let moved = null;
+    if (row) {
+      try { row.leaderId = next; moved = [read(day, [old, next]), read(null, [old, next])]; }
+      finally { row.leaderId = old; }
+    }
+    window.__lookupDay = day;
+    return { same:JSON.stringify(plain) === JSON.stringify(inside), pure:pure, strangers:strangers.length > 0,
+      rulers:plain.some(Boolean), checks:checks, coalition:coalition, moved:moved,
+      player:read(day, [s.player.charId])[0] };
+  });
+  expect(opening).toMatchObject({ same:true, pure:true, strangers:true, rulers:true, checks:0 });
+  expect(opening.coalition).toBeTruthy();
+  expect(opening.moved[0]).toEqual(opening.moved[1]);
+  expect(opening.moved[0]).toEqual([null, opening.coalition]);
+  expect(opening.player).not.toBe(rid);
+  await electPlayer(page, rid);
+  const elected = await page.evaluate(function (rid) {
+    const s = FB.state, C = FB.governments.support, id = s.player.charId;
+    FB.dayRead = window.__lookupDay;
+    try {
+      const found = FB.realmIdForRulerCharacter(s, id);
+      C.openVacancy(s, rid, 'resign');
+      return { found:found, resigned:FB.realmIdForRulerCharacter(s, id) };
+    } finally { FB.dayRead = null; delete window.__lookupDay; }
+  }, rid);
+  expect(elected.found).toBe(rid);
+  expect(elected.resigned).not.toBe(rid);
 });
