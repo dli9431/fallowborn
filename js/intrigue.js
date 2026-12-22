@@ -1102,15 +1102,37 @@ window.FB = window.FB || {};
     return { context:context, home:home, ruling:ruling };
   }
 
-  function characterTargetOptions(state, def, actorId, actorRealmId) {
+  /* The ids to look through for people of one sovereign realm, in the order
+     of state.chars. Without a reading that is everybody. The yearly AI pass
+     hands the same reading ({ courts:null } at first) to every search, so
+     that people are sorted by sovereign once and not for each plot of each
+     ruler. Its owner must empty it when a death, a succession, an exile, a
+     move or a change of ownership can have happened. Callers still check
+     each person they are given. */
+  function peopleUnder(state, sovereign, reading) {
+    if (!reading) return Object.keys(state.chars);
+    if (!reading.courts) {
+      reading.courts = Object.create(null);
+      for (var id in state.chars) {
+        var court = characterSovereign(state, state.chars[id]);
+        if (!court) continue;
+        if (!reading.courts[court]) reading.courts[court] = [];
+        reading.courts[court].push(id);
+      }
+    }
+    return reading.courts[sovereign] || [];
+  }
+
+  function characterTargetOptions(state, def, actorId, actorRealmId, reading) {
     var out = [];
     var actor = actorCharacter(state, actorId);
     var sovereign = actorSovereign(state, actorId, actorRealmId);
     var actorHasCaptive = rawCaptiveOf(state, actorId);
     var actorHasLeverage = rawLeverageOf(state, actorId);
     if (!actor || actor.dead || !sovereign) return out;
-    for (var id in state.chars) {
-      var c = state.chars[id];
+    var ids = peopleUnder(state, sovereign, reading);
+    for (var i = 0; i < ids.length; i++) {
+      var c = state.chars[ids[i]];
       var target = characterTargetFor(state, def, c, actorId, sovereign,
         actorHasCaptive, actorHasLeverage);
       if (!target) continue;
@@ -1136,20 +1158,21 @@ window.FB = window.FB || {};
     return out;
   }
 
-  function targetOptions(state, def, actorId, actorRealmId) {
+  function targetOptions(state, def, actorId, actorRealmId, reading) {
     if (!def || !def.hostile) return [];
     actorId = actorId || state.player.charId;
     return def.target === 'intrigue_county'
       ? countyTargetOptions(state, actorId, actorRealmId)
-      : characterTargetOptions(state, def, actorId, actorRealmId);
+      : characterTargetOptions(state, def, actorId, actorRealmId, reading);
   }
 
   /* Targets for starting a plot; none while its eligibility excludes the
-     plotter. */
-  FB.intrigueTargetOptions = function (state, def, actorId, actorRealmId) {
+     plotter. The optional reading is explained at peopleUnder. */
+  FB.intrigueTargetOptions = function (state, def, actorId, actorRealmId,
+    reading) {
     if (!def || !def.hostile ||
         !FB.intriguePlotEligible(state, def, actorId, actorRealmId)) return [];
-    return targetOptions(state, def, actorId, actorRealmId);
+    return targetOptions(state, def, actorId, actorRealmId, reading);
   };
 
   function sameTarget(expected, actual) {
@@ -1349,14 +1372,15 @@ window.FB = window.FB || {};
   }
 
   function accompliceOptions(state, plotId, context, paid, actorId,
-    actorRealmId) {
+    actorRealmId, reading) {
     var def = defOf(plotId), out = [];
     var actor = character(state, actorId);
     var target = targetCharacter(state, context);
     if (!def || !def.accomplice || !actor) return out;
     var sovereign = actorSovereign(state, actor.id, actorRealmId);
-    for (var id in state.chars) {
-      var c = state.chars[id];
+    var ids = peopleUnder(state, sovereign, reading);
+    for (var i = 0; i < ids.length; i++) {
+      var c = state.chars[ids[i]];
       if (!c || c.dead || c.id === actor.id || c.id === (target && target.id) ||
           FB.ageOf(c, state.date.year) < 12 ||
           unavailableThroughCaptivity(state, c) ||
@@ -2263,9 +2287,9 @@ window.FB = window.FB || {};
       ? methodOf(def, methods[FB.ri(0, methods.length - 1)].id) : null;
   }
 
-  function aiAccompliceAttempt(state, candidate, schemeId, target) {
+  function aiAccompliceAttempt(state, candidate, schemeId, target, reading) {
     var options = accompliceOptions(state, schemeId, target.context, false,
-      candidate.actor.id, candidate.rid);
+      candidate.actor.id, candidate.rid, reading);
     if (!options.length || !FB.chance(FBDATA.intrigue.aiAccompliceChance)) {
       return { accomplice:null, leaked:false };
     }
@@ -2288,9 +2312,9 @@ window.FB = window.FB || {};
     return weight;
   }
 
-  function aiTargetPool(state, actor, rid, plotId) {
+  function aiTargetPool(state, actor, rid, plotId, reading) {
     var def = defOf(plotId);
-    var pool = FB.intrigueTargetOptions(state,def,actor.id,rid);
+    var pool = FB.intrigueTargetOptions(state,def,actor.id,rid,reading);
     if (FB.aiDecisions.resolve(state,rid,'intrigue').definition.mode === 'first') return pool;
     var ranked = FB.aiDecisions.orderCandidates(state,rid,'intrigue',pool.map(function (target,i) {
       var person = target.characterId && state.chars[target.characterId];
@@ -2356,6 +2380,9 @@ window.FB = window.FB || {};
       candidates = candidates.filter(function (c) { return rankedActors.indexOf(c.rid) >= 0; });
       candidates.sort(function (a,b) { return rankedActors.indexOf(a.rid)-rankedActors.indexOf(b.rid); });
     }
+    /* Starting a scheme only records it, so one reading serves every ruler
+       until a leaked attempt brings a sentence. */
+    var reading = { courts:null };
     for (var ci = 0; ci < candidates.length && remaining > 0 &&
         intrigue.aiSchemes.length < maxSchemes;
         ci++) {
@@ -2366,7 +2393,7 @@ window.FB = window.FB || {};
       var chosen = null;
       for (var si = 0; si < schemeIds.length && !chosen; si++) {
         var pool = aiTargetPool(state, candidate.actor, candidate.rid,
-          schemeIds[si]);
+          schemeIds[si], reading);
         for (var ti = 0; ti < pool.length; ti++) {
           var playerFacing = pool[ti].characterId &&
             (pool[ti].characterId === state.player.charId ||
@@ -2384,8 +2411,9 @@ window.FB = window.FB || {};
       var def = defOf(chosen.schemeId), method = aiSchemeMethod(def);
       if (!method) continue;
       var helperAttempt = aiAccompliceAttempt(state, candidate,
-        chosen.schemeId, chosen.target);
+        chosen.schemeId, chosen.target, reading);
       if (helperAttempt.leaked) {
+        reading.courts = null;
         var leakedScheme = {
           id:chosen.schemeId, actorId:candidate.actor.id,
           actorRealmId:candidate.rid, context:copy(chosen.target.context),

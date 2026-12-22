@@ -259,6 +259,12 @@ abduction attempt against the protagonist or managed household always pauses at 
 event before final resolution. Investigation, paid security, and a counter-trap can
 identify, weaken, or cancel it; ignoring it preserves the lethal possibility.
 
+The annual pass sorts the living by sovereign realm once and searches only the plotter's
+own realm for targets and accomplices, checking each person live as before. Recording a
+new scheme moves nobody. A leaked attempt brings a sentence, so the pass sorts again after
+it; any later step of the pass that can kill, exile, move or enthrone somebody, or change
+who owns a county, must do the same. The player's lists always look at everybody.
+
 The shared hostile limits, cooldown, leverage duration, ransom ladder, and named method
 profiles live in `FBDATA.intrigue`. Runtime mods merge the scalar fields and merge
 profiles by id only after validating their bounded types and every hostile method's

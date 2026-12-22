@@ -3,6 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'js/save.js', 'js/save_v4.js',
   'js/intrigue.js',
+  'js/agency.js',
   'js/justice.js',
   'js/ui_modals.js',
   'data/intrigue.js',
@@ -114,6 +115,113 @@ test('hostile targets stay in scope and method previews use the named math',
     expect(result.borderSabotage).toBe(true);
     expect(result.widowHidden).toBe(true);
     expect(result.plotSlots).toEqual(['plot']);
+  });
+
+test('the yearly pass sorts people by sovereign once and schemes as with a fresh look for every plot',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const s = FB.state;
+      FB.game.setPaused(true);
+      const intrigue = FB.ensureIntrigue(s);
+      intrigue.aiSchemes = [];
+      intrigue.cooldowns = {};
+      intrigue.startYear = null;
+      FB.ensureAgency(s);
+      s.agency.rulerAims = s.agency.rulerAims || {};
+      FBDATA.intrigue.maxAiSchemes = 24;
+      FBDATA.intrigue.aiStartsPerYear = 12;
+      FBDATA.intrigue.aiPlayerFacingPerYear = 0;
+      FBDATA.intrigue.aiAccompliceChance = 1;
+      /* Scheming rulers. Two in three have two sullen courtiers, who mostly
+         refuse to help and may talk; the others try every plot in vain. */
+      const staged = [], capitals = [];
+      Object.keys(s.realms).sort().forEach(function (rid, i) {
+        const realm = s.realms[rid];
+        if (rid === 'player' || !realm || !realm.alive || realm.liege) return;
+        const actor = FB.materializeRealmRuler(s, rid);
+        const place = FB.world.byId[realm.capital];
+        if (!actor || !place) return;
+        actor.traits = ['cruel'];
+        s.agency.rulerAims[rid] = { id:'expand_realm' };
+        capitals.push(realm.capital);
+        for (let n = 0; n < (i % 3 ? 2 : 0); n++) {
+          const courtier = FB.makeCharacter(s, {
+            name:'Sullen Courtier ' + i + '-' + n, sex:n ? 'f' : 'm',
+            culture:place.culture, religion:place.religion,
+            born:s.date.year - 30, station:2, traitsN:0
+          });
+          courtier.traits = [];
+          courtier.opinion = -100;
+          courtier.homeProvinceId = realm.capital;
+          staged.push(courtier.id);
+        }
+      });
+      const initial = JSON.stringify(s), uid = FB.getUidCounter();
+      const list = FB.intrigueTargetOptions, sentence = FB.intrigueAutoSentence;
+      const residence = FB.characterResidence;
+      function pass(seed, fresh) {
+        const state = JSON.parse(initial);
+        const out = { looks:0, reused:0, leaks:0, stale:0 };
+        let leaked = false;
+        FB.state = state;
+        FB.seedRng(seed);
+        FB.setUidCounter(uid);
+        FB.characterResidence = function () {
+          out.looks++;
+          return residence.apply(this, arguments);
+        };
+        FB.intrigueTargetOptions = function (at, def, actorId, rid, reading) {
+          if (reading.courts) {
+            out.reused++;
+            if (leaked) out.stale++;
+          }
+          leaked = false;
+          if (!fresh) return list.apply(this, arguments);
+          reading.courts = null;
+          return list.call(this, at, def, actorId, rid);
+        };
+        /* Every sentence also sends the courtiers on to the next court, so
+           that a reading kept past a leak would show. */
+        FB.intrigueAutoSentence = function () {
+          const answer = sentence.apply(this, arguments);
+          out.leaks++;
+          leaked = true;
+          staged.forEach(function (id) {
+            const c = state.chars[id];
+            c.homeProvinceId = capitals[(capitals.indexOf(c.homeProvinceId) + 1) %
+              capitals.length];
+          });
+          return answer;
+        };
+        try {
+          FB.intrigueAgencyYearly(state);
+        } finally {
+          FB.state = s;
+          FB.characterResidence = residence;
+          FB.intrigueTargetOptions = list;
+          FB.intrigueAutoSentence = sentence;
+        }
+        out.started = state.intrigue.aiSchemes.length;
+        out.after = JSON.stringify([state, FB.getRngState(), FB.getUidCounter()]);
+        return out;
+      }
+      const total = { same:true, fewer:true, started:0, reused:0, leaks:0, stale:0 };
+      [8670101, 8670102, 8670103].forEach(function (seed) {
+        const shared = pass(seed, false), fresh = pass(seed, true);
+        total.same = total.same && shared.after === fresh.after;
+        total.fewer = total.fewer && shared.looks < fresh.looks;
+        ['started', 'reused', 'leaks', 'stale'].forEach(function (key) {
+          total[key] += shared[key];
+        });
+      });
+      return total;
+    });
+    expect(result.same).toBe(true);
+    expect(result.fewer).toBe(true);
+    expect(result.started).toBeGreaterThan(0);
+    expect(result.reused).toBeGreaterThan(0);
+    expect(result.leaks).toBeGreaterThan(0);
+    expect(result.stale).toBe(0);
   });
 
 test('a character sheet checks its one target without projecting the whole realm',
