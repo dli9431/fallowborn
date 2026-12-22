@@ -1135,22 +1135,33 @@ for authors that gates no capability by itself, so it needs no technology-impact
 `data/events_weather.js` holds the `weather` pack (all three eras, no dated window), six
 household events with ordinary effects and no new state:
 
-| Event | Weather | Also needs |
-| --- | --- | --- |
-| `weather_river_flood` | wet | spring or autumn, farmland or marsh |
-| `weather_frozen_river` | hard frost | a winter season kind |
-| `weather_murrain` | wet | a summer or autumn season kind, farmland, hills or steppe |
-| `weather_drought_wells` | drought | a summer season kind |
-| `weather_storm_coast` | storms | a coastal county |
-| `weather_good_year` | fair | autumn, farmland |
+| Event | Weather of the season | Day | Also needs |
+| --- | --- | --- | --- |
+| `weather_river_flood` | wet | rain or storm | spring or autumn, farmland or marsh |
+| `weather_frozen_river` | hard frost | frost or snow | a winter season kind |
+| `weather_murrain` | wet | any | a summer or autumn season kind, farmland, hills or steppe |
+| `weather_drought_wells` | drought | any | a summer season kind |
+| `weather_storm_coast` | storms | storm | a coastal county |
+| `weather_good_year` | fair | any | autumn, farmland |
+
+The three events that need a day come about as often in a year as they would without it. A
+random event has its `chance` only on the one or two slot days of a season, so theirs is
+the chance they had for any day of the season (0.35, 0.35 and 0.4) divided by the share of
+its days that qualify: 0.49, 0.61 and 0.95. The share follows the `days` of the weather
+kind and the zone's `snowShare`. One number serves every zone and is fitted to
+`northern_temperate`: the flood is up to 12 percent rarer or more frequent elsewhere, and
+the frozen river up to 11 percent more frequent on the steppe and about a fifth rarer in
+the Mediterranean and arid zones, where a hard frost is rare anyway. A change to those
+tables needs these chances fitted again.
 
 Each is for households of rank 2 or below. Long climate episodes (`FBDATA.climateEpisodes`,
 `docs/MODDING.md` Climate zones) move how often these happen without any rule of their own:
 the cold after the 536 eruptions makes hard frosts likelier and fair weather rarer in its
 years, so the frozen river and a lean year come more often in those years and zones. The
 events add content to existing systems and open no new gateable capability, so they need no
-technology-impact decision. The new events change the seeded draw of a campaign on any
-day on which one of them is eligible.
+technology-impact decision. The events change the seeded draw of a campaign on any slot
+day on which one of them is eligible, so the weather of that day decides whether one of the
+three draws its chance.
 
 ## Localized display
 

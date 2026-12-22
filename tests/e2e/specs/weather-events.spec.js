@@ -350,12 +350,14 @@ test('a weatherKinds condition fires only under its weather, in the event county
         row.none = pass({ weatherKinds:['storms', 'fair'] });
         row.elsewhere = pass({ weatherKinds:['wet'] }, other);
         row.mod = pass(FB.eventById('e2e_weather_mod').trigger);
-        // The shipped events, with the tier and chance gates of a household removed.
+        // The shipped events, with the tier and chance gates of a household removed, and
+        // the day the frozen river needs, which has a test of its own below.
         row.shipped = {};
         ['weather_drought_wells', 'weather_frozen_river'].forEach(function (id) {
           const trigger = Object.assign({}, FB.eventById(id).trigger);
           delete trigger.chance;
           delete trigger.tierMax;
+          delete trigger.dayWeather;
           row.shipped[id] = pass(trigger);
         });
         return row;
@@ -552,5 +554,109 @@ test('a dayWeather condition passes only on its day or while its kind lies, ship
     expect(result.modRejected).toContain(
       'events.e2e_day_bad.options[0].require.dayWeather names an unknown kind of day: lying:hail.');
     expect(result.keyListed).toBe(true);
+    expect(result.pure).toBe(true);
+  });
+
+/* An ordinary JSON mod: zones that always have the season weather the flood, the
+   frozen river and the storm need. Half their rain falls as snow, so every kind
+   of day that their season can bring comes up. */
+function sameSeasons(name, kind) {
+  return Object.assign(stillZone(name, kind), { snowShare:[0.5, 0.5, 0.5, 0.5] });
+}
+const DAY_EVENT_MOD = {
+  name:'Seasons for the day events',
+  climateZones:{
+    e2e_always_wet:sameSeasons('Always wet', 'wet'),
+    e2e_always_frost:sameSeasons('Always frost', 'hard_frost'),
+    e2e_always_storms:sameSeasons('Always storms', 'storms')
+  }
+};
+/* before is the chance each event had when any day of its season would do. */
+const DAY_EVENTS = [
+  { id:'weather_river_flood', zone:'e2e_always_wet', season:0, days:['rain', 'storm'],
+    others:['clear', 'snow'], before:0.35 },
+  { id:'weather_frozen_river', zone:'e2e_always_frost', season:3, days:['frost', 'snow'],
+    others:['clear', 'rain'], before:0.35 },
+  { id:'weather_storm_coast', zone:'e2e_always_storms', season:2, days:['storm'],
+    others:['clear', 'rain', 'snow'], before:0.4 }
+];
+
+test('the flood, the frozen river and the coastal storm fire only on their day, about as often as before',
+  async function ({ page }, testInfo) {
+    await openGameWithMods(page, testInfo, JSON.stringify(DAY_EVENT_MOD));
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function (rows) {
+      const s = FB.state, rng = FB.getRngState(), uid = FB.getUidCounter();
+      const base = FB.climateZoneOf, year = s.date.year, zones = Object.keys(FBDATA.climateZones);
+      let forced = null;
+      FB.climateZoneOf = function (pid, definition) {
+        return definition ? base(pid, definition) : forced;
+      };
+      const out = { events:{} };
+      rows.forEach(function (row) {
+        const trigger = FB.eventById(row.id).trigger;
+        const place = FB.world.provs.filter(function (pr) {
+          return !pr.wasteland && (!trigger.terrains || trigger.terrains.indexOf(pr.terrain) >= 0) &&
+            (!trigger.coastal || pr.coastal);
+        })[0].id;
+        const seen = { chance:trigger.chance, passed:{}, refused:{}, rates:{} };
+        forced = row.zone;
+        FB.weatherReset();
+        // the whole trigger of the household, day by day through the same season of eight years
+        for (let n = 0; n < 8; n++) {
+          for (let day = 1; day <= 90; day++) {
+            s.date = { year:year + n, season:row.season, day:day };
+            const table = FB.checkTrigger(s, trigger, { locationId:place }) ? seen.passed : seen.refused;
+            const today = FB.dayWeatherAt(s, place);
+            table[today] = (table[today] || 0) + 1;
+          }
+        }
+        /* For each shipped zone, how often the event comes up on an event day of
+           a year, now and before the day counted, by the tables. */
+        zones.filter(function (id) { return id.indexOf('e2e_') !== 0; }).forEach(function (id) {
+          const zone = FBDATA.climateZones[id];
+          let now = 0, before = 0;
+          for (let season = 0; season < 4; season++) {
+            if (trigger.seasonKinds && trigger.seasonKinds.indexOf(zone.seasons[season]) < 0) continue;
+            const chances = zone.weather[season], snow = zone.snowShare[season];
+            let all = 0;
+            Object.keys(chances).forEach(function (kind) { all += chances[kind]; });
+            trigger.weatherKinds.forEach(function (kind) {
+              const days = FBDATA.weatherKinds[kind].days, share = (chances[kind] || 0) / all;
+              let total = 0, fits = 0;
+              Object.keys(days).forEach(function (day) {
+                const asSnow = FBDATA.dayWeatherKinds[day].asSnow, turned = asSnow ? snow : 0;
+                total += days[day];
+                if (trigger.dayWeather.indexOf(day) >= 0) fits += days[day] * (1 - turned);
+                if (asSnow && trigger.dayWeather.indexOf(asSnow) >= 0) fits += days[day] * turned;
+              });
+              now += share * trigger.chance * fits / total;
+              before += share * row.before;
+            });
+          }
+          if (before > 0) seen.rates[id] = now / before;
+        });
+        out.events[row.id] = seen;
+      });
+      out.pure = rng === FB.getRngState() && uid === FB.getUidCounter();
+      return out;
+    }, DAY_EVENTS);
+    DAY_EVENTS.forEach(function (row) {
+      const seen = result.events[row.id];
+      row.days.forEach(function (kind) {
+        expect(seen.passed[kind], row.id + ' on a day of ' + kind).toBeGreaterThan(0);
+        expect(seen.refused[kind], row.id + ' refused on a day of ' + kind).toBeUndefined();
+      });
+      row.others.forEach(function (kind) {
+        expect(seen.refused[kind], row.id + ' refused on a day of ' + kind).toBeGreaterThan(0);
+      });
+      expect(Object.keys(seen.passed).sort(), row.id).toEqual(row.days.slice().sort());
+      // The chance is fitted to the northern temperate zone; the others may lie further off.
+      expect(seen.chance, row.id).toBeLessThanOrEqual(1);
+      expect(Math.abs(seen.rates.northern_temperate - 1), row.id + ' in northern_temperate').toBeLessThan(0.02);
+      Object.keys(seen.rates).forEach(function (zone) {
+        expect(Math.abs(seen.rates[zone] - 1), row.id + ' in ' + zone).toBeLessThan(0.25);
+      });
+    });
     expect(result.pure).toBe(true);
   });

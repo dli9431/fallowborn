@@ -4,10 +4,17 @@
    Floods, frozen rivers, murrain, drought, storms and good years. Each event
    names the weather kinds it needs with the weatherKinds trigger (data/climate.js,
    js/weather.js): the weather of the event's county in the current season, so
-   an event fires only under its weather. A long climate episode that changes a
-   zone's chances (FBDATA.climateEpisodes) makes these happen more or less often
-   in its years without any rule of its own. Their wording does not name a
-   culture or an era, so every start can use them.
+   an event fires only under its weather. The flood, the frozen river and the
+   storm also need a kind of day today (dayWeather): rain or storm, frost or
+   snow, storm. A random event is drawn on one or two days a season and has its
+   chance on that day alone, so the chance of these three is their chance for
+   the whole season (0.35, 0.35 and 0.4) divided by the share of the season's
+   days that qualify, taken from the days of the weather kind and the snowShare
+   of northern_temperate: 0.72, 0.57 and 0.42. Change them together with those
+   tables to keep the events as frequent as they are. A long climate episode
+   that changes a zone's chances (FBDATA.climateEpisodes) makes these happen
+   more or less often in its years without any rule of its own. Their wording
+   does not name a culture or an era, so every start can use them.
    ========================================================================= */
 window.FBDATA = window.FBDATA || {};
 FBDATA.events = FBDATA.events || [];
@@ -19,7 +26,7 @@ FBDATA.events = FBDATA.events || [];
 
 FBDATA.events.push(
 { id:'weather_river_flood', title:'The River Over Its Banks',
-  trigger:{ tierMax:2, weatherKinds:['wet'], seasonKinds:['spring','autumn'], terrains:['farmland','marsh'], chance:0.35 },
+  trigger:{ tierMax:2, weatherKinds:['wet'], dayWeather:['rain','storm'], seasonKinds:['spring','autumn'], terrains:['farmland','marsh'], chance:0.49 },
   weight:9, cooldown:4,
   text:'Rain has fallen for days, and the river has climbed its banks. Brown water spreads across the low fields and creeps toward the doorsteps.',
   options:[
@@ -32,7 +39,7 @@ FBDATA.events.push(
       failure:{ text:'The bank gives way before dawn, and the flood takes seed, tools and a season’s hope.', effects:{ gold:-3, health:-1 } } }
   ]},
 { id:'weather_frozen_river', title:'The River Frozen Hard',
-  trigger:{ tierMax:2, weatherKinds:['hard_frost'], seasonKinds:['winter','mild_winter','cool_season'], chance:0.35 },
+  trigger:{ tierMax:2, weatherKinds:['hard_frost'], dayWeather:['frost','snow'], seasonKinds:['winter','mild_winter','cool_season'], chance:0.61 },
   weight:9, cooldown:4,
   text:'The hard frost has locked the river. Where boats ply in other seasons, the ice now bears a loaded sledge, and every road across it is shorter than the long way round.',
   options:[
@@ -67,7 +74,7 @@ FBDATA.events.push(
       failure:{ text:'The sky stays clear and hard. People go home thirsty and quiet.', effects:{ health:-1 } } }
   ]},
 { id:'weather_storm_coast', title:'A Storm on the Coast',
-  trigger:{ tierMax:2, weatherKinds:['storms'], coastal:true, chance:0.4 },
+  trigger:{ tierMax:2, weatherKinds:['storms'], dayWeather:['storm'], coastal:true, chance:0.95 },
   weight:9, cooldown:4,
   text:'A gale drives surf over the shingle. Boats strain at their moorings, and a vessel is in trouble off the point.',
   options:[
