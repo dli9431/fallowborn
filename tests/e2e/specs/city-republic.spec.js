@@ -303,6 +303,37 @@ test('reviewed campaigns, peace and county grants reject territorial bypasses', 
   expect(result).toEqual({ raw:true,pure:true,declared:true,duplicate:true,bypass:true,peace:true,noFormBypass:true,
     grant:true,holder:true,removedScope:true,private:true,valid:true });
 });
+
+test('a city keeps its seat in a county lost to a vassal of another realm, and can win it back', async function ({ page },testInfo) {
+  const rid = await start(page,testInfo);
+  const result = await page.evaluate(function (rid) {
+    const s = FB.state,C = FB.governments.support,V = FB.civicGovernment,pid = 'zadar',out = {};
+    // The winner fights under its own name while its sovereign gains control.
+    const winner = Object.keys(s.realms).sort().filter(function (id) {
+      const realm = s.realms[id],top = FB.topRealm(s,id);
+      return id !== 'player' && realm.alive && realm.liege && top !== rid && top !== 'player' && s.realms[top].alive &&
+        !V.active(s,id) && !C.isDelegated(s,id) && FB.realmHeldCounties(s,id).length && !FB.ordinaryWarBetween(s,id,rid);
+    })[0],top = FB.topRealm(s,winner);
+    function facts() {
+      let saved = true;
+      try { FB.save.serialize(); } catch (error) { saved = error.message; }
+      return { owner:s.owner[pid] === top ? 'sovereign' : s.owner[pid] === rid ? 'city' : s.owner[pid],
+        city:s.holder[pid] === rid,saved:saved };
+    }
+    const cause = { type:'aggression',target:pid,enemy:rid };
+    const war = FB.registerOrdinaryWar(s,winner,{ enemy:rid,target:pid,legacy:false,casus:cause,objectives:[cause] });
+    war.occupations[pid] = { occupied:true,progress:0 };
+    FB.advanceOrdinaryObjectives(s,war.id);
+    out.lost = [war.result,facts()];
+    out.settled = [FB.warTargetDefender(s,winner,pid),FB.warTargetDefender(s,top,pid)];
+    out.recovery = FB.warTargetDefender(s,rid,pid) === top;
+    FB.transferProvince(s,pid,rid);
+    out.recovered = facts();
+    return out;
+  },rid);
+  expect(result).toEqual({ lost:['victory',{ owner:'sovereign',city:true,saved:true }],settled:[null,null],recovery:true,
+    recovered:{ owner:'city',city:true,saved:true } });
+});
 });
 
 test('explicit conversion reviews existing people and preserves old family, public rights and private debts', async function ({ page },testInfo) {

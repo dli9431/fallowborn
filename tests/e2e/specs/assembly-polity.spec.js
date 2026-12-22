@@ -401,6 +401,79 @@ test('occupation preserves ownership rights and requires a distinct reviewed set
     ended:true, noReselection:true, property:true, valid:true });
 });
 
+test('a lost war leaves the community as holder, still saves and lets another realm win control', async function ({ page }, testInfo) {
+  const rid = await start(page, testInfo);
+  const result = await page.evaluate(function (rid) {
+    const C = FB.governments.support, pid = C.row(FB.state, rid).scopes[0], out = {};
+    const rulers = Object.keys(FB.state.realms).sort().filter(function (id) {
+      const s = FB.state, realm = s.realms[id];
+      return id !== rid && id !== 'player' && realm.alive && !realm.liege && !C.isDelegated(s, id) &&
+        FB.realmHeldCounties(s, id).length > 1 && !FB.ordinaryWarBetween(s, id, rid);
+    });
+    const first = rulers[0], second = rulers.filter(function (id) {
+      return id !== first && !FB.ordinaryWarBetween(FB.state, id, first);
+    })[0];
+    function saved() {
+      try { FB.save.serialize(); return true; } catch (error) { return error.message; }
+    }
+    function facts() {
+      const s = FB.state;
+      return { owner:s.owner[pid] === first ? 'first' : s.owner[pid] === second ? 'second' : s.owner[pid],
+        holder:s.holder[pid] === rid ? 'community' : s.holder[pid], alive:s.realms[rid].alive };
+    }
+    function win(attacker, defender) {
+      const s = FB.state, cause = { type:'aggression', target:pid, enemy:defender };
+      const war = FB.registerOrdinaryWar(s, attacker, { enemy:defender, target:pid, legacy:false,
+        casus:cause, objectives:[cause] });
+      war.occupations[pid] = { occupied:true, progress:0 };
+      FB.advanceOrdinaryObjectives(s, war.id);
+      return war.result;
+    }
+    const property = JSON.stringify({ plots:FB.state.player.landPlots, rights:FB.state.authority.rights });
+    out.before = [saved(), FB.warTargetDefender(FB.state, first, pid) === rid];
+    out.won = [win(first, rid), facts(), saved()];
+    // The winner has nothing left to take; anyone else must fight the winner.
+    out.again = FB.warTargetDefender(FB.state, first, pid);
+    out.other = FB.warTargetDefender(FB.state, second, pid) === first;
+    out.retaken = [win(second, first), facts(), saved()];
+    out.property = property === JSON.stringify({ plots:FB.state.player.landPlots, rights:FB.state.authority.rights });
+    if (out.retaken[2] === true) {
+      FB.save.restore(JSON.parse(FB.save.serialize()));
+      out.restored = [facts(), C.isDelegated(FB.state, rid), saved()];
+    }
+    return out;
+  }, rid);
+  const held = function (owner) { return { owner:owner, holder:'community', alive:true }; };
+  expect(result).toEqual({ before:[true, true], won:['victory', held('first'), true], again:null, other:true,
+    retaken:['victory', held('second'), true], property:true, restored:[held('second'), true, true] });
+});
+
+test('a player who wins a community county controls it without adding it to the household lands', async function ({ page }, testInfo) {
+  const rid = await start(page, testInfo);
+  const result = await page.evaluate(function (rid) {
+    const s = FB.state, C = FB.governments.support, pid = C.row(s, rid).scopes[0];
+    // A spare county gives the player a realm without emptying its old ruler.
+    const home = FB.world.provs.filter(function (p) {
+      const holder = s.holder[p.id], realm = s.realms[holder];
+      return !p.wasteland && realm && !realm.liege && realm.capital !== p.id && !C.isDelegated(s, holder) &&
+        FB.realmHeldCounties(s, holder).length > 2;
+    })[0].id;
+    s.player.liege = null; s.player.provs = [home]; s.player.provinceId = home; s.player.tier = 4;
+    FB.foundPlayerRealm(s);
+    const cause = { type:'aggression', target:pid, enemy:rid };
+    const war = FB.registerOrdinaryWar(s, 'player', { enemy:rid, target:pid, legacy:false,
+      casus:cause, objectives:[cause] });
+    war.occupations[pid] = { occupied:true, progress:0 };
+    FB.advanceOrdinaryObjectives(s, war.id);
+    let saved = true;
+    try { FB.save.serialize(); } catch (error) { saved = error.message; }
+    return { result:war.result, controlled:s.owner[pid] === 'player', community:s.holder[pid] === rid,
+      lands:s.player.provs.slice(), home:home, valid:C.validate(s), saved:saved };
+  }, rid);
+  expect(result).toEqual({ result:'victory', controlled:true, community:true, lands:[result.home],
+    home:result.home, valid:true, saved:true });
+});
+
 test('assembly and lineage institutions retain independent mandates across a shared restore', async function ({ page }, testInfo) {
   const rid = await start(page, testInfo);
   const result = await page.evaluate(function (rid) {
