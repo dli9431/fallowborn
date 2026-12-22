@@ -11,20 +11,26 @@
     weather:{
       /* county color weight in the Weather view */
       strength:0.82,
-      /* By weather kind, in the order the legend lists them. wash is the color
-         laid over the map where the kind holds, at the strength land over land
-         and sea over the water near it; a kind without a wash is calm and gets
-         no strokes or signs on the map. strokes names the pen strokes drawn in
-         it (rain, heavy_rain, flakes or cracks); where sea is 0 they keep
-         to the land. Only cracks have marks far enough apart to be left out
-         one by one, so the other styles need a sea. The sign of a kind is the
-         picture of the same id in js/map_icons.js. */
+      /* the longest a change of the day's weather takes to fade in, in
+         milliseconds; at a fast game speed it takes only as long as the
+         weather lasts */
+      fadeMs:900,
+      /* By weather kind, in the order the legend lists them. The wash on the
+         map is that of the day (FBDATA.dayWeatherKinds, data/climate.js); a
+         kind of season with calm true lends its own wash (the color, at the
+         strength land over land and sea over the water near it) to its days
+         without one. A kind without a wash is fair and gets no strokes or
+         signs on the map. strokes names the pen strokes drawn in it (rain,
+         heavy_rain, flakes or cracks); where sea is 0 they keep to the land.
+         Only cracks have marks far enough apart to be left out one by one, so
+         the other styles need a sea. The sign of a kind is the picture of the
+         same id in js/map_icons.js. */
       kinds:{
         fair:{},
         wet:{ wash:'#346c8e', land:0.25, sea:0.1, strokes:'rain' },
         storms:{ wash:'#26283e', land:0.36, sea:0.42, strokes:'heavy_rain' },
         hard_frost:{ wash:'#f2f8fb', land:0.52, sea:0.06, strokes:'flakes' },
-        drought:{ wash:'#c48030', land:0.27, sea:0, strokes:'cracks' }
+        drought:{ wash:'#c48030', land:0.27, sea:0, strokes:'cracks', calm:true }
       }
     },
     resources:{

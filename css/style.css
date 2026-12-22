@@ -672,7 +672,10 @@ body.war-picking #timebtns { visibility: hidden; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 /* the weather wash over the map (js/map_overlays.js), stretched by the browser */
 #map-weather { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; isolation: isolate; pointer-events: none; }
-#map-weather canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+/* Added up, two washes on their way in and out keep the strength of weather that stays. */
+#map-weather canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform, opacity; mix-blend-mode: plus-lighter; }
+@keyframes map-weather-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes map-weather-out { from { opacity: 1; } to { opacity: 0; } }
 #maphud { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 6px; z-index: 4; }
 .hudbtn { width: 40px; height: 40px; font-size: 19px; padding: 0; opacity: .9; flex: 0 0 auto; }
 .hudbtn.on { opacity: 1; box-shadow: 0 0 0 2px #ffd24a inset; }

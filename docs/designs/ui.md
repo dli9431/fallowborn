@@ -608,13 +608,16 @@ its × returns to the Realm view. On small screens the key starts folded to one 
 that keeps colors and pictures and drops the names; a tap opens it. The same facts are text on
 the county sheet (its Weather this season, Forecast and Resources rows).
 
-The **weather overlay** is a soft, uneven wash over each front, above the borders, names and
-hosts, which it tints slightly. It reaches a little over the sea near storms and leaves fair land
-untouched. From a scale of 2 CSS pixels per world cell, pen strokes (rain, heavier rain, flakes or
+The **weather overlay** is a soft, uneven wash over the rain, storms, snow and frost of the day,
+above the borders, names and hosts, which it tints slightly. It reaches a little over the sea near
+storms and leaves clear land untouched, except that snow lies on for some days after it fell and a
+drought shows on its clear days. When the weather of the day changes, the old wash fades into the
+new one in at most 900 ms, less at a fast game speed, and weather that stays keeps its strength
+meanwhile. With reduced motion, and after a skip, it changes at once. From a scale of 2 CSS pixels per world cell, pen strokes (rain, heavier rain, flakes or
 cracked ground) stand under the borders at fixed places of the world inside it. Rain and snow also fall over the water along the coast;
 the strokes of a kind with no strength over the sea (cracked ground) are left out wherever they
 would not stand wholly on the drawn land. In the Weather, Resources and Market views, where color
-is the key, the wash is left out and the strokes are fainter. Each front has one sign where
+is the key, the wash is left out and the strokes are fainter. Each front of the season has one sign where
 there is room. Signs come last: settlements, hosts, march orders, names, the home flag, map
 buttons and open panels keep their places, and a sign moves to a free place in its front,
 shrinks to three quarters in a narrow one, or is left out.
@@ -626,13 +629,15 @@ close zoom a county's whole row stands inside it, else a smaller row, else its r
 resource, else nothing, and they leave the place of the county's own name free where they can.
 Other names step aside for icons, and icons give way to hosts and orders.
 
-Cost. The wash is one canvas at a quarter of the world grid each way, painted once a season in
-slices of a few milliseconds between frames while the old one stays up. Nothing is prepared
-during a fast-forward; the next frame after it finds the season that is then current. The canvas
-lies in an element of its own right above the map canvas (`#map-weather`, which takes no pointer
-input) and the browser stretches it: a frame only sets its transform from the view it draws
-(`FB.mapOverlays.placeWash`), so both move together, and a change of weather paints no map tile and
-no world image. The element is hidden in the views where color is the key and exists only while the
+Cost. The wash is a canvas at a quarter of the world grid each way. The one for the next change of
+weather is worked out ahead in slices of a few milliseconds between frames, and painted into a
+second canvas on its day; the browser alone fades between the two. If it is not ready then, the old
+one stays up and the newest day is prepared next. Nothing is prepared during a fast-forward; what
+comes after it finds the day that is then current. The canvases
+lie in an element of its own right above the map canvas (`#map-weather`, which takes no pointer
+input) and the browser stretches them: a frame only sets their transform from the view it draws
+(`FB.mapOverlays.placeWash`), so both move together, and a change of weather draws no frame of the
+map, no map tile and no world image. The element is hidden in the views where color is the key and exists only while the
 overlay is switched on. The new colors of the Weather view are computed in bands in the same way, and the
 signs are painted and their places looked for before the frame that shows the new season. Panning copies finished pictures. Icon sheets are painted once per size, at most eight at a time. Pen strokes are painted
 at the size and strength they are copied at, because a faded or scaled copy costs far more. The
