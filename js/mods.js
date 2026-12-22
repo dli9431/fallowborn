@@ -3089,7 +3089,8 @@ window.FBMODS = window.FBMODS || [];
       return !(mod.events || []).some(function (replacement) { return replacement.id === ev.id; });
     }).concat(mod.events || []);
     for (const ev of events) {
-      const fault = FB.validateEventPeriod(ev, packs);
+      // Every pack passed the stricter check above.
+      const fault = FB.validateEventPeriod(ev, packs, undefined, true);
       if (fault) fail('events.' + ev.id, fault);
     }
     for (const id in mod.cultures || {}) {
@@ -3673,6 +3674,13 @@ window.FBMODS = window.FBMODS || [];
     try {
       window.FBDATA = staged; reset();
       var stories = FB.stories.compile(staged.storyInstances || {});
+      if (composition && composition.graph) {
+        FB.bookmarkRevisions(composition.worldId, staged.bookmarks[composition.worldId]).forEach(function (world) {
+          var graphErrors = FB.bookmarkWorldRequirementFaults(world, stories);
+          if (graphErrors.length) fail('requirements', graphErrors.join(' '));
+        });
+        return {data:staged, stories:stories};
+      }
       prepared = validateBeforeApply(mod, stories, composition);
       Object.keys(mod.religions || {}).forEach(function (id) {
         var head = FB.religionOf(id, null).head;
@@ -3812,12 +3820,14 @@ window.FBMODS = window.FBMODS || [];
   };
 
   /* Trusted composers share detached import preparation without changing
-     storage, fingerprints, registries or ordinary all-or-nothing imports. */
+     storage, fingerprints, registries or ordinary all-or-nothing imports.
+     The 'graph' scope reviews only the world's identities and attached
+     stories; the caller must follow it with the complete proof. */
   M.prepareComposition = function (mod, worldId, base, complete) {
-    var live = FBDATA;
+    var live = FBDATA, graph = complete === 'graph';
     try {
       if (base) window.FBDATA = base;
-      return prepareRequirements(mod, {worldId:worldId,complete:!!complete});
+      return prepareRequirements(mod, {worldId:worldId,complete:!!complete && !graph,graph:graph});
     } finally {
       window.FBDATA = live;
       FB.invalidateCultureData(); FB.invalidateReligionData(); FB.lexicon.reset();

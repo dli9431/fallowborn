@@ -258,6 +258,35 @@ for (const row of [
 });
 });
 
+test('an event reviewed after its packs reports the same period fault as a complete review',async function ({page},info) {
+  await openGame(page,info);
+  const result = await page.evaluate(function () {
+    const packs = Object.assign({},FBDATA.eventPacks,{review_window:{eras:['early_medieval'],yearMin:900,yearMax:950}});
+    const probes = [{id:'inside',pack:'review_window',yearMin:910},{id:'crossed',pack:'review_window',yearMin:951},
+      {id:'unordered',yearMin:5,yearMax:4},{id:'fraction',pack:'review_window',yearMax:900.5},
+      {id:'era',pack:'review_window',eras:['review_missing_era']},
+      {id:'bookmark',pack:'review_window',bookmarkIds:['review_missing_bookmark']},{id:'empty',bookmarkIds:[]}];
+    function review(ev,reviewed) {
+      try { return FB.validateEventPeriod(ev,packs,undefined,reviewed); }
+      catch (error) { return 'threw ' + error.message; }
+    }
+    const missing = {id:'missing',pack:'review_missing_pack'};
+    const mod = {name:'Unused invalid pack',eventPacks:{review_unused:{eras:['early_medieval'],bookmarkIds:['review_missing_bookmark']}}};
+    return {packFaults:FB.validateEventPacks(packs),
+      shipped:FBDATA.events.filter(function (ev) { return review(ev) !== review(ev,true); }).map(function (ev) { return ev.id; }),
+      probes:probes.concat(missing).map(function (ev) { return [ev.id,review(ev),review(ev,true)]; }),
+      unused:FB.mods.validate(mod)};
+  });
+  expect(result.packFaults).toEqual([]);
+  expect(result.shipped).toEqual([]);
+  result.probes.forEach(function (row) {
+    expect(row[2],row[0]).toBe(row[1]);
+    if (row[0] === 'inside') expect(row[1]).toBe(null); else expect(row[1],row[0]).toBeTruthy();
+  });
+  // No event names this pack, so only the pack review can reject it.
+  expect(result.unused.join(' ')).toContain('review_unused');
+});
+
 test('451 county-local season triggers stay reachable under each county climate',async function ({page},info) {
   await startHistoricalGame(page,info,{bookmark:'451',code:'PACK-451-farmer_451-ravenna-m-Reader'});
   const result = await page.evaluate(function () {

@@ -2658,7 +2658,8 @@ top-level key.
 county resources on the map. `weather` has `strength` (0-1, the weight of the county color in
 the Weather view) and `kinds`, one entry per weather kind in the order the key lists them: an
 empty entry for calm weather, else `wash` (a `#rrggbb` color), `land` and `sea` (0-1, its
-strength over each) and optional `strokes` (`rain`, `heavy_rain`, `flakes` or `cracks`).
+strength over each) and optional `strokes` (`rain`, `heavy_rain`, `flakes` or `cracks`). With
+`sea` 0 the strokes keep to the land; otherwise they may reach over the water at a coast.
 `resources` has `strength` (three numbers 0-1 for levels 1 to 3), `none` and `noneStrength`
 for a county without resources, and `rarity`, the resource ids from rarest to most common.
 `FB.mapOverlays.catalogFaults` checks it. The county color of a weather or resource kind is its

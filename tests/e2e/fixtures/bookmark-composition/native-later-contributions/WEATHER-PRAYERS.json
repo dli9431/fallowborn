@@ -1,0 +1,15 @@
+{
+  "description": "Prayers for rain and the technology review of the weather actions follow the frozen local observances.",
+  "changes": [
+    {
+      "file": "data/religious_activities.js",
+      "before": "FBDATA.religiousPatronage = {\n",
+      "after": "FBDATA.religiousActivities.prayer_for_rain = {\n  name:'Prayers for rain', period:{ yearMin:1, yearMax:null }, openings:[],\n  faithIds:[], affiliationIds:[], roleIds:[], institutionId:null,\n  mode:'local', purpose:null, siteId:null, payer:'household', cost:2, reserve:0,\n  duration:3, calendar:'any_day', interruption:'retain_cost', recipient:'participant',\n  milestone:'prayer_for_rain_done', reward:{ piety:1, prestige:0, skills:{} }, legacy:null, service:null,\n  weather:{ forecastKinds:['drought'], modifier:'weather_prayers_for_rain' }\n};\nFBDATA.religiousPatronage = {\n"
+    },
+    {
+      "file": "data/religious_activities.js",
+      "before": "  mode:'none',rationale:'Dated local household study requires time and participation, without a discovery gate, endowed school or specialist qualification.'\n};\n",
+      "after": "  mode:'none',rationale:'Dated local household study requires time and participation, without a discovery gate, endowed school or specialist qualification.'\n};\nFBDATA.techImpactReviews.features.weather_player_actions = {\n  mode:'none', rationale:'Laying in provisions, relief, prayers for rain and the granary prompt answer a forecast with ordinary money, market stock, public treasuries and buildings already owned, so no discovery gate is credible.'\n};\n"
+    }
+  ]
+}

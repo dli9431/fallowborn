@@ -1199,7 +1199,7 @@ Content-id ratchet. content-id-ratchet.spec.js loads the complete catalogue and 
 
 content-id-metric.json records all actual quoted content-id uses, including reviewed hooks, with exact category totals. The main browser check attaches the measured metric and compares it with the tracked file. The categories and mixed-role convention are defined in designs/bookmarks.md and support/content-id-reviews.js. The separate total fails on growth even if someone raises a file count; decreases pass after lowering both the affected file reviews and metric. Category shifts, malformed metrics and inconsistent sums fail. Pure regressions cover missing/zero-use reviews, stale identities, boilerplate reasons, unknown categories, comments, unreviewed uses, category shifts and decreasing totals. A text-only mutation of a real engine source adds one quoted content id and proves that both the file review and total metric reject it. Neither fixture has an automatic update command. content-id-ratchet.spec.js is the only specification that compares the whole metric; feature specifications such as event-state-readers.spec.js, event-system-moments.spec.js and guild-monopoly-laws.spec.js check only the exact reviewed spellings and per-file counts of the engine files their feature owns, so an unrelated quoted id fails the ratchet alone.
 
-The current file-count review covers deferred content and exact retained-catalogue checks, shared religious identity and government readiness, household control observers, story placement, AI decision channels and existing transaction/UI protocol fields that collide with collected content ids. The affairs/types placement keys and fever/flux childhood message selectors have explicit owning-file reasons. Removed references lower or remove their allowances. The zero-residual baseline and explicit ignored-table reasons remain unchanged.
+The current file-count review covers deferred content and exact retained-catalogue checks, shared religious identity and government readiness, household control observers, story placement, AI decision channels and existing transaction/UI protocol fields that collide with collected content ids. It also covers the weather, county resource and map tile vocabulary: map modes and layers, weather action kinds, resource record fields and marker kinds. The affairs/types placement keys and fever/flux childhood message selectors have explicit owning-file reasons. Removed references lower or remove their allowances. The zero-residual baseline and explicit ignored-table reasons remain unchanged.
 
 The religious discipline and civil rent reviews distinguish offense and action protocols, sentence kinds, account fields and the explicitly bounded Christian-group jurisdiction. Schema consumer scans use the same documented tuning, generated and display namespace exclusions as the catalogue-wide content-id scan; exact reviewed counts still apply to every hooked spelling in each scanned engine file.
 
@@ -1229,8 +1229,12 @@ source locations. Reports default to `tests/e2e/test-results/content-timing/`;
 `FB_CONTENT_OUTPUT` selects another output directory.
 `FB_CONTENT_GAME` selects a separate game checkout. CPU sampling is off by
 default for comparable timings; the content-timing workflow enables it explicitly.
+An unprofiled run also times loading and reviewing 476 and 867 alone, each in a
+fresh page, as `selectedDates` on the unmodded row. Comparisons do not judge these
+two; read them from the raw samples when a change could move campaign startup.
 
-The manual Complete content timing workflow accepts `timing_ref`. It retains
+The manual Complete content timing workflow accepts `timing_ref`; Nightly runs
+the same job with `content_profile=true` where that workflow is not registered. It retains
 the workflow revision's measurement driver in a separate checkout from the measured ref,
 so the same driver can compare revisions predating the diagnostic. Compare both
 cases on the same hosted runner class, with the same instrumentation; profiles

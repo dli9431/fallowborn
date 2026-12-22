@@ -611,7 +611,9 @@ the county sheet (its Weather, Forecast and Resources rows).
 The **weather overlay** lies under the borders and names. A soft, uneven wash covers each
 front, reaches a little over the sea near storms, and leaves fair land untouched; from a scale
 of 2 CSS pixels per world cell, pen strokes (rain, heavier rain, flakes or cracked ground) stand
-at fixed places of the world inside it. In the Weather, Resources and Market views, where color
+at fixed places of the world inside it. Rain and snow also fall over the water along the coast;
+the strokes of a kind with no strength over the sea (cracked ground) are left out wherever they
+would not stand wholly on the drawn land. In the Weather, Resources and Market views, where color
 is the key, the wash is left out and the strokes are fainter. Each front has one sign where
 there is room. Signs come last: settlements, hosts, march orders, names, the home flag, map
 buttons and open panels keep their places, and a sign moves to a free place in its front,

@@ -21,6 +21,37 @@ function topFunctions(profile) {
   return Array.from(totals.values()).sort(function (a, b) { return b.selfMs - a.selfMs; }).slice(0, 40);
 }
 
+// The selected-date path an unmodded campaign waits for, in its own context so
+// it cannot warm the complete preparation. The comparison reads only the
+// complete modes; these samples stay beside them in the raw result.
+async function selectedDates(browser, url) {
+  const rows = [];
+  for (const id of ['476', '867']) {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(url);
+      await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
+      rows.push(await page.evaluate(function (id) {
+        FB.seedRng(634); FB.setUidCounter(0);
+        const started = performance.now();
+        return new Promise(function (resolve, reject) {
+          FB.bookmarkSources.loadDates([id], function (error) {
+            if (error) { reject(error); return; }
+            const loaded = performance.now();
+            try {
+              const report = FB.bookmarkSources.prepareSetup(id);
+              if (!report.published) throw new Error('Selected date was not published: ' + id);
+              resolve({id:id, loadMs:loaded - started, setupMs:performance.now() - loaded});
+            } catch (failure) { reject(failure); }
+          });
+        });
+      }, id));
+    } finally { await context.close(); }
+  }
+  return rows;
+}
+
 async function run() {
   const output = path.resolve(process.env.FB_CONTENT_OUTPUT || path.join(__dirname, '../test-results/content-timing'));
   const mod = fs.readFileSync(path.resolve(__dirname, '../fixtures/634-core-identities/household-overlay.json'), 'utf8');
@@ -79,6 +110,7 @@ async function run() {
           topFunctions:profile ? topFunctions(profile) : []}, report));
       } finally { await context.close(); }
     }
+    if (!profiled) results[0].selectedDates = await selectedDates(browser, 'http://127.0.0.1:' + hosted.address().port + '/');
     fs.writeFileSync(path.join(output, 'content-timing.json'), JSON.stringify(results, null, 2));
     process.stdout.write(JSON.stringify(results, null, 2) + '\n');
   } finally {

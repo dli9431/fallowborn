@@ -234,11 +234,29 @@
     }
     return false;
   };
+  function keepsCounty(state, pid) {
+    const support = FB.governments.support;
+    return !!support && support.keepsCounty(state, pid);
+  }
+  /* A community's holding rule refuses conquered land for itself and for any
+     vassal under it. It may still win back control of a county it holds. */
+  function takesConquest(state, attacker, pid) {
+    const holder = state.holder && state.holder[pid] || state.owner[pid];
+    return holder === attacker || [attacker, FB.topRealm(state, attacker)].every(function (rid) {
+      return FB.governments.call(state, rid, 'holders', 'conquest', { provinceId:pid, previousHolderId:holder }) !== null;
+    });
+  }
+  /* Whoever must be beaten to win the county: its holder, except where a
+     community or city kept its seat after losing control to another realm. */
+  function countyController(state, pid) {
+    const owner = state.owner[pid], holder = state.holder && state.holder[pid] || owner;
+    return holder !== owner && keepsCounty(state, pid) && !FB.warRealmContains(state, owner, holder) ? owner : holder;
+  }
   FB.warCountyHeldBy = function (state, pid, rid) {
-    return FB.warRealmContains(state, rid, state.holder && state.holder[pid] || state.owner[pid]);
+    return FB.warRealmContains(state, rid, countyController(state, pid));
   };
   FB.warTargetDefender = function (state, attacker, pid) {
-    const holder = state.holder && state.holder[pid] || state.owner[pid];
+    const holder = countyController(state, pid);
     if (!holder || FB.warRealmContains(state, attacker, holder) || FB.warRealmContains(state, holder, attacker)) return null;
     return FB.topRealm(state, attacker) === state.owner[pid] ? holder : state.owner[pid];
   };
@@ -1003,23 +1021,37 @@
       if (w.defender === 'player') state.player.prestige = Math.max(0, state.player.prestige - 50);
       else state.realms[w.defender].prestige = Math.max(0, (Number(state.realms[w.defender].prestige) || 0) - 50);
     } else {
-      const gains = w.objectives.slice();
+      const refused = w.objectives.filter(function (o) { return !takesConquest(state, w.attacker, o.target); });
+      const gains = w.objectives.filter(function (o) { return refused.indexOf(o) < 0; });
+      if (refused.length) {
+        if (w.attacker === 'player') state.player.prestige += 50;
+        else state.realms[w.attacker].prestige = (Number(state.realms[w.attacker].prestige) || 0) + 50;
+        FB.news(state, FB.msg('news.war.victory_without_land',
+          '{realm} wins its war over {counties} and gains prestige, but takes no land. Local communities do not rule conquered counties.', {
+            realm:FB.realmNameParam(state, state.realms[w.attacker]),
+            counties:refused.map(function (o) { return FB.world.byId[o.target].name; }).join(', ')
+          }));
+      }
       gains.forEach(function (o) {
-        const sovereign = FB.topRealm(state, w.attacker);
+        const sovereign = FB.topRealm(state, w.attacker), kept = keepsCounty(state, o.target);
         FB.transferProvince(state, o.target, sovereign);
-        state.holder[o.target] = w.attacker;
+        // A community or city stays holder; only control of its county is won.
+        if (!kept) state.holder[o.target] = w.attacker;
         if (FB.noteLifeConquest) FB.noteLifeConquest(state, w.attacker, o.target);
         if (w.attacker === 'player') {
-          if (state.player.provs.indexOf(o.target) < 0) state.player.provs.push(o.target);
+          if (!kept && state.player.provs.indexOf(o.target) < 0) state.player.provs.push(o.target);
           state.player.prestige += o.type === 'aggression' ? 0 : 50;
           if (o.type === 'fabricated') FB.consumeFabricatedClaim(state, o.target);
-        } else if ((state.player.provs || []).indexOf(o.target) >= 0) {
+        } else if (!kept && (state.player.provs || []).indexOf(o.target) >= 0) {
           state.player.provs = state.player.provs.filter(function (pid) { return pid !== o.target; });
         }
         if (o.type === 'aggression' && FB.addModifier) FB.applyAggressionConquest(state, w, o.target);
         FB.damageCountyDevelopment(state, o.target);
         if (FB.damageCountyPopulation) FB.damageCountyPopulation(state, o.target, 'conquest');
-        FB.news(state, FB.msg('news.war.objective_awarded', '{realm} gains {province} in the peace settlement.', {
+        FB.news(state, kept ? FB.msg('news.war.objective_controlled',
+          '{realm} gains control of {province} in the peace settlement. Its local government stays in place.', {
+            realm:FB.realmNameParam(state, state.realms[w.attacker]), province:FB.world.byId[o.target].name
+          }) : FB.msg('news.war.objective_awarded', '{realm} gains {province} in the peace settlement.', {
           realm:FB.realmNameParam(state, state.realms[w.attacker]), province:FB.world.byId[o.target].name }));
       });
       FB.invalidateRealmCache();

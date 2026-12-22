@@ -98,6 +98,7 @@
   var manifest = null, files = Object.create(null), fileOrder = [], manifestFaults = [];
   var recorded = [], sequence = 0, pristine = null, stageProduced = Object.create(null);
   var replaying = false, deltaPrimary = -1, lastStagePrimary = -1, finishBase = null, lastSandbox = null;
+  var comparing = false, replayStamps = null;
   var loadQueue = [], batch = null, batchSerial = 0, publicFaults = [];
   // File load states and recorded public-foundation delta kinds.
   var PENDING = 0, LOADING = 1, FETCHED = 2, MISSING = 3, LOADED = 4;
@@ -389,8 +390,11 @@
     author(spec,fn);
   };
   function author(spec,fn) {
-    var before = {}, roots = spec.catalogs || [];
-    roots.forEach(function (root) { before[root] = stamp(view[root]); });
+    var before = {}, after = {}, roots = spec.catalogs || [], carried = replayStamps;
+    // Nothing reads the ownership of the boot-only replay.
+    if (comparing) roots = roots.filter(function (root) { return root === 'legalTraditions'; });
+    replayStamps = null;
+    roots.forEach(function (root) { before[root] = carried && carried[root] || stamp(view[root]); });
     var priorStarts = view.startScenarios, priorStories = view.storyInstances;
     var priorWorlds = Object.assign({},view.bookmarks), priorRoots = Object.create(null);
     Object.keys(view).forEach(function (root) { if (protectedRoots.indexOf(root) < 0) priorRoots[root] = view[root]; });
@@ -414,13 +418,17 @@
         view[root] = view[root] || {};
         view[root][id] = JSON.parse(before[root][id]);
       });
-      Object.keys(view[root] || {}).forEach(function (id) {
-        if (before[root][id] === JSON.stringify(view[root][id])) return;
+      after[root] = stamp(view[root]);
+      Object.keys(after[root]).forEach(function (id) {
+        if (before[root][id] === after[root][id]) return;
         var owners = (spec.shared || []).indexOf(root) >= 0 ? [] : spec.bookmarks;
         var prior = ownership[root][id] || [];
         ownership[root][id] = prior.concat(owners.filter(function (owner) { return prior.indexOf(owner) < 0; }));
       });
     });
+    // The next replayed contributor starts from exactly these tables. A root
+    // this one did not declare could still have changed, so it is read again.
+    if (replaying) replayStamps = after;
     view.startScenarios.forEach(function (row) { if (row && row.id && !starts[row.id]) starts[row.id] = spec.source; });
     Object.keys(view.storyInstances).forEach(function (id) {
       if (!graphs[id]) graphs[id] = spec.source;
@@ -616,10 +624,96 @@
     }
     return row;
   }
-  function catalogsFor(spec,id,source) {
+  var profileRoots = ['administrationProfiles','aristocraticProfiles','civicProfiles','constituencyProfiles',
+    'ecclesiasticalProfiles','mobileProfiles','religiousInstitutionProfiles'];
+  // Catalogue references named anywhere inside a declaration, in reading order.
+  // A repeated reference adds nothing, so each pair is listed once.
+  function declarationReferences(value) {
+    var found = [], seenPairs = Object.create(null);
+    function need(root,key) {
+      if (typeof key !== 'string') return;
+      var pair = root + '/' + key;
+      if (!seenPairs[pair]) { seenPairs[pair] = true; found.push([root,key]); }
+    }
+    function names(root,value) { list(value).forEach(function (key) { need(root,key); }); }
+    function walk(value) {
+      if (!value || typeof value !== 'object') return;
+      if (Array.isArray(value)) { value.forEach(walk); return; }
+      Object.keys(value).forEach(function (key) {
+        var item = value[key];
+        if (['culture','cultureId','startCulture','defaultCulture'].indexOf(key) >= 0) need('cultures',item);
+        else if (key === 'cultures') names('cultures',item);
+        else if (['religion','religionId','faithId','startReligion'].indexOf(key) >= 0) need('religions',item);
+        else if (key === 'faithIds' || key === 'religions') names('religions',item);
+        else if (key === 'religiousHeads' && item) Object.keys(item).forEach(function (faith) { need('religions',faith); });
+        else if (key === 'geography') need('geographies',item);
+        else if (key === 'settlementLayout' || key === 'defaultLayout') need('settlementLayouts',item);
+        else if (key === 'site' || key === 'siteId') need('settlementSites',item);
+        else if (key === 'government' || key === 'governmentForm' || key === 'settlementForm') need('governmentForms',item);
+        else if (key === 'governingIdentity' && item) {
+          need('legalTraditions',item.legalIdentityId);
+          need('cultures',item.eliteCultureId); need('religions',item.eliteFaithId);
+        }
+        else if (key === 'constituency') need('constituencyProfiles',item);
+        else if (key === 'homeAuthorityPolicies' && item) Object.keys(item).forEach(function (form) { need('governmentForms',form); });
+        else if (key === 'profileId' || key === 'profile' || /ProfileId$/.test(key)) profileRoots.forEach(function (root) { need(root,item); });
+        else if (key === 'activityId') need('religiousActivities',item);
+        else if (key === 'activityIds' || key === 'activities') names('religiousActivities',item);
+        else if (key === 'patronageIds' || key === 'patronage') names('religiousPatronage',item);
+        // Selector ids are permissions, never catalogue dependencies. In
+        // particular a faith's bookmarkIds must not pull unrelated layouts.
+        if (key !== 'availability' && key !== 'openings') walk(item);
+      });
+    }
+    walk(value); return found;
+  }
+  // Community identities named by events, wherever a condition nests them.
+  function eventReferences(value) {
+    var found = [], seenPairs = Object.create(null);
+    function add(row) {
+      declarationReferences(row).forEach(function (pair) {
+        var id = pair.join('/');
+        if (!seenPairs[id]) { seenPairs[id] = true; found.push(pair); }
+      });
+    }
+    function events(value) {
+      if (!value || typeof value !== 'object') return;
+      if (Array.isArray(value)) { value.forEach(events); return; }
+      if (value.community && typeof value.community === 'object')
+        add({cultureId:value.community.culture,faithId:value.community.religion});
+      Object.keys(value).forEach(function (key) {
+        var item = value[key], probe = {};
+        if (key === 'countyCulture' || key === 'settlementCulture') add({cultureId:item});
+        else if (key === 'countyFaith' || key === 'settlementFaith') add({faithId:item});
+        else if (key === 'countyCommunityShare' && item && typeof item.kind === 'string') {
+          probe[item.kind + 'Id'] = item.target; add(probe);
+        }
+        events(item);
+      });
+    }
+    events(value); return found;
+  }
+  /* One assembly reads the same sealed and public tables for every date. Their
+     references and differences are read once and shared by those dates only. */
+  function assembly(source) {
+    var references = new Map(), differences = Object.create(null), eventRows = null;
+    return {
+      references:function (value) {
+        if (!value || typeof value !== 'object') return [];
+        if (!references.has(value)) references.set(value,declarationReferences(value));
+        return references.get(value);
+      },
+      events:function () { return eventRows || (eventRows = eventReferences(FBDATA.events)); },
+      differs:function (root,key) {
+        var token = root + '/' + key;
+        if (!own(differences,token))
+          differences[token] = !own(FBDATA[root],key) || canonical(FBDATA[root][key]) !== canonical(source[root][key]);
+        return differences[token];
+      }
+    };
+  }
+  function catalogsFor(spec,id,source,shared) {
     var result = spec.catalogs || {}, visited = Object.create(null);
-    var profiles = ['administrationProfiles','aristocraticProfiles','civicProfiles','constituencyProfiles',
-      'ecclesiasticalProfiles','mobileProfiles','religiousInstitutionProfiles'];
     function need(root,key) {
       if (typeof key !== 'string' || !own(source[root],key)) return;
       var token = root + '/' + key;
@@ -628,11 +722,11 @@
       catalogUses[root] = catalogUses[root] || Object.create(null);
       var users = catalogUses[root][key] = catalogUses[root][key] || [];
       if (users.indexOf(id) < 0) users.push(id);
-      var value = own(result[root],key) ? result[root][key] : source[root][key];
-      if (!own(result[root],key) && (!own(FBDATA[root],key) || canonical(FBDATA[root][key]) !== canonical(value))) {
+      var provided = own(result[root],key), value = provided ? result[root][key] : source[root][key];
+      if (!provided && shared.differs(root,key)) {
         result[root] = result[root] || {}; result[root][key] = copy(value);
       }
-      walk(value,root);
+      if (provided) walk(value); else follow(shared.references(value));
       if (root === 'cultures') {
         need(root,value && value.parent); need('cultureDoctrineDefaults',key);
       } else if (root === 'religions') {
@@ -661,42 +755,15 @@
         });
       });
     }
-    function walk(value,kind) {
-      if (!value || typeof value !== 'object') return;
-      if (Array.isArray(value)) { value.forEach(function (row) { walk(row,kind); }); return; }
-      Object.keys(value).forEach(function (key) {
-        var item = value[key];
-        if (['culture','cultureId','startCulture','defaultCulture'].indexOf(key) >= 0) need('cultures',item);
-        else if (key === 'cultures') names('cultures',item);
-        else if (['religion','religionId','faithId','startReligion'].indexOf(key) >= 0) need('religions',item);
-        else if (key === 'faithIds' || key === 'religions') names('religions',item);
-        else if (key === 'religiousHeads' && item) Object.keys(item).forEach(function (faith) { need('religions',faith); });
-        else if (key === 'geography') need('geographies',item);
-        else if (key === 'settlementLayout' || key === 'defaultLayout') need('settlementLayouts',item);
-        else if (key === 'site' || key === 'siteId') need('settlementSites',item);
-        else if (key === 'government' || key === 'governmentForm' || key === 'settlementForm') need('governmentForms',item);
-        else if (key === 'governingIdentity' && item) {
-          need('legalTraditions',item.legalIdentityId);
-          need('cultures',item.eliteCultureId); need('religions',item.eliteFaithId);
-        }
-        else if (key === 'constituency') need('constituencyProfiles',item);
-        else if (key === 'homeAuthorityPolicies' && item) Object.keys(item).forEach(function (form) { need('governmentForms',form); });
-        else if (key === 'profileId' || key === 'profile' || /ProfileId$/.test(key)) profiles.forEach(function (root) { need(root,item); });
-        else if (key === 'activityId') need('religiousActivities',item);
-        else if (key === 'activityIds' || key === 'activities') names('religiousActivities',item);
-        else if (key === 'patronageIds' || key === 'patronage') names('religiousPatronage',item);
-        // Selector ids are permissions, never catalogue dependencies. In
-        // particular a faith's bookmarkIds must not pull unrelated layouts.
-        if (key !== 'availability' && key !== 'openings') walk(item,kind);
-      });
-    }
+    function follow(pairs) { pairs.forEach(function (pair) { need(pair[0],pair[1]); }); }
+    function walk(value) { follow(declarationReferences(value)); }
     Object.keys(result).forEach(function (root) {
       if (catalogs.indexOf(root) >= 0) Object.keys(result[root]).forEach(function (key) { need(root,key); });
     });
     // These shared catalogues are validated for every candidate. Their typed
     // identity references remain dependencies even outside the owning date.
     ['religiousAffiliations','religiousInstitutionProfiles','religiousActivities','religiousPatronage'].forEach(function (root) {
-      walk(FBDATA[root]);
+      follow(shared.references(FBDATA[root]));
     });
     names('religions',Object.keys(FBDATA.rulerConversionTargets || {}).reduce(function (all,key) {
       var row = FBDATA.rulerConversionTargets[key];
@@ -711,22 +778,7 @@
     // Starting any campaign validates the whole event catalogue, including
     // events authored for other dates, so the community identities those
     // events name remain dependencies of every date.
-    function events(value) {
-      if (!value || typeof value !== 'object') return;
-      if (Array.isArray(value)) { value.forEach(events); return; }
-      if (value.community && typeof value.community === 'object')
-        walk({cultureId:value.community.culture,faithId:value.community.religion});
-      Object.keys(value).forEach(function (key) {
-        var item = value[key], probe = {};
-        if (key === 'countyCulture' || key === 'settlementCulture') walk({cultureId:item});
-        else if (key === 'countyFaith' || key === 'settlementFaith') walk({faithId:item});
-        else if (key === 'countyCommunityShare' && item && typeof item.kind === 'string') {
-          probe[item.kind + 'Id'] = item.target; walk(probe);
-        }
-        events(item);
-      });
-    }
-    events(FBDATA.events);
+    follow(shared.events());
     walk(spec.bookmark);
     spec.starts.forEach(function (unit) { walk(unit.definition); walk(unit.bindings); walk(unit.storyInstances); });
     walk(result.storyInstances);
@@ -745,7 +797,7 @@
   }
   function prefix(list,id) { var at = list.indexOf(id); return at < 0 ? [] : list.slice(0,at); }
   function inputs(only) {
-    var result = [], source = frozen, converted = source.bookmarkCompositionSources || {};
+    var result = [], source = frozen, converted = source.bookmarkCompositionSources || {}, shared = assembly(source);
     var convertedIds = Object.keys(converted).map(function (key) { return converted[key].bookmarkId; });
     var allStarts = source.startScenarios, selectorWorlds = Object.assign({},source.bookmarks);
     declared.forEach(function (id) { if (!own(selectorWorlds,id)) selectorWorlds[id] = reference(id); });
@@ -782,7 +834,7 @@
         units.push(unit);
       });
       entry.input = {id:entry.id,source:entry.source,bookmark:world,catalogs:{storyInstances:common},starts:units};
-      catalogsFor(entry.input,id,source); result.push(entry);
+      catalogsFor(entry.input,id,source,shared); result.push(entry);
       } catch (e) { delete entry.input; entry.faults = [e.message]; result.push(entry); }
     });
     Object.keys(converted).forEach(function (key) {
@@ -792,7 +844,7 @@
         row.faults = ['Composition source ownership does not match its envelope.']; result.push(row); return;
       }
       if (row.input) {
-        catalogsFor(row.input,row.bookmarkId,source);
+        catalogsFor(row.input,row.bookmarkId,source,shared);
         Object.keys(row.input.availability || {}).forEach(function (id) {
           row.input.catalogs.religions = row.input.catalogs.religions || {};
           row.input.catalogs.religions[id] = copy(source.religions[id]);
@@ -1282,7 +1334,7 @@
   // Author recorded contributors from the pristine root. Unprotected roots
   // stay private to the replay; public roots created outside contributors
   // (ordinary data tables, inert literal tables) are read in place.
-  function replayRows(rows) {
+  function replayRows(rows,comparison) {
     faults = []; origins = Object.create(null); starts = Object.create(null); graphs = Object.create(null);
     ownership = Object.create(null); catalogUses = Object.create(null); usedGraphs = Object.create(null);
     view = copy(pristine); seen = Object.create(null); foundationSnapshot = null;
@@ -1293,14 +1345,14 @@
         view[root] = FBDATA[root];
     });
     FB.bookmarkCompositions.resetSourceSession();
-    replaying = true;
+    replaying = true; comparing = !!comparison; replayStamps = null;
     try {
       rows.slice().sort(compareRows).forEach(function (row) {
-        if (!row.fn) { applyDelta(row); return; }
+        if (!row.fn) { replayStamps = null; applyDelta(row); return; }
         defaultRoots(); author(row.spec,row.fn);
       });
       defaultRoots();
-    } finally { replaying = false; }
+    } finally { replaying = false; comparing = false; replayStamps = null; }
     return view;
   }
   function sourceOwnerIds() {
@@ -1320,7 +1372,7 @@
     try {
       // The first replay reproduces the eager boot contributors privately, so
       // public tables receive only the difference made by the new dates.
-      var previous = lastSandbox || replayRows(recorded.filter(function (row) { return row.boot; }));
+      var previous = lastSandbox || replayRows(recorded.filter(function (row) { return row.boot; }),true);
       var next = replayRows(recorded);
       frozen = null; seal(ids);
       publishSandbox(previous,next);

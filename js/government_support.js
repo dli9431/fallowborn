@@ -21,6 +21,15 @@
   }
   // The saved records themselves, for a read in this file that keeps nothing.
   function seated(s, r) { return r.members.filter(function (m) { return sitting(s, r, m); }); }
+  /* A community or city stays the holder of its own counties when another
+     realm wins control of them. Conquest code asks here before it writes a
+     new holder, because validate refuses a ledger whose seat was taken. */
+  C.keepsCounty = function (s, pid) {
+    var rid = s && s.holder && s.holder[pid], r = rid && C.row(s, rid);
+    if (!r || r.scopes.indexOf(pid) < 0) return false;
+    var form = FB.governments.forRealm(s, rid);
+    return !!(form && form.use.succession.delegatedLeadership);
+  };
   C.members = function (s, rid) {
     var r = C.row(s, rid);
     return r ? seated(s, r).map(copy) : [];

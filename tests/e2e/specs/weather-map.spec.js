@@ -142,6 +142,51 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         resourcesOff:0, resourcesOn:true });
     });
 
+  test('cracked ground stays on the drawn land at a coast, with and without map tiles, while rain falls past it',
+    async function ({ page }) {
+      const result = await page.evaluate(function () {
+        const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, weatherAt = FB.weatherAt, enabled = T.enabled;
+        const el = document.createElement('canvas'), out = {};
+        // the ink of the strokes alone, and how much of it lies over water
+        function ink(zoom) {
+          M.centerOn('ajaccio', zoom, true);
+          M.render();
+          const w = el.width = M.canvas.width, h = el.height = M.canvas.height, c = el.getContext('2d');
+          O.under(c, M.viewX, M.viewY, M.zoom, false);
+          const data = c.getImageData(0, 0, w, h).data, found = { ink:0, sea:0 };
+          for (let i = 0; i < w * h; i++) {
+            if (data[i * 4 + 3] < 40) continue;
+            found.ink++;
+            if (!M.countyAt(M.viewX + (i % w + 0.5) / M.zoom, M.viewY + (Math.floor(i / w) + 0.5) / M.zoom)) found.sea++;
+          }
+          return found;
+        }
+        try {
+          ['drought', 'wet'].forEach(function (kind) {
+            FB.weatherAt = function () { return kind; };
+            O.reset();
+            out[kind] = [];
+            [true, false].forEach(function (tiles) {
+              T.setEnabled(tiles);
+              O.finish();
+              [4 * M.dpr, 5.5 * M.dpr].forEach(function (zoom) { out[kind].push(ink(zoom)); });
+            });
+          });
+        } finally {
+          FB.weatherAt = weatherAt;
+          O.reset();
+          T.setEnabled(enabled);
+        }
+        return out;
+      });
+      expect(result.drought).toHaveLength(4);
+      result.drought.forEach(function (row) {
+        expect(row.ink).toBeGreaterThan(0);
+        expect(row.sea).toBe(0);
+      });
+      result.wet.forEach(function (row) { expect(row.sea).toBeGreaterThan(0); });
+    });
+
   test('the wash is laid into the map tiles or one copy of the world image, not into every frame',
     async function ({ page }) {
       const result = await page.evaluate(function () {

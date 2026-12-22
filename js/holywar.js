@@ -2167,6 +2167,14 @@ window.FB = window.FB || {};
     return captured;
   }
 
+  /* A community or city republic stays holder of its own counties when a camp
+     captures them. The council settles who controls such a county and never
+     awards it as a seat or a land grant. */
+  function keepsCounty(state, pid) {
+    var support = FB.governments.support;
+    return !!support && support.keepsCounty(state, pid);
+  }
+
   function developmentTotal(state, ids) {
     var total = 0;
     for (var i = 0; i < ids.length; i++) total += state.dev[ids[i]] || 1;
@@ -2221,6 +2229,7 @@ window.FB = window.FB || {};
   function buildCouncilAssets(state, campaign) {
     var captured = capturedCounties(campaign);
     if (!captured.length) return [];
+    var land = captured.filter(function (pid) { return !keepsCounty(state, pid); });
     var complete = completeCapturedDuchies(captured);
     complete.sort(function (a, b) {
       return (developmentTotal(state, b.counties) -
@@ -2230,17 +2239,20 @@ window.FB = window.FB || {};
     var kingdomMajority = captured.length >=
       Math.ceil(FB.kingdomCounties(campaign.targetKingdom).length / 2);
     var rank = kingdomMajority ? 3 : complete.length ? 2 : 1;
-    var seat = settlementSeat(state, campaign, captured);
-    var assets = [{
-      id:'crown',
-      kind:'crown',
-      ids:captured.slice(),
-      awardIds:[seat],
-      rank:rank,
-      land:true,
-      seat:seat,
-      kingdomMajority:kingdomMajority
-    }];
+    var seat = land.length ? settlementSeat(state, campaign, land) : null;
+    var assets = [];
+    if (seat) {
+      assets.push({
+        id:'crown',
+        kind:'crown',
+        ids:captured.slice(),
+        awardIds:[seat],
+        rank:rank,
+        land:true,
+        seat:seat,
+        kingdomMajority:kingdomMajority
+      });
+    }
     var sites = [];
     for (var h = 0; h < campaign.holyCounties.length; h++) {
       if (captured.indexOf(campaign.holyCounties[h]) >= 0) {
@@ -2259,11 +2271,12 @@ window.FB = window.FB || {};
       });
     }
     var assigned = {};
-    assigned[seat] = 1;
+    if (seat) assigned[seat] = 1;
     for (var d = 0; d < complete.length; d++) {
       var duchy = complete[d], available = duchy.counties.indexOf(seat) < 0;
       for (var dc = 0; dc < duchy.counties.length && available; dc++) {
         if (assigned[duchy.counties[dc]] ||
+            keepsCounty(state, duchy.counties[dc]) ||
             confirmableCounty(state, campaign, duchy.counties[dc])) {
           available = false;
         }
@@ -2282,7 +2295,7 @@ window.FB = window.FB || {};
         assigned[duchy.counties[dm]] = 1;
       }
     }
-    var counties = captured.filter(function (pid) { return !assigned[pid]; });
+    var counties = land.filter(function (pid) { return !assigned[pid]; });
     counties.sort(function (a, b) {
       return ((state.dev[b] || 1) - (state.dev[a] || 1)) ||
         (a < b ? -1 : a > b ? 1 : 0);
@@ -3106,7 +3119,71 @@ window.FB = window.FB || {};
     settlement.awardRealms[asset.id] = rid;
   }
 
-  function cleanupDisplacedRealms(state, affected, protectedRealms) {
+  /* With only local governments captured there is no seat for a new realm, so
+     the military leader takes control. A religious head yields to any other
+     sovereign attacker, as it may not take land for itself. */
+  function leadingAttacker(state, campaign) {
+    var head = FB.religiousHeadOf(state, campaign.callingReligion);
+    var sovereigns = campaign.participants.attackers.filter(function (part) {
+      return part.sovereign && participantRealmValid(state, part);
+    }).map(function (part) { return part.realm; });
+    var secular = sovereigns.filter(function (rid) { return !head || rid !== head.id; });
+    var able = secular.length ? secular : sovereigns;
+    if (able.indexOf(campaign.leaderRealm) >= 0) return campaign.leaderRealm;
+    able.sort(function (a, b) {
+      return (contribution(campaign, b) - contribution(campaign, a)) ||
+        (a < b ? -1 : a > b ? 1 : 0);
+    });
+    return able[0] || null;
+  }
+
+  /* The transfer itself leaves a local government as holder. */
+  function takeLocalControl(state, campaign, counties, controller, toast) {
+    if (!counties.length || !controller) return;
+    counties.forEach(function (pid) { FB.transferProvince(state, pid, controller); });
+    var kingdom = FBDATA.kingdoms[campaign.targetKingdom];
+    FB.news(state, FB.msg('news.holywar.local_control',
+      'Settlement of {kingdom}: {realm} gains control of {counties}. Local government stays in place.', {
+        kingdom:kingdom ? kingdom.name : campaign.targetKingdom,
+        realm:realmName(state, controller),
+        counties:counties.map(function (pid) { return FB.world.byId[pid].name; }).join(', ')
+      }), { toast:toast });
+  }
+
+  function attachCouncilCustody(state, campaign, campaignRealms) {
+    var settlement = campaign.settlement, settlementCase = settlement.case;
+    for (var i = 0; i < settlementCase.awards.length; i++) {
+      var award = settlementCase.awards[i];
+      var asset = caseAsset(settlementCase, award.asset);
+      if (asset && asset.kind === 'sacred') {
+        attachSacredCustody(state, campaign, settlement, award, asset, campaignRealms);
+      }
+    }
+  }
+
+  function applyLocalSettlement(state, campaign, kept, acceptPlayer) {
+    var settlement = campaign.settlement, affected = {};
+    var controller = leadingAttacker(state, campaign);
+    kept.forEach(function (pid) { affected[state.owner[pid]] = 1; });
+    takeLocalControl(state, campaign, kept, controller, true);
+    cleanupDisplacedRealms(state, affected, {}, kept);
+    attachCouncilCustody(state, campaign, {});
+    var pledge = playerPledgeFor(state, campaign);
+    if (pledge && pledge.camp === 'attackers' && controller !== 'player') {
+      nonLandReward(state, campaign);
+    }
+    settlement.applied = true;
+    settlement.pendingPlayer = null;
+    if (FB.invalidateGuildMonopolies) FB.invalidateGuildMonopolies(state);
+    recordCouncilTerms(state, campaign, acceptPlayer);
+    finalize(state, campaign);
+    return true;
+  }
+
+  /* A local government outlives the loss of its last controlled county. */
+  function cleanupDisplacedRealms(state, affected, protectedRealms, kept) {
+    var local = {};
+    kept.forEach(function (pid) { local[state.holder[pid]] = 1; });
     FB.invalidateRealmCache();
     var ids = Object.keys(affected).sort();
     for (var i = 0; i < ids.length; i++) {
@@ -3114,7 +3191,7 @@ window.FB = window.FB || {};
       if (!realm || !realm.alive || protectedRealms[rid]) continue;
       var territory = FB.realmTerritory(state, rid);
       if (!territory.length) {
-        FB.realmBuryIfEmpty(state, rid);
+        if (!local[rid]) FB.realmBuryIfEmpty(state, rid);
       } else if (territory.indexOf(realm.capital) < 0) {
         realm.capital = territory[0];
       }
@@ -3186,7 +3263,11 @@ window.FB = window.FB || {};
         break;
       }
     }
-    if (!crownAward || !crownAsset) return false;
+    var kept = settlement.captured.filter(function (pid) { return keepsCounty(state, pid); });
+    if (!crownAward || !crownAsset) {
+      if (!kept.length || kept.length !== settlement.captured.length) return false;
+      return applyLocalSettlement(state, campaign, kept, acceptPlayer);
+    }
 
     var holders = {}, owners = {}, affected = {}, protectedRealms = {};
     var campaignRealms = {};
@@ -3266,7 +3347,7 @@ window.FB = window.FB || {};
     for (var residualIndex = 0;
          residualIndex < settlement.captured.length; residualIndex++) {
       var residualPid = settlement.captured[residualIndex];
-      if (owners[residualPid] !== undefined) continue;
+      if (owners[residualPid] !== undefined || kept.indexOf(residualPid) >= 0) continue;
       affected[state.owner[residualPid]] = 1;
       affected[(state.holder && state.holder[residualPid]) ||
         state.owner[residualPid]] = 1;
@@ -3289,21 +3370,15 @@ window.FB = window.FB || {};
         state.realms.player.capital = crownAsset.seat;
       }
     }
-    cleanupDisplacedRealms(state, affected, protectedRealms);
+    takeLocalControl(state, campaign, kept, mainTop, false);
+    cleanupDisplacedRealms(state, affected, protectedRealms, kept);
     // Commit each awarded court now, after installing any named beneficiary.
     // Restoration must resume its ordinary people rather than first create them.
     for (var awardedRealmId in protectedRealms) {
       if (awardedRealmId !== 'player') FB.ensureRealmCourt(state, awardedRealmId);
     }
 
-    for (var s = 0; s < settlementCase.awards.length; s++) {
-      var sacredAward = settlementCase.awards[s];
-      var sacredAsset = caseAsset(settlementCase, sacredAward.asset);
-      if (sacredAsset && sacredAsset.kind === 'sacred') {
-        attachSacredCustody(state, campaign, settlement,
-          sacredAward, sacredAsset, campaignRealms);
-      }
-    }
+    attachCouncilCustody(state, campaign, campaignRealms);
 
     var playerLand = false;
     for (var w = 0; w < settlementCase.awards.length; w++) {
@@ -4008,7 +4083,13 @@ window.FB = window.FB || {};
         }
         settlement.schema = 2;
         var spec = buildCouncilSpec(state, campaign, false);
-        var repaired = FB.settlement.repair(settlement.case, spec);
+        // An older open council may still offer a local government's county.
+        var offersLocal = Array.isArray(settlement.case.assets) &&
+          settlement.case.assets.some(function (asset) {
+            return asset && Array.isArray(asset.awardIds) &&
+              asset.awardIds.some(function (pid) { return keepsCounty(state, pid); });
+          });
+        var repaired = FB.settlement.repair(offersLocal ? null : settlement.case, spec);
         if (repaired !== settlement.case) preBlessAiHead(state, campaign, repaired);
         settlement.case = repaired;
         settlement.awardRealms = settlement.awardRealms &&

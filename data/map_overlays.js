@@ -15,7 +15,9 @@
          laid over the map where the kind holds, at the strength land over land
          and sea over the water near it; a kind without a wash is calm and gets
          no strokes or signs on the map. strokes names the pen strokes drawn in
-         it (rain, heavy_rain, flakes or cracks). The sign of a kind is the
+         it (rain, heavy_rain, flakes or cracks); where sea is 0 they keep
+         to the land. Only cracks have marks far enough apart to be left out
+         one by one, so the other styles need a sea. The sign of a kind is the
          picture of the same id in js/map_icons.js. */
       kinds:{
         fair:{},

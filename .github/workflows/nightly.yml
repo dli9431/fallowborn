@@ -47,6 +47,10 @@ on:
         description: Optional baseline revision for paired comparisons against timing_ref
         type: string
         default: ''
+      content_profile:
+        description: Record a CPU profile of complete content preparation on timing_ref
+        type: boolean
+        default: false
       comparison_repeats:
         description: Paired comparison samples per workload (3 to 9)
         type: number
@@ -71,6 +75,13 @@ jobs:
       repeats: ${{ fromJSON(format('{0}', inputs.comparison_repeats || 3)) }}
       seasons: ${{ fromJSON(format('{0}', inputs.seasons || 4)) }}
       subjects: ${{ inputs.comparison_subjects || '["content","476:mobile_household_476","476:peroz_sasanian_476","1096:yaghi_siyan_1096","1096:bohemond_1096","1204:muhammad_1204"]' }}
+
+  content-profile:
+    # Diagnostic only: profiled times never count as a speed measurement.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.content_profile }}
+    uses: ./.github/workflows/content-timing.yml
+    with:
+      timing_ref: ${{ inputs.timing_ref || '476' }}
 
   suite:
     # Manual only: the scheduled run measures season timing alone.
