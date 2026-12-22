@@ -11,6 +11,8 @@ dependsOnRuntime(__filename, [
   'data/cultures.js',
   'data/government_rollout.js',
   'data/climate.js',
+  'data/county_resources.js',
+  'js/county_resources.js',
   'js/logistics.js',
   'js/weather.js',
   'js/mods.js'
@@ -165,7 +167,9 @@ test('a seeded campaign of three traditions drains and resupplies hosts as decla
         if (tradition !== 'steppe_pasture' || FB.world.byId[army.at].terrain !== 'steppe') return 1;
         const kind = FB.localSeason(s, army.at);
         const forage = kind === 'spring' || kind === 'summer' ? 0.2 : kind === 'winter' ? 0 : 0.1;
-        return (1 - forage) * (1 - 0.8 * mounted(army.units) / (army.men + mounted(army.units)));
+        const riders = mounted(army.units) / (army.men + mounted(army.units));
+        // the county's horses ease the mounted men on top of the pasture
+        return (1 - forage) * (1 - 0.8 * riders) * (1 - FB.countyResourceRiderRelief(s, army.at) * riders);
       }
 
       /* The Byzantine host stands in its own county and the Khazar host on

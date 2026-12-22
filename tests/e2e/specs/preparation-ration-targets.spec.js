@@ -9,7 +9,7 @@ const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/ration-preparation-harbor.json'),
   upland:require('../fixtures/authoring/ration-preparation-upland.json')};
 dependsOnRuntime(__filename,['index.html','data/technology.js','data/units.js','data/climate.js',
-  'js/mobile_confederations.js','js/story_expedition_preparation.js','js/mobile_command.js','js/mobile_columns.js',
+  'data/county_resources.js','js/county_resources.js','js/mobile_confederations.js','js/story_expedition_preparation.js','js/mobile_command.js','js/mobile_columns.js',
   'js/logistics.js','js/climate.js','js/weather.js','js/technology.js','js/treasury.js','js/home_authority.js','js/market.js',
   'js/population.js','js/federates.js','js/armies.js','js/authority.js','js/governments.js','js/bookmark_setup.js',
   'js/world.js','js/mods.js','js/starts.js','js/stories.js','js/model.js','js/government_selection.js',
@@ -92,14 +92,17 @@ for(const label of ['harbor','upland']) {
       const row=M.row(s,C.rid),host=M.host(s,C.rid),receipt=t.formed.provisionTarget,
         // the ration of an average day of the season, as the host will eat it
         average=host.men*M.profile(s,C.rid).foodPerPerson*Math.max(0.1,FB.armyProvisionUseExpected(s,host)/
-          Math.max(0.1,FBDATA.balance.supplyDrainBase));
+          Math.max(0.1,FBDATA.balance.supplyDrainBase)),
+        // the purchase leaves out what the county's horses spare the mounted men
+        mounted=Object.keys(host.units).reduce(function(n,id){return n+(FB.unitClassMounted(id) ? host.units[id] : 0);},0),
+        spared=1-FB.countyResourceRiderRelief(s,host.at)*mounted/(host.men+mounted);
       return {privateOnly:privateOnly,publicOnly:publicOnly,independent:independent,authorized:authorized,formed:formed,repeat:repeat,
         stock:before.stock-FB.marketProvisionSnapshot(s,C.origin).stock===q.food,
         debit:Math.abs(before.money-FB.treasuryAvailable(s,C.rid)-q.cost)<1e-8,
         seller:Math.abs(FB.treasuryPublicAccountSnapshot(s,t.provider.realmId).gold-before.seller-q.foodCost)<1e-8,
         exact:t.formed.food===q.food && t.formed.foodCost===q.food*receipt.unitPrice &&
           row.food===receipt.campFood && host.mobileFood===receipt.fieldFood && row.food+host.mobileFood===q.food,
-        consumption:Math.ceil(average*receipt.targetDays)===receipt.fieldFood,
+        consumption:Math.ceil(average/spared*receipt.targetDays-1e-6)===receipt.fieldFood,
         count:M.total(s,C.rid),withdrawal:before.population-s.population.counties[C.origin].count,
         single:s.armies.filter(function(a){return a.realm===C.rid;}).length===1,
         unchanged:before.people===Object.keys(s.chars).sort().join('|') && before.rng===FB.getRngState() && before.uid===FB.getUidCounter(),

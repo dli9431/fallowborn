@@ -93,7 +93,8 @@ async function startCampaign(page, testInfo) {
           raw.seasons.forEach(function (row) {
             const painted = row.ground.late + row.ground.whole;
             if (row.view === 'weather') expect(painted, 'the ground painted for the new season').toBeGreaterThan(0);
-            else expect([painted, row.tiles], row.view + ': no ground and no tile').toEqual([0, 0]);
+            // a tile added out of view, where the weather left room for it under the cap, repaints nothing
+            else expect([painted, row.tiles - row.tilesAdded], row.view + ': no ground and no tile again').toEqual([0, 0]);
           });
         }
       });

@@ -34,6 +34,12 @@ async function stageSupply(page, testInfo) {
         FB.mods.apply(JSON.parse(JSON.stringify({ climateZones:zones })));
         if (days) FBDATA.weatherKinds[kind].days = days;
         FB.weatherReset();
+      },
+      // other days for a weather kind already staged; loading a mod takes seconds
+      days:function (kind, day) {
+        FBDATA.weatherKinds[kind].days = {};
+        FBDATA.weatherKinds[kind].days[day] = 1;
+        FB.weatherReset();
       }
     };
   });
@@ -46,21 +52,23 @@ test('a host uses more on days of frost and snow, and a drought counts on every 
       const X = window.e2eSupply, s = FB.state, host = X.host, kinds = Object.keys(FBDATA.dayWeatherKinds);
       const rng = FB.getRngState(), uid = FB.getUidCounter();
       const out = { fair:{}, drought:{}, average:{}, lost:{} };
+      X.weather('drought');
       kinds.forEach(function (kind) {
-        const only = {}; only[kind] = 1;
-        X.weather('fair', only);
+        X.days('drought', kind);
+        out.drought[kind] = FB.armyProvisionUse(s, host);
+      });
+      X.weather('fair');
+      kinds.forEach(function (kind) {
+        X.days('fair', kind);
         out.fair[kind] = FB.armyProvisionUse(s, host);
         // a season of this kind of day alone: the average is that day
         out.average[kind] = FB.armyProvisionUseExpected(s, host);
-        X.weather('drought', only);
-        out.drought[kind] = FB.armyProvisionUse(s, host);
       });
       out.pure = FB.getRngState() === rng && FB.getUidCounter() === uid;
       // what the day takes from the carried reserve
       FB.game.auto.buySupplies = false;
       kinds.forEach(function (kind) {
-        const only = {}; only[kind] = 1;
-        X.weather('fair', only);
+        X.days('fair', kind);
         host.supply = 50; s.turn++;
         FB.provisionArmy(s, host);
         const depot = host.provisioning.depot;

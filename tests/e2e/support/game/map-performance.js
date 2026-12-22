@@ -661,9 +661,13 @@ function installOverlayMeasure(input) {
     },
     /* the next season, followed until its weather, every tile and the kept
        ground are finished; ground says what was painted into that one, how long
-       it went on after the tiles, and which of the long tasks began then */
+       it went on after the tiles, and which of the long tasks began then.
+       tilesAdded are those of the painted tiles that lie out of view and were
+       not kept before: the cap leaves room for the ring around the view by what
+       the weather's own canvases take, which changes with the weather */
     season:async function (view) {
       const paints = O.stats.paints, realmPaints = T.stats.realmPaints, t0 = performance.now();
+      const kept = T.canvases().map(function (row) { return row.canvas; });
       const late = M.groundStats.late, whole = M.groundStats.whole;
       let tilesEnd = 0, end = 0;
       O.stats.slowestSlice = 0; T.stats.sliceMaxMs = 0; renderMaxMs = 0;
@@ -676,8 +680,12 @@ function installOverlayMeasure(input) {
       const ground = { late:M.groundStats.late - late, whole:M.groundStats.whole - whole, afterMs:round(end - tilesEnd),
         longTasksMs:entries.filter(function (entry) { return entry.startTime > tilesEnd && entry.startTime <= end; })
           .map(function (entry) { return round(entry.duration); }) };
+      const inView = T.visibleKeys().map(function (key) { return 'mapTiles.' + key + '.view'; });
+      const added = T.canvases().filter(function (row) {
+        return /^mapTiles\..*\.view$/.test(row.name) && kept.indexOf(row.canvas) < 0 && inView.indexOf(row.name) < 0;
+      }).length;
       out.seasons.push({ view:view, longTasksMs:tasks, ground:ground, paints:O.stats.paints - paints,
-        tiles:T.stats.realmPaints - realmPaints, weatherSliceMs:round(O.stats.slowestSlice),
+        tiles:T.stats.realmPaints - realmPaints, tilesAdded:added, weatherSliceMs:round(O.stats.slowestSlice),
         tileSliceMs:round(T.stats.sliceMaxMs), renderMs:round(renderMaxMs), wallMs:round(performance.now() - t0) });
     },
     close:function () {

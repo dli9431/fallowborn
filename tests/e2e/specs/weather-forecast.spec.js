@@ -374,7 +374,7 @@ test('the household steward or the council treasurer sets the forecast skill',
     expect(result.sheets.none.keeper).toContain('No one keeps your stores');
     expect(result.sheets.none.sure).toBe('60% chance');
     expect(result.sheets.household.keeper).toContain('Your household steward keeps the stores');
-    expect(result.sheets.household.keeper).toContain('stewardship ' + result.household.skill);
+    expect(result.sheets.household.keeper).toContain('(Stewardship ' + result.household.skill + ')');
     expect(result.sheets.household.sure).toBe(Math.round(result.sheets.householdAccuracy * 100) + '% chance');
     expect(result.sheets.council.keeper).toContain('Your council’s treasurer keeps the stores');
     expect(result.sheets.council.sure).toBe(Math.round(result.sheets.councilAccuracy * 100) + '% chance');
