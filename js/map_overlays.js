@@ -31,6 +31,7 @@ window.FB = window.FB || {};
   const SITE_Z_DETAIL = 12;    // zoom of the close map (js/mapview.js)
   const STROKE_FROM = 2;       // CSS pixels per world cell where strokes begin
   const STROKE_STEP = 58;      // least CSS pixels between stroke groups
+  const STEP_BAND = 1.4;       // and how far a zoom may grow before the step does not fit it
   const BLOCK = 8;             // stroke groups per cached block, each way
   const MAX_BLOCKS = 300;
   /* by zoom class (far, middle, close): sign size, the square of the world
@@ -605,8 +606,34 @@ window.FB = window.FB || {};
     const x = Math.floor(wx / CELL), y = Math.floor(wy / CELL);
     return x < 0 || y < 0 || x >= s.W || y >= s.H ? 0 : s.kind[y * s.W + x];
   }
-  /* The stroke groups of one block of the world: [x, y, style, variant, ...].
-     A group stays inside its own weather. */
+  // a point, and points at half its reach and at its full reach around it
+  const AROUND = [[0, 0], [0.5, 0], [0, 0.5], [-0.5, 0], [0, -0.5], [1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71],
+    [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]];
+  /* Whether the drawn map shows land from a world point to r cells around it.
+     Most points lie so far inland that the plain grid tells. */
+  function onLand(wx, wy, r) {
+    const w = FB.world, wide = r + SHIFT_MOST;
+    if (AROUND.every(function (p) {
+      const x = Math.floor(wx + p[0] * wide), y = Math.floor(wy + p[1] * wide);
+      return x >= 0 && y >= 0 && x < w.W && y < w.H && w.grid[y * w.W + x] > 0;
+    })) return true;
+    return AROUND.every(function (p) { return !!FB.map.countyAt(wx + p[0] * r, wy + p[1] * r); });
+  }
+  /* Which marks of a group stand on land at every zoom that shares its step
+     (see eachStroke): their numbers, or null for all of them. */
+  function landMarks(style, variant, wx, wy, step) {
+    const all = FB.mapIcons.strokeMarks(style, variant), least = STROKE_STEP / step, kept = [];
+    all.spots.forEach(function (p, n) {
+      for (const k of [least, least * STEP_BAND]) {
+        if (!onLand(wx + p[0] / k, wy + p[1] / k, all.reach / k)) return;
+      }
+      kept.push(n);
+    });
+    return kept.length === all.spots.length ? null : kept;
+  }
+  /* The stroke groups of one block of the world: [x, y, style, variant, marks,
+     ...], marks as from landMarks. A group stays inside its own weather, and
+     one whose weather does not reach over the sea keeps its marks on land. */
   function strokeBlock(s, step, bx, by) {
     const list = [], r = 0.36 * step, kinds = look().kinds;
     for (let j = by * BLOCK; j < (by + 1) * BLOCK; j++) {
@@ -617,21 +644,25 @@ window.FB = window.FB || {};
         const inside = (kindAt(s, wx + r, wy) === kind ? 1 : 0) + (kindAt(s, wx - r, wy) === kind ? 1 : 0) +
           (kindAt(s, wx, wy + r) === kind ? 1 : 0) + (kindAt(s, wx, wy - r) === kind ? 1 : 0);
         if (inside < 3) continue;
-        list.push(wx, wy, def.strokes, Math.floor(hash(i, j, 3) * FB.mapIcons.STROKE_VARIANTS));
+        const variant = Math.floor(hash(i, j, 3) * FB.mapIcons.STROKE_VARIANTS);
+        const marks = def.sea ? null : landMarks(def.strokes, variant, wx, wy, step);
+        if (!marks || marks.length) list.push(wx, wy, def.strokes, variant, marks);
       }
     }
     return list;
   }
-  /* Calls visit(x, y, style, variant, wx, wy) for every stroke group in view,
-     in canvas pixels, or in one box of them. The step between groups follows
-     the zoom in bands. */
+  /* Calls visit(x, y, style, variant, wx, wy, marks) for every stroke group in
+     view, in canvas pixels, or in one box of them. The step between groups
+     follows the zoom in bands. */
   function eachStroke(s, sx, sy, z, box, visit) {
     const M = FB.map, el = M.canvas, k = z / M.dpr, half = FB.mapIcons.STROKE_SIZE * M.dpr / 2;
     let step = 1;
-    while (step * k < STROKE_STEP) step *= 1.4;
+    while (step * k < STROKE_STEP) step *= STEP_BAND;
+    // the drawn coast, which some marks keep to, differs with and without map tiles
+    const shifted = M.shifted();
     let cache = s.strokes;
-    if (!cache || cache.step !== step || cache.count > MAX_BLOCKS) {
-      cache = s.strokes = { step:step, count:0, blocks:{} };
+    if (!cache || cache.step !== step || cache.shifted !== shifted || cache.count > MAX_BLOCKS) {
+      cache = s.strokes = { step:step, shifted:shifted, count:0, blocks:{} };
     }
     const x0 = box ? box[0] : 0, y0 = box ? box[1] : 0, x1 = box ? box[2] : el.width, y1 = box ? box[3] : el.height;
     const span = BLOCK * step, m = half / z;
@@ -641,10 +672,10 @@ window.FB = window.FB || {};
         const key = bx + ':' + by;
         let list = cache.blocks[key];
         if (!list) { list = cache.blocks[key] = strokeBlock(s, step, bx, by); cache.count++; }
-        for (let i = 0; i < list.length; i += 4) {
+        for (let i = 0; i < list.length; i += 5) {
           const x = (list[i] - sx) * z, y = (list[i + 1] - sy) * z;
           if (x < x0 - half || y < y0 - half || x > x1 + half || y > y1 + half) continue;
-          visit(x, y, list[i + 2], list[i + 3], list[i], list[i + 1]);
+          visit(x, y, list[i + 2], list[i + 3], list[i], list[i + 1], list[i + 4]);
         }
       }
     }
@@ -672,8 +703,16 @@ window.FB = window.FB || {};
     }, 0);
   }
   function strokeSheet(style, dpr) { return FB.mapIcons.strokes(style, dpr, keyedView() ? 0.5 : 0.85); }
-  function stampStroke(ctx, x, y, sheet, variant, dpr) {
+  function stampStroke(ctx, x, y, sheet, variant, dpr, marks) {
     const full = Math.round(FB.mapIcons.STROKE_SIZE * dpr), left = Math.round(x - full / 2), top = Math.round(y - full / 2);
+    if (marks) {
+      const k = full / sheet.size;
+      for (const n of marks) {
+        const b = sheet.marks[variant][n];
+        ctx.drawImage(sheet.canvas, variant * sheet.size + b[0], b[1], b[2], b[3], left + b[0] * k, top + b[1] * k, b[2] * k, b[3] * k);
+      }
+      return;
+    }
     if (full !== sheet.size) {
       ctx.drawImage(sheet.canvas, variant * sheet.size, 0, sheet.size, sheet.size, left, top, full, full);
       return;
@@ -692,9 +731,9 @@ window.FB = window.FB || {};
     if (bare && washed()) drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, 'low', box);
     if (z / dpr >= STROKE_FROM) {
       let count = 0, last = null, sheet = null;
-      eachStroke(season, sx, sy, z, box, function (x, y, style, variant) {
+      eachStroke(season, sx, sy, z, box, function (x, y, style, variant, wx, wy, marks) {
         if (style !== last) { last = style; sheet = strokeSheet(style, dpr); }
-        stampStroke(ctx, x, y, sheet, variant, dpr);
+        stampStroke(ctx, x, y, sheet, variant, dpr, marks);
         count++;
       });
       if (!box) O.stats.strokes = count;
