@@ -244,6 +244,61 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       expect(result[0].some, 'far out there is room for a sign').toBe(true);
     });
 
+  test('a moving view looks for no other place for a sign, and one that waited stands once the view rests',
+    async function ({ page }) {
+      const result = await page.evaluate(async function () {
+        const M = FB.map, O = FB.mapOverlays, dayAt = FB.dayWeatherKindAt, liesAt = FB.snowLiesAt;
+        const free = FB.mapLabels.free, request = M.request, out = {};
+        let asked = 0;
+        FB.dayWeatherKindAt = function () { return 'rain'; };
+        FB.snowLiesAt = function () { return null; };
+        function frame(name) {
+          asked = 0;
+          M.inFrame = true;
+          try { M.render(); } finally { M.inFrame = false; }
+          out[name] = { moved:M.viewMoved, asked:asked, signs:O.signList().length };
+        }
+        try {
+          O.reset();
+          O.finish();
+          M.centerOn(FB.state.player.provinceId, 4 * M.dpr, true);
+          M.render();
+          out.room = O.signList().length > 0;
+          for (let i = 0; i < 200 && M._raf; i++) {
+            await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+          }
+          // no more frames than the ones below, in a view without room for any sign
+          M.request = function () {};
+          FB.mapLabels.free = function () { asked++; return false; };
+          frame('full');
+          M.viewX += 10 / M.zoom;
+          frame('pan');
+          M.zoom *= 1.05;
+          frame('zoom');
+          FB.mapLabels.free = free;
+          const frames = M.frameCount;
+          for (let i = 0; i < 50 && !O.signList().length; i++) {
+            await new Promise(function (resolve) { setTimeout(resolve, 50); });
+          }
+          out.after = O.signList().length > 0;
+          out.frames = M.frameCount - frames;
+        } finally {
+          FB.mapLabels.free = free; M.request = request;
+          FB.dayWeatherKindAt = dayAt; FB.snowLiesAt = liesAt;
+          O.reset();
+          M.request();
+        }
+        return out;
+      });
+      expect(result.room).toBe(true);
+      expect([result.full.moved, result.pan.moved, result.zoom.moved]).toEqual([false, true, true]);
+      expect([result.full.signs, result.pan.signs, result.zoom.signs]).toEqual([0, 0, 0]);
+      expect(result.pan.asked).toBeGreaterThan(0);
+      expect(result.full.asked).toBeGreaterThan(result.pan.asked * 5);
+      expect(result.zoom.asked).toBe(0);
+      expect([result.after, result.frames]).toEqual([true, 0]);
+    });
+
   test('the wash lies in a layer of its own that moves with the map and asks for no map draw',
     async function ({ page }) {
       const result = await page.evaluate(async function () {

@@ -438,9 +438,9 @@ window.FB = window.FB || {};
     });
     // the signs of the view as it stands, so that a change only has to put them up
     steps.push(function () {
-      const M = FB.map, k = M.zoom / M.dpr, cls = signClass(k), fronts = signFronts(s, cls, k), made = {}, more = [];
-      const margin = fronts.step / 2, right = M.viewX + M.canvas.width / M.zoom, below = M.viewY + M.canvas.height / M.zoom;
-      fronts.list.forEach(function (front) {
+      const M = FB.map, k = M.zoom / M.dpr, cls = signClass(k), step = signStep(cls, k), made = {}, more = [];
+      const margin = step / 2, right = M.viewX + M.canvas.width / M.zoom, below = M.viewY + M.canvas.height / M.zoom;
+      signFronts(s, cls, step).forEach(function (front) {
         const n = signScale(cls, front.depth, k), name = front.id + n;
         if (!made[name] && n >= 0) {
           made[name] = true;
@@ -449,7 +449,7 @@ window.FB = window.FB || {};
           });
         }
         if (front.x > M.viewX - margin && front.x < right + margin && front.y > M.viewY - margin && front.y < below + margin) {
-          more.push(function () { signPlaces(s, front, fronts.step, SIGN_PX[cls] * 0.35 / k); });
+          more.push(function () { signPlaces(s, front, step, SIGN_PX[cls] * 0.35 / k); });
         }
       });
       s.steps.unshift.apply(s.steps, more);
@@ -545,6 +545,7 @@ window.FB = window.FB || {};
     }
     if (timer !== null) { clearTimeout(timer); timer = null; }
     thinNow();
+    if (waitTimer !== null) signsAtRest();
     syncLayers();
   };
   /* Called at the start of every frame: notices a new season, a new day and
@@ -1017,14 +1018,21 @@ window.FB = window.FB || {};
      world for a band of zooms. Everything else on the map comes first: a
      sign moves to a free place nearby or is left out. One that stands keeps
      its place, in a moving view and through changes of the weather, as long
-     as its own weather still covers it and nothing takes the room.
+     as its own weather still covers it and nothing takes the room. While the
+     view moves no other place is looked for (placeSigns).
 
      Each sign is a small canvas of its own in a layer above the wash, placed
      from the corner of the world, so a pan only moves the layer. */
   function signClass(k) { return k < 2 ? 0 : k < 6 ? 1 : 2; }
-  function signFronts(s, cls, k) {
+  // the side of the square of the world that may hold one sign of a kind
+  function signStep(cls, k) {
     let step = 8;
     while (step * k < SIGN_STEP[cls]) step *= 1.4;
+    return step;
+  }
+  // the square of the least distance between two signs of a kind
+  function signReach(cls, step) { return Math.pow(SIGN_REACH[cls] * step / (SIGN_STEP[cls] * 1.35), 2); }
+  function signFronts(s, cls, step) {
     const key = cls + ':' + step;
     if (s.signs[key]) return s.signs[key];
     // smaller squares nearer, so a small front beside a deep one is not missed
@@ -1043,7 +1051,7 @@ window.FB = window.FB || {};
         if (!held || depth[i] > depth[held - 1]) best[square] = i + 1;
       }
     }
-    const list = [], reach = Math.pow(SIGN_REACH[cls] * step / (SIGN_STEP[cls] * 1.35), 2), deepest = [];
+    const list = [], reach = signReach(cls, step), deepest = [];
     for (let q = 0; q < best.length; q++) if (best[q]) deepest.push(best[q] - 1);
     deepest.sort(function (a, b) {
       return depth[b] - depth[a] || a - b;
@@ -1054,8 +1062,8 @@ window.FB = window.FB || {};
       });
       if (!near) list.push({ kind:kind, id:s.ids[kind - 1], x:wx, y:wy, depth:s.depth[i], places:null });
     });
-    s.signs[key] = { step:step, reach:reach, list:list };
-    return s.signs[key];
+    s.signs[key] = list;
+    return list;
   }
   // how deep a place must lie in its weather for a full sign, or a small one
   function signDepth(cls, small, k) {
@@ -1101,6 +1109,7 @@ window.FB = window.FB || {};
   }
   function dropSigns() {
     if (moveTimer !== null) { clearTimeout(moveTimer); moveTimer = null; }
+    stopWaiting();
     dropLeaving();
     signs.forEach(function (sign) { freeSign(sign.el); });
     signs = []; signView = null; O.stats.signs = 0;
@@ -1122,17 +1131,34 @@ window.FB = window.FB || {};
     placeSigns(v.x, v.y, v.z, ms);
     marks = null;
   }
-  function placeSigns(sx, sy, z, ms) {
-    const s = fieldShown(), M = FB.map;
+  /* In a crowded view a front can try a hundred places in vain. While the view
+     moves, a new sign therefore stands at its front's own place or waits, and
+     none is added while the player zooms: the next step moves it again. The
+     search is made once the view rests, without a frame of the map. */
+  let waitTimer = null, signZoom = 0;
+  function stopWaiting() {
+    if (waitTimer !== null) { clearTimeout(waitTimer); waitTimer = null; }
+  }
+  function signsAtRest() {
+    stopWaiting();
+    // the frame that ends a skip looks again
+    if (live() && signView && !(FB.game && FB.game.fastForwarding)) signsNow(signFade);
+  }
+  function placeSigns(sx, sy, z, ms, moving) {
+    const s = fieldShown(), M = FB.map, zooming = !!moving && z !== signZoom;
+    signZoom = z;
+    stopWaiting();
     if (!s) { if (signs.length || leaving.length) putSigns([], sx, sy, z, 0); return; }
     const dpr = M.dpr, k = z / dpr, cls = signClass(k);
     const width = M.canvas.width, height = M.canvas.height, size = SIGN_PX[cls] * dpr;
-    const fronts = signFronts(s, cls, k), busy = markBoxes(sx, sy, z).concat(coverBoxes());
+    const step = signStep(cls, k), reach = signReach(cls, step);
+    const fronts = zooming ? [] : signFronts(s, cls, step), busy = markBoxes(sx, sy, z).concat(coverBoxes());
     // full size well inside its weather, else a smaller sign in a narrow place
-    const scales = cls ? SIGN_SCALES.length : 1, margin = fronts.step * z / 2, next = [], served = [];
+    const scales = cls ? SIGN_SCALES.length : 1, margin = step * z / 2, next = [], served = [];
+    let waits = zooming;
     const crowded = function (id, place) {
       return next.some(function (q) {
-        return q.id === id && (q.x - place.x) * (q.x - place.x) + (q.y - place.y) * (q.y - place.y) < fronts.reach;
+        return q.id === id && (q.x - place.x) * (q.x - place.x) + (q.y - place.y) * (q.y - place.y) < reach;
       });
     };
     const taken = function (x, y, h) {
@@ -1142,7 +1168,7 @@ window.FB = window.FB || {};
       next.push(sign);
       busy.push([x - h, y - h, x + h, y + h]);
     };
-    const reachOf = Math.pow(fronts.step * 0.75, 2);
+    const reachOf = Math.pow(step * 0.75, 2);
     signs.forEach(function (sign) {
       const at = Math.floor(sign.y / CELL) * s.W + Math.floor(sign.x / CELL), kind = s.kind[at];
       if (!kind || s.ids[kind - 1] !== sign.id) return;
@@ -1155,25 +1181,26 @@ window.FB = window.FB || {};
       stand(sign, x, y, h);
       // it stands for the nearest front of its weather, which then gets no other
       let nearest = -1, least = reachOf;
-      fronts.list.forEach(function (front, i) {
+      fronts.forEach(function (front, i) {
         const d = (front.x - sign.x) * (front.x - sign.x) + (front.y - sign.y) * (front.y - sign.y);
         if (front.kind === kind && !served[i] && d < least) { least = d; nearest = i; }
       });
       if (nearest >= 0) served[nearest] = true;
     });
-    for (let i = 0; i < fronts.list.length; i++) {
-      const front = fronts.list[i], X = (front.x - sx) * z, Y = (front.y - sy) * z;
+    for (let i = 0; i < fronts.length; i++) {
+      const front = fronts[i], X = (front.x - sx) * z, Y = (front.y - sy) * z;
       if (served[i] || X < -margin || Y < -margin || X > width + margin || Y > height + margin) continue;
-      let placed = false;
-      for (let n = 0; n < scales && !placed; n++) {
+      let ended = false; // it stands, or waits for the view to rest
+      for (let n = 0; n < scales && !ended; n++) {
         const h = size * SIGN_SCALES[n] / 2 + 1.5 * dpr;
         const need = signDepth(cls, n, k);
         if (front.depth < need) continue;
         // its own place first; the others are only looked for once that one is taken
         let places = front.places || [front];
         for (let p = 0; p < places.length || !front.places; p++) {
+          if (p && moving) { ended = waits = true; break; }
           if (p === places.length) {
-            places = signPlaces(s, front, fronts.step, SIGN_PX[cls] * 0.35 / k);
+            places = signPlaces(s, front, step, SIGN_PX[cls] * 0.35 / k);
             if (p === places.length) break;
           }
           if (places[p].depth < need) break;
@@ -1181,7 +1208,7 @@ window.FB = window.FB || {};
           // a sign that has to move stays on the screen
           if (p && (x < h || y < h || x > width - h || y > height - h)) continue;
           if (taken(x, y, h) || crowded(front.id, places[p])) continue;
-          placed = true;
+          ended = true;
           stand({ id:front.id, x:places[p].x, y:places[p].y, scale:n, cls:cls, el:null, px:0, dpr:0, at:'',
             picture:0, moves:false }, x, y, h);
           break;
@@ -1189,6 +1216,7 @@ window.FB = window.FB || {};
       }
     }
     putSigns(next, sx, sy, z, ms);
+    if (waits) waitTimer = setTimeout(signsAtRest, RESTING_MS);
   }
   /* Bring the layer to a list of signs: the new ones fade in and those that
      went fade out in ms milliseconds, or at once with 0. */
@@ -1304,7 +1332,7 @@ window.FB = window.FB || {};
     if (!live()) { O.stats.icons = O.stats.signs = 0; return; }
     paintIcons(ctx);
     signView = { x:sx, y:sy, z:z, width:FB.map.canvas.width, height:FB.map.canvas.height };
-    placeSigns(sx, sy, z, signFade);
+    placeSigns(sx, sy, z, signFade, FB.map.viewMoved);
     signFade = 0;
   };
 

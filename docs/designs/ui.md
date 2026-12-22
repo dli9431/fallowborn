@@ -654,7 +654,9 @@ same slices as the wash. The new colors of the Weather view are computed in band
 Panning copies finished pictures. Icon sheets are painted once per size, at most eight at a time. The
 search for free icon places at close zoom tries a limited number of places in one animation
 frame, fewer while the view pans and none while it zooms, and goes on in the next, or once a moving
-view rests. Which hosts the player commands (`FB.commandedHosts`), a search through offices and
+view rests. The weather signs do the same: while the view pans, a sign that stands stays and a new
+one is added only where its front's own place is free, while it zooms none is added, and a moment
+after the view rests the missing ones look for another place, without a frame of the map. Which hosts the player commands (`FB.commandedHosts`), a search through offices and
 contracts, is worked out once in a frame for the signs, the icons and the hosts together. All of
 the overlay's canvases count against the memory cap of the map tiles, so on a dense phone screen
 the weather can make the tiles one level coarser; switched off, it holds no canvases and is
