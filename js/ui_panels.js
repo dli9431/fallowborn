@@ -8301,12 +8301,12 @@ window.FB = window.FB || {};
   }
 
   /* The outlook on the next days (FB.dayWeatherOutlook), a line for each step
-     with how sure it is, for example "Spring 11 to 13: Rain 78% sure". */
+     with its chance to be right, for example "Spring 11 to 13: Rain 78% chance". */
   function outlookLinesHtml(s, list) {
     return list.map(function (entry) {
       return '<span class="weather-outlook-line" data-weather-outlook="' + entry.step + '">' +
         esc(FB.dayWeatherOutlookText(s, entry)) + ' <span data-weather-outlook-confidence>' +
-        esc(FB.T('{percent}% sure', { percent:Math.round(entry.accuracy * 100) })) + '</span></span>';
+        esc(FB.T('{percent}% chance', { percent:Math.round(entry.accuracy * 100) })) + '</span></span>';
     }).join('');
   }
 
@@ -8352,7 +8352,7 @@ window.FB = window.FB || {};
       weatherDetailsHtml(s, FB.weatherAt(s, pid), s.date.season, 'weather', pid)) : '') +
       (forecast ? weatherRow('Forecast', pid, 'forecast',
         '<span data-county-forecast="' + esc(pid) + '">' + esc(forecast) + '</span>' +
-        (next ? ' <span data-county-forecast-confidence="' + esc(pid) + '">' + esc(FB.T('{percent}% sure', {
+        (next ? ' <span data-county-forecast-confidence="' + esc(pid) + '">' + esc(FB.T('{percent}% chance', {
           percent:Math.round(next.accuracy * 100)
         })) + '</span>' : ''),
         next ? weatherDetailsHtml(s, next.kind, next.season, 'forecast', pid, next) : '') : '');

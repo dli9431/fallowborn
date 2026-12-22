@@ -237,8 +237,8 @@ test('the county sheet shows the outlook on two lines with their days, and follo
         });
       }, pid);
       expect(wanted.length).toBe(2);
-      await expect(lines).toHaveText([days[0] + ': ' + wanted[0].name + ' 60% sure',
-        days[1] + ': ' + wanted[1].name + ' 51% sure']);
+      await expect(lines).toHaveText([days[0] + ': ' + wanted[0].name + ' 60% chance',
+        days[1] + ': ' + wanted[1].name + ' 51% chance']);
       await expect(effects).toHaveText([new RegExp(wanted[0].march.replace('+', '\\+')),
         new RegExp(wanted[1].march.replace('+', '\\+'))]);
     }
@@ -372,12 +372,12 @@ test('the household steward or the council treasurer sets the forecast skill',
     expect(result.council.skill).toBe(result.rulerSkill);
     // the county sheet says who keeps the stores and how sure the forecast is
     expect(result.sheets.none.keeper).toContain('No one keeps your stores');
-    expect(result.sheets.none.sure).toBe('60% sure');
+    expect(result.sheets.none.sure).toBe('60% chance');
     expect(result.sheets.household.keeper).toContain('Your household steward keeps the stores');
     expect(result.sheets.household.keeper).toContain('stewardship ' + result.household.skill);
-    expect(result.sheets.household.sure).toBe(Math.round(result.sheets.householdAccuracy * 100) + '% sure');
+    expect(result.sheets.household.sure).toBe(Math.round(result.sheets.householdAccuracy * 100) + '% chance');
     expect(result.sheets.council.keeper).toContain('Your council’s treasurer keeps the stores');
-    expect(result.sheets.council.sure).toBe(Math.round(result.sheets.councilAccuracy * 100) + '% sure');
+    expect(result.sheets.council.sure).toBe(Math.round(result.sheets.councilAccuracy * 100) + '% chance');
     expect(result.accuracy.household).toBeGreaterThan(result.accuracy.none);
     expect(result.accuracy.council).toBeGreaterThanOrEqual(result.accuracy.none);
   });
@@ -445,7 +445,7 @@ test('the household steward or the council treasurer sets the forecast skill',
       const card = page.locator('[data-county-weather-card="' + pid + '"]');
       const forecastCard = page.locator('[data-county-forecast-card="' + pid + '"]');
       await expect(card.locator('[data-county-weather]')).toHaveText('Wet');
-      await expect(forecastCard.locator('[data-county-forecast-confidence]')).toHaveText('100% sure');
+      await expect(forecastCard.locator('[data-county-forecast-confidence]')).toHaveText('100% chance');
       const effects = page.locator('[data-county-weather-effects="' + pid + '"]');
       const forecastEffects = page.locator('[data-county-forecast-effects="' + pid + '"]');
       await expect(effects).toContainText('march +28%, harvest -15%');

@@ -254,7 +254,7 @@ test('the host card shows the outlook where the host stands and in the next coun
     async function shows(id, place, days) {
       const list = await page.evaluate(function (pid) {
         return FB.dayWeatherOutlook(FB.state, pid).map(function (entry) {
-          return FBDATA.dayWeatherKinds[entry.kind].name + ' ' + Math.round(entry.accuracy * 100) + '% sure';
+          return FBDATA.dayWeatherKinds[entry.kind].name + ' ' + Math.round(entry.accuracy * 100) + '% chance';
         });
       }, id);
       expect(list.length).toBe(2);

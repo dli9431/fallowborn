@@ -1069,7 +1069,7 @@ point of stewardship of whoever keeps the player's stores, at most 95%
 treasurer, when a realm council is seated, else the household steward, retainer or
 family member; no keeper means stewardship 0). These numbers and the skill that counts
 stand in `FBDATA.weatherRules`, a mod key. The face shows the kind and
-`{percent}% sure` (`data-county-forecast-confidence`); Details name the keeper's
+`{percent}% chance` (`data-county-forecast-confidence`); Details name the keeper's
 office and that skill (`data-county-forecast-keeper`). Whether one county's forecast
 is right is one roll from the weather's own seeded hash (county and season, salts
 independent of the front values), never a random draw and never saved, so reloading
@@ -1098,7 +1098,7 @@ hides the row. A live tick keeps it up to date.
 Below it the card has the uncertain outlook on the next days (`FB.dayWeatherOutlook`,
 [time.md](time.md), Weather) for the county the host stands in and for the next one on its
 road, by land or sea: a row "Next days in Kent" each (`data-host-outlook-place`, inside
-`data-host-outlook`) with the two lines of the county sheet, "Spring 11 to 13: Rain 78% sure".
+`data-host-outlook`) with the two lines of the county sheet, "Spring 11 to 13: Rain 78% chance".
 What such days do is in the Details of Next days on the county sheet
 (`data-county-outlook-card`, `data-county-outlook-details`, `data-weather-outlook-effects`,
 `data-weather-outlook-keeper`). A live tick makes the rows again when the host or the step
