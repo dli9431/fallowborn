@@ -1031,16 +1031,32 @@ window.FB = window.FB || {};
   };
 
   /* A fixed seasonal budget prevents large realms from monopolizing a tick.
-     Cursors are saved so every realm and baron eventually gets a turn. */
-  FB.settlementLordshipSeason = function (state, period) {
-    const root = table(state);
-    if (!root || root.lastDevelopmentSeason === period) return false;
-    root.lastDevelopmentSeason = period;
+     Cursors are saved so every realm and baron eventually gets a turn.
+     With work, an empty object the caller keeps, one call does one piece and
+     work.open stays true until the last. Nothing may act in between. */
+  FB.settlementLordshipSeason = function (state, period, work) {
+    const whole = !work;
+    if (whole) work = {};
+    if (!work.steps) {
+      const root = table(state);
+      if (!root || root.lastDevelopmentSeason === period) return false;
+      root.lastDevelopmentSeason = period;
+      work.steps = lordshipSeason(state, period, root);
+    }
+    do {
+      work.open = !work.steps.next().done;
+    } while (whole && work.open);
+    return true;
+  };
+  /* Each yield is a place where the season may wait for the next frame: before
+     each further realm and baron, after each grant and between the two rounds. */
+  function* lordshipSeason(state, period, root) {
     const realms = Object.keys(state.realms).filter(function (rid) {
       return rid !== 'player' && state.realms[rid].alive;
     }).sort();
     let visited = 0;
     for (; visited < Math.min(12, realms.length); visited++) {
+      if (visited) yield;
       const rid = realms[((root.grantCursor || 0) + visited) % realms.length];
       const capacity = FB.settlementCapacityProjection(state, rid);
       if (!capacity.over) continue;
@@ -1078,14 +1094,17 @@ window.FB = window.FB || {};
         }
         const quote = FB.settlementGrantQuote(state, site.provinceId, site.settlement, cid, rid);
         if (quote) FB.confirmSettlementGrant(state, quote);
+        yield;
       }
     }
     if (realms.length) root.grantCursor = ((root.grantCursor || 0) + visited) % realms.length;
+    yield;
     const barons = Object.keys(root.accounts || {}).filter(function (cid) {
       return cid !== state.player.charId && living(state, cid) && entriesFor(state, cid).length;
     }).sort();
     visited = 0;
     for (; visited < Math.min(24, barons.length); visited++) {
+      if (visited) yield;
       const cid = barons[((root.developmentCursor || 0) + visited) % barons.length];
       if (actorRef(state, { kind:'character', id:cid }).kind !== 'character') continue;
       const holdings = entriesFor(state, cid), sites = [], choices = [];
@@ -1128,8 +1147,7 @@ window.FB = window.FB || {};
       }
     }
     if (barons.length) root.developmentCursor = ((root.developmentCursor || 0) + visited) % barons.length;
-    return true;
-  };
+  }
 
   /* Trusted simulation API. Eligibility, payments, and result presentation
      belong to the grant flow above. This never changes county ownership. */

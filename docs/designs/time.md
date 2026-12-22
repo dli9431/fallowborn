@@ -140,8 +140,9 @@ passes `pauseDay`; the ordinary clock and every deed do a whole day at once.
 
 A day that may stay open is started in pieces, and then a long phase may do its work
 in pieces too: it sets `c.unfinished`, keeps its place on the context, and the next
-`step` runs it again without asking its conditions. Three phases do so: the world's year
-and, in play, the season of offices and contracts and the yearly life of the characters.
+`step` runs it again without asking its conditions. Four phases do so: the world's year
+and, in play, the season of accounts, the season of offices and contracts and the yearly
+life of the characters.
 
 `FB.worldTick(state)` does all of it; `FB.worldTick(state, year)`, with an
 object the caller keeps, does one piece a call and may wait between its parts and
@@ -156,6 +157,17 @@ each court that fills its offices, and before each later part. The list of court
 made once, before the first court acts. The church systems (lands, holy peace, factions
 and the choices of religious rulers) are functions in `FB.authoritySeasonParts`, run in
 script order; do not wrap `FB.authoritySeason`.
+
+`FB.treasurySeason(state, playerTax)` settles the season's accounts at once; with an
+object the caller keeps as third argument it does one piece a call. It may wait between
+realms while the fiscal snapshot is read, before and after public officers are paid,
+between the realms and lords that take their turn in the season of settlement lords,
+after each village granted, and before each later part. The snapshot's sums and its
+shared reads are kept from its first piece to its last, and no account is credited
+before it is complete. `FB.treasurySnapshot` and `FB.settlementLordshipSeason` take the
+same optional last argument; without it they do everything at once. Civic salaries and
+the opening goals are functions in `FB.treasurySeasonParts`, run in script order once
+the accounts are settled; do not wrap `FB.treasurySeason`.
 
 The yearly life (`yearlyLife` in `js/main.js`) may wait after the wider family's
 weddings and births, after each death, and before the yearly drift of support,
@@ -1023,8 +1035,8 @@ of work, looked at after every phase, so one day may take several frames. A seas
 or yearly phase never starts in a frame that has already done daily work: it waits for
 the next one, which may then use 40 milliseconds. The larger budget keeps the last day
 of a season from spending most of its time waiting for frames. A single phase is never
-interrupted, except the three that can be done in pieces: the world's year, the season
-of offices and the yearly life. A phase or a piece of one can exceed either budget. Events, death, pause and season boundaries
+interrupted, except the four that can be done in pieces: the world's year, the season
+of accounts, the season of offices and the yearly life. A phase or a piece of one can exceed either budget. Events, death, pause and season boundaries
 are still checked after each whole day: a day that is open goes on to its end even when
 the game was paused meanwhile, and its result is collected before the skip stops. A
 frame in which no day may open, because an input is being handled, counts as no day.

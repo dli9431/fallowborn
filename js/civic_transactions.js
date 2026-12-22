@@ -229,8 +229,9 @@
     return result;
   };
   var snapshot = FB.treasurySnapshot;
-  FB.treasurySnapshot = function (s,context) {
-    var fiscalContext = context || { accountsOnly:true }, out = snapshot(s,fiscalContext), transfers = [];
+  FB.treasurySnapshot = function (s,context,work) {
+    var fiscalContext = context || { accountsOnly:true }, out = snapshot(s,fiscalContext,work), transfers = [];
+    if (work && work.open) return out; // shares are taken from the finished rows
     Object.keys(s.authority && s.authority.governments || {}).forEach(function (rid) {
       var r = V.row(s,rid); if (!r || !out.rows[rid]) return;
       r.rights.forEach(function (right) {
@@ -244,7 +245,6 @@
     transfers.forEach(function (t) { out.rows[t.payer].duesOut += t.amount; out.rows[t.recipient].duesIn += t.amount; });
     return out;
   };
-  var season = FB.treasurySeason;
   var officeBudget = FB.publicOfficeBudget;
   FB.publicOfficeBudget = function (s,rid,context) {
     var amount = officeBudget(s,rid,context), p = V.profile(s,rid);
@@ -262,8 +262,7 @@
     });
     return total;
   };
-  FB.treasurySeason = function (s) {
-    var settled = season.apply(FB,arguments); if (!settled) return settled;
+  FB.treasurySeasonParts.push(function (s) {
     var period = Math.floor(s.turn / 90);
     Object.keys(s.authority && s.authority.governments || {}).forEach(function (rid) {
       var r = V.row(s,rid), cp = C.profile(s,rid); if (!r || !cp) return;
@@ -280,8 +279,7 @@
       var treasury = s.realms[rid] && s.realms[rid].treasury;
       if (treasury && treasury.lastSummary) treasury.lastSummary.closing = treasury.gold;
     });
-    return settled;
-  };
+  });
   var characterRealm = FB.treasuryCharacterRealm;
   FB.treasuryCharacterRealm = function (s,cid) { var rid = FB.realmIdForRulerCharacter(s,cid); return cid !== s.player.charId && V.profile(s,rid) ? null : characterRealm(s,cid); };
 

@@ -240,7 +240,7 @@ window.FB = window.FB || {};
     c.income = c.taxParts ? FB.playerTax(s, c.taxParts) : 0;
   });
   add('play.tournamentSample', 570, 'seasonBoundary', 'play', function (s) { return FB.tournaments && FB.systemAvailable(s, 'tournaments'); }, function (s) { FB.tournaments.samplePlayer(s); });
-  add('play.treasurySeason', 580, 'seasonBoundary', 'play', function () { return FB.treasurySeason; }, function (s, p, c) { FB.treasurySeason(s, c.taxParts); });
+  add('play.treasurySeason', 580, 'seasonBoundary', 'play', function () { return FB.treasurySeason; }, function (s, p, c) { pieces(s, c, function (state, work) { return FB.treasurySeason(state, c.taxParts, work); }); });
   add('play.authoritySeason', 590, 'seasonBoundary', 'play', function () { return FB.authoritySeason; }, function (s, p, c) { pieces(s, c, FB.authoritySeason); });
   add('play.storySeason', 600, 'seasonBoundary', 'play', function () { return FB.stories; }, function (s) { FB.stories.season(s); });
   add('play.publicIncome', 610, 'seasonBoundary', 'play', null, function (s, p, c) {

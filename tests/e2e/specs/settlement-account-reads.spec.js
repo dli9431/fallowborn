@@ -8,7 +8,8 @@ dependsOnRuntime(__filename, [
   'js/ecclesiastical_strategies.js', 'js/government_elective.js', 'js/government_lineage.js',
   'js/mobile_confederations.js', 'js/episcopal_claims.js', 'js/world.js', 'js/model.js',
   'js/modifiers.js', 'js/actions.js', 'data/bookmark_476.js', 'data/bookmark_1204.js',
-  'data/aristocratic_courts.js', 'data/civic_profiles.js'
+  'data/aristocratic_courts.js', 'data/civic_profiles.js',
+  'js/day_phases.js', 'js/story_opening_goals.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { startParityGame } = require('../support/game/parity');
@@ -114,3 +115,94 @@ for (const start of STARTS) {
     expect(result.pure).toBe(true);
   });
 }
+
+/* A skip may wait between the realms and lords of the season's accounts. The
+   registered phase is run as the day dispatcher runs it, first whole and then
+   piece by piece, with villages to grant and lords who can pay for works. */
+test('accounts settled realm by realm end like accounts settled at once', async function ({ page }, testInfo) {
+  await startParityGame(page, testInfo, { bookmark:'476', code:STARTS[0].code });
+  const result = await page.evaluate(function () {
+    const saved = FB.save.serialize(), parts = FB.treasurySeasonParts, tech = FB.techBonus;
+    const grant = FB.confirmSettlementGrant, build = FB.buildBarony, base = FBDATA.balance.settlementDomainBase;
+    const phase = FB.dayPhases.list().find(function (row) { return row.id === 'play.treasurySeason'; });
+    function run(inPieces) {
+      FB.save.restore(JSON.parse(saved));
+      const s = FB.state, root = s.settlementLordships, me = s.chars[s.player.charId], used = {};
+      const counties = Object.keys(s.owner).sort().filter(function (pid) {
+        const rid = FB.settlementCountyHolder(s, pid);
+        if (!rid || rid === 'player' || used[rid] || FB.settlementVisibleCount(s, pid) < 4) return false;
+        return used[rid] = true;
+      });
+      const giver = FB.settlementCountyHolder(s, counties[0]);
+      if (root.counties[counties[0]]) root.counties[counties[0]].lordships = {};
+      FB.invalidateSettlementLordships(s);
+      FB.materializeRealmRuler(s, giver).skills.ste = 0;
+      root.grantCursor = Object.keys(s.realms).filter(function (rid) {
+        return rid !== 'player' && s.realms[rid].alive;
+      }).sort().indexOf(giver);
+      if (!FB.settlementLordship(s, counties[1], 1)) {
+        const baron = FB.makeCharacter(s, { name:'Baron', station:3, born:s.date.year - 30,
+          culture:me.culture, religion:me.religion, traits:[] });
+        if (!FB.assignSettlementLordship(s, counties[1], 1, baron.id)) throw new Error('Fixture grant failed');
+      }
+      root.accounts = {};
+      Object.keys(root.counties).forEach(function (pid) {
+        const lordships = root.counties[pid].lordships || {};
+        Object.keys(lordships).forEach(function (slot) {
+          if (lordships[slot].holderId !== s.player.charId) root.accounts[lordships[slot].holderId] = { gold:10000, lastSeason:0 };
+        });
+      });
+      s.turn = 90;
+      const context = { inPieces:inPieces, unfinished:false, taxParts:{ countyLiege:-11 } };
+      const order = [], seen = [], done = { grants:0, works:0 };
+      let calls = 0, most = 0;
+      FBDATA.buildings.account_test_work = { name:'Affordable local work', cost:5, tax:2, upkeep:1 };
+      FBDATA.balance.settlementDomainBase = 1;
+      FB.techBonus = function (state, key, rid) { return key === 'domain' ? 0 : tech(state, key, rid); };
+      FB.confirmSettlementGrant = function () { const out = grant.apply(FB, arguments); if (out) done.grants++; return out; };
+      FB.buildBarony = function () { const out = build.apply(FB, arguments); if (out) done.works++; return out; };
+      // Later parts must find the accounts, grants and works finished and keep their own order.
+      FB.treasurySeasonParts = parts.map(function (part, index) {
+        return function (state) { order.push(index); seen.push([done.grants, done.works]); part(state); };
+      });
+      try {
+        const realms = Object.keys(FB.treasurySnapshot(s).rows).length;
+        do {
+          const before = done.grants + done.works;
+          context.unfinished = false;
+          phase.run(s, s.player, context);
+          calls++; most = Math.max(most, done.grants + done.works - before);
+        } while (context.unfinished && calls < 5000);
+        const state = JSON.stringify(s), rng = FB.getRngState(), uid = FB.getUidCounter();
+        // The season is settled once, also when it is asked for in pieces again.
+        context.unfinished = false;
+        phase.run(s, s.player, context);
+        return { calls:calls, realms:realms, most:most, grants:done.grants, works:done.works, order:order,
+          late:seen.every(function (row) { return row[0] === done.grants && row[1] === done.works; }),
+          period:s.treasuryAccounting.lastSettledSeason, state:state, rng:rng, uid:uid,
+          repeated:!context.unfinished && state === JSON.stringify(s) && rng === FB.getRngState() };
+      } finally {
+        delete FBDATA.buildings.account_test_work;
+        FBDATA.balance.settlementDomainBase = base; FB.techBonus = tech;
+        FB.confirmSettlementGrant = grant; FB.buildBarony = build; FB.treasurySeasonParts = parts;
+      }
+    }
+    const whole = run(false), pieces = run(true);
+    return { whole:whole.calls, pieces:pieces.calls, realms:pieces.realms, most:pieces.most,
+      grants:[whole.grants, pieces.grants], works:[whole.works, pieces.works],
+      parts:parts.map(function (part, index) { return index; }), orders:[whole.order, pieces.order],
+      late:whole.late && pieces.late, periods:[whole.period, pieces.period],
+      repeated:whole.repeated && pieces.repeated,
+      same:whole.state === pieces.state && whole.rng === pieces.rng && whole.uid === pieces.uid };
+  });
+  expect(result.whole).toBe(1);
+  expect(result.realms).toBeGreaterThan(1);
+  expect(result.pieces).toBeGreaterThan(result.realms);
+  expect(result.grants[1]).toBeGreaterThan(1);
+  expect(result.works[1]).toBeGreaterThan(0);
+  expect(result.grants[0]).toBe(result.grants[1]);
+  expect(result.works[0]).toBe(result.works[1]);
+  expect(result.parts.length).toBeGreaterThan(1);
+  expect(result.orders).toEqual([result.parts, result.parts]);
+  expect(result).toMatchObject({ most:1, late:true, periods:[1, 1], repeated:true, same:true });
+});

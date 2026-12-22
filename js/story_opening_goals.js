@@ -372,15 +372,12 @@
       FB.openingGoals.note(s, { kind:'profile_host_payment', realmId:'player' });
     return result;
   };
-  var treasury = FB.treasurySeason;
-  FB.treasurySeason = function (s, parts) {
-    var result = treasury(s, parts);
-    if (result) Object.keys(s.realms).forEach(function (rid) {
+  FB.treasurySeasonParts.push(function (s) {
+    Object.keys(s.realms).forEach(function (rid) {
       var row = s.realms[rid].treasury, last = row && row.lastSummary;
       if (last && last.period === Math.floor(s.turn / 90)) FB.openingGoals.fiscal(s, rid, last.income + last.duesIn);
     });
-    return result;
-  };
+  });
   var provincial = FB.aristocracy.apply;
   FB.aristocracy.apply = function (s, q) {
     var result = provincial(s, q);

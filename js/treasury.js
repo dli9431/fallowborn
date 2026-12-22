@@ -328,95 +328,119 @@
      settlementContext, when given, keeps the settlement quotes for the direct
      readers of this snapshot; discard it before anything is written. With
      accountsOnly its quotes hold no levies. With skipOffices the rows have no
-     publicOffices, so they cannot be used for a reserve. */
-  FB.treasurySnapshot = function (state, settlementContext) {
-    settlementContext = settlementContext || { accountsOnly:true };
-    if (!settlementContext.reads) settlementContext.reads = FB.settlementReads();
+     publicOffices, so they cannot be used for a reserve.
+     With work, an empty object the caller keeps, one call reads one piece and
+     work.open stays true until the last, which returns the snapshot. The caller
+     passes the same context each time and changes nothing in between. */
+  FB.treasurySnapshot = function (state, settlementContext, work) {
+    const whole = !work;
+    if (whole) work = {};
     return measured('fiscal snapshot', function () {
-      const rows = Object.create(null), counties = Object.create(null);
-      const realms = state.realms || {}, ids = Object.keys(realms).sort();
-      const sovereigns = sovereignIndex(realms, ids), tech = Object.create(null);
-      for (const rid of ids) {
-        count('realm reads');
-        if (!eligible(realms[rid], rid, state) && !(settlementContext.openingPlayer === true &&
-            rid === 'player' && realms[rid] && realms[rid].alive)) continue;
-        rows[rid] = { tax:0, buildings:0, income:0, duesIn:0, duesOut:0, upkeep:0, counties:0, countyIds:[], vassals:0 };
+      if (!work.steps) {
+        settlementContext = settlementContext || { accountsOnly:true };
+        if (!settlementContext.reads) settlementContext.reads = FB.settlementReads();
+        work.steps = fiscalSnapshot(state, settlementContext);
       }
-      for (const pid of Object.keys(state.owner || {})) {
-        count('county reads');
-        const rid = (state.holder || {})[pid] || state.owner[pid];
-        const row = rows[rid];
-        counties[pid] = rid;
-        if (!row) continue;
-        row.counties++; row.countyIds.push(pid);
-        count('county tax quotes');
-        const records = FB.countyModifierSnapshot(state, pid);
-        count('modifier record reads', records.length);
-        for (const record of records) {
-          const def = FBDATA.modifiers[record.id];
-          row.upkeep += positive(def && def.upkeep && def.upkeep.gold);
-        }
-        const list = (state.buildings || {})[pid] || [];
-        for (const raw of list) {
-          count('building reads');
-          const building = typeof raw === 'string' ? { id:raw } : raw;
-          if (!building || building.ruined) continue;
-          if (FB.isFortificationBuilding(building.id)) {
-            const def = FB.fortLevelDef(typeof raw === 'string' ? FBDATA.forts.legacyLevel : building.level || 0);
-            if (def) row.upkeep += typeof raw === 'string' || (building.maintenanceGraceUntil !== undefined &&
-              state.turn <= building.maintenanceGraceUntil) ? (FBDATA.forts.legacyUpkeep || 1) : positive(def.upkeep);
-          } else {
-            const def = FBDATA.buildings[building.id];
-            if (!def) continue;
-            // Ordinary works are charged to their settlement holder below.
-          }
-        }
-      }
-      for (const rid of ids) {
-        const row = rows[rid];
-        if (!row) continue;
-        const localFiscal = FB.settlementActorFiscal(state, rid, settlementContext);
-        row.buildings = localFiscal.tolls;
-        row.upkeep += localFiscal.upkeep;
-        row.duesIn += localFiscal.duesIn;
-        row.duesOut += localFiscal.duesOut;
-        const sovereign = sovereigns[rid];
-        if (tech[sovereign] === undefined) {
-          count('realm tax bonus quotes');
-          tech[sovereign] = FB.techBonus(state, 'tax', sovereign);
-        }
-        const government = FB.governments.forRealm(state, rid);
-        // Economy as data: the realm's tax is its typed tax sources' total.
-        const typed = FB.taxSourceRevenue(state, rid, localFiscal.tax, settlementContext, government);
-        row.tax = typed.total;
-        row.income = FB.governments.call(state, rid, 'revenue', 'realmIncome', {
-          tax:row.tax, buildings:row.buildings, technology:tech[sovereign], sources:typed.lines
-        }, government);
-        const liege = realms[rid].liege;
-        if (!liege || liege === rid || (!rows[liege] && liege !== 'player')) continue;
-        count('liege edges');
-        // Tribute the liege's tax sources assess on this realm.
-        if (typed.tributeOut) row.duesOut += typed.tributeOut;
-        const contract = FB.feudalContractOf(state, rid);
-        const charter = FB.feudalCharterDef(contract.charterId);
-        const dues = FB.governments.call(state, rid, 'revenue', 'remittance', { amount:row.tax, share:Math.max(0, numeric(charter.taxShare)), recipientId:liege, kind:'realm' }, government);
-        row.duesOut += dues;
-        if (rows[liege]) rows[liege].duesIn += dues;
-      }
-      for (const rid of ids) {
-        const realm = realms[rid];
-        if (realm && realm.alive && rows[realm.liege]) rows[realm.liege].vassals++;
-      }
-      for (const rid of Object.keys(rows)) {
-        const costs = governmentCosts(state, rid, rows[rid]);
-        rows[rid].administration = costs.administration;
-        rows[rid].court = costs.court;
-        rows[rid].government = costs.total;
-        if (FB.publicOfficeBudget && !settlementContext.skipOffices) rows[rid].publicOffices = FB.publicOfficeBudget(state, rid, settlementContext);
-      }
-      return { rows:rows, holders:counties };
+      return advance(work, whole);
     });
   };
+  /* Run the generator in work.steps to its end, or else to its next yield.
+     Only the last piece returns a value. */
+  function advance(work, whole) {
+    let step;
+    do {
+      step = work.steps.next();
+      work.open = !step.done;
+    } while (whole && work.open);
+    return step.value;
+  }
+  // Each yield is a place where the snapshot may wait for the next frame.
+  function* fiscalSnapshot(state, settlementContext) {
+    const rows = Object.create(null), counties = Object.create(null);
+    const realms = state.realms || {}, ids = Object.keys(realms).sort();
+    const sovereigns = sovereignIndex(realms, ids), tech = Object.create(null);
+    for (const rid of ids) {
+      count('realm reads');
+      if (!eligible(realms[rid], rid, state) && !(settlementContext.openingPlayer === true &&
+          rid === 'player' && realms[rid] && realms[rid].alive)) continue;
+      rows[rid] = { tax:0, buildings:0, income:0, duesIn:0, duesOut:0, upkeep:0, counties:0, countyIds:[], vassals:0 };
+    }
+    for (const pid of Object.keys(state.owner || {})) {
+      count('county reads');
+      const rid = (state.holder || {})[pid] || state.owner[pid];
+      const row = rows[rid];
+      counties[pid] = rid;
+      if (!row) continue;
+      row.counties++; row.countyIds.push(pid);
+      count('county tax quotes');
+      const records = FB.countyModifierSnapshot(state, pid);
+      count('modifier record reads', records.length);
+      for (const record of records) {
+        const def = FBDATA.modifiers[record.id];
+        row.upkeep += positive(def && def.upkeep && def.upkeep.gold);
+      }
+      const list = (state.buildings || {})[pid] || [];
+      for (const raw of list) {
+        count('building reads');
+        const building = typeof raw === 'string' ? { id:raw } : raw;
+        if (!building || building.ruined) continue;
+        if (FB.isFortificationBuilding(building.id)) {
+          const def = FB.fortLevelDef(typeof raw === 'string' ? FBDATA.forts.legacyLevel : building.level || 0);
+          if (def) row.upkeep += typeof raw === 'string' || (building.maintenanceGraceUntil !== undefined &&
+            state.turn <= building.maintenanceGraceUntil) ? (FBDATA.forts.legacyUpkeep || 1) : positive(def.upkeep);
+        } else {
+          const def = FBDATA.buildings[building.id];
+          if (!def) continue;
+          // Ordinary works are charged to their settlement holder below.
+        }
+      }
+    }
+    for (const rid of ids) {
+      const row = rows[rid];
+      if (!row) continue;
+      yield;
+      const localFiscal = FB.settlementActorFiscal(state, rid, settlementContext);
+      row.buildings = localFiscal.tolls;
+      row.upkeep += localFiscal.upkeep;
+      row.duesIn += localFiscal.duesIn;
+      row.duesOut += localFiscal.duesOut;
+      const sovereign = sovereigns[rid];
+      if (tech[sovereign] === undefined) {
+        count('realm tax bonus quotes');
+        tech[sovereign] = FB.techBonus(state, 'tax', sovereign);
+      }
+      const government = FB.governments.forRealm(state, rid);
+      // Economy as data: the realm's tax is its typed tax sources' total.
+      const typed = FB.taxSourceRevenue(state, rid, localFiscal.tax, settlementContext, government);
+      row.tax = typed.total;
+      row.income = FB.governments.call(state, rid, 'revenue', 'realmIncome', {
+        tax:row.tax, buildings:row.buildings, technology:tech[sovereign], sources:typed.lines
+      }, government);
+      const liege = realms[rid].liege;
+      if (!liege || liege === rid || (!rows[liege] && liege !== 'player')) continue;
+      count('liege edges');
+      // Tribute the liege's tax sources assess on this realm.
+      if (typed.tributeOut) row.duesOut += typed.tributeOut;
+      const contract = FB.feudalContractOf(state, rid);
+      const charter = FB.feudalCharterDef(contract.charterId);
+      const dues = FB.governments.call(state, rid, 'revenue', 'remittance', { amount:row.tax, share:Math.max(0, numeric(charter.taxShare)), recipientId:liege, kind:'realm' }, government);
+      row.duesOut += dues;
+      if (rows[liege]) rows[liege].duesIn += dues;
+    }
+    yield;
+    for (const rid of ids) {
+      const realm = realms[rid];
+      if (realm && realm.alive && rows[realm.liege]) rows[realm.liege].vassals++;
+    }
+    for (const rid of Object.keys(rows)) {
+      const costs = governmentCosts(state, rid, rows[rid]);
+      rows[rid].administration = costs.administration;
+      rows[rid].court = costs.court;
+      rows[rid].government = costs.total;
+      if (FB.publicOfficeBudget && !settlementContext.skipOffices) rows[rid].publicOffices = FB.publicOfficeBudget(state, rid, settlementContext);
+    }
+    return { rows:rows, holders:counties };
+  }
 
   FB.treasuryInitialize = function (state, options) {
     return measured('account repair', function () {
@@ -692,57 +716,95 @@
     return true;
   };
 
-  FB.treasurySeason = function (state, playerTax) {
-    if (!state.treasuryAccounting) { FB.treasuryInitialize(state); return false; }
-    const period = season(state);
-    if (state.treasuryAccounting.lastSettledSeason === period) return false;
-    return measured('seasonal settlement', function () {
-      // No fiscal inputs change between the county snapshot and baron credits.
-      // Discard this detached context before grants or construction can run.
-      const settlementContext = { accountsOnly:true };
-      const snapshot = FB.treasurySnapshot(state, settlementContext);
-      FB.settleBaronyAccounts(state, period, settlementContext);
-      // Mirror the existing player's liege deduction without changing player cash.
-      const liege = state.player && state.player.liege;
-      if (playerTax && snapshot.rows[liege]) {
-        const fiscal = snapshot.rows[liege];
-        fiscal.duesIn += positive(-(playerTax.countyLiege || 0));
-        const costs = governmentCosts(state, liege, fiscal);
-        fiscal.administration = costs.administration; fiscal.court = costs.court;
-        fiscal.government = costs.total;
-      }
-      const reserves = FB.treasuryConstructionReserves(state, snapshot);
-      if (state.treasuryAccounting.playerMilitary) {
-        state.treasuryAccounting.playerMilitaryLast = state.treasuryAccounting.playerMilitary;
-        state.treasuryAccounting.playerMilitary = 0;
-      } else state.treasuryAccounting.playerMilitaryLast = 0;
-      for (const rid of Object.keys(snapshot.rows)) {
-        const fiscal = snapshot.rows[rid], realm = state.realms[rid];
-        if (preservation(state) && preservation(state).realmId === rid && preservation(state).retirement !== null &&
-            (!realm.treasury || realm.treasury.publicOwnerId === preservation(state).originalRealmId)) continue;
-        if (!realm.treasury) realm.treasury = empty(state, 0);
-        const row = account(state, rid);
-        if (!row || row.lastSettledSeason >= period) continue;
-        const opening = row.gold, military = positive(row.militaryAccrued);
-        row.gold += fiscal.income + fiscal.duesIn - fiscal.duesOut - fiscal.upkeep - positive(fiscal.government) - military;
-        row.militaryAccrued = 0;
-        row.lastSettledSeason = period;
-        row.lastSummary = { period:period, opening:opening, income:fiscal.income,
-          duesIn:fiscal.duesIn, duesOut:fiscal.duesOut, upkeep:fiscal.upkeep,
-          administration:fiscal.administration, court:fiscal.court,
-          government:fiscal.government, military:military, closing:row.gold };
-        row.necessary = necessary(fiscal);
-        row.reserveTarget = reserves ? reserves[rid] : civilianReserve(fiscal);
-        row.shortfallSeasons = row.gold <= 0 && military > 0 ? Math.min(2, positive(row.shortfallSeasons) + 1) : 0;
-        if (row.shortfallSeasons >= 2) row.recoverUntil = state.turn + 90;
-        count('accounts settled');
-      }
-      state.treasuryAccounting.lastSettledSeason = period;
-      if (FB.publicOfficeSettle) FB.publicOfficeSettle(state, snapshot, period, false);
-      FB.settlementLordshipSeason(state, period);
-      return true;
-    });
+  /* Systems loaded later add what they do once the accounts are settled:
+     functions of the state, run in the order they were added. They do not run
+     when there was nothing to settle. */
+  FB.treasurySeasonParts = [];
+  /* FB.treasurySeason(state, playerTax) settles the whole season at once and
+     returns whether it did. With work, an empty object the caller keeps, it does
+     one piece a call: work.open stays true until the last piece. Nothing outside
+     may act on the campaign in between. */
+  FB.treasurySeason = function (state, playerTax, work) {
+    const whole = !work;
+    if (whole) work = {};
+    if (!work.steps) {
+      if (!state.treasuryAccounting) { FB.treasuryInitialize(state); return false; }
+      const period = season(state);
+      if (state.treasuryAccounting.lastSettledSeason === period) return false;
+      work.steps = settleSeason(state, playerTax, period, whole);
+    }
+    return measured('seasonal settlement', function () { return advance(work, whole); });
   };
+  /* A step of the season that can itself be done in pieces: run(work) does one,
+     run() all of it. */
+  function* inPieces(whole, run) {
+    if (whole) return run();
+    const work = {};
+    let result = run(work);
+    while (work.open) {
+      yield;
+      result = run(work);
+    }
+    return result;
+  }
+  function* settleSeason(state, playerTax, period, whole) {
+    const snapshot = yield* settleAccounts(state, playerTax, period, whole);
+    yield;
+    if (FB.publicOfficeSettle) FB.publicOfficeSettle(state, snapshot, period, false);
+    yield;
+    yield* inPieces(whole, function (work) { return FB.settlementLordshipSeason(state, period, work); });
+    for (const part of FB.treasurySeasonParts) {
+      yield;
+      part(state);
+    }
+    return true;
+  }
+  function* settleAccounts(state, playerTax, period, whole) {
+    // No fiscal inputs change between the county snapshot and baron credits.
+    // Discard this detached context before grants or construction can run.
+    const settlementContext = { accountsOnly:true };
+    const snapshot = yield* inPieces(whole, function (work) {
+      return FB.treasurySnapshot(state, settlementContext, work);
+    });
+    FB.settleBaronyAccounts(state, period, settlementContext);
+    // Mirror the existing player's liege deduction without changing player cash.
+    const liege = state.player && state.player.liege;
+    if (playerTax && snapshot.rows[liege]) {
+      const fiscal = snapshot.rows[liege];
+      fiscal.duesIn += positive(-(playerTax.countyLiege || 0));
+      const costs = governmentCosts(state, liege, fiscal);
+      fiscal.administration = costs.administration; fiscal.court = costs.court;
+      fiscal.government = costs.total;
+    }
+    const reserves = FB.treasuryConstructionReserves(state, snapshot);
+    if (state.treasuryAccounting.playerMilitary) {
+      state.treasuryAccounting.playerMilitaryLast = state.treasuryAccounting.playerMilitary;
+      state.treasuryAccounting.playerMilitary = 0;
+    } else state.treasuryAccounting.playerMilitaryLast = 0;
+    for (const rid of Object.keys(snapshot.rows)) {
+      const fiscal = snapshot.rows[rid], realm = state.realms[rid];
+      if (preservation(state) && preservation(state).realmId === rid && preservation(state).retirement !== null &&
+          (!realm.treasury || realm.treasury.publicOwnerId === preservation(state).originalRealmId)) continue;
+      if (!realm.treasury) realm.treasury = empty(state, 0);
+      const row = account(state, rid);
+      if (!row || row.lastSettledSeason >= period) continue;
+      const opening = row.gold, military = positive(row.militaryAccrued);
+      row.gold += fiscal.income + fiscal.duesIn - fiscal.duesOut - fiscal.upkeep - positive(fiscal.government) - military;
+      row.militaryAccrued = 0;
+      row.lastSettledSeason = period;
+      row.lastSummary = { period:period, opening:opening, income:fiscal.income,
+        duesIn:fiscal.duesIn, duesOut:fiscal.duesOut, upkeep:fiscal.upkeep,
+        administration:fiscal.administration, court:fiscal.court,
+        government:fiscal.government, military:military, closing:row.gold };
+      row.necessary = necessary(fiscal);
+      row.reserveTarget = reserves ? reserves[rid] : civilianReserve(fiscal);
+      row.shortfallSeasons = row.gold <= 0 && military > 0 ? Math.min(2, positive(row.shortfallSeasons) + 1) : 0;
+      if (row.shortfallSeasons >= 2) row.recoverUntil = state.turn + 90;
+      count('accounts settled');
+    }
+    state.treasuryAccounting.lastSettledSeason = period;
+    return snapshot;
+  }
 
   // The existing player fiscal calculation has exactly one public settlement.
   FB.treasuryDynasticSeason = function (state,amount,taxParts) {
