@@ -43,7 +43,7 @@ async function start(page) {
       county:function (pid) {
         const s = FB.state, holder = s.holder[pid];
         return { owner:s.owner[pid], holder:holder, alive:s.realms[holder].alive,
-          self:FB.governments.support.row(s, holder) ? FB.governments.support.isDelegated(s, holder) : null };
+          self:FB.governments.support.keepsCounty(s, pid) };
       },
       news:function (key) {
         return JSON.stringify(FB.state).split('"' + key + '"').length - 1;
@@ -124,7 +124,7 @@ describeSharedPage('holy war settlements over local governments', {
       const home = FB.world.provs.filter(function (p) {
         const holder = s.holder[p.id], realm = s.realms[holder];
         return !p.wasteland && realm && !realm.liege && realm.capital !== p.id &&
-          !FB.governments.support.isDelegated(s, holder) && FB.realmHeldCounties(s, holder).length > 2;
+          !FB.governments.support.row(s, holder) && FB.realmHeldCounties(s, holder).length > 2;
       })[0].id;
       s.player.provs = [home]; s.player.provinceId = home;
       s.owner[home] = 'player'; s.holder[home] = 'player';
