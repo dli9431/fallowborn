@@ -10421,12 +10421,14 @@ window.FB = window.FB || {};
     }
     if (pid && state.owner[pid] === w.enemy) {
       if (!(state.realms.player && state.realms.player.alive)) FB.foundPlayerRealm(state);
+      // a community or city stays holder; only control of its county is won
+      const kept = !!FB.governments.support && FB.governments.support.keepsCounty(state, pid);
       FB.transferProvince(state, pid, FB.playerRealmId(state) || 'player');
       if (FB.noteLifeConquest) FB.noteLifeConquest(state, 'player', pid);
-      if (state.holder) state.holder[pid] = 'player'; // the player's own demesne
+      if (state.holder && !kept) state.holder[pid] = 'player'; // the player's own demesne
       FB.invalidateRealmCache(); // transferProvince rebuilt before the holder rewrite
       p.provs = p.provs || [];
-      if (p.provs.indexOf(pid) < 0) p.provs.push(pid);
+      if (!kept && p.provs.indexOf(pid) < 0) p.provs.push(pid);
       if (w.casus && w.casus.type === 'fabricated') {
         const claim = p.fabricatedClaim;
         if (claim && (claim.pid || claim) === pid) p.fabricatedClaim = null;
@@ -10437,7 +10439,9 @@ window.FB = window.FB || {};
       }
       FB.damageCountyDevelopment(state, pid);
       if (FB.damageCountyPopulation) FB.damageCountyPopulation(state, pid, 'conquest');
-      FB.news(state, FB.msg('news.war.conquest',
+      if (kept) FB.news(state, FB.msg('news.war.conquest_controlled',
+        '🏰 You win control of {province}. Its local government stays in place.', { province: FB.world.byId[pid].name }));
+      else FB.news(state, FB.msg('news.war.conquest',
         '🏰 {province} is yours by conquest!', { province: FB.world.byId[pid].name }), {
           outcomeImpacts:[{ type:'land', action:'gain', pid:pid }]
         });

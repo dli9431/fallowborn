@@ -1941,6 +1941,10 @@ player is marked `casus.rebel`; `FB.playerRebellionWar` excludes those wars, so
 the player is never returned to a rebel vassal and demands reparations rather
 than recognition. Conquest still requires every objective to be held
 together; no settlement awards land to the player. Captivity blocks negotiation.
+A local community or city republic that loses a war stays holder of its county
+while the winner's sovereign becomes owner. `FB.warTargetDefender` and
+`FB.warCountyHeldBy` then name that owner as the opponent for the county (see
+[Assembly polity](assembly-polity.md)).
 Technology review: `war_white_peace_offers`, `war_victory_demands`,
 `war_objective_concessions` and `war_player_submission` are all `none`.
 
