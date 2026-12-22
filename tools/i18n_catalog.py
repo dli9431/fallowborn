@@ -96,6 +96,8 @@ STRUCTURED_DATA = {
     "tenureRights": "tenureRight",
     "seasonKinds": "seasonKind",
     "climateZones": "climateZone",
+    "weatherKinds": "weatherKind",
+    "dayWeatherKinds": "dayWeatherKind",
     "siteResourceProfiles": "siteResourceProfile",
     "productionGoods": "productionGood",
     "productionRecipes": "productionRecipe",
@@ -1523,7 +1525,7 @@ def extract_structured(inv: Inventory) -> None:
             path = DATA / "markets.js"
         elif data_name in ("justiceSentences", "legalTraditions"):
             path = DATA / "intrigue.js"
-        elif data_name in ("seasonKinds", "climateZones"):
+        elif data_name in ("seasonKinds", "climateZones", "weatherKinds", "dayWeatherKinds"):
             path = DATA / "climate.js"
         elif data_name in ("productionGoods", "productionRecipes"):
             path = DATA / "production.js"

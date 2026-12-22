@@ -239,8 +239,11 @@ retains its effective English fallback and can use the same structured owners.
   physical-site names remain proper names.
 - Climate labels: season kind and climate zone names in data/climate.js are structured
   data, extracted as seasonKind.<id>.name.default and climateZone.<id>.name.default and
-  rendered through FB.seasonKindName and FB.climateZoneName (FB.dataText). The calendar
-  season in dates keeps FB.seasonName.
+  rendered through FB.seasonKindName and FB.climateZoneName (FB.dataText). The names of
+  weather kinds and kinds of day in the same file are extracted as
+  weatherKind.<id>.name.default and dayWeatherKind.<id>.name.default and rendered through
+  FB.weatherKindName and FB.dayWeatherKindName. The calendar season in dates keeps
+  FB.seasonName.
 - **Historical ambitions:** `data/ambitions.js` owns structured `name` and `desc`
   fields, extracted as `ambition.<id>.<field>.default`. Render them with
   `FB.dataText(state, viewer, 'ambition', id, definition, field, {})`. Requirement

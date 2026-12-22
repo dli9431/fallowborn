@@ -29,8 +29,8 @@
    whether its rain falls as snow, against the snowShare of the county's
    zone, so snow covers a region. It is derived like the season's weather:
    nothing is saved or drawn, a step is worked out for all counties when it
-   is first read, and only the steps around today are kept. No rule reads it
-   yet.
+   is first read, and only the steps around today are kept. The county sheet
+   names it (FB.dayWeatherText); no rule reads it yet.
 
    Snow lies on the ground after it fell, until a thaw (FB.snowLiesAt). That
    is always worked out from the same number of steps back, so a loaded game
@@ -874,8 +874,26 @@ window.FB = window.FB || {};
     return FB.weatherEffectParts(state, id).join(', ');
   };
 
-  /* The county sheet's Weather and Forecast values, or '' when the
-     county's zone has no weather. */
+  FB.dayWeatherKindName = function (state, id) {
+    const kinds = plain(FBDATA.dayWeatherKinds) ? FBDATA.dayWeatherKinds : {};
+    const def = own(kinds, id) && plain(kinds[id]) ? kinds[id] : null;
+    return def ? FB.dataText(state, null, 'dayWeatherKind', id, def, 'name', {}) : String(id || '');
+  };
+
+  /* The county sheet's value for today: the kind of day and what lies on the
+     ground from an earlier one, for example "Frost · Snow on the ground", or
+     '' for a county without weather of the day. */
+  FB.dayWeatherText = function (state, countyId) {
+    const kind = FB.dayWeatherAt(state, countyId);
+    if (!kind) return '';
+    const lies = FB.snowLiesAt(state, countyId), weather = FB.dayWeatherKindName(state, kind);
+    return lies && lies !== kind ? FB.T('{weather} · {lying} on the ground', {
+      weather:weather, lying:FB.dayWeatherKindName(state, lies)
+    }) : weather;
+  };
+
+  /* The county sheet's values for the season's weather and the Forecast, or
+     '' when the county's zone has no weather. */
   FB.weatherText = function (state, countyId) {
     const kind = FB.weatherAt(state, countyId);
     return kind ? FB.weatherKindName(state, kind) : '';

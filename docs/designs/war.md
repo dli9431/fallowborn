@@ -1028,7 +1028,7 @@ rounding, land legs only; sea crossings keep their own clock). It is derived on 
 finished route, so the search itself and every route stay as before.
 
 **Presentation: weather forecast and route days.** The county sheet (Land tab) shows
-Weather and Forecast rows (`data-county-weather`, `data-county-forecast`), each with
+Weather this season and Forecast rows (`data-county-weather`, `data-county-forecast`), each with
 the shared Details disclosure (a `settcard`: side tooltip on roomy layouts, the `?`
 toggle elsewhere; `data-county-weather-card`, `data-county-forecast-card`,
 `data-county-weather-details`, `data-county-forecast-details`). Details state what the

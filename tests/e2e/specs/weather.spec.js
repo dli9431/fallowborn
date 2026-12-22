@@ -271,7 +271,7 @@ test('weather is derived from the seed, survives save and load, and adds nothing
     expect(result.restoredSame).toBe(true);
     expect(result.sameAgain).toBe(true);
     expect(result.differing).toBeGreaterThan(result.counties / 5);
-    expect(result.sheetWeather.label).toBe('Weather');
+    expect(result.sheetWeather.label).toBe('Weather this season');
     expect(result.sheetWeather.weather).toBe(result.sheetWeather.expected);
     expect(result.sheetWeather.forecastLabel).toBe('Forecast');
     expect(result.sheetWeather.forecast).toBe(result.sheetWeather.expectedForecast);
@@ -564,6 +564,102 @@ test('snow lies until a thaw, and a loaded game agrees across a season and a yea
     expect(result.drawsUnchanged).toBe(true);
     expect(result.saveUnchanged).toBe(true);
     expect(result.bare).toBe(true);
+  });
+
+test('the county sheet names today’s weather, follows its step and the season while days pass, and shows none without weather',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const staged = await page.evaluate(function () {
+      const perSeason = FBDATA.dayWeather.steps, winter = { year:FB.state.date.year, season:3 };
+      function day(step) { return Math.ceil(step * 90 / perSeason) + 1; }
+      function on(step) {
+        return Object.assign({}, FB.state, { date:Object.assign({}, winter, { day:day(step) }) });
+      }
+      FB.game.setPaused(true);
+      // a winter day on which snow lies under another kind of day, after a different day
+      let found = null;
+      for (let step = 1; step < perSeason && !found; step++) {
+        const s = on(step), before = on(step - 1);
+        FB.world.provs.some(function (pr) {
+          const kind = FB.dayWeatherAt(s, pr.id), lies = FB.snowLiesAt(s, pr.id);
+          if (pr.wasteland || !lies || lies === kind ||
+              FB.dayWeatherText(s, pr.id) === FB.dayWeatherText(before, pr.id)) return false;
+          found = { pid:pr.id, before:FB.dayWeatherText(before, pr.id), beforeDay:day(step - 1),
+            after:FBDATA.dayWeatherKinds[kind].name + ' · Snow on the ground', afterDay:day(step) };
+          return true;
+        });
+      }
+      if (!found) return null;
+      Object.assign(FB.state.date, winter, { day:found.beforeDay });
+      FB.ui.selectProvince(found.pid);
+      // The pause asked for an ordinary refresh; let it be drawn before the ticks.
+      return new Promise(function (resolve) {
+        requestAnimationFrame(function () { requestAnimationFrame(function () {
+          const rows = document.querySelector('#tab-prov [data-county-season-rows="' + found.pid + '"]');
+          window.__weatherRows = { rows:rows, season:rows.querySelector('[data-county-weather-card]'), reads:0 };
+          const text = FB.dayWeatherText;
+          FB.dayWeatherText = function (state, id) { window.__weatherRows.reads++; return text(state, id); };
+          resolve(found);
+        }); });
+      });
+    });
+    expect(staged).not.toBeNull();
+    const tab = page.locator('#tab-prov');
+    const today = tab.locator('[data-county-today="' + staged.pid + '"]');
+    await expect(today).toHaveText(staged.before);
+    await expect(tab.locator('.land-kv').filter({ has:page.locator('[data-county-today]') }).locator('span').first())
+      .toHaveText('Weather today');
+
+    // The refresh is drawn in the next frame; the second frame is after it.
+    async function liveTick(date) {
+      return page.evaluate(function (next) {
+        Object.assign(FB.state.date, next);
+        const rng = FB.getRngState(), reads = window.__weatherRows.reads;
+        FB.ui.refresh({ liveTick:true });
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () { requestAnimationFrame(function () {
+            const shown = window.__weatherRows;
+            resolve({ reads:shown.reads - reads, pure:FB.getRngState() === rng,
+              kept:document.contains(shown.rows), seasonKept:document.contains(shown.season) });
+          }); });
+        });
+      }, date);
+    }
+    // a new step changes the text and nothing else, the next day in it reads nothing
+    expect(await liveTick({ day:staged.afterDay })).toEqual({ reads:1, pure:true, kept:true, seasonKept:true });
+    await expect(today).toHaveText(staged.after);
+    expect(await liveTick({ day:staged.afterDay + 1 })).toEqual({ reads:0, pure:true, kept:true, seasonKept:true });
+    await expect(today).toHaveText(staged.after);
+
+    // a new season brings all the rows up to date and keeps open Details
+    const info = tab.locator('[data-county-weather-card="' + staged.pid + '"] .settcard-info');
+    await info.dispatchEvent('click');
+    await expect(info).toHaveAttribute('aria-expanded', 'true');
+    const turned = await liveTick({ year:await page.evaluate(function () { return FB.state.date.year + 1; }),
+      season:0, day:1 });
+    expect(turned).toEqual({ reads:1, pure:true, kept:true, seasonKept:false });
+    const expected = await page.evaluate(function (pid) {
+      return { today:FB.dayWeatherText(FB.state, pid), season:FB.weatherText(FB.state, pid),
+        forecast:FB.weatherForecastText(FB.state, pid), local:FB.localSeasonText(FB.state, pid) };
+    }, staged.pid);
+    await expect(today).toHaveText(expected.today);
+    await expect(tab.locator('[data-county-weather="' + staged.pid + '"]')).toHaveText(expected.season);
+    await expect(tab.locator('[data-county-forecast="' + staged.pid + '"]')).toHaveText(expected.forecast);
+    await expect(tab.locator('[data-county-season-rows]')).toContainText(expected.local);
+    await expect(info).toHaveAttribute('aria-expanded', 'true');
+    await expect(tab.locator('[data-county-weather-details="' + staged.pid + '"]')).not.toHaveClass(/hidden/);
+
+    // a real JSON import: a climate zone without weather leaves the rows out
+    await page.evaluate(function (pid) {
+      const id = FB.climateZoneOf(pid), zones = {};
+      zones[id] = { name:'Still air', seasons:FB.climateZone(id).seasons };
+      FB.mods.apply(JSON.parse(JSON.stringify({ climateZones:zones })));
+      FB.weatherReset();
+      FB.ui.selectProvince(pid);
+    }, staged.pid);
+    await expect(tab.locator('[data-county-season-rows]')).toContainText('Still air');
+    await expect(tab.locator('[data-county-today], [data-county-weather], [data-county-forecast]')).toHaveCount(0);
   });
 
 test('the expected factor is the season factor without day effects and the average of the days with them',

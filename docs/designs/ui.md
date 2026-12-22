@@ -606,7 +606,7 @@ gold lozenges for its level. A key in the top left corner of the map lists each 
 its picture and name, plus the two main effects of each weather, or the levels of resources;
 its × returns to the Realm view. On small screens the key starts folded to one 44-pixel line
 that keeps colors and pictures and drops the names; a tap opens it. The same facts are text on
-the county sheet (its Weather, Forecast and Resources rows).
+the county sheet (its Weather this season, Forecast and Resources rows).
 
 The **weather overlay** lies under the borders and names. A soft, uneven wash covers each
 front, reaches a little over the sea near storms, and leaves fair land untouched; from a scale

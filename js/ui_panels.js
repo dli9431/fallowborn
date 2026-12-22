@@ -1124,7 +1124,7 @@ window.FB = window.FB || {};
     if (FB.game && FB.game.observe) { // a watcher needs only the land and the chronicle
       if (!liveTick || SH.activeTab === 'log') {
         renderTab(SH.activeTab === 'prov' ? 'prov' : 'log');
-      }
+      } else refreshLiveCountyWeather();
       return;
     }
     /* Natural days change the lightweight topbar immediately. Retain all
@@ -1135,6 +1135,7 @@ window.FB = window.FB || {};
       refreshLiveWarValues();
       refreshLiveSelfValues();
       refreshLiveKinValues();
+      refreshLiveCountyWeather();
       if (SH.activeTab === 'actions') refreshVisibleDeedStatuses();
       else if (SH.activeTab === 'log') renderLog();
       updateTabNudges(FB.state);
@@ -8152,13 +8153,63 @@ window.FB = window.FB || {};
       '"><span>' + esc(FB.T(label)) + '</span><b>' + value + '</b></div>';
   }
 
-  /* The county's weather this season and next season's forecast, plain
-     text (js/weather.js). Nothing for a county whose zone has no weather. */
+  /* The county's season and weather rows in a wrapper of their own, so a live
+     tick can bring them up to date without rebuilding the Land panel. */
+  function countySeasonSection(s, pid) {
+    return '<div data-county-season-rows="' + esc(pid) + '" data-season="' +
+      esc(seasonKey(s)) + '">' + countySeasonRows(s, pid) + '</div>';
+  }
+  function seasonKey(s) { return s.date.year + '-' + s.date.season; }
+  function countySeasonRows(s, pid) {
+    return landKv('Local season', esc(FB.localSeasonText(s, pid))) + countyWeatherRows(s, pid);
+  }
+
+  /* The panel is kept while days pass. Today's weather is read again only when
+     its step changes (FB.dayWeatherStep), and all the rows when the season
+     does, with open Details and the focus kept. */
+  let shownCountyDay = null;
+  function refreshLiveCountyWeather() {
+    const s = FB.state;
+    if (!s || SH.activeTab !== 'prov') return;
+    const rows = $('tab-prov').querySelector('[data-county-season-rows]');
+    if (!rows) return;
+    const season = seasonKey(s), key = season + '/' + FB.dayWeatherStep(s.date);
+    if (shownCountyDay && shownCountyDay.rows === rows && shownCountyDay.state === s &&
+        shownCountyDay.key === key) return;
+    shownCountyDay = { rows:rows, state:s, key:key };
+    const pid = rows.getAttribute('data-county-season-rows');
+    if (rows.getAttribute('data-season') === season) {
+      const today = rows.querySelector('[data-county-today]');
+      const text = today ? FB.dayWeatherText(s, pid) : '';
+      if (today && today.textContent !== text) today.textContent = text;
+      return;
+    }
+    const open = [], active = document.activeElement;
+    const focused = active && rows.contains(active) ? active.getAttribute('aria-controls') : null;
+    rows.querySelectorAll('.settcard-info[aria-expanded="true"]').forEach(function (btn) {
+      open.push(btn.getAttribute('aria-controls'));
+    });
+    rows.setAttribute('data-season', season);
+    rows.innerHTML = countySeasonRows(s, pid);
+    if (SH.bindCardInfoToggles) SH.bindCardInfoToggles(rows);
+    rows.querySelectorAll('.settcard-info').forEach(function (btn) {
+      const id = btn.getAttribute('aria-controls');
+      if (open.indexOf(id) >= 0) btn.click();
+      if (id === focused) btn.focus();
+    });
+  }
+
+  /* The county's weather today and this season and next season's forecast,
+     plain text (js/weather.js). Nothing for a county whose zone has no
+     weather. */
   function countyWeatherRows(s, pid) {
+    const today = FB.dayWeatherText ? FB.dayWeatherText(s, pid) : '';
     const weather = FB.weatherText ? FB.weatherText(s, pid) : '';
     const forecast = FB.weatherForecastText ? FB.weatherForecastText(s, pid) : '';
     const next = forecast && FB.weatherForecast ? FB.weatherForecast(s, pid) : null;
-    return (weather ? weatherRow('Weather', pid, 'weather',
+    return (today ? landKv('Weather today',
+      '<span data-county-today="' + esc(pid) + '">' + esc(today) + '</span>') : '') +
+      (weather ? weatherRow('Weather this season', pid, 'weather',
       '<span data-county-weather="' + esc(pid) + '">' + esc(weather) + '</span>',
       weatherDetailsHtml(s, FB.weatherAt(s, pid), s.date.season, 'weather', pid)) : '') +
       (forecast ? weatherRow('Forecast', pid, 'forecast',
@@ -8891,8 +8942,7 @@ window.FB = window.FB || {};
         }))) +
         landKv('Terrain', esc(terrainName(pr.terrain)) +
           (pr.coastal ? ', ' + esc(FB.T('coastal')) : '')) +
-        landKv('Local season', esc(FB.localSeasonText(s, pid))) +
-        countyWeatherRows(s, pid) +
+        countySeasonSection(s, pid) +
         landKv('Resources', '<span data-county-resources="' + esc(pid) + '">' +
           esc(FB.countyResourcesText(s, pid)) + '</span>') +
         landKv('County levy (gross)', '~' + esc(menText(s, Math.round(
@@ -9121,6 +9171,7 @@ window.FB = window.FB || {};
     }
     h += '<div style="margin-top:10px"><button class="btn small" id="btn-center-home">⌂ Center on home</button></div>';
     if (!replacePanelMarkup('land', box, h)) {
+      refreshLiveCountyWeather(); // a live tick may have changed the kept rows since
       FB.paintFaces(box, s);
       return;
     }
