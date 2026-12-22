@@ -131,6 +131,10 @@ test('daily supply use and hardship follow the weather, and winter is not counte
         return { use:FB.armyProvisionUse(s, host), hardship:FB.localSeasonHas(s, pid, 'hardship') };
       }
       const out = {};
+      /* The season's part alone; what the days add is in weather-supply.spec.js. */
+      Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {
+        delete FBDATA.dayWeatherKinds[id].drainMult;
+      });
       try {
         // JSON mod: one kind across the year
         ['fair', 'drought', 'hard_frost'].forEach(function (kind) {
@@ -165,10 +169,10 @@ test('daily supply use and hardship follow the weather, and winter is not counte
     expect(result.drought.summer.hardship).toBe(false);
     expect(result.drought.summer.use / fair).toBeCloseTo(1.1, 8);
     expect(result.drought.winter.use / fair).toBeCloseTo(1.1 * 1.4, 8);
-    // a hard frost brings hardship to any season and its own small drain
+    // a hard frost brings hardship to any season, once; its own drain is on its days
     expect(result.hard_frost.summer.hardship).toBe(true);
-    expect(result.hard_frost.summer.use / fair).toBeCloseTo(1.4 * 1.15, 8);
-    expect(result.hard_frost.winter.use / fair).toBeCloseTo(1.4 * 1.15, 8);
+    expect(result.hard_frost.summer.use / fair).toBeCloseTo(1.4, 8);
+    expect(result.hard_frost.winter.use / fair).toBeCloseTo(1.4, 8);
     // a weather kind that clears hardship lifts winter's extra drain
     expect(result.thaw.faults).toEqual([]);
     expect(result.thaw.winter.hardship).toBe(false);

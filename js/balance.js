@@ -242,8 +242,8 @@ window.FB = window.FB || {};
   }
 
   /* Season hardship and weather (data/climate.js): the hardship multiplier
-     of daily supply use stacks with a weather kind's drainMult, each at
-     most 4, so a layer cannot make a hard season free or ruinous. */
+     of daily supply use stacks with the drainMult of a weather kind and of a
+     kind of day, each at most 4, so a layer cannot make a hard season free or ruinous. */
   var WEATHER_KEYS = {
     supplyWinterDrainMult:[1, 4],
     countyResourceEffectMult:[0, 1]

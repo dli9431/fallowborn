@@ -528,23 +528,36 @@
       Number.isFinite(q.perPoint) && q.perPoint>0 && q.perPoint<=1000000 && q.after===q.before+units/q.perPoint &&
       q.after<=q.capacity && (q.kind==='ordinary'?q.capacity===100:q.perPoint===1);
   };
-  FB.armyProvisionUse = function (state, army, pid, supplyTech) {
-    const pr = FB.world.byId[pid || army.at] || {};
+  // One day's use in a county, with the weather's factor on the terrain's drain.
+  function provisionUse(state, army, pid, supplyTech, weather) {
+    const pr = FB.world.byId[pid] || {};
     const terrain = FBDATA.balance.supplyDrainTerrain || {};
     // a season of hardship in the county the host draws on (winter in temperate
     // zones, or hardship weather such as a hard frost)
-    const winter = FB.localSeasonHas(state, pid || army.at, 'hardship')
+    const winter = FB.localSeasonHas(state, pid, 'hardship')
       ? B('supplyWinterDrainMult', 1.4) : 1;
-    // today's weather there multiplies the terrain's drain (data/climate.js)
-    const weather = FB.weatherFactor ? FB.weatherFactor(state, pid || army.at, 'drainMult') : 1;
     const campaign = army.realm === 'player' && army.warId === 'holy' && FB.campaignHostModBonus
       ? Math.max(0.1, 1 + FB.campaignHostModBonus(state, 'supplyUse')) : 1;
     const use = B('supplyDrainBase', 1.2) * (terrain[pr.terrain] || 1) * weather * winter *
       Math.max(0.1, 1 - (supplyTech === undefined ? FB.techBonus(state, 'supply', army.realm) : supplyTech)) * campaign;
-    return traditionUse(state, army, pid || army.at, use, compiledSupply());
+    return traditionUse(state, army, pid, use, compiledSupply());
+  }
+  // What a host uses today, in the weather of the day (data/climate.js).
+  FB.armyProvisionUse = function (state, army, pid, supplyTech) {
+    const at = pid || army.at;
+    return provisionUse(state, army, at, supplyTech,
+      FB.weatherFactor ? FB.weatherFactor(state, at, 'drainMult') : 1);
+  };
+  /* What it uses on an average day of this season there. Whatever reckons
+     further than today reads this, so an estimate is the same on every day of
+     the season and tells nothing of the days to come. */
+  FB.armyProvisionUseExpected = function (state, army, pid, supplyTech) {
+    const at = pid || army.at, date = state.date;
+    return provisionUse(state, army, at, supplyTech, date && FB.weatherExpectedAt
+      ? FB.weatherExpectedAt(state, at, date.year, date.season, 'drainMult') : 1);
   };
   FB.armyProvisionCommitment = function (state, army, seasons) {
-    return unitsPerPoint(army) * (FB.armyProvisionUse(state, army) * 90 * seasons +
+    return unitsPerPoint(army) * (FB.armyProvisionUseExpected(state, army) * 90 * seasons +
       Math.max(0, FB.armyProvisionTarget(army, state) - number(army.supply))) *
       B('armyProvisionPrice', 0.1125) * FB.marketPrice(state, army.at, 'provisions');
   };
@@ -552,7 +565,7 @@
     let cost = 0;
     (state.armies || []).forEach(function (army) {
       if (army.realm !== 'player' || forced(army) || !purchases(army) || control(state, army, army.at).hostile) return;
-      cost += unitsPerPoint(army) * FB.armyProvisionUse(state, army) * 90 *
+      cost += unitsPerPoint(army) * FB.armyProvisionUseExpected(state, army) * 90 *
         B('armyProvisionPrice', 0.1125) * FB.marketPrice(state, army.at, 'provisions');
     });
     return cost;
@@ -597,7 +610,9 @@
     }
     const market = FB.marketProvisionSource(state, pid);
     const tech = supplyTech === undefined ? FB.techBonus(state, 'supply', army.realm) : supplyTech;
-    const use = FB.armyProvisionUse(state, army, pid, tech);
+    // atRest true asks what a stop there would bring (FB.armySupplyGoal): a plan
+    const use = atRest === true ? FB.armyProvisionUseExpected(state, army, pid, tech)
+      : FB.armyProvisionUse(state, army, pid, tech);
     const target = FB.armyProvisionTarget(army, state);
     const result = { mode:'none', units:0, cost:0, points:0, use:use, target:target,
       protection:0, available:0, net:-use, reason:'empty' };

@@ -676,8 +676,8 @@ test('the expected factor is the season factor without day effects and the avera
         return factors[id] !== undefined ? factors[id] : factors[role] !== undefined ? factors[role] : 1;
       }
       const table = FBDATA.dayWeatherKinds, unequal = [];
-      // the shipped days have a march factor only (weather-march.spec.js)
-      Object.keys(table).forEach(function (id) { delete table[id].marchMult; });
+      // the shipped days are covered by weather-march.spec.js and weather-supply.spec.js
+      Object.keys(table).forEach(function (id) { delete table[id].marchMult; delete table[id].drainMult; });
       FB.weatherReset();
       weather.forEach(function (kind) {
         zones.forEach(function (zone) {

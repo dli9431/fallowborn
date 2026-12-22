@@ -147,8 +147,9 @@
   function reserve(r) { return r.members.reduce(function (n, m) { return n + sum(m.reserve); }, 0); }
   function campRation(people,p) {return people*p.foodPerPerson;}
   function fieldRation(people,p,use,base) {return campRation(people,p)*Math.max(0.1,use/base);}
-  function hostRation(s,army,p) {
-    return army ? fieldRation(army.men,p,FB.armyProvisionUse(s,army),
+  // Today's ration, or with expected that of an average day of the season.
+  function hostRation(s,army,p,expected) {
+    return army ? fieldRation(army.men,p,expected ? FB.armyProvisionUseExpected(s,army) : FB.armyProvisionUse(s,army),
       Math.max(0.1,FBDATA.balance.supplyDrainBase || 1.2)) : 0;
   }
   function hostCapacity(army,p) {
@@ -156,14 +157,16 @@
   }
   function hostLoadTarget(s,army,p) {
     var capacity=hostCapacity(army,p);
-    return p.supplyPolicy ? Math.min(capacity,hostRation(s,army,p)*p.supplyPolicy.targetDays) : capacity;
+    return p.supplyPolicy ? Math.min(capacity,hostRation(s,army,p,true)*p.supplyPolicy.targetDays) : capacity;
   }
   M.hostSupplySnapshot = function (s,army) {
     var p=army && M.profile(s,army.realm);
     return p ? {daily:hostRation(s,army,p),capacity:hostCapacity(army,p),target:hostLoadTarget(s,army,p)} : null;
   };
   /* A read-only ration descriptor, not a speculative registered host. The
-     logistics owner reads only realm, location and campaign from this input. */
+     logistics owner reads only realm, location and campaign from this input.
+     The use is that of an average day of the season, so a reviewed price does
+     not change with the weather of the day. */
   M.preformationRations = function (s,d) {
     var t=d && d.mobile, p=t && FBDATA.mobileProfiles[t.profileId];
     if (!p || !t.opening || !Array.isArray(t.opening.muster)) return null;
@@ -173,7 +176,7 @@
     if (field!==t.fighters || people<field) return null;
     var projected=Object.assign({},s,{realmTech:planningTechnologies(s,d.id,false),player:Object.assign({},s.player)});
     return {campPeople:people-field,units:units,
-      provisionUse:FB.armyProvisionUse(projected,{realm:d.id,at:t.origin,warId:null}),
+      provisionUse:FB.armyProvisionUseExpected(projected,{realm:d.id,at:t.origin,warId:null}),
       drainBase:Math.max(0.1,FBDATA.balance.supplyDrainBase || 1.2),
       carryDays:p.supplyPolicy ? p.supplyPolicy.carryDays : 30};
   };

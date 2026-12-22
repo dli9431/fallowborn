@@ -1637,8 +1637,8 @@ FBDATA.balance = {
     desert:1.5, steppe:1.05, marsh:1.3, tundra:1.4
   },
   /* a season of hardship (winter, or hardship weather) multiplies the daily
-     drain abroad; the season's weather adds its own drainMult
-     (data/climate.js), so this sits below the 1.5 it was before weather */
+     drain abroad; the weather of the season and of the day add a drainMult of
+     their own (data/climate.js), so this sits below the 1.5 it was before weather */
   supplyWinterDrainMult: 1.4,
   /* the share, 0 to 1, of the county resources' effects that apply: their market production
      bonus and the riders relief of horses (js/county_resources.js); 0 turns both off */

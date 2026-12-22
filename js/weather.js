@@ -30,15 +30,17 @@
    zone, so snow covers a region. It is derived like the season's weather:
    nothing is saved or drawn, a step is worked out for all counties when it
    is first read, and only the steps around today are kept. The county sheet
-   names it (FB.dayWeatherText), and a host on the march loses or gains time
-   by it day by day (march in js/armies.js).
+   names it (FB.dayWeatherText), a host on the march loses or gains time by
+   it day by day (march in js/armies.js), and hosts use more supply on days
+   of frost and snow (FB.armyProvisionUse in js/logistics.js).
 
    Snow lies on the ground after it fell, until a thaw (FB.snowLiesAt). That
    is always worked out from the same number of steps back, so a loaded game
    agrees with one that kept running. FB.weatherExpectedFactor gives the
    average effect of a season with its kinds of day, for plans that must not
-   know which day brings what: route quotes, AI route choice and AI campaign
-   timing read it through FB.weatherExpectedAt.
+   know which day brings what: route quotes, AI route choice, AI campaign
+   timing and supply reckoned ahead (FB.armyProvisionUseExpected) read it
+   through FB.weatherExpectedAt.
 
    Weather takes part in war and supply through the existing hooks: a kind
    may set or clear its season's hardship and fairWeather flags

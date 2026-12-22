@@ -114,8 +114,9 @@ FBDATA.climateZones = {
      games need fairWeather on their start date.
    - marchMult, drainMult (multipliers above 0, at most 4) multiply the
      terrain's march days into the county and its daily supply use. Here they
-     hold all season, on top of those of the kind of day; no shipped weather
-     kind sets marchMult, since the days carry it.
+     hold all season, on top of those of the kind of day. No shipped weather
+     kind sets marchMult and only drought sets drainMult; the days carry the
+     rest.
    - battleFactors maps a unit class id or a unit role (data/units.js) to a
      multiplier above 0, at most 4, of that class's battle quality there,
      on top of balance.terrainBattleFactors; a class's own id wins over
@@ -137,8 +138,9 @@ FBDATA.climateZones = {
      chances: how often each comes up in a season of this kind, before the
      zone's snowShare turns rain into snow. A kind without days has no
      weather of the day.
-   A hard frost carries hardship on its own, so its drainMult stays small
-   and the hardship multiplier sits below its value before weather. */
+   A hard frost carries hardship on its own, so the drainMult of its days
+   averages only about 1.15 and the hardship multiplier sits below its value
+   before weather. */
 FBDATA.weatherKinds = {
   drought:{ name:'Drought', harvestMult:0.75, drainMult:1.1,
     siteCapacity:{ water:0.6, grazing:0.6 }, tint:'#cf8d48',
@@ -153,7 +155,7 @@ FBDATA.weatherKinds = {
     battleFactors:{ missile:0.85, horse_archer:0.9 }, tint:'#605c84',
     days:{ clear:30, rain:28, storm:42 } },
   hard_frost:{ name:'Hard frost', hardship:true, fairWeather:false, harvestMult:0.9,
-    drainMult:1.15, siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#e8f1f5',
+    siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#e8f1f5',
     days:{ clear:32, rain:22, storm:2, frost:44 } }
 };
 
@@ -174,20 +176,23 @@ FBDATA.weatherKinds = {
    - icon names the kind's picture.
    - marchMult, drainMult and battleFactors have the meaning and ranges they
      have in a weather kind, for the days the kind holds. The shipped kinds set
-     marchMult only.
+     marchMult, and frost and snow drainMult.
    By the days chances above, the average marchMult of a drought or fair season
    or a hard frost is within 5 percent of 1, of a wet season of 1.35 and of a
    storms season of 1.15. Snow has the value of rain, so this holds for every
-   snowShare. */
+   snowShare. The average drainMult of the days of a hard frost is within 5
+   percent of 1.15, of the days of any other season of 1. A wet season where
+   nearly all rain falls as snow (snowShare 0.9) comes to 1.05, so snow has no
+   room for more than 1.08. */
 FBDATA.dayWeatherKinds = {
   clear:{ name:'Clear', icon:'fair', marchMult:0.93, thaw:{ steps:2, belowSnowShare:0.35 } },
   rain:{ name:'Rain', icon:'wet', marchMult:1.41, asSnow:'snow', thaw:{ steps:1 },
     wash:'#346c8e', land:0.25, sea:0.1 },
   storm:{ name:'Storm', icon:'storms', marchMult:1.2, thaw:{ steps:1 },
     wash:'#26283e', land:0.36, sea:0.42 },
-  snow:{ name:'Snow', icon:'snow', marchMult:1.41, lying:{ land:0.4, sea:0 },
+  snow:{ name:'Snow', icon:'snow', marchMult:1.41, drainMult:1.08, lying:{ land:0.4, sea:0 },
     wash:'#f2f8fb', land:0.52, sea:0.06 },
-  frost:{ name:'Frost', icon:'hard_frost', marchMult:0.9,
+  frost:{ name:'Frost', icon:'hard_frost', marchMult:0.9, drainMult:1.3,
     wash:'#dbe9f1', land:0.3, sea:0 }
 };
 

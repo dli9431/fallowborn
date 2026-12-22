@@ -12,6 +12,7 @@ dependsOnRuntime(__filename, [
   'data/government_rollout.js',
   'data/climate.js',
   'js/logistics.js',
+  'js/weather.js',
   'js/mods.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -151,11 +152,12 @@ test('a seeded campaign of three traditions drains and resupplies hosts as decla
         return { id:id, realm:rid, men:men, at:at, units:units, supply:40 };
       }
       /* The daily use every row starts from: base drain, terrain, a hard
-         season and supply technology. */
+         season, the weather of the day and supply technology. */
       function customaryUse(army) {
         const pr = FB.world.byId[army.at];
         return B.supplyDrainBase * (B.supplyDrainTerrain[pr.terrain] || 1) *
           (FB.localSeasonHas(s, army.at, 'hardship') ? B.supplyWinterDrainMult : 1) *
+          FB.weatherFactor(s, army.at, 'drainMult') *
           Math.max(0.1, 1 - FB.techBonus(s, 'supply', army.realm));
       }
       function declaredShare(army, tradition) {

@@ -10,7 +10,7 @@ const examples={harbor:require('../fixtures/authoring/ration-preparation-harbor.
   upland:require('../fixtures/authoring/ration-preparation-upland.json')};
 dependsOnRuntime(__filename,['index.html','data/technology.js','data/units.js','data/climate.js',
   'js/mobile_confederations.js','js/story_expedition_preparation.js','js/mobile_command.js','js/mobile_columns.js',
-  'js/logistics.js','js/climate.js','js/technology.js','js/treasury.js','js/home_authority.js','js/market.js',
+  'js/logistics.js','js/climate.js','js/weather.js','js/technology.js','js/treasury.js','js/home_authority.js','js/market.js',
   'js/population.js','js/federates.js','js/armies.js','js/authority.js','js/governments.js','js/bookmark_setup.js',
   'js/world.js','js/mods.js','js/starts.js','js/stories.js','js/model.js','js/government_selection.js',
   'js/justice.js','js/intrigue.js','js/main.js','js/save.js','js/save_v4.js','js/bookmark_composition.js']);
@@ -55,7 +55,12 @@ for(const label of ['harbor','upland']) {
         detached=JSON.parse(JSON.stringify(s));
       delete detached.realmTech[C.rid];const bytes=JSON.stringify(detached);
       M.preformationRations(detached,d);
-      return {valid:FB.validateBookmark(FB.campaignBookmark(s)).length,
+      // the purchase is reckoned on the season, not on the weather of the day
+      const steady=[1,20,45,70,90].every(function(day){
+        const at=Object.assign({},s,{date:Object.assign({},s.date,{day:day})});
+        return JSON.stringify(M.preformationRations(at,d))===JSON.stringify(projection);
+      });
+      return {steady:steady,valid:FB.validateBookmark(FB.campaignBookmark(s)).length,
         technology:FBDATA.techImpactReviews.features.expedition_preparation_ration_target.mode==='none',empty:!M.row(s,C.rid) && !M.host(s,C.rid),
         pure:pure,noRepair:bytes===JSON.stringify(detached),camp:projection.campPeople,
         classes:Object.keys(projection.units).length,food:q.food===target.food,
@@ -63,7 +68,7 @@ for(const label of ['harbor','upland']) {
           Math.ceil(target.fieldDaily*q.provisions.target.targetDays),
         capacity:target.fieldFood<=target.fieldCapacity,zero:FB.treasuryAvailable(s,C.rid)===0 && C.record(s).authorizedTurn===null};
     });
-    expect(result).toEqual({valid:0,technology:true,empty:true,pure:true,noRepair:true,camp:label==='harbor' ? 1240 : 1400,
+    expect(result).toEqual({steady:true,valid:0,technology:true,empty:true,pure:true,noRepair:true,camp:label==='harbor' ? 1240 : 1400,
       classes:label==='harbor' ? 2 : 3,food:true,rounding:true,capacity:true,zero:true});
   });
 
@@ -85,14 +90,16 @@ for(const label of ['harbor','upland']) {
           rng:FB.getRngState(),uid:FB.getUidCounter()},formed=P.commit(s,q),repeat=P.commit(s,q);
       if(!formed) return {formed:formed,reason:q.reason,privateOnly:privateOnly,publicOnly:publicOnly};
       const row=M.row(s,C.rid),host=M.host(s,C.rid),receipt=t.formed.provisionTarget,
-        actual=M.hostSupplySnapshot(s,host);
+        // the ration of an average day of the season, as the host will eat it
+        average=host.men*M.profile(s,C.rid).foodPerPerson*Math.max(0.1,FB.armyProvisionUseExpected(s,host)/
+          Math.max(0.1,FBDATA.balance.supplyDrainBase));
       return {privateOnly:privateOnly,publicOnly:publicOnly,independent:independent,authorized:authorized,formed:formed,repeat:repeat,
         stock:before.stock-FB.marketProvisionSnapshot(s,C.origin).stock===q.food,
         debit:Math.abs(before.money-FB.treasuryAvailable(s,C.rid)-q.cost)<1e-8,
         seller:Math.abs(FB.treasuryPublicAccountSnapshot(s,t.provider.realmId).gold-before.seller-q.foodCost)<1e-8,
         exact:t.formed.food===q.food && t.formed.foodCost===q.food*receipt.unitPrice &&
           row.food===receipt.campFood && host.mobileFood===receipt.fieldFood && row.food+host.mobileFood===q.food,
-        consumption:Math.ceil(actual.daily*receipt.targetDays)===receipt.fieldFood,
+        consumption:Math.ceil(average*receipt.targetDays)===receipt.fieldFood,
         count:M.total(s,C.rid),withdrawal:before.population-s.population.counties[C.origin].count,
         single:s.armies.filter(function(a){return a.realm===C.rid;}).length===1,
         unchanged:before.people===Object.keys(s.chars).sort().join('|') && before.rng===FB.getRngState() && before.uid===FB.getUidCounter(),

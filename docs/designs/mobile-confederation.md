@@ -355,7 +355,7 @@ Optional bounded command columns partition an authored opening's existing force 
 
 Adaptive provisioning
 
-An optional mobile profile supplyPolicy configures bounded ration targets, host carrying days, a public cash reserve and replacement recruitment. Technology impact remains none under mobile_provisioning: these policies select affordable existing transactions and grant no equipment or transport exemption. Profiles without the policy retain their existing behavior.
+An optional mobile profile supplyPolicy configures bounded ration targets, host carrying days, a public cash reserve and replacement recruitment. A host's ration target counts days of average weather in the season, while the food eaten each day follows that day's weather. Technology impact remains none under mobile_provisioning: these policies select affordable existing transactions and grant no equipment or transport exemption. Profiles without the policy retain their existing behavior.
 
 The pure supplySnapshot projection counts camp civilians and resting fighters separately from the actual deployed host. It uses the same field ration modifiers as daily consumption. Only a colocated host contributes its carried stock and remaining carrying space to a camp purchase target. A remote host cannot draw camp stock. Host carrying days may lower the ordinary thirty-day capacity; already carried stock is retained after losses or a policy change, without confiscation or refill until capacity is available again. Supply percentages measure fullness of the configured carrying capacity, with ordinary consumption and attrition owners retained. A smaller carrying limit supplies fewer real ration days, never free food.
 

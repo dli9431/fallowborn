@@ -8,7 +8,7 @@
     if (field!==t.fighters || people<field) return null;
     var projected=Object.assign({},s,{realmTech:copy(s.realmTech || {}),player:Object.assign({},s.player)});
     return {campPeople:people-field,units:units,
-      provisionUse:FB.armyProvisionUse(projected,{realm:d.id,at:t.origin,warId:null}),
+      provisionUse:FB.armyProvisionUseExpected(projected,{realm:d.id,at:t.origin,warId:null}),
       drainBase:Math.max(0.1,FBDATA.balance.supplyDrainBase || 1.2),
       carryDays:p.supplyPolicy ? p.supplyPolicy.carryDays : 30};
   };
