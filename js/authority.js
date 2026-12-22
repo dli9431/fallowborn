@@ -1711,6 +1711,12 @@
     }
   };
   FB.officeCourtSeason = function (s) {
+    var courts = officeCourtSeason(s);
+    while (!courts.next().done) { /* next court */ }
+  };
+  /* Each yield is a place where the season may wait for the next frame. The
+     list of courts is made once, before the first of them acts. */
+  function* officeCourtSeason(s) {
     if (!FB.systemAvailable(s, 'roman_offices') && !FB.systemAvailable(s, 'public_offices')) return;
     var period = Math.floor(s.turn / 90);
     if (period < 1 || s.officeCourtPeriod === period) return;
@@ -1720,10 +1726,12 @@
     }).map(function (rid) { return { id:rid }; }));
     for (var court of courts) {
       var government = FB.governments.forRealm(s, court.id);
-      if (government && typeof government.use.ai.offices === 'function')
+      if (government && typeof government.use.ai.offices === 'function') {
         government.use.ai.offices(s, court.id);
+        yield;
+      }
     }
-  };
+  }
 
   function officeCommissionSource(def) {
     return (def.recognitionSources || []).filter(function (id) {
@@ -1869,7 +1877,39 @@
       if (beforeStatus === 'active' && office.status !== 'active') officeMoment(s,office,'office_lost');
     }
   }
-  FB.authoritySeason = function (s) {
+  /* Systems loaded later add what they do once the season is settled: functions
+     of the state, run in the order they were added. */
+  FB.authoritySeasonParts = [];
+  /* FB.authoritySeason(s) does the whole season at once. With a second argument,
+     an empty object the caller keeps, it does one piece a call: season.open stays
+     true until the last piece. Nothing outside may act on the campaign in between. */
+  FB.authoritySeason = function (s, season) {
+    var whole = !season;
+    if (whole) season = {};
+    if (!season.work) {
+      season.open = true;
+      season.work = authoritySeason(s, season);
+    }
+    do {
+      if (season.work.next().done) return;
+    } while (whole);
+  };
+  function* authoritySeason(s, season) {
+    try {
+      settleSeason(s);
+      yield;
+      yield* officeCourtSeason(s);
+      if (FB.officeMandates) Object.keys(s.realms).sort().forEach(function (rid) {
+        if (s.realms[rid].alive) FB.officeMandates.ai(s,rid);
+      });
+      for (var part of FB.authoritySeasonParts) {
+        yield;
+        part(s);
+      }
+    } finally { season.open = false; }
+  }
+  // Recognitions, contracts, appointments and moving peoples, before any court acts.
+  function settleSeason(s) {
     FB.authorityCompact(s);
     var endedRecognitions = list(s,'recognitions').filter(function (r) {
       return r.status === 'active' && r.endTurn !== null && r.endTurn <= s.turn;
@@ -1922,11 +1962,7 @@
     }
     settleAppointments(s);
     if (FB.federateContractSeason) FB.federateContractSeason(s);
-    if (FB.officeCourtSeason) FB.officeCourtSeason(s);
-    if (FB.officeMandates) Object.keys(s.realms).sort().forEach(function (rid) {
-      if (s.realms[rid].alive) FB.officeMandates.ai(s,rid);
-    });
-  };
+  }
   FB.authoritySeedCommunities = function (s, realms, provinces) {
     for (var realm of realms) if (realm.governingIdentity)
       FB.authoritySetIdentity(s, realm.id, realm.governingIdentity);

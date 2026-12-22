@@ -191,12 +191,7 @@ window.FB = window.FB || {};
       if (E.row(s, rid)) A.season(s, rid);
     });
   };
-  var authoritySeason = FB.authoritySeason;
-  FB.authoritySeason = function (s) {
-    var result = authoritySeason.apply(FB, arguments);
-    A.seasonAll(s);
-    return result;
-  };
+  FB.authoritySeasonParts.push(function (s) { A.seasonAll(s); });
 
   /* ---------- events ---------- */
 

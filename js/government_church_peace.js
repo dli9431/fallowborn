@@ -497,10 +497,5 @@ window.FB = window.FB || {};
       if (n) C.aiProclaim(s, rid, n);
     });
   };
-  var authoritySeason = FB.authoritySeason;
-  FB.authoritySeason = function (s) {
-    var result = authoritySeason.apply(FB, arguments);
-    C.season(s);
-    return result;
-  };
+  FB.authoritySeasonParts.push(function (s) { C.season(s); });
 })();

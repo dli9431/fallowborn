@@ -3,7 +3,8 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'js/authority.js', 'js/politics.js', 'js/office_mandates.js', 'js/institutions.js',
   'js/religious_institutions.js', 'js/model.js', 'js/lordships.js', 'js/save.js',
-  'js/world.js', 'js/events.js', 'data/political_institutions.js', 'data/office_mandates.js', 'data/bookmark_476.js',
+  'js/world.js', 'js/events.js', 'js/day_phases.js', 'js/government_church_lands.js', 'js/government_church_peace.js',
+  'js/government_church_factions.js', 'js/government_church_ai.js', 'data/political_institutions.js', 'data/office_mandates.js', 'data/bookmark_476.js',
   'data/bookmark_476_italy.js', 'data/bookmark_476_dalmatia_east.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -120,6 +121,55 @@ test('a season and an owner write come out the same from records and from copies
   expect(result.withdrawn).toBeGreaterThan(0);
   expect(result.bands).toBeGreaterThan(0);
   expect(result.asked).toBeGreaterThan(0);
+});
+
+/* A skip may wait between two courts. The registered phase is run as the day
+   dispatcher runs it, first whole and then piece by piece. */
+test('a season done court by court ends like one done at once', async function ({ page }, testInfo) {
+  await startParityGame(page, testInfo, { bookmark:'476', code:CODE });
+  const result = await page.evaluate(function () {
+    const saved = FB.save.serialize(), season = FB.authoritySeason, parts = FB.authoritySeasonParts;
+    const phase = FB.dayPhases.list().find(function (row) { return row.id === 'play.authoritySeason'; });
+    function run(inPieces) {
+      FB.save.restore(JSON.parse(saved));
+      const s = FB.state, order = [], context = { inPieces:inPieces, unfinished:false };
+      let calls = 0, early = false;
+      FB.materializeRealmRuler(s, 'croatia').skills.dip = 10; // able to fill an office
+      s.turn = 90;
+      const courts = FB.officeCourts(s).filter(function (court) {
+        const form = FB.governments.forRealm(s, court.id);
+        return form && typeof form.use.ai.offices === 'function';
+      }).length;
+      FB.authoritySeason = function () { calls++; return season.apply(FB, arguments); };
+      // Later parts must find every court settled and keep their own order.
+      FB.authoritySeasonParts = parts.map(function (part, index) {
+        return function (state) { order.push(index); part(state); };
+      });
+      do {
+        context.unfinished = false;
+        phase.run(s, s.player, context);
+        if (context.unfinished && calls <= courts && order.length) early = true;
+      } while (context.unfinished && calls < 5000);
+      const appointed = s.authority.appointments.filter(function (row) {
+        return row.institutionId === 'croatia' && FBDATA.authorityOffices[row.officeId].appointment && row.startTurn === 90;
+      }).length;
+      return { calls:calls, courts:courts, early:early, order:order, appointed:appointed, period:s.officeCourtPeriod,
+        state:JSON.stringify(s), rng:FB.getRngState(), uid:FB.getUidCounter() };
+    }
+    try {
+      const whole = run(false), pieces = run(true);
+      return { whole:whole.calls, pieces:pieces.calls, courts:pieces.courts, early:pieces.early,
+        parts:parts.map(function (part, index) { return index; }), orders:[whole.order, pieces.order],
+        appointed:[whole.appointed, pieces.appointed], periods:[whole.period, pieces.period],
+        same:whole.state === pieces.state && whole.rng === pieces.rng && whole.uid === pieces.uid };
+    } finally { FB.authoritySeason = season; FB.authoritySeasonParts = parts; }
+  });
+  expect(result.whole).toBe(1);
+  expect(result.courts).toBeGreaterThan(1);
+  expect(result.pieces).toBeGreaterThan(result.courts);
+  expect(result.parts.length).toBeGreaterThan(0);
+  expect(result.orders).toEqual([result.parts, result.parts]);
+  expect(result).toMatchObject({ early:false, appointed:[1, 1], periods:[1, 1], same:true });
 });
 
 /* Issuers, contract parties and appointers only have to exist. A replaced actor

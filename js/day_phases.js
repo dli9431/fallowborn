@@ -34,7 +34,7 @@ window.FB = window.FB || {};
     const s = FB.state;
     const c = { game:FB.game, opts:opts, helpers:helpers, seasonBoundary:false,
       newYear:false, automaticDeed:false, annualContext:null, stopped:false,
-      inPieces:!!inPieces, unfinished:false, worldYear:null };
+      inPieces:!!inPieces, unfinished:false, work:null };
     c.stop = function (result) { c.stopped = true; c.result = result; };
     return { state:s, player:s && s.player, context:c,
       // The list is stable for this day, even if a callback registers future work.
@@ -99,13 +99,15 @@ window.FB = window.FB || {};
   function add(id, order, cadence, mode, condition, run) {
     D.register({ id:id, order:order, cadence:cadence, mode:mode, condition:condition, run:run });
   }
-  /* The world's year, one piece a step when the day is done in pieces. The
-     annual context comes with the last piece; until then this returns null. */
-  function worldYear(s, c) {
-    if (!c.inPieces) return FB.worldTick(s);
-    const year = c.worldYear || (c.worldYear = {});
-    const result = FB.worldTick(s, year);
-    c.unfinished = !!year.open;
+  /* A long phase, one piece a step when the day is done in pieces. run(s) does
+     all of it; run(s, work) does one piece and leaves work.open true while more
+     follow. The result that counts comes with the last piece. */
+  function pieces(s, c, run) {
+    if (!c.inPieces) return run(s);
+    const work = c.work || (c.work = {});
+    const result = run(s, work);
+    c.unfinished = !!work.open;
+    if (!c.unfinished) c.work = null;
     return result;
   }
   function refresh(s, p, c) {
@@ -208,7 +210,7 @@ window.FB = window.FB || {};
   add('observe.intrigueSeason', 350, 'seasonBoundary', 'observe', function () { return FB.intrigueSeason; }, function (s) { FB.intrigueSeason(s); });
   add('observe.techSeason', 360, 'seasonBoundary', 'observe', function () { return FB.techSeason; }, function (s) { FB.techSeason(s, false); });
   add('observe.warSeason', 370, 'seasonBoundary', 'observe', null, function (s) { FB.playerWarTick(s); });
-  add('observe.worldYear', 380, 'newYear', 'observe', null, function (s, p, c) { worldYear(s, c); });
+  add('observe.worldYear', 380, 'newYear', 'observe', null, function (s, p, c) { pieces(s, c, FB.worldTick); });
   add('observe.authorityYear', 390, 'newYear', 'observe', function () { return FB.authorityYear; }, function (s) { FB.authorityYear(s); });
   add('observe.storyYear', 400, 'newYear', 'observe', function () { return FB.stories; }, function (s) { FB.stories.year(s); });
   add('observe.federatePrepare', 410, 'daily', 'observe', function () { return FB.federatePrepareDay; }, function (s) { FB.federatePrepareDay(s); });
@@ -239,7 +241,7 @@ window.FB = window.FB || {};
   });
   add('play.tournamentSample', 570, 'seasonBoundary', 'play', function (s) { return FB.tournaments && FB.systemAvailable(s, 'tournaments'); }, function (s) { FB.tournaments.samplePlayer(s); });
   add('play.treasurySeason', 580, 'seasonBoundary', 'play', function () { return FB.treasurySeason; }, function (s, p, c) { FB.treasurySeason(s, c.taxParts); });
-  add('play.authoritySeason', 590, 'seasonBoundary', 'play', function () { return FB.authoritySeason; }, function (s) { FB.authoritySeason(s); });
+  add('play.authoritySeason', 590, 'seasonBoundary', 'play', function () { return FB.authoritySeason; }, function (s, p, c) { pieces(s, c, FB.authoritySeason); });
   add('play.storySeason', 600, 'seasonBoundary', 'play', function () { return FB.stories; }, function (s) { FB.stories.season(s); });
   add('play.publicIncome', 610, 'seasonBoundary', 'play', null, function (s, p, c) {
     const buildingUpkeep = FB.station.isLanded(p, s)
@@ -312,7 +314,7 @@ window.FB = window.FB || {};
   add('play.scheduleSlots', 870, 'seasonBoundary', 'play', null, function (s, p, c) { c.helpers.scheduleSlots(s); });
   // Annual coin revaluation belongs after the closed winter ledger.
   add('play.financeYear', 880, 'newYear', 'play', null, function (s, p, c) { FB.financeYear(s, c.seasonEconomy); });
-  add('play.worldYear', 890, 'newYear', 'play', null, function (s, p, c) { c.annualContext = worldYear(s, c); });
+  add('play.worldYear', 890, 'newYear', 'play', null, function (s, p, c) { c.annualContext = pieces(s, c, FB.worldTick); });
   add('play.authorityYear', 900, 'newYear', 'play', function () { return FB.authorityYear; }, function (s) { FB.authorityYear(s); });
   add('play.storyYear', 910, 'newYear', 'play', function () { return FB.stories; }, function (s) { FB.stories.year(s); });
   add('play.tournamentSeason', 920, 'seasonBoundary', 'play', function (s) { return FB.tournaments && FB.systemAvailable(s, 'tournaments'); }, function (s) { FB.tournaments.season(s); });

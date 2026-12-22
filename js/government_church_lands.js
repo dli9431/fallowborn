@@ -680,12 +680,7 @@ window.FB = window.FB || {};
       tidy(s, rid);
     });
   };
-  var authoritySeason = FB.authoritySeason;
-  FB.authoritySeason = function (s) {
-    var result = authoritySeason.apply(FB, arguments);
-    L.season(s);
-    return result;
-  };
+  FB.authoritySeasonParts.push(function (s) { L.season(s); });
 
   /* Stewards and captains stay on record while they serve. */
   var retained = FB.courtRecordRetained;
