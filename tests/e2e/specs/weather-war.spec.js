@@ -85,6 +85,13 @@ test('battle quality per unit class follows the weather where the battle is join
       };
       const rng = FB.getRngState(), uid = FB.getUidCounter();
       const power = {};
+      /* A season's own factors, as a table may set them; the shipped ones sit
+         on the days and are covered by weather-battle.spec.js. */
+      Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {
+        delete FBDATA.dayWeatherKinds[id].battleFactors;
+      });
+      FBDATA.weatherKinds.wet.battleFactors = { cavalry:0.9, horse_archer:0.9, missile:0.9 };
+      FBDATA.weatherKinds.storms.battleFactors = { missile:0.85, horse_archer:0.9 };
       ['fair', 'wet', 'storms'].forEach(function (kind) {
         window.e2eStageWeather([kind, kind, kind, kind]);
         power[kind] = {};

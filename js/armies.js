@@ -666,7 +666,8 @@ window.FB = window.FB || {};
      data/climate.js): marchMult the march days into it, drainMult the daily
      supply use there and battleFactors each class's battle quality. A quote
      of march days takes the factor to expect of this season's weather, so
-     it does not hang on the day it is made; the march itself, supply use and
+     it does not hang on the day it is made, and so does an order that weighs
+     a fight still to come (planned); the march itself, supply use and
      battles take today's. A county without weather reads 1. */
   function expectedMarchFactor(state, pid) {
     const date = state && state.date;
@@ -676,14 +677,22 @@ window.FB = window.FB || {};
   function weatherDrainFactor(state, pid) {
     return state && pid && FB.weatherFactor ? FB.weatherFactor(state, pid, 'drainMult') : 1;
   }
-  function weatherBattle(state, pid) {
-    return state && pid && FB.weatherBattleFactor
-      ? function (key) { return FB.weatherBattleFactor(state, pid, key); } : null;
+  function weatherBattle(state, pid, planned) {
+    if (!state || !pid) return null;
+    if (!planned) {
+      return FB.weatherBattleFactor
+        ? function (key) { return FB.weatherBattleFactor(state, pid, key); } : null;
+    }
+    const date = state.date;
+    return date && FB.weatherExpectedAt
+      ? function (key) {
+        return FB.weatherExpectedAt(state, pid, date.year, date.season, 'battleFactors', key);
+      } : null;
   }
 
   /* weighted battle quality of a composition fighting on the given terrain;
      the terrain-neutral FB.compQuality remains the fallback for callers
-     without a location. weather, when given, maps a class id to today's
+     without a location. weather, when given, maps a class id to its
      weather multiplier at the battle. */
   FB.compTerrainQuality = function (units, men, terrain, weather) {
     if (!units || !men) return 1;
@@ -3344,9 +3353,9 @@ window.FB = window.FB || {};
       const p = FB.world.byId[pid], dx = p && at ? p.cx-at.cx : 0, dy = p && at ? p.cy-at.cy : 0;
       let defense = 0;
       for (const enemy of orderEnemies(state,army)) if (enemy.at === pid && orderHostile(state,army,enemy))
-        defense += battlePower(state,enemy,pid,'defense');
+        defense += battlePower(state,enemy,pid,'defense',true);
       return {id:pid,eligible:true,facts:{distance:dx*dx+dy*dy,objective:objective(pid) ? 1 : 0,
-        attackPower:battlePower(state,army,pid,'attack'),defensePower:defense}};
+        attackPower:battlePower(state,army,pid,'attack',true),defensePower:defense}};
     }));
     return ids;
   }
@@ -3569,8 +3578,8 @@ window.FB = window.FB || {};
       });
       let goal = lead.at;
       for (const pid of targets) {
-        const defense = enemies.filter(function (a) { return a.at === pid; }).reduce(function (n, a) { return n + battlePower(state, a, pid, 'defense'); }, 0);
-        const attack = group.reduce(function (n, a) { return n + battlePower(state, a, pid, 'attack'); }, 0);
+        const defense = enemies.filter(function (a) { return a.at === pid; }).reduce(function (n, a) { return n + battlePower(state, a, pid, 'defense', true); }, 0);
+        const attack = group.reduce(function (n, a) { return n + battlePower(state, a, pid, 'attack', true); }, 0);
         if (defense && attack < defense * edge) continue;
         const objective = war && war.objectives.some(function (o) { return o.target === pid; });
         const occupation = objective ? war.occupations[pid] : !war && (state.greatHolyWar.occupations || {})[pid];
@@ -3582,8 +3591,8 @@ window.FB = window.FB || {};
         if (route.blockedByFort && !FB.fortSiegeStatus(state, route.blockedByFort,
             war ? war.occupations[route.blockedByFort] : state.greatHolyWar.occupations[route.blockedByFort], group).canProgress) continue;
         const next = route.path[0];
-        const onRoad = enemies.filter(function (a) { return a.at === next; }).reduce(function (n, a) { return n + battlePower(state, a, next, 'defense'); }, 0);
-        if (onRoad && group.reduce(function (n, a) { return n + battlePower(state, a, next, 'attack'); }, 0) < onRoad * edge) continue;
+        const onRoad = enemies.filter(function (a) { return a.at === next; }).reduce(function (n, a) { return n + battlePower(state, a, next, 'defense', true); }, 0);
+        if (onRoad && group.reduce(function (n, a) { return n + battlePower(state, a, next, 'attack', true); }, 0) < onRoad * edge) continue;
         if (!group.every(function (a) { return FB.findArmyPath(state, a, next); })) continue;
         goal = next; break;
       }
@@ -3694,7 +3703,8 @@ window.FB = window.FB || {};
     return home;
   }
 
-  /* Use the battle's location and roles, including every hostile banner. */
+  /* Use the battle's location and roles, including every hostile banner, and
+     the season's average weather there. */
   FB.armyCanPursue = function (state, army, pid, recovery) {
     // Survival and financial recovery retain the selected policy's base margin.
     // Supply's canonical owner sets autoResupply before testing refill counties.
@@ -3709,12 +3719,12 @@ window.FB = window.FB || {};
     const hosts = queries ? (queries.byCounty[pid] || []) : (state.armies || []);
     for (const other of hosts) {
       if (other.at === pid && other.men > 0 && orderHostile(state, army, other)) {
-        defending += battlePower(state, other, pid, 'defense');
+        defending += battlePower(state, other, pid, 'defense', true);
       }
     }
     const projection = army.realm !== 'player' && tacticalProjection(state,army.realm);
     const margin = projection ? (recovery ? projection.tactics.neutralMargin : projection.parameters.engagementMargin) : 1.1;
-    const result = !defending || battlePower(state, army, pid, 'attack') >= defending * margin;
+    const result = !defending || battlePower(state, army, pid, 'attack', true) >= defending * margin;
     if (queries) {
       if (!cached) { cached = Object.create(null); queries.pursuit.set(army, cached); }
       cached[key] = result;
@@ -3841,14 +3851,16 @@ window.FB = window.FB || {};
   }
 
   /* role: 'defense' for the camp holding the ground, 'attack' otherwise
-     (the default for neutral previews such as the automation odds check) */
-  function battlePower(state, army, pid, role) {
+     (the default for neutral previews such as the automation odds check).
+     planned: for an order that weighs a fight still to come, the weather to
+     expect of the season instead of today's */
+  function battlePower(state, army, pid, role, planned) {
     const queries = orderQueries && orderQueries.state === state;
-    if (!queries) return battlePowerUncached(state, army, pid, role);
+    if (!queries) return battlePowerUncached(state, army, pid, role, planned);
     let cache = orderQueries.power.get(army);
     if (!cache) { cache = Object.create(null); orderQueries.power.set(army, cache); }
-    const key = JSON.stringify([pid || null, role || null]);
-    if (!Object.prototype.hasOwnProperty.call(cache, key)) cache[key] = battlePowerUncached(state, army, pid, role);
+    const key = JSON.stringify([pid || null, role || null, !!planned]);
+    if (!Object.prototype.hasOwnProperty.call(cache, key)) cache[key] = battlePowerUncached(state, army, pid, role, planned);
     else if (FB.game._fastForwardTiming) FB.game._fastForwardTiming.count('Army order battle power cache hits');
     return cache[key];
   }
@@ -3868,15 +3880,16 @@ window.FB = window.FB || {};
     if (shared) shared[realmId] = bonuses;
     return bonuses;
   }
-  function battlePowerUncached(state, army, pid, role) {
+  function battlePowerUncached(state, army, pid, role, planned) {
     let pw;
     const bal = B();
     /* where the battle is joined, terrain multiplies each class
        (balance.terrainBattleFactors); callers without a location keep the
-       terrain-neutral composition average. Today's weather there multiplies
-       each class as well (battleFactors in data/climate.js). */
+       terrain-neutral composition average. The weather there multiplies
+       each class as well (battleFactors in data/climate.js): today's, or the
+       season's average for a planned fight. */
     const terrain = pid ? terrainOf(pid) : null;
-    const weather = weatherBattle(state, pid);
+    const weather = weatherBattle(state, pid, planned);
     const q = role
       ? FB.compRoleQuality(army.units, army.men, terrain, role, weather)
       : (terrain
@@ -3987,9 +4000,11 @@ window.FB = window.FB || {};
   };
 
   /* public surface for tests, tooling, and UI previews; role is 'defense'
-     for the camp holding the ground, 'attack' (or omitted) otherwise */
-  FB.armyBattlePower = function (state, army, pid, role) {
-    return battlePower(state, army, pid, role);
+     for the camp holding the ground, 'attack' (or omitted) otherwise;
+     planned gives the strength orders reckon with, by the season's average
+     weather instead of today's */
+  FB.armyBattlePower = function (state, army, pid, role, planned) {
+    return battlePower(state, army, pid, role, planned);
   };
 
   /* a field win/loss in an AI-vs-AI war tilts that war's yearly resolution */

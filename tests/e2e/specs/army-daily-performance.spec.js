@@ -252,10 +252,10 @@ test('daily pursuit agrees with live battle strength and expires before subseque
       let defense = 0;
       for (const other of state.armies) {
         if (other.at === pid && other.men > 0 && FB.armiesHostile(state, host, other)) {
-          defense += FB.armyBattlePower(state, other, pid, 'defense');
+          defense += FB.armyBattlePower(state, other, pid, 'defense', true);
         }
       }
-      return !defense || FB.armyBattlePower(state, host, pid, 'attack') >= defense * 1.1;
+      return !defense || FB.armyBattlePower(state, host, pid, 'attack', true) >= defense * 1.1;
     }
     FB.armyCanPursue = function (state, host, pid) {
       const expected = reference(state, host, pid), actual = pursue(state, host, pid);

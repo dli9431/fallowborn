@@ -215,10 +215,10 @@ test('the household steward or the council treasurer sets the forecast skill',
       expect(staged.today).toBe('wet');
       expect(staged.next.kind).toBe('storms');
       expect(staged.next.accuracy).toBe(1);
-      // march days belong to the kinds of day, not to the season's weather
+      // march days and battles belong to the kinds of day, not to the season's weather
       expect(staged.textWet + staged.textStorms).not.toContain('march');
+      expect(staged.textWet + staged.textStorms).not.toContain('in battle');
       expect(staged.textWet).toContain('harvest -15%');
-      expect(staged.textWet).toContain('in battle -10%');
       expect(staged.textWet).toContain('water +20%');
       expect(staged.textStorms).toContain('no tournaments');
       expect(staged.pure).toBe(true);

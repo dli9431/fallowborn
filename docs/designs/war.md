@@ -1283,16 +1283,22 @@ each class's attack or defense value is multiplied by the province's terrain
 (the class's own `terrainFactors` row in `FBDATA.unitClasses` when it has one, else
 `balance.terrainBattleFactors`, via `FB.compRoleQuality`: cavalry shines on open
 farmland and steppe and flounders in forest, mountains, and marsh; archers relish
-hills and woods; the levy mass is indifferent), times the county's weather this
-season (`battleFactors` in `FBDATA.weatherKinds`, keyed by class id or unit role:
-wet ground weakens cavalry, horse archers and missile troops, storms the missile
-troops), and the host holding the ground —
+hills and woods; the levy mass is indifferent), times the county's weather on the
+day of the battle (`battleFactors` of the kind of day in `FBDATA.dayWeatherKinds`,
+keyed by class id or unit role, times those of the season's weather kind if it has
+any, `FB.weatherBattleFactor`: rain and snow weaken cavalry and horse archers to 0.85
+and missile troops to 0.9, a storm horse archers to 0.85 and missile troops to 0.7; a
+clear or frosty day weakens nobody), and the host holding the ground —
 standing, no march in progress; ties and mutual arrivals broken by the saved RNG —
 adds the terrain's home-ground bonus (`balance.terrainDefenseBonus`: hills, mountains,
 forest, marsh). A host out of supply fights at `balance.supplyStarvedPowerMult`, and
 one below `balance.supplyLowThreshold` at `balance.supplyLowPowerMult`. Callers without
 a location (the automation's odds check, the war card's estimate) keep the
 terrain-neutral `FB.compQuality` average.
+Orders that weigh a fight still to come (pursuit, choice of target, coordinated
+advances) take the average of the season's weather there instead of today's
+(`FB.weatherExpectedAt`, the `planned` strength of `battlePower`), so AI and automated
+hosts neither wait for a clear day nor turn back at a passing storm.
 Every player-side battle scores through the existing `war_win`/`war_loss` handlers
 (3 losses still break the campaign) and enters the compact campaign ledger. Only a
 battle containing the player's primary (largest) host queues the protagonist-facing
@@ -2185,7 +2191,8 @@ Supply source answers retain controller-chain dependencies per realm/campaign.
 Unchanged controller chains and diplomacy reuse answers after unrelated control
 changes; exceptional occupation/player counties are always reevaluated. Changed
 county membership still rebuilds distances when the source set changes.
-Order-phase battle power is shared per host, location and role and discarded before
+Order-phase battle power is shared per host, location, role and weather read (today's or
+the season's average) and discarded before
 movement, supply and battles. New profiler counters report retained/rebuilt county
 inputs, reused/evaluated supply controller answers, and battle-power cache hits.
 

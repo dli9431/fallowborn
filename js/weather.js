@@ -31,24 +31,28 @@
    nothing is saved or drawn, a step is worked out for all counties when it
    is first read, and only the steps around today are kept. The county sheet
    names it (FB.dayWeatherText), a host on the march loses or gains time by
-   it day by day (march in js/armies.js), and hosts use more supply on days
-   of frost and snow (FB.armyProvisionUse in js/logistics.js).
+   it day by day (march in js/armies.js), hosts use more supply on days of
+   frost and snow (FB.armyProvisionUse in js/logistics.js), and horsemen and
+   missile troops fight worse in a battle on a day of rain, snow or storm
+   (FB.weatherBattleFactor).
 
    Snow lies on the ground after it fell, until a thaw (FB.snowLiesAt). That
    is always worked out from the same number of steps back, so a loaded game
    agrees with one that kept running. FB.weatherExpectedFactor gives the
    average effect of a season with its kinds of day, for plans that must not
    know which day brings what: route quotes, AI route choice, AI campaign
-   timing and supply reckoned ahead (FB.armyProvisionUseExpected) read it
-   through FB.weatherExpectedAt.
+   timing, orders that weigh a fight to come (battlePower in js/armies.js)
+   and supply reckoned ahead (FB.armyProvisionUseExpected) read it through
+   FB.weatherExpectedAt.
 
    Weather takes part in war and supply through the existing hooks: a kind
    may set or clear its season's hardship and fairWeather flags
    (FB.seasonHasOn in js/climate.js, so supply loss and tournament dates
    follow), and its marchMult, drainMult and battleFactors multiply the
    terrain factors of march days, daily supply use and battle quality
-   (js/armies.js, js/logistics.js). FB.weatherFactor gives the first two for
-   today, those of the kind of day and of lying snow included.
+   (js/armies.js, js/logistics.js). FB.weatherFactor gives the first two and
+   FB.weatherBattleFactor the last for today, those of the kind of day and of
+   lying snow included.
 
    Weather also takes part in harvests, food and herds: harvestMult scales
    the output of farming enterprises (FB.enterpriseYield in js/economy.js),
@@ -632,9 +636,11 @@ window.FB = window.FB || {};
   }
 
   /* The battle quality multiplier today's weather in a county gives a unit
-     class. */
+     class: that of the season's weather kind times that of the weather of the
+     day. FB.weatherExpectedAt with battleFactors is its average over a season. */
   FB.weatherBattleFactor = function (state, countyId, classId) {
-    return battleFactorOf(todayKind(state, countyId), classId);
+    function effectOf(record) { return battleFactorOf(record, classId); }
+    return effectOf(todayKind(state, countyId)) * dayEffect(state, countyId, effectOf);
   };
 
   /* Averages over the kinds of day come from the tables, not from a campaign;

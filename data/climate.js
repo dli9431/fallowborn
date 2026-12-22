@@ -120,7 +120,7 @@ FBDATA.climateZones = {
    - battleFactors maps a unit class id or a unit role (data/units.js) to a
      multiplier above 0, at most 4, of that class's battle quality there,
      on top of balance.terrainBattleFactors; a class's own id wins over
-     its role.
+     its role. No shipped weather kind sets it; the days carry it.
    - harvestMult (above 0, at most 4) multiplies the output of farming
      enterprises in the county (the farmer profession on land terrains).
      A season or the one before with harvestMult below 1 is a bad season:
@@ -148,11 +148,9 @@ FBDATA.weatherKinds = {
   fair:{ name:'Fair', harvestMult:1.05, tint:'#cdd0a4',
     days:{ clear:74, rain:21, storm:5 } },
   wet:{ name:'Wet', harvestMult:0.85,
-    battleFactors:{ cavalry:0.9, horse_archer:0.9, missile:0.9 },
     siteCapacity:{ water:1.2 }, tint:'#5d9ab8',
     days:{ clear:20, rain:66, storm:14 } },
-  storms:{ name:'Storms', fairWeather:false, seaRisk:0.2,
-    battleFactors:{ missile:0.85, horse_archer:0.9 }, tint:'#605c84',
+  storms:{ name:'Storms', fairWeather:false, seaRisk:0.2, tint:'#605c84',
     days:{ clear:30, rain:28, storm:42 } },
   hard_frost:{ name:'Hard frost', hardship:true, fairWeather:false, harvestMult:0.9,
     siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#e8f1f5',
@@ -176,21 +174,29 @@ FBDATA.weatherKinds = {
    - icon names the kind's picture.
    - marchMult, drainMult and battleFactors have the meaning and ranges they
      have in a weather kind, for the days the kind holds. The shipped kinds set
-     marchMult, and frost and snow drainMult.
+     marchMult, frost and snow drainMult, and rain, snow and storm
+     battleFactors.
    By the days chances above, the average marchMult of a drought or fair season
    or a hard frost is within 5 percent of 1, of a wet season of 1.35 and of a
    storms season of 1.15. Snow has the value of rain, so this holds for every
    snowShare. The average drainMult of the days of a hard frost is within 5
    percent of 1.15, of the days of any other season of 1. A wet season where
    nearly all rain falls as snow (snowShare 0.9) comes to 1.05, so snow has no
-   room for more than 1.08. */
+   room for more than 1.08. The average battleFactors are within 5 percent of
+   0.9 for cavalry, horse archers and missile troops in a wet season, of 0.85
+   for missile troops and 0.9 for horse archers in a storms season, and of 1
+   for cavalry there and for all of them in any other season; snow has the
+   values of rain here too. */
 FBDATA.dayWeatherKinds = {
   clear:{ name:'Clear', icon:'fair', marchMult:0.93, thaw:{ steps:2, belowSnowShare:0.35 } },
   rain:{ name:'Rain', icon:'wet', marchMult:1.41, asSnow:'snow', thaw:{ steps:1 },
+    battleFactors:{ cavalry:0.85, horse_archer:0.85, missile:0.9 },
     wash:'#346c8e', land:0.25, sea:0.1 },
   storm:{ name:'Storm', icon:'storms', marchMult:1.2, thaw:{ steps:1 },
+    battleFactors:{ horse_archer:0.85, missile:0.7 },
     wash:'#26283e', land:0.36, sea:0.42 },
   snow:{ name:'Snow', icon:'snow', marchMult:1.41, drainMult:1.08, lying:{ land:0.4, sea:0 },
+    battleFactors:{ cavalry:0.85, horse_archer:0.85, missile:0.9 },
     wash:'#f2f8fb', land:0.52, sea:0.06 },
   frost:{ name:'Frost', icon:'hard_frost', marchMult:0.9, drainMult:1.3,
     wash:'#dbe9f1', land:0.3, sea:0 }
