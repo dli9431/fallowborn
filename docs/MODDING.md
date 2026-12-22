@@ -3062,7 +3062,7 @@ Weather kinds:
 - tint: the kind's #rrggbb color in the Weather map view and its key.
 - days: kinds of day (below) to relative chances (numbers from 0 to 1000000, at least one above 0): how often each comes up in a season of this kind. A kind without days has no weather of the day.
 
-Any other field is rejected. March, battle and supply read today's weather in the county concerned; scheduled games read the weather of the season their start date falls in. The shipped effects: wet (harvest 0.85, water 1.2), storms (seaRisk 0.2, clears fairWeather), drought (supply use 1.1, harvest 0.75, water and grazing 0.6), fair (harvest 1.05) and hard_frost (sets hardship, clears fairWeather, harvest 0.9, water 0.7, grazing 0.5). balance.supplyWinterDrainMult, a number from 1 to 4, is 1.4 so that hard frosts do not count winter twice. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones, naming the shipped weather kinds; weatherKinds is not yet a top-level mod key. A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather today row with the kind of day (below), a Weather this season row with the season's kind and a Forecast row with next season's local season and kind. The Details of the last two name the effects of a usual season: the kind's own factors, and for march, supply and battles the average with its kinds of day where these move it by 5 percent or more.
+Any other field is rejected. March, battle and supply read today's weather in the county concerned; scheduled games read the weather of the season their start date falls in. The shipped effects: wet (harvest 0.85, water 1.2), storms (seaRisk 0.2, clears fairWeather), drought (supply use 1.1, harvest 0.75, water and grazing 0.6), fair (harvest 1.05) and hard_frost (sets hardship, clears fairWeather, harvest 0.9, water 0.7, grazing 0.5). balance.supplyWinterDrainMult, a number from 1 to 4, is 1.4 so that hard frosts do not count winter twice. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones and add or replace kinds through weatherKinds (Weather tables in a mod, below). A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather today row with the kind of day (below), a Weather this season row with the season's kind and a Forecast row with next season's local season and kind. The Details of the last two name the effects of a usual season: the kind's own factors, and for march, supply and battles the average with its kinds of day where these move it by 5 percent or more.
 
 Kinds of day (data/climate.js, FBDATA.dayWeatherKinds) describe weather that changes every few days on top of the season's: clear, rain, storm, snow and frost. FB.dayWeatherAt(state, countyId) gives a county's kind of day today, or null for a zone without weather or a weather kind without days; the county sheet names it, its marchMult acts on hosts on the road, its drainMult on the supply of every host there and its battleFactors on a battle fought there that day, but no map picture shows it yet. The kind comes from a second field of fronts, smaller and faster than the season's, by the days chances of the county's weather kind; a front's rain falls as snow over all of it, as far as each county's snowShare allows. Like the season's weather it is derived from the seed and never saved. The kinds stand in the order a front's value picks them. Fields:
 - name (required): the display name.
@@ -3075,7 +3075,45 @@ Kinds of day (data/climate.js, FBDATA.dayWeatherKinds) describe weather that cha
 
 FBDATA.dayWeather holds the timing: steps (1 to 90, whole), how many times a season the weather of the day is worked out, shipped 36; frontDegrees (0.5 to 90), the seed-grid degrees between fronts, shipped 3; frontSteps (0.5 to 90), how many steps a front lasts, shipped 1.5; driftDegrees (-90 to 90), how far a front moves east each step, shipped 1.5; and snowLiesSteps (1 to 36, whole), how many steps back a fall of snow is remembered, shipped 6. All five are required.
 
-These tables are checked with the climate tables (FB.dayWeatherFaults), and an unknown field, kind or value out of range is rejected with its path, for example climateZones.tropical_savanna.snowShare[3]. dayWeatherKinds and dayWeather are not yet top-level mod keys, like weatherKinds; a mod sets snowShare through climateZones.
+These tables are checked with the climate tables (FB.dayWeatherFaults), and an unknown field, kind or value out of range is rejected with its path, for example climateZones.tropical_savanna.snowShare[3]. dayWeatherKinds and dayWeather are top-level mod keys (Weather tables in a mod, below); a mod sets snowShare through climateZones.
+
+FBDATA.weatherRules holds the numbers of the season's weather and of its forecast: frontDegrees (0.5 to 90), the seed-grid degrees between the fronts of the season, shipped 4; frontSeasons (0.5 to 90), how many seasons a front lasts, shipped 2; driftDegrees (-90 to 90), how far a front moves east each season, shipped 1.5; forecastBase, forecastPerSkill and forecastMax (each 0 to 1), shipped 0.6, 0.03 and 0.95: next season's forecast is right with probability forecastBase plus forecastPerSkill for each point of skill of whoever keeps the player's stores, at most forecastMax; and forecastSkill, the skill that counts (dip, mar, ste, int or lea), shipped ste. All seven are required. FB.weatherRulesFaults checks them with the climate tables.
+
+Weather tables in a mod. weatherKinds, dayWeatherKinds, climateEpisodes, dayWeather and weatherRules are top-level mod keys. The first three merge by id: a row the mod names replaces the shipped row whole, so give every field it should keep. A replaced kind keeps its place in the order and a new one goes last; the order matters because a front's value picks the kinds in that order. dayWeather and weatherRules are one record each, and a mod names only the fields it changes. No row can be removed; give a kind no chance to keep it from coming up, or an episode years that no campaign reaches. The tables are checked together as they will be after the merge, before anything is applied, so a zone, an episode, a weather kind's days or an event's weatherKinds trigger may name a kind the same mod adds. A bad row is refused with its name or path and changes nothing. These tables join the mod fingerprint of a save only when a mod names them. Weather is not saved, so a save made with such a mod shows the same weather when it is loaded with that mod again. A weather kind that a mod adds has no look on the normal map and shows there as calm weather; the Weather map view uses its tint. This example adds a season of sand winds with a kind of day of its own and lets it come up in the arid zone's summer:
+
+```json
+{
+  "name": "Sand winds",
+  "weatherKinds": {
+    "sand_winds": { "name": "Sand winds", "harvestMult": 0.8, "fairWeather": false, "tint": "#c9a35c",
+      "days": { "clear": 50, "sandstorm": 50 } }
+  },
+  "dayWeatherKinds": {
+    "sandstorm": { "name": "Sandstorm", "marchMult": 1.8, "battleFactors": { "missile": 0.6 },
+      "wash": "#c9a35c", "land": 0.4, "sea": 0.1 }
+  },
+  "climateZones": {
+    "arid": { "name": "Arid", "seasons": ["spring", "hot_dry", "autumn", "cool_season"],
+      "snowShare": [0, 0, 0, 0.05],
+      "weather": [
+        { "drought": 25, "fair": 65, "wet": 10 },
+        { "drought": 25, "fair": 45, "sand_winds": 30 },
+        { "drought": 20, "fair": 70, "wet": 10 },
+        { "drought": 10, "fair": 65, "wet": 20, "hard_frost": 5 }
+      ] }
+  }
+}
+```
+
+This one changes only numbers: fronts of the day pass sooner, those of the season last longer, and the forecast rests on learning.
+
+```json
+{
+  "name": "Slow skies",
+  "dayWeather": { "frontSteps": 1 },
+  "weatherRules": { "frontSeasons": 3, "forecastBase": 0.5, "forecastSkill": "lea" }
+}
+```
 
 Long climate episodes (data/climate.js, FBDATA.climateEpisodes) change a zone's weather chances for a run of years. An episode is keyed by a snake_case id and has exactly years and zones:
 
@@ -3101,7 +3139,7 @@ Long climate episodes (data/climate.js, FBDATA.climateEpisodes) change a zone's 
 - zones: a map from a known climate zone id to four objects, for calendar seasons 0 (Spring) to 3 (Winter). Each maps weather kind ids to a number from -1000000 to 1000000 that is added to the zone's own chance of that kind in that season, in the same units as the zone's chances; a kind the zone does not list may be added. A chance never falls below 0, and if nothing is left above 0 the zone's own chances stand. Overlapping episodes add together. A zone the episode does not name, and a zone without weather, is unchanged.
 - Weather stays derived and unsaved. An episode moves only the share of each kind a front value picks, through the same front values, so a year outside the episode gives the weather it gave before.
 - FB.climateEpisodesAt(year, zoneId) lists the ids of the episodes covering a year (and naming the zone, when given); FB.weatherChancesAt(zoneId, year, season) gives a zone's chances for that season with the year's episodes applied.
-- Any other field, an unknown zone or weather kind, or a season list that is not four objects is rejected with the climate tables. climateEpisodes is not yet a top-level mod key, like weatherKinds.
+- Any other field, an unknown zone or weather kind, or a season list that is not four objects is rejected with the climate tables. climateEpisodes is a top-level mod key: episodes merge by id, and an episode the mod names replaces the shipped one whole (Weather tables in a mod, above).
 
 The shipped episodes are dust_veil_cold (536 to 550) and late_antique_cold (551 to 660), for the northern_temperate, continental and steppe zones, and for dust_veil_cold the mediterranean zone as well (more drought and some frost, fewer fair seasons). They follow the cooling after the eruptions of 536, 540 and 547: Büntgen and others, "Cooling and societal change during the Late Antique Little Ice Age from 536 to around 660 AD", Nature Geoscience 9 (2016), doi:10.1038/ngeo2652 (tree rings from the Alps and the Altai; Late Antique Little Ice Age 536 to about 660); Sigl and others, Nature 523 (2015), doi:10.1038/nature14565, with Francis Ludlow's account of unusually cold summers from 536 to 550 (Yale news, 8 July 2015); and Cassiodorus, Variae XII.25, in Hodgkin's translation, for the Italian winter without storms, spring without mildness, summer without heat, and the prolonged frost and drought. The 451, 476 and 493 starts reach these years in play; the 568 and 634 starts begin inside the long episode. The numbers are game scale.
 

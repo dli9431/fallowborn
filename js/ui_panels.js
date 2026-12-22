@@ -8269,14 +8269,14 @@ window.FB = window.FB || {};
       h += '<div class="hint" data-county-forecast-keeper="' + esc(pid) + '">' + esc(FB.T(
         'Only one kind of weather is possible here that season, so the forecast is certain.')) + '</div>';
     } else if (forecast) {
-      const keeper = FB.weatherKeeper(s);
+      const keeper = FB.weatherKeeper(s), ability = FB.skillName(FBDATA.weatherRules.forecastSkill);
       h += '<div class="hint" data-county-forecast-keeper="' + esc(pid) + '">' +
         esc(keeper.source === 'council'
-          ? FB.T('Your council’s treasurer keeps the stores, with stewardship {skill}. The forecast is right about {percent}% of the time.', {
-            skill:keeper.skill, percent:Math.round(forecast.accuracy * 100) })
+          ? FB.T('Your council’s treasurer keeps the stores ({ability} {skill}). The forecast is right about {percent}% of the time.', {
+            ability:ability, skill:keeper.skill, percent:Math.round(forecast.accuracy * 100) })
           : keeper.source === 'household'
-            ? FB.T('Your household steward keeps the stores, with stewardship {skill}. The forecast is right about {percent}% of the time.', {
-              skill:keeper.skill, percent:Math.round(forecast.accuracy * 100) })
+            ? FB.T('Your household steward keeps the stores ({ability} {skill}). The forecast is right about {percent}% of the time.', {
+              ability:ability, skill:keeper.skill, percent:Math.round(forecast.accuracy * 100) })
             : FB.T('No one keeps your stores, so the forecast is a rough guess, right about {percent}% of the time.', {
               percent:Math.round(forecast.accuracy * 100) })) + '</div>';
     }

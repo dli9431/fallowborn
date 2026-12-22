@@ -3349,6 +3349,7 @@ window.FBMODS = window.FBMODS || [];
     validateInstitutionVocabulary(mod);
     validateSupplyTraditions(mod);
     validateMarketContent(mod);
+    validateWeather(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -4199,6 +4200,7 @@ window.FBMODS = window.FBMODS || [];
     applyMarketContent(mod);
     if (mod.seasonKinds) mergeTable(FBDATA.seasonKinds, mod.seasonKinds);
     if (mod.climateZones) mergeTable(FBDATA.climateZones, mod.climateZones);
+    applyWeather(mod);
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
     if (mod.wardrobes) mergeTable(FBDATA.wardrobes, mod.wardrobes);
     applyPeriodAppearance(mod);
@@ -4860,6 +4862,45 @@ window.FBMODS = window.FBMODS || [];
     return mod;
   }
   /* ===== end typed market table validator ===== */
+
+  /* ===== Weather table validator =====
+     Mods may add or replace kinds of season (weatherKinds), kinds of day
+     (dayWeatherKinds) and long climate episodes (climateEpisodes), merged by
+     id; a row the mod names replaces the one before it whole and keeps its
+     place in the order, and a new row goes last, because the order decides
+     which kind a front's value picks. dayWeather and weatherRules are one
+     record each, of which a mod names only the fields it changes. The roots
+     stay out of the effective catalogue fingerprint until a mod authors
+     them. validateBeforeApply calls validateWeather after the market tables,
+     on the staged catalogue, so a zone, an episode or an event trigger may
+     name a kind the same mod adds. M.apply calls applyWeather after the
+     season kinds and climate zones; each table is replaced rather than
+     changed in place, and the derived weather (js/weather.js) is dropped,
+     also because the same mod may have changed zones or unit classes in
+     place. */
+  var WEATHER_ROOTS = ['weatherKinds', 'climateEpisodes', 'dayWeatherKinds', 'dayWeather', 'weatherRules'];
+  WEATHER_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
+  function validateWeather(mod) {
+    var touched = WEATHER_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object.');
+    });
+    if (!touched.length) return mod;
+    var faults = FB.validateClimateData();
+    if (faults.length) fail(touched[0], faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applyWeather(mod) {
+    WEATHER_ROOTS.forEach(function (key) {
+      if (own(mod, key)) FBDATA[key] = combinedTable(FBDATA[key], mod[key], key);
+    });
+    FB.weatherReset();
+    return mod;
+  }
+  /* ===== end weather table validator ===== */
 
   /* Period appearance. validateBeforeApply calls validatePeriodAppearance
      after content periods; M.apply calls applyPeriodAppearance after it

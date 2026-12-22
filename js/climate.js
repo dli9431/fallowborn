@@ -282,6 +282,19 @@ window.FB = window.FB || {};
     return errors;
   };
 
+  /* The schema gate for the numbers of the season's weather and its forecast
+     (FBDATA.weatherRules). Returns a list of faults; empty when valid. */
+  const RULES = { type:'object', fields:{
+    frontDegrees:{ type:'number', min:0.5, max:90 },
+    frontSeasons:{ type:'number', min:0.5, max:90 },
+    driftDegrees:{ type:'number', min:-90, max:90 },
+    forecastBase:SHARE, forecastPerSkill:SHARE, forecastMax:SHARE,
+    forecastSkill:{ type:'string', test:function (id) { return FB.SKILLS.indexOf(id) >= 0; } }
+  } };
+  FB.weatherRulesFaults = function (rules) {
+    return FB.schema.faults(rules === undefined ? FBDATA.weatherRules : rules, RULES, 'weatherRules');
+  };
+
   /* Faults of the long climate episodes (FBDATA.climateEpisodes): each has a
      years [first, last] (whole years, first not after last, at most
      2000 apart) and zones, a map from a known climate zone to four objects,
@@ -344,8 +357,10 @@ window.FB = window.FB || {};
   }
 
   /* The schema gate for the season-kind and zone tables, with the zones'
-     weather chances and the weather of the day. Returns a list of faults;
-     empty when valid. */
+     weather chances, the weather of the day, the episodes and the weather
+     rules. Tables without a parameter come from FBDATA, which holds the
+     composed tables while a mod is checked. Returns a list of faults; empty
+     when valid. */
   FB.validateClimateData = function (kinds, zones, defaultZone, weatherKinds) {
     const errors = [];
     kinds = kinds === undefined ? FBDATA.seasonKinds : kinds;
@@ -388,7 +403,7 @@ window.FB = window.FB || {};
       errors.push('defaultClimateZone must name a climate zone.');
     }
     return errors.concat(FB.weatherDataFaults(weatherKinds, zones, FBDATA.climateEpisodes),
-      FB.dayWeatherFaults(undefined, undefined, weatherKinds, zones));
+      FB.dayWeatherFaults(undefined, undefined, weatherKinds, zones), FB.weatherRulesFaults());
   };
 
   /* Faults of a geography base's climate assignment. seedIds, when given

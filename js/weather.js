@@ -4,7 +4,8 @@
    seed point. A slow field of weather fronts covers the map: every front
    carries one value and a county takes the value of the nearest front in
    space and season, so neighbouring counties share weather, a front lasts
-   about two seasons and the field drifts east from season to season. The
+   about two seasons and the field drifts east from season to season
+   (FBDATA.weatherRules holds these sizes). The
    county's climate zone then turns that value into a weather kind by its
    chances for the calendar season. A long climate episode
    (FBDATA.climateEpisodes) adds to or takes from a zone's chances in its
@@ -64,7 +65,8 @@
    The forecast is uncertain. FB.weatherForecast names next season's kind
    for a county, right or wrong: the player's stores keeper (the council
    seat with the market decision role, else the household steward) narrows
-   it by stewardship, so a skilled keeper is right more often. Whether a
+   it by stewardship, so a skilled keeper is right more often. The numbers
+   and the skill stand in FBDATA.weatherRules. Whether a
    forecast is right comes from the same seeded hash as the weather (one
    roll per county and season that does not depend on skill, so a better
    keeper never turns a right forecast wrong), never from a random draw,
@@ -80,11 +82,6 @@ window.FB = window.FB || {};
 (function () {
   'use strict';
 
-  /* The fronts of the season's weather: seed-grid degrees between front
-     centres, seasons a front lasts, degrees it moves east each season. The
-     fronts of the day have the same three fields, counted in steps
-     (FBDATA.dayWeather). */
-  const SEASON_FRONTS = { degrees:4, life:2, drift:1.5 };
   const SEASON_DAYS = 90;
   const STEPS_AHEAD = 2;       // steps kept after today's
 
@@ -107,8 +104,11 @@ window.FB = window.FB || {};
   }
 
   /* The front nearest to a seed-grid point (degrees) at time t: the season
-     number (year * 4 + season) or the step number. Returns one shared
-     record, valid until the next call. */
+     number (year * 4 + season) or the step number. fronts holds the degrees
+     between front centres, the life of a front and the degrees it drifts
+     east, both counted in the unit of t (FBDATA.weatherRules for seasons,
+     FBDATA.dayWeather for steps). Returns one shared record, valid until the
+     next call. */
   const nearest = { i:0, j:0, k:0 };
   function nearestFront(seed, X, Y, t, fronts) {
     const x = (X - fronts.drift * t) / fronts.degrees, y = Y / fronts.degrees, z = t / fronts.life;
@@ -173,19 +173,20 @@ window.FB = window.FB || {};
     const kinds = FBDATA.weatherKinds, zones = FBDATA.climateZones;
     const episodes = FBDATA.climateEpisodes;
     const dayKinds = FBDATA.dayWeatherKinds, timing = FBDATA.dayWeather;
+    const rules = FBDATA.weatherRules;
     const startId = state.start ? state.start.id : undefined;
     if (cache && cache.state === state && cache.seedText === state.seed &&
         cache.startId === startId && cache.world === world && cache.kinds === kinds &&
         cache.zones === zones && cache.episodes === episodes &&
-        cache.dayKinds === dayKinds && cache.timing === timing &&
+        cache.dayKinds === dayKinds && cache.timing === timing && cache.rules === rules &&
         cache.bookmark === FB.activeBookmark) return cache;
     const scope = FB.creationScope(state, 'weather');
     if (!cache || cache.world !== world || cache.scope !== scope ||
         cache.kinds !== kinds || cache.zones !== zones || cache.episodes !== episodes ||
-        cache.dayKinds !== dayKinds || cache.timing !== timing ||
+        cache.dayKinds !== dayKinds || cache.timing !== timing || cache.rules !== rules ||
         cache.bookmark !== FB.activeBookmark) {
       cache = { world:world, scope:scope, kinds:kinds, zones:zones, episodes:episodes,
-        dayKinds:dayKinds, timing:timing,
+        dayKinds:dayKinds, timing:timing, rules:rules,
         bookmark:FB.activeBookmark, seed:FB.hashSeed(scope) | 0,
         daySeed:FB.hashSeed(FB.creationScope(state, 'dayWeather')) | 0,
         ids:plain(kinds) ? Object.keys(kinds) : [],
@@ -248,6 +249,7 @@ window.FB = window.FB || {};
     const calendar = ((t % 4) + 4) % 4;
     const year = Math.floor(t / 4);
     const episodes = episodesIn(year);
+    const fronts = { degrees:c.rules.frontDegrees, life:c.rules.frontSeasons, drift:c.rules.driftDegrees };
     const out = new Uint8Array(provs.length);
     const zoneCache = {};
     for (let n = 0; n < provs.length; n++) {
@@ -260,7 +262,7 @@ window.FB = window.FB || {};
       }
       const chances = zoneCache[zoneId];
       if (!chances) continue;
-      const front = nearestFront(c.seed, pr.sx / scale, pr.sy / scale, t, SEASON_FRONTS);
+      const front = nearestFront(c.seed, pr.sx / scale, pr.sy / scale, t, fronts);
       out[n] = kindFor(c.ids, chances, kindValue(c.seed, front)) + 1;
     }
     return out;
@@ -490,18 +492,14 @@ window.FB = window.FB || {};
     return value ? c.dayIds[value - 1] : null;
   };
 
-  /* Forecast reliability: right with probability base + perSkill * the
-     keeper's stewardship, capped. A county whose zone has only one kind
-     that season is always right. */
-  const FORECAST_BASE = 0.6;
-  const FORECAST_PER_SKILL = 0.03;
-  const FORECAST_MAX = 0.95;
-  const FORECAST_SKILL = 'ste';
-
+  /* Forecast reliability: right with probability forecastBase +
+     forecastPerSkill * the keeper's skill, capped at forecastMax
+     (FBDATA.weatherRules). A county whose zone has only one kind that season
+     is always right. */
   FB.weatherForecastAccuracy = function (skill) {
-    const value = Number(skill);
+    const value = Number(skill), rules = FBDATA.weatherRules;
     const points = isFinite(value) && value > 0 ? value : 0;
-    return Math.min(FORECAST_MAX, FORECAST_BASE + FORECAST_PER_SKILL * points);
+    return Math.min(rules.forecastMax, rules.forecastBase + rules.forecastPerSkill * points);
   };
 
   function aliveChar(state, id) {
@@ -511,9 +509,10 @@ window.FB = window.FB || {};
 
   /* Who keeps the player's stores: { source, charId, skill }. In a realm
      with a formed council the seat holding the market decision role (the
-     treasurer) keeps them and the holder's stewardship counts; otherwise
-     the household steward, a paid retainer or a family member in the
-     office. source is 'council', 'household' or 'none'. Pure reads. */
+     treasurer) keeps them; otherwise the household steward, a paid retainer
+     or a family member in the office. skill is that person's forecastSkill
+     (FBDATA.weatherRules, shipped stewardship). source is 'council',
+     'household' or 'none'. Pure reads. */
   FB.weatherKeeper = function (state) {
     const none = { source:'none', charId:null, skill:0 };
     if (!state || !state.player) return none;
@@ -535,15 +534,15 @@ window.FB = window.FB || {};
       if (char) source = 'household';
     }
     if (!char) return none;
-    const skill = FB.skillSnapshot ? FB.skillSnapshot(state, char, FORECAST_SKILL)
-      : FB.skillOf(char, FORECAST_SKILL);
+    const counts = FBDATA.weatherRules.forecastSkill;
+    const skill = FB.skillSnapshot ? FB.skillSnapshot(state, char, counts) : FB.skillOf(char, counts);
     return { source:source, charId:char.id, skill:skill };
   };
 
   /* Next season's forecast in a county: { kind, year, season, accuracy }
      with the calendar season, or null. accuracy is the chance the kind is
      right (1 when the zone has no other kind that season). options.skill
-     replaces the keeper's stewardship; options.certain returns the
+     replaces the keeper's skill; options.certain returns the
      weather itself. */
   FB.weatherForecast = function (state, countyId, options) {
     if (!state || !state.date) return null;

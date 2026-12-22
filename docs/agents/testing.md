@@ -83,8 +83,8 @@ tests/e2e/fixtures/weather-neutral/ in the candidate only (season-timing.js
 not applied, and the baseline must report no mod) and runs the season workload
 as for the plain subject. The mod gives every shipped climate zone no weather
 and sets balance.countyResourceEffectMult to 0, supplyWinterDrainMult back to 1.5 and the two AI weather balance keys to 0, so a batch that adds weather
-and county resources replays the old game and its seasons pair again. Weather
-kinds are not a mod key, so neutral data means zones without weather
+and county resources replays the old game and its seasons pair again. A mod
+cannot remove weather kinds, so neutral data means zones without weather
 (docs/MODDING.md, Climate zones and season kinds and County resources).
 weather-neutral.spec.js proves that with the mod the seeded 867 and 1066 ruler
 seasons reproduce the fingerprints recorded before weather. The matching rule

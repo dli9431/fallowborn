@@ -210,6 +210,17 @@ FBDATA.dayWeatherKinds = {
    - snowLiesSteps: how many steps back a fall of snow is remembered. */
 FBDATA.dayWeather = { steps:36, frontDegrees:3, frontSteps:1.5, driftDegrees:1.5, snowLiesSteps:6 };
 
+/* Numbers of the season's weather and its forecast.
+   - frontDegrees: seed-grid degrees between the centres of its fronts.
+   - frontSeasons: how many seasons a front lasts.
+   - driftDegrees: how far a front moves east each season.
+   - forecastBase, forecastPerSkill, forecastMax: the forecast is right with
+     probability forecastBase + forecastPerSkill * the skill of whoever keeps
+     the player's stores, at most forecastMax (each 0 to 1).
+   - forecastSkill: the skill that counts for it (dip, mar, ste, int, lea). */
+FBDATA.weatherRules = { frontDegrees:4, frontSeasons:2, driftDegrees:1.5,
+  forecastBase:0.6, forecastPerSkill:0.03, forecastMax:0.95, forecastSkill:'ste' };
+
 /* Long climate episodes, keyed by id (dust_veil_cold is the cold after the
    536 eruptions; late_antique_cold is the Late Antique Little Ice Age that
    follows it). An episode changes the weather chances of the zones

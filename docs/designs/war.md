@@ -1067,9 +1067,10 @@ of the day itself (`FB.dayWeatherEffectsText`, `data-county-today-effects`), for
 point of stewardship of whoever keeps the player's stores, at most 95%
 (`FB.weatherForecastAccuracy`; the council seat with the `market` decision role, the
 treasurer, when a realm council is seated, else the household steward, retainer or
-family member; no keeper means stewardship 0). The face shows the kind and
+family member; no keeper means stewardship 0). These numbers and the skill that counts
+stand in `FBDATA.weatherRules`, a mod key. The face shows the kind and
 `{percent}% sure` (`data-county-forecast-confidence`); Details name the keeper's
-office and stewardship (`data-county-forecast-keeper`). Whether one county's forecast
+office and that skill (`data-county-forecast-keeper`). Whether one county's forecast
 is right is one roll from the weather's own seeded hash (county and season, salts
 independent of the front values), never a random draw and never saved, so reloading
 gives the same forecast and a better keeper never turns a right forecast wrong. A
