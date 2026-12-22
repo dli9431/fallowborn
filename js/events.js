@@ -142,6 +142,25 @@ window.FB = window.FB || {};
     return triggerIds(value, function (id) { return triggerHas(data.weatherKinds, id); },
       'names an unknown weather kind: ');
   }
+  /* dayWeather: kinds of day (data/climate.js) of which the event's county has
+     one today. A kind after the prefix lying: means that kind lying on the
+     ground, fallen today or on an earlier day. The colon keeps it apart from
+     every id. Any known kind may follow the prefix, also one that never lies,
+     so a mod that replaces a kind does not break the events that name it. */
+  const LYING_PREFIX = 'lying:';
+  function triggerDayWeather(value, data) {
+    return triggerIds(value, function (id) {
+      return triggerHas(data.dayWeatherKinds,
+        id.indexOf(LYING_PREFIX) === 0 ? id.slice(LYING_PREFIX.length) : id);
+    }, 'names an unknown kind of day: ');
+  }
+  function dayWeatherMatches(state, countyId, list) {
+    const today = FB.dayWeatherAt(state, countyId);
+    if (today && list.indexOf(today) >= 0) return true;
+    if (!list.some(function (id) { return id.indexOf(LYING_PREFIX) === 0; })) return false;
+    const lies = FB.snowLiesAt(state, countyId);
+    return !!lies && list.indexOf(LYING_PREFIX + lies) >= 0;
+  }
   /* government and notGovernment: { forms:[form ids], <strategy slot>:[strategy ids] } */
   function triggerGovernment(value, data) {
     if (!triggerObject(value) || !Object.keys(value).length)
@@ -177,7 +196,8 @@ window.FB = window.FB || {};
     state:triggerStateCalls, countyIds:triggerNames, tierMin:triggerAmount, tierMax:triggerAmount,
     societalRoles:triggerNames, professions:triggerNames, careerRoles:triggerNames,
     career:triggerRecord, minAge:triggerAmount, maxAge:triggerAmount, sex:triggerName,
-    seasons:triggerSeasons, seasonKinds:triggerNames, weatherKinds:triggerWeatherKinds, yearMin:triggerAmount, yearMax:triggerAmount,
+    seasons:triggerSeasons, seasonKinds:triggerNames, weatherKinds:triggerWeatherKinds,
+    dayWeather:triggerDayWeather, yearMin:triggerAmount, yearMax:triggerAmount,
     married:triggerFlag, maxSeasonsSinceMarriage:triggerAmount, hasChildren:triggerFlag,
     hasYoungChild:triggerFlag, goldMin:triggerAmount, goldMax:triggerAmount,
     healthMax:triggerAmount, prestigeMin:triggerAmount, pietyMin:triggerAmount,
@@ -5516,6 +5536,8 @@ window.FB = window.FB || {};
        no weather never passes. */
     if (tg.weatherKinds &&
         tg.weatherKinds.indexOf(FB.weatherAt(state, provinceId)) < 0) return false;
+    // dayWeather lists kinds of day, or what lies on the ground, today
+    if (tg.dayWeather && !dayWeatherMatches(state, provinceId, tg.dayWeather)) return false;
     if (tg.yearMin !== undefined && state.date.year < tg.yearMin) return false;
     if (tg.yearMax !== undefined && state.date.year > tg.yearMax) return false;
     if (tg.married !== undefined) {

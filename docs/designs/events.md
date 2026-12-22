@@ -1121,6 +1121,17 @@ the weather the player's map and county sheet show. Combine it with `seasonKinds
 kind of every climate zone that can host the event
 (`event-pack-validation.spec.js`, season triggers reachable in each zone).
 
+`dayWeather` names the weather of the day instead: a list of kinds of day from
+`FBDATA.dayWeatherKinds`, read at the same county (`FB.dayWeatherAt`). It passes only on
+the days such a kind holds. `lying:` before a kind means that kind lying on the
+ground (`FB.snowLiesAt`), so `lying:snow` passes from the day snow falls until it thaws. One
+match in the list is enough. The two triggers are independent: `weatherKinds` goes on meaning
+the season, and an event that names both needs both. A county without weather of the day never
+passes, and an unknown kind fails validation at the trigger's path. A known kind that never
+lies is allowed after `lying:` and does not pass, so a mod may replace a kind without breaking
+an event that names it. Reading the trigger draws nothing from a random stream. It is a word
+for authors that gates no capability by itself, so it needs no technology-impact decision.
+
 `data/events_weather.js` holds the `weather` pack (all three eras, no dated window), six
 household events with ordinary effects and no new state:
 

@@ -35,7 +35,8 @@
    it day by day (march in js/armies.js), hosts use more supply on days of
    frost and snow (FB.armyProvisionUse in js/logistics.js), and horsemen and
    missile troops fight worse in a battle on a day of rain, snow or storm
-   (FB.weatherBattleFactor).
+   (FB.weatherBattleFactor). Event triggers name kinds of day and what lies
+   on the ground with dayWeather (js/events.js).
 
    Snow lies on the ground after it fell, until a thaw (FB.snowLiesAt). That
    is always worked out from the same number of steps back, so a loaded game

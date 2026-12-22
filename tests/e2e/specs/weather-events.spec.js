@@ -425,3 +425,132 @@ test('a weatherKinds condition fires only under its weather, in the event county
     expect(result.keyListed).toBe(true);
     expect(result.pure).toBe(true);
   });
+
+/* An ordinary JSON mod for the weather of the day: seasons of one kind of day
+   each, one that changes between rain and clear days, and a kind of day of its
+   own that lies on the ground like snow. No zone has a snowShare, so two clear
+   steps thaw what lies. */
+const DAY_ZONE_SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+const DAY_MOD = {
+  name:'Days of weather',
+  dayWeatherKinds:{ e2e_ashfall:{ name:'Ashfall', wash:'#6b625c', land:0.4, sea:0.1,
+    lying:{ land:0.3, sea:0 } } },
+  weatherKinds:{
+    e2e_ash:{ name:'Ash', days:{ e2e_ashfall:1 } },
+    e2e_clear:{ name:'Clear', days:{ clear:1 } },
+    e2e_snow:{ name:'Snow', days:{ snow:1 } },
+    e2e_frost:{ name:'Frost', days:{ frost:1 } },
+    e2e_mixed:{ name:'Mixed', days:{ clear:1, rain:1 } },
+    e2e_no_days:{ name:'No days' }
+  },
+  climateZones:{
+    e2e_year:{ name:'Year', seasons:DAY_ZONE_SEASONS,
+      weather:[{ e2e_ash:1 }, { e2e_clear:1 }, { e2e_snow:1 }, { e2e_frost:1 }] },
+    e2e_mixed_zone:{ name:'Mixed', seasons:DAY_ZONE_SEASONS,
+      weather:[{ e2e_mixed:1 }, { e2e_mixed:1 }, { e2e_mixed:1 }, { e2e_mixed:1 }] },
+    e2e_dayless:{ name:'Dayless', seasons:DAY_ZONE_SEASONS,
+      weather:[{ e2e_no_days:1 }, { e2e_no_days:1 }, { e2e_no_days:1 }, { e2e_no_days:1 }] },
+    e2e_none:{ name:'None', seasons:DAY_ZONE_SEASONS }
+  },
+  events:[{ id:'e2e_day_mod', title:'Grey ground', text:'Ash covers the yard.',
+    trigger:{ dayWeather:['storm', 'lying:e2e_ashfall'] }, options:[{ label:'Sweep.', effects:{},
+      require:{ dayWeather:['clear'] } }, { label:'Wait.', effects:{} }] }]
+};
+
+test('a dayWeather condition passes only on its day or while its kind lies, shipped and from a JSON mod',
+  async function ({ page }, testInfo) {
+    await openGameWithMods(page, testInfo, JSON.stringify(DAY_MOD));
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function () {
+      const s = FB.state, rng = FB.getRngState(), uid = FB.getUidCounter();
+      const home = s.player.provinceId;
+      const other = FB.world.provs.filter(function (pr) { return pr.id !== home; })[0].id;
+      const base = FB.climateZoneOf, kinds = Object.keys(FBDATA.dayWeatherKinds);
+      const zones = { home:'e2e_year', other:'e2e_mixed_zone' };
+      FB.climateZoneOf = function (pid, definition) {
+        if (definition) return base(pid, definition);
+        return pid === home ? zones.home : zones.other;
+      };
+      FB.weatherReset();
+      function pass(trigger, locationId) {
+        return FB.checkTrigger(s, trigger, locationId ? { locationId:locationId } : {});
+      }
+      // every single value that passes at home on a date
+      function on(season, day) {
+        s.date.season = season; s.date.day = day;
+        const ev = FB.eventById('e2e_day_mod');
+        return { passes:kinds.concat(kinds.map(function (kind) { return 'lying:' + kind; }))
+          .filter(function (id) { return pass({ dayWeather:[id] }); }),
+        either:pass({ dayWeather:['frost', 'lying:snow'] }),
+        mod:pass(ev.trigger), option:pass(ev.options[0].require) };
+      }
+      const out = { kinds:kinds };
+      out.ashfall = on(0, 45);
+      out.afterAsh = on(1, 1);
+      out.thawed = on(1, 45);
+      out.snowfall = on(2, 45);
+      out.afterSnow = on(3, 1);
+      out.forgotten = on(3, 45);
+      // through a season of changing days, in the county of the event
+      const days = { rain:0, clear:0, wrong:[] };
+      s.date.season = 1;
+      for (let day = 1; day <= 90; day++) {
+        s.date.day = day;
+        const today = FB.dayWeatherAt(s, other);
+        days[today]++;
+        ['rain', 'clear', 'storm'].forEach(function (kind) {
+          if (pass({ dayWeather:[kind] }, other) !== (kind === today)) days.wrong.push(day + ' ' + kind);
+        });
+        // the season's condition does not follow the day, and both must hold
+        if (!pass({ weatherKinds:['e2e_mixed'] }, other)) days.wrong.push(day + ' season');
+        if (pass({ weatherKinds:['e2e_mixed'], dayWeather:['rain'] }, other) !== (today === 'rain') ||
+            pass({ weatherKinds:['fair'], dayWeather:['rain', 'clear'] }, other)) days.wrong.push(day + ' both');
+      }
+      out.days = days;
+      // a season without days, and a zone without weather
+      ['e2e_dayless', 'e2e_none'].forEach(function (zone) {
+        zones.home = zone;
+        FB.weatherReset();
+        out[zone] = on(2, 45).passes;
+      });
+      function faults(value, option) {
+        return FB.eventTriggerFaults({ dayWeather:value }, 'events.x.trigger', { data:FBDATA }, !!option);
+      }
+      out.faults = { unknown:faults(['rain', 'hail']), lying:faults(['lying:hail']), prefix:faults(['lying:']),
+        season:faults(['wet']), empty:faults([]), text:faults('rain'), repeated:faults(['rain', 'rain'], true),
+        good:faults(['rain', 'lying:snow', 'lying:clear']), option:faults(['lying:snow'], true) };
+      out.modRejected = FB.mods.validate({ events:[{ id:'e2e_day_bad', title:'x', text:'y', trigger:{},
+        options:[{ label:'z', effects:{}, require:{ dayWeather:['lying:hail'] } }] }] }).join(' | ');
+      out.keyListed = FB.EVENT_TRIGGER_KEYS.indexOf('dayWeather') >= 0;
+      out.pure = rng === FB.getRngState() && uid === FB.getUidCounter();
+      return out;
+    });
+    expect(result.kinds).toEqual(['clear', 'rain', 'storm', 'snow', 'frost', 'e2e_ashfall']);
+    // What lies counts from the day it falls, on other days until the thaw.
+    expect(result.ashfall).toEqual({ passes:['e2e_ashfall', 'lying:e2e_ashfall'],
+      either:false, mod:true, option:false });
+    expect(result.afterAsh).toEqual({ passes:['clear', 'lying:e2e_ashfall'],
+      either:false, mod:true, option:true });
+    expect(result.thawed).toEqual({ passes:['clear'], either:false, mod:false, option:true });
+    expect(result.snowfall).toEqual({ passes:['snow', 'lying:snow'], either:true, mod:false, option:false });
+    expect(result.afterSnow).toEqual({ passes:['frost', 'lying:snow'], either:true, mod:false, option:false });
+    expect(result.forgotten).toEqual({ passes:['frost'], either:true, mod:false, option:false });
+    expect(result.days.wrong).toEqual([]);
+    expect(result.days.rain).toBeGreaterThan(0);
+    expect(result.days.clear).toBeGreaterThan(0);
+    expect(result.e2e_dayless).toEqual([]);
+    expect(result.e2e_none).toEqual([]);
+    expect(result.faults.unknown).toEqual(['events.x.trigger.dayWeather names an unknown kind of day: hail.']);
+    expect(result.faults.lying).toEqual(['events.x.trigger.dayWeather names an unknown kind of day: lying:hail.']);
+    expect(result.faults.prefix).toEqual(['events.x.trigger.dayWeather names an unknown kind of day: lying:.']);
+    expect(result.faults.season).toEqual(['events.x.trigger.dayWeather names an unknown kind of day: wet.']);
+    ['empty', 'text', 'repeated'].forEach(function (key) {
+      expect(result.faults[key], key).toEqual(['events.x.trigger.dayWeather must be a nonempty list of unique ids.']);
+    });
+    expect(result.faults.good).toEqual([]);
+    expect(result.faults.option).toEqual([]);
+    expect(result.modRejected).toContain(
+      'events.e2e_day_bad.options[0].require.dayWeather names an unknown kind of day: lying:hail.');
+    expect(result.keyListed).toBe(true);
+    expect(result.pure).toBe(true);
+  });
