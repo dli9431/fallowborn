@@ -83,6 +83,8 @@ Spacing: --ui-space-small (4px) within a fact, --ui-space-row (8px) between rela
 
 Neutral text has two roles, ivory main text and parchment helper text, kept distinct from the gold accent and the meaning colors; the player can adjust both in Settings, so use the custom properties rather than fixed colors.
 
+The player also sets the size of all text in Settings (Text size, 80% to 150%). Write every text size as calc(14px * var(--text-scale)) or use --ui-label-size and --ui-value-size, never as a bare pixel value; an icon in a button of a fixed size may keep one. Form fields on touch layouts use --text-scale-fields, which never goes below 1, since iOS zooms the page to a field under 16px. Give boxes that hold text a min-height instead of a height. Text drawn on the map multiplies its size by FB.map.labelScale().
+
 Readability is a layout budget. Wrap text rather than shrink it; compact layouts keep or increase sizes. Action buttons never flex-shrink their text out of their borders.
 
 Desktop scroll containers use the shared narrow bronze thumb on a transparent track, and modal scroll bodies keep a small gutter before it and a few pixels on the left, so the border and focus ring of a control at the edge are not cut off; touch devices keep native overlay scrolling.

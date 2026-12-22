@@ -228,7 +228,10 @@ window.FB = window.FB || {};
     const zb = BAND_BASE * Math.pow(BAND_STEP, band + 0.5) * dpr;
     const grid = w.grid, W = w.W, H = w.H, ownerIdx = data.ownerIdx;
     const bins = worldBins(BIN_PX * 2 * dpr / zb);
-    const minPx = REALM_MIN_PX * dpr, maxPx = REALM_MAX_PX * dpr, pad = 2 * dpr;
+    const scale = M.labelScale(), minPx = REALM_MIN_PX * dpr * Math.min(1, scale);
+    const maxPx = REALM_MAX_PX * dpr, pad = 2 * dpr;
+    // larger names fall back to the normal size where their land has no room
+    const sizes = scale > 1 ? [scale, (1 + scale) / 2, 1, 0.8] : [scale, scale * 0.8];
     const labels = [];
     function fits(index, ax, ay, cos, sin, halfW, halfH) {
       const steps = Math.max(2, Math.ceil(2 * halfW / Math.max(1, halfH * 1.2)));
@@ -267,9 +270,9 @@ window.FB = window.FB || {};
         const angle = angles[ai], cos = Math.cos(angle), sin = Math.sin(angle);
         const along = 3.46 * Math.sqrt(Math.max(0, g.cxx * cos * cos + 2 * g.cxy * cos * sin + g.cyy * sin * sin)) * zb;
         const across = 3.46 * Math.sqrt(Math.max(0, g.cxx * sin * sin - 2 * g.cxy * cos * sin + g.cyy * cos * cos)) * zb;
-        const first = Math.min(maxPx, 0.8 * along / unit, 0.55 * across);
-        for (let si = 0; si < 2 && !found.length; si++) {
-          const size = si ? first * 0.8 : first;
+        const normal = Math.min(maxPx, 0.8 * along / unit, 0.55 * across);
+        for (let si = 0; si < sizes.length && !found.length; si++) {
+          const size = normal * sizes[si];
           if (size < minPx) break;
           const width = unit * size;
           const boxes = slantBoxes(width, size, cos, sin, pad).map(function (b) {
@@ -464,7 +467,7 @@ window.FB = window.FB || {};
   /* The first place of a county's name, around its center at x, y in canvas
      pixels: the rectangle layOut tries before the lines above and below. */
   L.countyBox = function (ctx, pr, x, y, z) {
-    const dpr = FB.map.dpr, fs = Math.round(10 * dpr + Math.min(4, z)), pad = 2 * dpr;
+    const fs = FB.map.countyLabelPx(z), pad = 2 * FB.map.dpr;
     const half = textWidth(ctx, countyFont(fs, false), placeName(pr)) / 2 + pad;
     return [x - half, y - fs - pad, x + half, y + pad];
   };
@@ -497,7 +500,7 @@ window.FB = window.FB || {};
     }
 
     if (titles && titles.labels) {
-      const fs = Math.round(13 * dpr), font = 'bold ' + fs + 'px Georgia', pad = 3 * dpr;
+      const fs = M.titleLabelPx(), font = 'bold ' + fs + 'px Georgia', pad = 3 * dpr;
       for (let i = 0; i < titles.labels.length; i++) {
         const t = titles.labels[i];
         const tw = t.w !== undefined ? t.w : textWidth(ctx, font, t.text);
@@ -545,11 +548,11 @@ window.FB = window.FB || {};
     }
 
     if (z >= COUNTY_MIN_ZOOM && (!titles || titles.counties)) {
-      const fs = Math.round(10 * dpr + Math.min(4, z));
+      const fs = M.countyLabelPx(z), starPx = dpr * M.labelScale();
       const pad = 2 * dpr, step = 1.05 * fs;
       const capitals = capitalsByRealm();
       const capFs = fs + Math.round(dpr), capFont = capitalFont(capFs);
-      const starRoom = 14 * dpr;
+      const starRoom = 14 * starPx;
       for (let i = 0; i < capitals.length; i++) {
         const pr = capitals[i];
         const x = (pr.cx - sx) * z, y0 = (pr.cy - sy) * z;
@@ -562,7 +565,7 @@ window.FB = window.FB || {};
           const y = y0 + (k === 0 ? 0 : (k === 1 ? -step : step));
           if (!free(left, y - capFs - pad, right, y + pad)) continue;
           accept({ kind:KIND.capital, id:pr.id, idx:pr.idx, text:text, x:x, y:y, angle:0, size:capFs,
-            font:capFont, boxes:[[left, y - capFs - pad, right, y + pad]], star:x - tw / 2 - 7 * dpr });
+            font:capFont, boxes:[[left, y - capFs - pad, right, y + pad]], star:x - tw / 2 - 7 * starPx });
           break;
         }
       }

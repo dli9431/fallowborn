@@ -2643,7 +2643,8 @@ whole: every section is complete and in range, the label `ink` has a contrast ra
 least 4.5 against the `halo` (3 for `wasteInk`), the flag `cloth` has 3 against its `pole`,
 and every terrain tint lies at least 40 apart (RGB distance) from both sea colors so land
 reads against water. The player's own realm color and opacity from Settings are used
-exactly as chosen. The palette is read once per base rebuild, so it adds no canvas and no
+exactly as chosen, and a player who picks light map names gets the label `ink` and `halo`
+swapped. The palette is read once per base rebuild, so it adds no canvas and no
 per-frame work.
 
 The same file also holds `FBDATA.mapDetail`, the Map detail (`full` or `simple`) of a player who

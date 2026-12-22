@@ -2646,7 +2646,7 @@
       const at = market.goods.indexOf(goodId);
       if (at < 0) { ctx.restore(); return; }
       ctx.textAlign = 'center';
-      ctx.font = 'bold ' + Math.round(14 * dpr) + 'px Georgia';
+      ctx.font = 'bold ' + Math.round(14 * dpr * FB.map.labelScale()) + 'px Georgia';
       for (let i = 0; i < FB.world.provs.length; i++) {
         const pr = FB.world.provs[i];
         if (pr.wasteland || !market.counties[pr.id]) continue;

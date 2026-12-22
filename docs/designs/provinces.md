@@ -535,7 +535,8 @@ axis, sized by its extent between 10 and 28 CSS pixels, in translucent dark ink 
 a halo, in the name's own letter case, beneath the place names. They appear in zoom bands that each span a factor of 1.5
 in CSS zoom from 0.3, and give way to place names from CSS zoom 7.7. Their positions
 are searched once per band, from the land's area-weighted center and its most central
-counties, keeping a position only when 85% of the name's sample points fall on the
+counties (a Text size above 100% tries larger letters first and falls back to these sizes
+where the land has no room), keeping a position only when 85% of the name's sample points fall on the
 realm's own land and it clears the larger realms' names. The search reruns only after
 an ownership or capital change (`FB.map.setOwnerFns`, `FB.map.buildBase`), a place
 name change (`FB.map.relabel`), a realm rename, a locale, pixel ratio or world change.

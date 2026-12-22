@@ -6048,9 +6048,10 @@ window.FB = window.FB || {};
   }
 
   function drawMarkerTag(ctx, label, x, y, dpr, mine, chosen) {
-    const font = 'bold ' + Math.round(10.5 * dpr) + 'px Georgia, serif';
-    const w = markerTagWidth(font, label) / 2 + 4.5 * dpr;
-    const h = 6.8 * dpr, r = 3 * dpr, half = Math.PI / 2;
+    const k = dpr * FB.map.labelScale(), font = 'bold ' + Math.round(10.5 * k) + 'px Georgia, serif';
+    const w = markerTagWidth(font, label) / 2 + 4.5 * k;
+    const h = 6.8 * k, r = 3 * dpr, half = Math.PI / 2;
+    y += h - 6.8 * dpr; // its upper edge stays under the shield
     ctx.beginPath();
     ctx.moveTo(x - w + r, y - h); ctx.lineTo(x + w - r, y - h);
     ctx.arc(x + w - r, y - h + r, r, -half, 0);

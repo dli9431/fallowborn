@@ -32057,7 +32057,7 @@ window.FB = window.FB || {};
     let h = '<div class="item-card"><canvas class="itemart" data-item="' + esc(id) +
       '" width="144" height="144" role="img" aria-label="' + esc(name) + '"></canvas>' +
       '<div class="gm-body-text item-card-copy">' +
-      '<p style="font-size:16px"><b>' + def.icon + ' ' + esc(name) +
+      '<p style="font-size:calc(16px * var(--text-scale))"><b>' + def.icon + ' ' + esc(name) +
       '</b> - <span class="cmeta">' + esc(quality) + '</span></p>' +
       '<p><i>' + esc(itemDesc(s, item.defId)) + '</i></p>' +
       '<p class="cmeta">' + esc(FB.T('Worth about {money:gold}.', {
@@ -35638,6 +35638,11 @@ window.FB = window.FB || {};
         { percent:percent });
     }
     const scrollZoomPercent = Math.round(FB.map.scrollZoomSpeed() * 100);
+    function textScaleHint(percent) {
+      return FB.T('{percent}% of the normal size, in menus, panels and on the map. Larger map names leave room for fewer of them.',
+        { percent:percent });
+    }
+    const textScalePercent = Math.round(G.textScale() * 100);
     let h = '<div class="gm-body-text"><p>' + (desktopKeyboard
       ? esc(FB.T('How quickly the days flow while time runs — on a keyboard, −/+ change it at any time.'))
       : esc(FB.T('How quickly the days flow while time runs.'))) +
@@ -35652,6 +35657,11 @@ window.FB = window.FB || {};
       G.uiPrefs.autoResumeAfterEvents !== false);
     h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
       esc(FB.T('Accessibility')) + '</p></div>' +
+      SH.formRowsHtml(SH.formRow({ id:'set-text-scale', label:FB.T('Text size'),
+        control:'<input type="range" id="set-text-scale" min="' + Math.round(G.TEXT_SCALE_MIN * 100) + '" max="' +
+          Math.round(G.TEXT_SCALE_MAX * 100) + '" step="5" value="' + textScalePercent +
+          '" aria-describedby="set-text-scale-hint">',
+        hint:textScaleHint(textScalePercent) })) +
       '<div class="main-text-color-summary"><span id="set-main-text-color-swatch" ' +
       'class="main-text-color-swatch" aria-hidden="true">Aa</span><div><b>' +
       esc(FB.T('Main text color')) + '</b><p class="adesc">' + esc(FB.T(
@@ -35685,6 +35695,12 @@ window.FB = window.FB || {};
           (FB.mapTiles.detail() === 'full' ? '' : ' selected') + '>' + esc(FB.TC('map detail', 'Simple')) +
           '</option></select>',
         hint:mapDetailHint() })) : '') +
+      SH.formRowsHtml(SH.formRow({ id:'set-map-label-colors', label:FB.T('Map name colors'),
+        control:'<select id="set-map-label-colors"><option value="dark"' +
+          (G.uiPrefs.mapLabelsLight ? '' : ' selected') + '>' +
+          esc(FB.TC('map name colors', 'Dark letters, light outline')) + '</option><option value="light"' +
+          (G.uiPrefs.mapLabelsLight ? ' selected' : '') + '>' +
+          esc(FB.TC('map name colors', 'Light letters, dark outline')) + '</option></select>' })) +
       // a touch device zooms with a pinch, which follows the fingers
       (FB.isTouch ? '' : SH.formRowsHtml(SH.formRow({ id:'set-scroll-zoom', label:FB.T('Scroll zoom speed'),
         control:'<input type="range" id="set-scroll-zoom" min="' + FB.map.SCROLL_ZOOM_MIN * 100 + '" max="' +
@@ -35913,6 +35929,26 @@ window.FB = window.FB || {};
         if (hint) hint.textContent = mapDetailHint();
       };
     }
+    const textScale = $('set-text-scale');
+    textScale.addEventListener('input', function () {
+      $('set-text-scale-hint').textContent = textScaleHint(Number(textScale.value));
+    });
+    // the sheet itself changes size, so that waits for the release of the slider
+    textScale.addEventListener('change', function () {
+      const top = textScale.getBoundingClientRect().top;
+      G.setTextScale(Number(textScale.value) / 100);
+      // and the slider stays where it was
+      let pane = textScale.parentNode;
+      while (pane && pane !== document.body && !(pane.scrollHeight > pane.clientHeight &&
+          /auto|scroll/.test(getComputedStyle(pane).overflowY))) pane = pane.parentNode;
+      if (pane && pane !== document.body) pane.scrollTop += textScale.getBoundingClientRect().top - top;
+    });
+    const labelColors = $('set-map-label-colors');
+    labelColors.addEventListener('change', function () {
+      G.uiPrefs.mapLabelsLight = labelColors.value === 'light';
+      G.saveUiPrefs();
+      FB.map.request();
+    });
     const scrollZoom = $('set-scroll-zoom');
     if (scrollZoom) {
       scrollZoom.addEventListener('input', function () {

@@ -132,19 +132,28 @@ window.FB = window.FB || {};
     return out;
   };
 
-  function compileLook(look) {
+  /* The player's choice of light names with a dark outline (Settings, Map
+     name colors). */
+  function labelsLight() {
+    const prefs = FB.game && FB.game.uiPrefs;
+    return !!prefs && prefs.mapLabelsLight === true;
+  }
+  /* light swaps the ink and the halo of the names. Light letters live by
+     their outline on pale ground, so it is wider and nearly solid. */
+  function compileLook(look, light) {
     const terrain = {};
     Object.keys(look.terrain).forEach(function (name) { terrain[name] = FB.hexToRgb(look.terrain[name]); });
-    const label = look.label;
+    const own = look.label, label = !light ? own
+      : { ink:own.halo, halo:own.ink, haloAlpha:Math.max(0.9, own.haloAlpha), wasteInk:own.halo };
     return {
-      source:look, terrain:terrain,
+      source:look, light:light, terrain:terrain,
       wasteland:FB.hexToRgb(look.wasteland.color), wastelandMix:look.wasteland.mix,
       landGrain:look.land.grain, realmStrength:look.realm.strength, realmWash:look.realm.wash,
       seaTop:FB.hexToRgb(look.sea.top), seaBottom:FB.hexToRgb(look.sea.bottom), seaVoid:look.sea.void,
       seaGrain:look.sea.grain, seaShift:Math.round(Math.log(look.sea.cell) / Math.LN2),
       ink:FB.hexToRgb(look.ink), borders:look.borders,
       labelInk:label.ink, labelInkDim:lookRgba(label.ink, 0.48),
-      haloWidth:2, // CSS pixels of the stroke, half of it outside the letters
+      haloWidth:light ? 3 : 2, // CSS pixels of the stroke, half of it outside the letters
       labelHalo:lookRgba(label.halo, label.haloAlpha), labelHaloDim:lookRgba(label.halo, label.haloAlpha * 0.5),
       realmInk:lookRgba(label.ink, 0.72), realmInkDim:lookRgba(label.ink, 0.34),
       realmHalo:lookRgba(label.halo, label.haloAlpha * 0.55),
@@ -155,12 +164,14 @@ window.FB = window.FB || {};
   }
   let compiledLook = null;
   /* The compiled palette of the current FBDATA.mapLook. A new table object
-     (a mod applied or removed) compiles again; buildBase asks for a fresh
+     (a mod applied or removed) or name color compiles again; buildBase asks for a fresh
      compile so an in-place edit is also seen at the next rebuild. */
   mapLook.current = function (fresh) {
-    const look = FBDATA.mapLook;
+    const look = FBDATA.mapLook, light = labelsLight();
     if (!lookObject(look)) throw new Error('FBDATA.mapLook is missing: data/map_look.js did not run.');
-    if (!compiledLook || fresh || compiledLook.source !== look) compiledLook = compileLook(look);
+    if (!compiledLook || fresh || compiledLook.source !== look || compiledLook.light !== light) {
+      compiledLook = compileLook(look, light);
+    }
     return compiledLook;
   };
 
@@ -214,10 +225,17 @@ window.FB = window.FB || {};
   const SITE_HIT_MOUSE = 7;
   const SITE_HIT_TOUCH = 15;
 
+  /* The player's text size (Settings, Text size) for the names on the map,
+     1 for the normal one. */
+  M.labelScale = function () { return FB.game && FB.game.textScale ? FB.game.textScale() : 1; };
   function settlementLabelCssPx(rank) {
-    return rank === 2 ? 12.5 : 11.5;
+    return (rank === 2 ? 12.5 : 11.5) * M.labelScale();
   }
   M.settlementLabelCssPx = settlementLabelCssPx;
+  /* The letter size of county names at a zoom and of de jure titles, in
+     canvas pixels. */
+  M.countyLabelPx = function (z) { return Math.round((10 * M.dpr + Math.min(4, z)) * M.labelScale()); };
+  M.titleLabelPx = function () { return Math.round(13 * M.dpr * M.labelScale()); };
   M.SITE_Z_MID = SITE_Z_MID;
 
   M.init = function (canvas) {
@@ -960,7 +978,7 @@ window.FB = window.FB || {};
     }
     const layout = { view:cache.view, locale:FB.locale, counties:z >= SITE_Z_MID, labels:[] };
     if (layout.counties) {
-      const fs = Math.round(10 * M.dpr + Math.min(4, z));
+      const fs = M.countyLabelPx(z);
       ctx.font = 'bold ' + fs + 'px Georgia'; // as js/map_labels.js draws county names
       const provs = FB.world.provs;
       for (let i = 0; i < provs.length; i++) {
@@ -978,7 +996,7 @@ window.FB = window.FB || {};
     if (!layout.counties) {
       occupied = {};
       const table = M.dejureBorderMode === 'duchy' ? FBDATA.duchies : FBDATA.kingdoms;
-      const fs = Math.round(13 * M.dpr);
+      const fs = M.titleLabelPx();
       ctx.font = 'bold ' + fs + 'px Georgia';
       for (let i = 0; i < cache.labels.length; i++) {
         const group = cache.labels[i], definition = table[group.id];
@@ -2581,7 +2599,7 @@ window.FB = window.FB || {};
   };
 
   /* ---------- render loop ---------- */
-  /* Place names changed: measure the labels again and draw once. M.request
+  /* Place names or their size changed: measure the labels again and draw once. M.request
      joins the changes of one frame, and of a whole fast-forward burst. */
   M.relabel = function () {
     const caches = M.dejureBorderCache || {};

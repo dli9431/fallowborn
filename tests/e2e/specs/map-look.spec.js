@@ -2,7 +2,7 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'data/map_look.js', 'js/mapview.js', 'js/map_labels.js', 'js/mods.js', 'js/ui_misc.js',
-  'data/map_data.js'
+  'js/ui_modals.js', 'js/main.js', 'css/style.css', 'data/map_data.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openGame, openTitle } = require('../support/game/navigation');
@@ -469,6 +469,76 @@ test('names are dark on a light halo, the county seat has a red line and home ha
     expect(close.lightNames).toBe(0);
     expect(close.seatLines).toBeGreaterThanOrEqual(1);
     expect(close.flagCloth).toBe(1);
+  });
+
+/* Runs in the page: the sizes of the interface and of the names on the map. */
+function textSizes() {
+  const M = FB.map, size = function (el) { return parseFloat(getComputedStyle(el).fontSize); };
+  M.centerOn(FB.state.player.provinceId, 4, true);
+  M.render();
+  FB.mapLabels.flush();
+  M.render();
+  const kind = FB.mapLabels.KIND, drawn = FB.mapLabels.drawn;
+  return { body:size(document.body), label:size(document.querySelector('.form-row-label')),
+    county:drawn.filter(function (d) { return d.kind === kind.county; }).map(function (d) { return d.size; }),
+    realms:FB.mapLabels.realmLayout(2).labels.length, city:M.settlementLabelCssPx(2),
+    stored:(JSON.parse(localStorage.getItem(FB.storageKey('fb_ui')) || '{}') || {}).textScale };
+}
+
+test('Text size scales the interface and the map names, and Map name colors swaps letters and outline',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+    await page.evaluate(function () { FB.game.setPaused(true); });
+    async function openSettings() {
+      await page.locator('#btn-menu').click();
+      await page.locator('#m-settings').click();
+      await expect(page.locator('#set-text-scale')).toBeVisible();
+    }
+    await openSettings();
+    const slider = page.locator('#set-text-scale'), colors = page.locator('#set-map-label-colors');
+    await expect(page.locator('label[for="set-text-scale"]')).toHaveText('Text size');
+    await expect(slider).toHaveValue('100');
+    await expect(colors).toHaveValue('dark');
+    const normal = await page.evaluate(textSizes);
+    expect(normal.county.length).toBeGreaterThan(0);
+
+    await slider.fill('150');
+    await expect(page.locator('#set-text-scale-hint')).toContainText('150%');
+    const large = await page.evaluate(textSizes);
+    expect(large.stored).toBe(1.5);
+    expect(large.body).toBeCloseTo(normal.body * 1.5, 1);
+    expect(large.label).toBeCloseTo(normal.label * 1.5, 1);
+    expect(large.city).toBeCloseTo(normal.city * 1.5, 6);
+    large.county.forEach(function (size) { expect(size).toBe(Math.round(14 * 1.5)); });
+    // a larger realm name falls back to a size that fits rather than going away
+    expect(large.realms).toBeGreaterThanOrEqual(Math.floor(normal.realms * 0.8));
+    const sheet = await page.locator('#gm-body').evaluate(function (el) { return el.scrollWidth - el.clientWidth; });
+    expect(sheet, 'the sheet does not scroll sideways').toBeLessThanOrEqual(1);
+
+    await colors.selectOption('light');
+    const light = await page.evaluate(function () {
+      const look = FB.mapLook.current(), own = FBDATA.mapLook.label;
+      return { ink:look.labelInk === own.halo, source:look.source === FBDATA.mapLook, width:look.haloWidth,
+        faults:FB.mapLook.catalogFaults(FBDATA.mapLook) };
+    });
+    expect(light).toEqual({ ink:true, source:true, width:3, faults:[] });
+    const drawing = await page.evaluate(recordDrawing, { zoom:4 });
+    expect(drawing.darkOnLight, 'names in the light ink').toBeGreaterThan(0);
+    expect(drawing.placeNamesWithHalo, 'on the dark outline').toBe(drawing.darkOnLight);
+
+    // both choices outlive a reload, and a faulty stored size is kept within the limits
+    await openTitle(page, testInfo);
+    const after = await page.evaluate(function () {
+      const G = FB.game, out = { scale:G.textScale(), light:FB.mapLook.current().light,
+        css:document.documentElement.style.getPropertyValue('--text-scale') };
+      out.odd = ['big', null, 0, 9].map(function (value) { G.uiPrefs.textScale = value; return G.textScale(); });
+      G.uiPrefs.textScale = 0.8;
+      G.applyTextScale();
+      out.fields = document.documentElement.style.getPropertyValue('--text-scale-fields');
+      return out;
+    });
+    expect(after).toEqual({ scale:1.5, light:true, css:'1.5', odd:[1, 1, 0.8, 1.5], fields:'1' });
   });
 
 for (const config of [{ key:'A', mod:MOD_A, grain:2 }, { key:'B', mod:MOD_B, grain:6 }]) {

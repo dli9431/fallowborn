@@ -9,19 +9,25 @@ const { startDeterministicGame } = require('../support/game/start');
 
 async function inspectFacts(page, selector) {
   return page.locator(selector).evaluateAll(function (rows) {
+    // the shared sizes are sums over the player's text size, so an element has to resolve them
+    const probe = document.body.appendChild(document.createElement('span'));
+    function shared(name) {
+      probe.style.fontSize = 'var(' + name + ')';
+      return parseFloat(getComputedStyle(probe).fontSize);
+    }
+    const labelSize = shared('--ui-label-size'), valueSize = shared('--ui-value-size');
+    probe.remove();
     return rows.reduce(function (result, row) {
       if (!row.getBoundingClientRect().width || row.children.length !== 2 ||
           row.children[1].tagName !== 'B') return result;
       const label = getComputedStyle(row.children[0]);
       const value = getComputedStyle(row.children[1]);
-      const root = getComputedStyle(document.documentElement);
       const labelBox = row.children[0].getBoundingClientRect();
       const valueBox = row.children[1].getBoundingClientRect();
       result.count++;
       if (label.textTransform !== 'none' || value.textTransform !== 'none' ||
           label.fontWeight !== '400' || Number(value.fontWeight) < 600 ||
-          parseFloat(label.fontSize) !== parseFloat(root.getPropertyValue('--ui-label-size')) ||
-          parseFloat(value.fontSize) !== parseFloat(root.getPropertyValue('--ui-value-size')) ||
+          parseFloat(label.fontSize) !== labelSize || parseFloat(value.fontSize) !== valueSize ||
           (valueBox.top < labelBox.bottom - 1 && valueBox.left < labelBox.right)) {
         result.failures.push(row.textContent);
       }

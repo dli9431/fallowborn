@@ -863,7 +863,7 @@ window.FB = window.FB || {};
       return;
     }
     spots = {};
-    const rise = Math.round(10 * dpr + Math.min(4, z)), list = pickRows(k);
+    const rise = FB.map.countyLabelPx(z), list = pickRows(k);
     for (let i = 0; i < list.length; i++) {
       const row = list[i], m = 60 * dpr;
       if (!nearView(row.pr.cx, row.pr.cy, sx, sy, z, m)) continue;

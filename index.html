@@ -79,7 +79,7 @@
       }
       .title-boot-status {
         margin-bottom:12px; color:var(--helper-text-color);
-        font-size:14px; font-style:italic;
+        font-size:calc(14px * var(--text-scale, 1)); font-style:italic;
       }
       .music-choice {
         width:min(100%, 560px); margin:0 0 18px; padding:16px;
@@ -95,7 +95,7 @@
         border:1px solid #55452a; border-radius:8px; background:#33291d;
         color:var(--main-text-color); font:inherit; cursor:pointer;
       }
-      .bigbtn { min-height:42px; padding:8px 22px; font-size:16px; }
+      .bigbtn { min-height:42px; padding:8px 22px; font-size:calc(16px * var(--text-scale, 1)); }
       .btn { min-height:40px; padding:9px 14px; }
       .btn.primary { border-color:#a5842f; background:#4c3b1e; }
       button:disabled { opacity:.4; cursor:default; }

@@ -5496,6 +5496,8 @@ FB.CHANGELOG = [
     realmHighlightOpacity:1,
     mapDetail:null, // 'full' or 'simple' once chosen; null follows FBDATA.mapDetail
     scrollZoomSpeed:1, // how far a scroll zooms the map, against the normal step
+    textScale:1, // size of all text, on the map too, against the normal one
+    mapLabelsLight:false, // light letters with a dark outline instead of the reverse
     musicChoice:null,
     musicVolume:0.55,
     musicBackgroundPlayback:false,
@@ -5578,6 +5580,12 @@ FB.CHANGELOG = [
         // FB.map.scrollZoomSpeed keeps it within the limits
         G.uiPrefs.scrollZoomSpeed = storedUiPrefs.scrollZoomSpeed;
       }
+      if (typeof storedUiPrefs.textScale === 'number' &&
+          isFinite(storedUiPrefs.textScale)) {
+        // G.textScale keeps it within the limits
+        G.uiPrefs.textScale = storedUiPrefs.textScale;
+      }
+      G.uiPrefs.mapLabelsLight = storedUiPrefs.mapLabelsLight === true;
       G.uiPrefs.musicChoice = storedUiPrefs.musicChoice === 'on' ||
         storedUiPrefs.musicChoice === 'off' ? storedUiPrefs.musicChoice : null;
       if (typeof storedUiPrefs.musicVolume === 'number') {
@@ -5675,6 +5683,31 @@ FB.CHANGELOG = [
     G.saveUiPrefs();
     return G.uiPrefs.helperTextColor;
   };
+  /* The player's text size (Settings, Text size), 1 for the normal one. The
+     stylesheet multiplies its text sizes by --text-scale, the map asks
+     FB.map.labelScale. Form fields on touch layouts take --text-scale-fields,
+     which never shrinks them: iOS zooms the page to a field below 16px. */
+  G.TEXT_SCALE_MIN = 0.8; G.TEXT_SCALE_MAX = 1.5;
+  G.textScale = function () {
+    const scale = G.uiPrefs.textScale;
+    return typeof scale === 'number' && isFinite(scale) ? FB.clamp(scale, G.TEXT_SCALE_MIN, G.TEXT_SCALE_MAX) : 1;
+  };
+  G.applyTextScale = function () {
+    const scale = G.textScale(), style = document.documentElement.style;
+    style.setProperty('--text-scale', String(scale));
+    style.setProperty('--text-scale-fields', String(Math.max(1, scale)));
+  };
+  G.setTextScale = function (scale) {
+    G.uiPrefs.textScale = scale;
+    G.uiPrefs.textScale = G.textScale();
+    G.saveUiPrefs();
+    G.applyTextScale();
+    if (FB.map && FB.map.relabel) FB.map.relabel();
+    // whatever is fitted to its room is fitted again, as after a new window size
+    window.dispatchEvent(new Event('resize'));
+    return G.uiPrefs.textScale;
+  };
+  G.applyTextScale();
   G.uiPrefs.mainTextColor = G.applyMainTextColor(G.uiPrefs.mainTextColor);
   G.uiPrefs.helperTextColor = G.applyHelperTextColor(G.uiPrefs.helperTextColor);
 

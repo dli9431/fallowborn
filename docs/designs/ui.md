@@ -1909,6 +1909,11 @@ persists in browser-local `fb_ui`.
 Turning it off leaves time paused after a visible event's final choice; Play continues
 the game. The first-event hint follows the preference.
 
+The Accessibility section starts with **Text size** (`#set-text-scale`), a slider from 80% to 150%
+of the normal size for all text: the interface, through the CSS variable `--text-scale`, and the
+names, army strengths and prices on the map, through `FB.map.labelScale`. It is kept in `fb_ui` as
+`textScale` and applies when the slider is released, since the sheet itself changes size.
+
 Settings owns separate
 Accessibility controls for the two neutral text roles. Ordinary labels, values, and body copy
 share a brighter ivory main-text default; explanations beneath actions, event choices, cards,
@@ -1916,7 +1921,8 @@ form controls, and compact metadata share a higher-contrast parchment helper-tex
 Each has a browser-local custom color that applies live without replacing gold accents or
 semantic gain, danger, and warning colors. Settings also owns a dedicated Map section with the
 Map detail choice (Full or Simple, a native select whose hint explains the two or says why Full
-shows as Simple on this device; see Map tiles), Scroll zoom speed (a slider from 25% to 300% of the
+shows as Simple on this device; see Map tiles), Map name colors (dark letters with a light outline,
+or the two swapped; `mapLabelsLight` in `fb_ui`), Scroll zoom speed (a slider from 25% to 300% of the
 normal step, left out on touch devices, kept in `fb_ui` as `scrollZoomSpeed`) and the
 browser-local realm-map color and fill-opacity controls. The latter set the
 focus outline and the independent player realm's displayed political fill without mutating
