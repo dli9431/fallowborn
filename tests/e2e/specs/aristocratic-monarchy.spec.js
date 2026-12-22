@@ -198,6 +198,42 @@ test('paid support reviews bind ancestry, participants, jurisdiction, generation
   expect(result).toEqual({rejected:[true,true,true,true,true,true],paid:true,fee:8,player:true,unaffordable:true,excessive:true});
 });
 
+/* The yearly pass asks this for every court member. The person's own offices are
+   read first; an interest still counts only the first office with its id. */
+test('hereditary interests keep their own people on record and nobody else', async function ({page},testInfo) {
+  await start(page,testInfo);
+  const result = await page.evaluate(function () {
+    const s = FB.state, data = ARISTO.data(), interest = data.interests[0];
+    const before = JSON.stringify(s), rng = FB.getRngState(), uid = FB.getUidCounter();
+    const kept = function (c) { return FB.publicAdministrationReferencesCharacter(s,c.id); };
+    const people = Object.keys(s.chars).map(function (id) { return s.chars[id]; });
+    const strangers = people.filter(function (c) { return !c.dead && c.royalLine && !kept(c); });
+    const person = strangers[0], rival = strangers[1], out = {strangers:strangers.length};
+    out.house = people.filter(function (c) { return !c.dead && c.dyn === interest.dynasty; }).map(kept);
+    out.pure = before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter();
+    const rows = s.authority.appointments, office = rows.find(function (row) { return row.id === interest.appointmentId; });
+    // Without public terms only the interest itself can answer for the holder.
+    const holder = office.holder, terms = office.publicTerms;
+    delete office.publicTerms;
+    office.holder = {kind:'character',id:person.id};
+    rows.push(Object.assign({},office,{holder:{kind:'character',id:rival.id}}));
+    out.holder = [kept(person),kept(rival)];
+    person.dead = true; out.deadHolder = kept(person); person.dead = false;
+    rows.pop(); office.holder = holder; office.publicTerms = terms;
+    const dynasty = person.dyn;
+    person.dyn = interest.dynasty; out.member = kept(person);
+    person.dead = true; out.deadMember = kept(person); person.dead = false; person.dyn = dynasty;
+    const regency = data.regency;
+    data.regency = {stewardId:person.id}; out.steward = kept(person); data.regency = regency;
+    out.after = kept(person);
+    return out;
+  });
+  expect(result.strangers).toBeGreaterThan(1);
+  expect(result.house.length).toBeGreaterThan(0);
+  expect(result.house.every(Boolean)).toBe(true);
+  expect(result).toMatchObject({pure:true,holder:[true,false],deadHolder:true,member:true,deadMember:false,steward:true,after:false});
+});
+
 test('provincial refusal reduces existing revenue and levy; enforcement needs real jurisdiction and exact review', async function ({page},testInfo) {
   await start(page,testInfo);
   const result = await page.evaluate(function () {

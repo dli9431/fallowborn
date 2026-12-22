@@ -3,7 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'js/authority.js', 'js/politics.js', 'js/office_mandates.js', 'js/institutions.js',
   'js/religious_institutions.js', 'js/model.js', 'js/lordships.js', 'js/save.js',
-  'data/political_institutions.js', 'data/office_mandates.js', 'data/bookmark_476.js',
+  'js/world.js', 'js/events.js', 'data/political_institutions.js', 'data/office_mandates.js', 'data/bookmark_476.js',
   'data/bookmark_476_italy.js', 'data/bookmark_476_dalmatia_east.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -119,5 +119,69 @@ test('a season and an owner write come out the same from records and from copies
   expect(result).toMatchObject({ state:true, moments:true, random:true });
   expect(result.withdrawn).toBeGreaterThan(0);
   expect(result.bands).toBeGreaterThan(0);
+  expect(result.asked).toBeGreaterThan(0);
+});
+
+/* Issuers, contract parties and appointers only have to exist. A replaced actor
+   query answers in full instead, so both readings must agree on each of them.
+   It restores the campaign for the second reading, so it keeps a fresh page. */
+test('issuers, parties and appointers are found alive as the complete actor finds them', async function ({ page }, testInfo) {
+  await startParityGame(page, testInfo, { bookmark:'476', code:CODE });
+  const result = await page.evaluate(function () {
+    const Q = FB.political, actor = Q.actor, saved = FB.save.serialize();
+    function run(complete) {
+      FB.save.restore(JSON.parse(saved));
+      const s = FB.state, me = { kind:'character', id:s.player.charId }, out = {};
+      let asked = 0;
+      if (complete) Q.actor = function () { asked++; return actor.apply(this, arguments); };
+      try {
+        const issuer = 'byzantium', other = Object.keys(s.realms).find(function (id) {
+          return id !== issuer && id !== 'player' && s.realms[id].alive;
+        });
+        const proof = FB.authorityRecognize(s, { source:'imperial_commission', issuer:Q.realmReference(issuer), subject:me });
+        s.authority.contracts.push({ id:'staged_contract', status:'active', patronRealmId:issuer, federateRealmId:other,
+          endTurn:s.turn + 90, succession:{ patron:FB.realmRulerGeneration(s, issuer), federate:FB.realmRulerGeneration(s, other) } });
+        const read = function () {
+          return { proof:Q.legitimacy(s, me).some(function (row) { return row.id === proof.id; }),
+            contract:Q.contract(s, 'staged_contract').effective };
+        };
+        const closed = function (id) {
+          s.realms[id].alive = false; FB.invalidateRealmCache();
+          const answer = read();
+          s.realms[id].alive = true; FB.invalidateRealmCache();
+          return answer;
+        };
+        out.living = read(); out.closedIssuer = closed(issuer); out.closedParty = closed(other);
+        s.authority.contracts.pop();
+        // A death elsewhere settles the ledger: one contested office has lost its appointer.
+        const office = s.authority.appointments.find(function (row) {
+          return row.status === 'active' && !row.publicTerms && !row.mandate && row.endTurn === null && row.scope.kind === 'realm' &&
+            row.appointer && row.appointer.kind === 'realm' && s.realms[row.appointer.id] && s.realms[row.appointer.id].alive;
+        });
+        ['kept', 'lost'].forEach(function (name) {
+          const row = JSON.parse(JSON.stringify(office));
+          row.id = 'staged_' + name; row.status = 'contested';
+          if (name === 'lost') row.appointer = Q.realmReference('no_such_realm');
+          s.authority.appointments.push(row);
+        });
+        const courtier = Object.keys(s.chars).map(function (id) { return s.chars[id]; }).find(function (c) {
+          return !c.dead && c.royalLine && c.royalLine.realmId !== office.institutionId &&
+            !FB.isReigningRealmRuler(s, c) && !FB.courtRecordRetained(s, c);
+        });
+        FB.killChar(s, courtier);
+        const status = function (id) { return s.authority.appointments.find(function (row) { return row.id === id; }).status; };
+        out.offices = [status('staged_kept'), status('staged_lost')];
+        return { out:out, asked:asked, state:JSON.stringify(s), rng:FB.getRngState(), uid:FB.getUidCounter() };
+      } finally { Q.actor = actor; }
+    }
+    const scalar = run(false), complete = run(true);
+    return { scalar:scalar.out, complete:complete.out, asked:complete.asked, state:scalar.state === complete.state,
+      random:scalar.rng === complete.rng && scalar.uid === complete.uid };
+  });
+  const expected = { living:{ proof:true, contract:true }, closedIssuer:{ proof:false, contract:false },
+    closedParty:{ proof:true, contract:false }, offices:['contested', 'expired'] };
+  expect(result.scalar).toEqual(expected);
+  expect(result.complete).toEqual(expected);
+  expect(result).toMatchObject({ state:true, random:true });
   expect(result.asked).toBeGreaterThan(0);
 });

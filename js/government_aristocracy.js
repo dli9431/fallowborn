@@ -768,12 +768,21 @@
     return result;
   };
   var retained = FB.publicAdministrationReferencesCharacter;
+  /* Asked for every court member each year. Most hold no office, so the ledger is
+     read once for this person before any interest looks for its own office. */
   FB.publicAdministrationReferencesCharacter = function (s,cid) {
-    var c = s.chars[cid];
-    return retained(s,cid) || Object.keys(s.authority && s.authority.governments || {}).some(function (rid) {
+    if (retained(s,cid)) return true;
+    var c = s.chars[cid], living = !!c && !c.dead, held = null;
+    return Object.keys(s.authority && s.authority.governments || {}).some(function (rid) {
       var data = A.state(s,rid);
-      return !!data && (data.regency && data.regency.stewardId === cid || data.interests.some(function (m) { return c && !c.dead && c.dyn === m.dynasty ||
-        assignment(s,m) && assignment(s,m).holder.id === cid; }) || c && !c.dead && royalCharacter(s,rid,c,{}));
+      if (!data) return false;
+      if (data.regency && data.regency.stewardId === cid) return true;
+      if (!held) held = appointments(s).filter(function (row) { return !!row.holder && row.holder.id === cid; });
+      return data.interests.some(function (m) {
+        if (living && c.dyn === m.dynasty) return true;
+        // The first office with the id of the interest decides, as in every other read.
+        return held.some(function (row) { return row.id === m.appointmentId && assignment(s,m) === row; });
+      }) || living && royalCharacter(s,rid,c,{});
     });
   };
   A.estateDynastyValid = function (s,def,estate) {

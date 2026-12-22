@@ -244,7 +244,7 @@
       return !!(cleric && !cleric.dead && (definition.characterRoles || []).indexOf(cleric.role) >= 0);
     }
     if (Q.isRealmReference(issuer))
-      return !!Q.actor(s, issuer);
+      return livingRealmRef(s, issuer);
     if (issuer.kind === 'host')
       return !!host(s, issuer.id);
     if (issuer.kind === 'county')
@@ -588,8 +588,8 @@
     return !!(row && row.status === 'active' && row.succession &&
       row.endTurn > s.turn &&
       (!row.recognitionId || activeRecognition(s, recognition(s, row.recognitionId))) &&
-      Q.actor(s, Q.realmReference(row.patronRealmId)) &&
-      Q.actor(s, Q.realmReference(row.federateRealmId)) &&
+      actorExists(s, 'realm', row.patronRealmId) &&
+      actorExists(s, 'realm', row.federateRealmId) &&
       row.succession.patron === FB.realmRulerGeneration(s, row.patronRealmId) &&
       row.succession.federate === FB.realmRulerGeneration(s, row.federateRealmId) &&
       (!row.hostId || (host(s, row.hostId) &&
@@ -1862,7 +1862,7 @@
           !(FB.officeMandates && FB.officeMandates.suspension(s,office) &&
             ref(s,office.holder) && within(s,office.institutionId,office.scope) && office.endTurn > s.turn) ||
           office.status === 'contested' && (!ref(s, office.holder) ||
-            !Q.actor(s, office.appointer) || !within(s, office.institutionId, office.scope) ||
+            !ref(s, office.appointer) || !within(s, office.institutionId, office.scope) ||
             office.endTurn !== null && office.endTurn <= s.turn)) {
         office.status = 'expired'; office.changedTurn = s.turn;
       }
