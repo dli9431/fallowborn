@@ -92,7 +92,9 @@ window.FB = window.FB || {};
   L.textWidth = textWidth;
 
   function realmFont(px) { return Math.round(px) + 'px Georgia'; }
-  function countyFont(fs, wasteland) { return (wasteland ? 'italic ' : '') + fs + 'px Georgia'; }
+  /* Bold: at these sizes the thin strokes of the regular letters never reach
+     the full ink color. */
+  function countyFont(fs, wasteland) { return (wasteland ? 'italic ' : 'bold ') + fs + 'px Georgia'; }
   function capitalFont(fs) { return 'bold ' + fs + 'px Georgia'; }
 
   let dataRealms = null;
@@ -631,7 +633,7 @@ window.FB = window.FB || {};
       if (d.font !== font) { ctx.font = d.font; font = d.font; }
       // dark names on a light halo, the colors from data/map_look.js
       if (d.kind === KIND.title) {
-        style(look.labelInk, look.labelHalo, 3 * dpr);
+        style(look.labelInk, look.labelHalo, look.haloWidth * dpr);
         ctx.strokeText(d.text, d.x, d.y);
         ctx.fillText(d.text, d.x, d.y);
         continue;
@@ -640,7 +642,7 @@ window.FB = window.FB || {};
       style(d.wasteland
         ? (on ? look.wasteInk : look.wasteInkDim)
         : (on ? look.labelInk : look.labelInkDim),
-      on ? look.labelHalo : look.labelHaloDim, 3 * dpr);
+      on ? look.labelHalo : look.labelHaloDim, look.haloWidth * dpr);
       ctx.strokeText(d.text, d.x, d.y);
       ctx.fillText(d.text, d.x, d.y);
       if (d.kind === KIND.capital) {

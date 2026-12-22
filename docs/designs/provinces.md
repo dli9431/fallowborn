@@ -327,7 +327,7 @@ own buildings and property. The explicit county-targeting modes (travel,
 armies) still receive the parent county. The new-game pick is the one
 exception: it is two stages — a county tap zooms into the county (zoom 14, so
 its settlements draw with emblems and labels straight from the compiled
-bookmark data). Detailed-zoom settlement names render at 12.5 CSS px for cities
+bookmark data). Detailed-zoom settlement names render in bold at 12.5 CSS px for cities
 and 11.5 CSS px for towns and villages, scaled by the device pixel ratio before
 canvas drawing. A second tap on a marker in the chosen county still settles the
 birthplace directly; the compact pick bar instead offers a native settlement select

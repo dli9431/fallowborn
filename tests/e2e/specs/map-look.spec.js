@@ -428,7 +428,10 @@ function recordDrawing(input) {
   const proto = Object.getPrototypeOf(ctx);
   ['fillText', 'stroke', 'fill'].forEach(function (name) {
     ctx[name] = function () {
-      if (name === 'fillText') texts.push({ text:arguments[0], fill:ctx.fillStyle, stroke:ctx.strokeStyle });
+      if (name === 'fillText') {
+        texts.push({ text:arguments[0], fill:ctx.fillStyle, stroke:ctx.strokeStyle,
+          bold:/^bold /.test(ctx.font), halo:ctx.lineWidth / M.dpr });
+      }
       else if (name === 'stroke') strokes.push(ctx.strokeStyle);
       else fills.push(ctx.fillStyle);
       return proto[name].apply(ctx, arguments);
@@ -441,6 +444,7 @@ function recordDrawing(input) {
     texts:texts.length,
     darkOnLight:place.length,
     placeNamesWithHalo:place.filter(function (t) { return t.stroke === halo; }).length,
+    boldWithThinHalo:place.filter(function (t) { return t.bold && t.halo === 2; }).length,
     lightNames:texts.filter(function (t) { return t.fill === norm('rgba(255,250,235,0.92)'); }).length,
     seatLines:strokes.filter(function (c) { return c === norm(look.seatLine); }).length,
     oldRings:strokes.filter(function (c) { return c === norm('rgba(24,18,10,0.9)'); }).length,
@@ -456,6 +460,7 @@ test('names are dark on a light halo, the county seat has a red line and home ha
     const middle = await page.evaluate(recordDrawing, { zoom:4 });
     expect(middle.darkOnLight).toBeGreaterThan(0);
     expect(middle.placeNamesWithHalo).toBe(middle.darkOnLight);
+    expect(middle.boldWithThinHalo).toBe(middle.darkOnLight);
     expect(middle.lightNames).toBe(0);
     expect(middle.flagCloth).toBe(1);
     expect(middle.flagBox[2] - middle.flagBox[0]).toBeGreaterThan(30);

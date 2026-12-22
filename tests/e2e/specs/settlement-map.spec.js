@@ -124,7 +124,7 @@ test('detailed settlement names are measured once through the label width cache 
       }
       out.fonts = fonts;
       out.dpr = map.dpr;
-      out.cssPx = [0, 1, 2].map(function (rank) { return Math.round(map.settlementLabelCssPx(rank) * map.dpr) + 'px Georgia'; });
+      out.cssPx = [0, 1, 2].map(function (rank) { return 'bold ' + Math.round(map.settlementLabelCssPx(rank) * map.dpr) + 'px Georgia'; });
       map.render();
       return out;
     });

@@ -144,6 +144,7 @@ window.FB = window.FB || {};
       seaGrain:look.sea.grain, seaShift:Math.round(Math.log(look.sea.cell) / Math.LN2),
       ink:FB.hexToRgb(look.ink), borders:look.borders,
       labelInk:label.ink, labelInkDim:lookRgba(label.ink, 0.48),
+      haloWidth:2, // CSS pixels of the stroke, half of it outside the letters
       labelHalo:lookRgba(label.halo, label.haloAlpha), labelHaloDim:lookRgba(label.halo, label.haloAlpha * 0.5),
       realmInk:lookRgba(label.ink, 0.72), realmInkDim:lookRgba(label.ink, 0.34),
       realmHalo:lookRgba(label.halo, label.haloAlpha * 0.55),
@@ -960,7 +961,7 @@ window.FB = window.FB || {};
     const layout = { view:cache.view, locale:FB.locale, counties:z >= SITE_Z_MID, labels:[] };
     if (layout.counties) {
       const fs = Math.round(10 * M.dpr + Math.min(4, z));
-      ctx.font = fs + 'px Georgia';
+      ctx.font = 'bold ' + fs + 'px Georgia'; // as js/map_labels.js draws county names
       const provs = FB.world.provs;
       for (let i = 0; i < provs.length; i++) {
         const pr = provs[i];
@@ -2506,7 +2507,7 @@ window.FB = window.FB || {};
         if (detail) {
           let seatDrawn = false;
           const fs = Math.round(settlementLabelCssPx(rank) * dpr);
-          const font = fs + 'px Georgia';
+          const font = 'bold ' + fs + 'px Georgia';
           // the current name, measured through the label module's bounded width cache
           const name = FB.settlementDisplayName(FB.state, site.pid, site.index);
           let tw;
@@ -2526,7 +2527,7 @@ window.FB = window.FB || {};
             indexLabelRect(rr);
             // the font is set only for a name that is drawn, and only when the context lacks it
             if (ctx.font !== font) ctx.font = font;
-            ctx.lineWidth = 3 * dpr;
+            ctx.lineWidth = look.haloWidth * dpr;
             ctx.strokeStyle = focused ? look.labelHalo : look.labelHaloDim;
             ctx.fillStyle = focused ? look.labelInk : look.labelInkDim;
             ctx.strokeText(name, lx, ly);

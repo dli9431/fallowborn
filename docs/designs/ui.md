@@ -570,8 +570,9 @@ into the existing base and flat images. It adds no canvas and no per-pixel work 
 the old pass, and a frame only copies finished images. Each realm's color is mixed over
 the ground at the table's strength after a light wash toward grey, so neighbours stay
 apart; the player's own realm skips the wash and uses the color and opacity chosen in
-Settings exactly. Place, capital and title names are dark ink on a light halo, realm names
-are translucent dark ink with a faint halo, and wasteland names use their own softer ink.
+Settings exactly. Place, capital and title names are bold, near-black ink on a thin light halo
+(a 2 CSS pixel stroke, half of it outside the letters), so they stay readable under the weather
+wash, which lies over them. Realm names are translucent dark ink with a faint halo, and wasteland names use their own softer ink.
 The county seat marking is described under Settlement markers. The player's home is a
 drawn flag (a pole with a swallow-tailed cloth) standing just below the county centre;
 `FB.map.homeFlagBox` gives the rectangle that names keep clear of, together with the strip

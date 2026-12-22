@@ -623,7 +623,7 @@ test('de jure filters replace county labels with title names until close zoom',
              of higher priority. */
           var ordinaryDrawn = drawn.indexOf(FB.L(pr.name)) >= 0;
           var fs = Math.round(10 * map.dpr + Math.min(4, map.zoom));
-          map.ctx.font = (pr.wasteland ? 'italic ' : '') + fs + 'px Georgia';
+          map.ctx.font = (pr.wasteland ? 'italic ' : 'bold ') + fs + 'px Georgia';
           var half = map.ctx.measureText(FB.L(pr.name)).width / 2 + 2 * map.dpr;
           var cx = (pr.cx - map.viewX) * map.zoom, cy = (pr.cy - map.viewY) * map.zoom;
           var heldByHigher = [0, -1.05 * fs, 1.05 * fs].every(function (dy) {

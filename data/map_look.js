@@ -28,8 +28,9 @@
        much of the ground colour each border keeps (lower is stronger) */
     ink:'#30221a',
     borders:{ demesne:0.85, realm:0.62, sovereign:0.45, coast:0.72 },
-    /* dark names on a light halo */
-    label:{ ink:'#2c1d12', halo:'#f3e8cb', haloAlpha:0.78, wasteInk:'#46362a' },
+    /* dark names on a light halo; the ink is near black, since the weather
+       wash lies over the names and lightens them */
+    label:{ ink:'#120a05', halo:'#f3e8cb', haloAlpha:0.78, wasteInk:'#46362a' },
     /* ruled line under the name of a county seat */
     seat:{ line:'#8d2f25', alpha:0.85 },
     /* the player's home flag */
