@@ -670,9 +670,10 @@ one or two at a time as they are first needed and copied into the sign's own sma
 times a second. A step of the loops draws no frame of the map. Rain and storm show each picture for
 one step, the others for two, and nothing fades inside a loop. At most twelve signs in view move, of
 at most six pictures and sizes; the others stand still. All of them stand still with reduced motion,
-with Map detail set to Simple, on phones, on a hidden page and during a fast-forward
-(`FB.mapIcons.mayMove`). The few signs in the key and on the county sheet move under the same rules
-as long as they are on the page (`FB.mapIcons.movingElement`); there the rays of the clear sun turn.
+on a hidden page, during a fast-forward and when the player turned Moving weather icons off in
+Settings (`FB.mapIcons.mayMove`). They move on phones and with Map detail set to Simple too.
+The few signs in the key and on the county sheet move under the same rules as long as they are on the
+page (`FB.mapIcons.movingElement`); there the rays of the clear sun turn.
 
 ### Map tiles
 
@@ -1931,7 +1932,9 @@ form controls, and compact metadata share a higher-contrast parchment helper-tex
 Each has a browser-local custom color that applies live without replacing gold accents or
 semantic gain, danger, and warning colors. Settings also owns a dedicated Map section with the
 Map detail choice (Full or Simple, a native select whose hint explains the two or says why Full
-shows as Simple on this device; see Map tiles), Map name colors (dark letters with a light outline,
+shows as Simple on this device; see Map tiles), Moving weather icons (`#set-weather-motion`, on by
+default, `weatherMotion` in `fb_ui`; its Details say what it costs and when the icons stand still
+anyway), Map name colors (dark letters with a light outline,
 or the two swapped; `mapLabelsLight` in `fb_ui`), Scroll zoom speed (a slider from 25% to 300% of the
 normal step, left out on touch devices, kept in `fb_ui` as `scrollZoomSpeed`) and the
 browser-local realm-map color and fill-opacity controls. The latter set the

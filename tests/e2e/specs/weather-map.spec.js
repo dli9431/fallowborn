@@ -706,7 +706,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       await expect(page.locator('#btn-mapmode')).toHaveAttribute('title', 'Map filters: Realm (R)');
     });
 
-  test('signs move without a draw of the map, and hold still in Simple, on a phone, a hidden page, in a skip and with reduced motion',
+  test('signs move without a draw of the map, in Simple and on a phone too, and hold still when turned off, on a hidden page, in a skip and with reduced motion',
     async function ({ page }) {
       // rain everywhere, seen from far enough out for several signs, with map tiles on
       await page.evaluate(async function () {
@@ -741,20 +741,23 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         expect(await watch(), 'reduced motion').toEqual(still);
         await page.emulateMedia({ reducedMotion:null });
         expect((await watch()).copied, 'moves again').toBe(true);
-        for (const name of ['phone', 'hidden', 'skip', 'simple']) {
+        for (const name of ['phone', 'simple', 'hidden', 'skip', 'off']) {
+          const moves = name === 'phone' || name === 'simple';
           await page.evaluate(async function (which) {
             const T = FB.mapTiles;
             window.e2eMoving.isPhone = T.isPhone;
             if (which === 'phone') T.isPhone = function () { return true; };
             else if (which === 'hidden') Object.defineProperty(document, 'hidden', { configurable:true, value:true });
             else if (which === 'skip') FB.game.fastForwarding = true;
+            else if (which === 'off') FB.mapIcons.setMotionOn(false);
             else T.setEnabled(false);
             // the next step notices it, and in Simple the frames that follow the change are over
             await new Promise(function (resolve) { setTimeout(resolve, 400); });
           }, name);
           const seen = await watch();
-          expect([seen.copied, seen.moving], name).toEqual([false, false]);
+          expect([seen.copied, seen.moving], name).toEqual([moves, moves]);
           await page.evaluate(function () {
+            FB.mapIcons.setMotionOn(true);
             FB.mapTiles.isPhone = window.e2eMoving.isPhone;
             delete document.hidden;
             FB.game.fastForwarding = false;
@@ -775,6 +778,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       } finally {
         await page.emulateMedia({ reducedMotion:null });
         await page.evaluate(function () {
+          FB.mapIcons.setMotionOn(true);
           if (window.e2eMoving.isPhone) FB.mapTiles.isPhone = window.e2eMoving.isPhone;
           delete document.hidden;
           FB.game.fastForwarding = false;

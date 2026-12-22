@@ -5509,6 +5509,7 @@ FB.CHANGELOG = [
     groupDeedsByActionType:false,
     highlightReadyDeeds:false,
     weatherOverlay:true,
+    weatherMotion:true, // the weather icons move, where nothing else holds them still
     repeatDeedSectionHotkeys:false,
     actionBindings:{ q:'action:livelihoods' }
   };
@@ -5613,6 +5614,7 @@ FB.CHANGELOG = [
         !!storedUiPrefs.groupDeedsByActionType;
       G.uiPrefs.highlightReadyDeeds = storedUiPrefs.highlightReadyDeeds === true;
       G.uiPrefs.weatherOverlay = storedUiPrefs.weatherOverlay !== false;
+      G.uiPrefs.weatherMotion = storedUiPrefs.weatherMotion !== false;
       G.uiPrefs.repeatDeedSectionHotkeys =
         !!storedUiPrefs.repeatDeedSectionHotkeys;
       if (storedUiPrefs.actionBindings &&

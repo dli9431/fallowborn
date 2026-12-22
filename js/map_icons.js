@@ -403,12 +403,22 @@ window.FB = window.FB || {};
   I.STEP_MS = STEP_MS;
   const calm = typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-  /* Whether pictures may move now: not with reduced motion, on a hidden page,
-     during a skip, on a phone, or with Map detail set to Simple. */
+  // the player's own choice (Settings, Moving weather icons)
+  I.motionOn = function () {
+    const prefs = FB.game && FB.game.uiPrefs;
+    return !prefs || prefs.weatherMotion !== false;
+  };
+  I.setMotionOn = function (on) {
+    const game = FB.game;
+    if (!game || !game.uiPrefs) return;
+    game.uiPrefs.weatherMotion = !!on;
+    if (game.saveUiPrefs) game.saveUiPrefs();
+    motionActs.forEach(function (act) { act(); });
+  };
+  /* Whether pictures may move now: not when the player turned that off, with
+     reduced motion, on a hidden page or during a skip. */
   I.mayMove = function () {
-    const T = FB.mapTiles;
-    return !(calm && calm.matches) && !document.hidden && !(FB.game && FB.game.fastForwarding) &&
-      !!T && T.active() && !T.isPhone();
+    return I.motionOn() && !(calm && calm.matches) && !document.hidden && !(FB.game && FB.game.fastForwarding);
   };
   // which picture a sign's loop shows at a step
   I.loopPicture = function (id, step) { return Math.floor(step / (HOLD[id] || 2)) % PICTURES; };
@@ -443,7 +453,9 @@ window.FB = window.FB || {};
     return result;
   };
   /* Call when moving may have become allowed or forbidden. */
+  const motionActs = [];
   I.onMotionChange = function (act) {
+    motionActs.push(act);
     document.addEventListener('visibilitychange', act);
     if (calm && calm.addEventListener) calm.addEventListener('change', act);
     else if (calm && calm.addListener) calm.addListener(act);

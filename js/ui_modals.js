@@ -35631,7 +35631,7 @@ window.FB = window.FB || {};
       if (reason) {
         return FB.T('This browser could not draw Full, so Simple is shown. Choose Simple and then Full to try again.');
       }
-      return FB.T('Full paints terrain, coasts and rivers. Simple uses less memory and power.');
+      return FB.T('Full paints terrain, coasts and rivers. Simple uses less memory and power. Choose Simple if the map stutters or the device runs warm.');
     }
     function scrollZoomHint(percent) {
       return FB.T('{percent}% of the normal speed. How far each scroll of the mouse wheel or touchpad zooms the map.',
@@ -35695,6 +35695,9 @@ window.FB = window.FB || {};
           (FB.mapTiles.detail() === 'full' ? '' : ' selected') + '>' + esc(FB.TC('map detail', 'Simple')) +
           '</option></select>',
         hint:mapDetailHint() })) : '') +
+      (FB.mapIcons ? settingsDetailToggle('set-weather-motion', 'Moving weather icons',
+        'Rain falls and lightning flashes in the weather icons. Turn this off to save a little power. The icons also stand still while time is skipped and when your device asks for reduced motion.',
+        FB.mapIcons.motionOn()) : '') +
       SH.formRowsHtml(SH.formRow({ id:'set-map-label-colors', label:FB.T('Map name colors'),
         control:'<select id="set-map-label-colors"><option value="dark"' +
           (G.uiPrefs.mapLabelsLight ? '' : ' selected') + '>' +
@@ -35928,6 +35931,12 @@ window.FB = window.FB || {};
         const hint = $('set-map-detail-hint');
         if (hint) hint.textContent = mapDetailHint();
       };
+    }
+    const weatherMotion = $('set-weather-motion');
+    if (weatherMotion) {
+      weatherMotion.addEventListener('change', function () {
+        FB.mapIcons.setMotionOn(weatherMotion.checked);
+      });
     }
     const textScale = $('set-text-scale');
     textScale.addEventListener('input', function () {

@@ -2,7 +2,7 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'js/map_tiles.js', 'js/mapview.js', 'js/map_paint.js', 'js/ui_misc.js', 'js/ui_modals.js',
-  'js/map_overlays.js', 'js/main.js', 'js/util.js', 'data/map_look.js', 'css/style.css'
+  'js/map_overlays.js', 'js/map_icons.js', 'js/main.js', 'js/util.js', 'data/map_look.js', 'css/style.css'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
@@ -103,6 +103,38 @@ test.describe('map detail on desktop', function () {
       const next = await page.evaluate(mapState);
       expect(next).toMatchObject({ detail:'simple', full:false, saved:'simple' });
       expect(next.base).toEqual(next.world);
+    });
+
+  test('moving weather icons are on until turned off, explained in both layouts, and the choice is remembered',
+    async function ({ page }, testInfo) {
+      function motion() {
+        return page.evaluate(function () {
+          return [FB.mapIcons.motionOn(), (JSON.parse(localStorage.getItem(FB.storageKey('fb_ui')) || '{}') || {}).weatherMotion];
+        });
+      }
+      await openTitle(page, testInfo);
+      await page.evaluate(function () { FB.ui.showSettings(); });
+      const toggle = page.getByRole('checkbox', { name:'Moving weather icons' });
+      await expect(toggle).toBeChecked();
+      await expect(page.locator('#set-map-detail-hint')).toContainText('Choose Simple if the map stutters');
+      const setting = page.locator('.settings-detail-toggle', { has:toggle });
+      await setting.hover();
+      await expect(page.locator('#tooltip')).toContainText('Turn this off to save a little power');
+      await toggle.focus();
+      await page.keyboard.press('Space');
+      await expect(toggle).not.toBeChecked();
+      expect(await motion()).toEqual([false, false]);
+
+      await openTitle(page, testInfo);
+      expect(await motion()).toEqual([false, false]);
+      await page.setViewportSize({ width:390, height:844 });
+      await page.evaluate(function () { FB.ui.showSettings(); });
+      await expect(toggle).not.toBeChecked();
+      await setting.locator('.settcard-info').click();
+      await expect(setting.locator('.settings-detail-toggle-details')).toBeVisible();
+      await expect(setting.locator('.settings-detail-toggle-details')).toContainText('Turn this off to save a little power');
+      await toggle.check();
+      expect(await motion()).toEqual([true, true]);
     });
 
   test('Full falls back to Simple when the memory cap cannot hold a screen and returns in a smaller window',
