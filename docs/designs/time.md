@@ -116,6 +116,11 @@ cadences refer to the date just advanced by `calendar.advance`. A new year also
 requires a season boundary; the building boundary hook itself still runs daily
 because it owns its own local-season rules.
 
+A day can also be done phase by phase: `start` fixes the campaign, the phase list
+and the day's read token without running anything, `step` runs the next phase that
+applies and says whether more may follow, and `finish` runs the rest and returns the
+day's result. `run`, which `G.passDay` uses, does all three at once.
+
 Dispatch preserves the existing sequence and seeded RNG order. Preflight gates
 run before any work or calendar change. Rejected production/household actions
 stop without a day; recurring deeds precede focus and replace its tick, while

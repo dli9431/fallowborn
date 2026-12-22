@@ -26,33 +26,53 @@ window.FB = window.FB || {};
         condition:p.condition, run:p.run };
     });
   };
-  D.run = function (opts, helpers) {
-    const s = FB.state, p = s && s.player;
+  /* A day is started, stepped one phase at a time and finished. Starting runs
+     nothing: it fixes the campaign, the phase list and the day's read token. */
+  D.start = function (opts, helpers) {
+    const s = FB.state;
     const c = { game:FB.game, opts:opts, helpers:helpers, seasonBoundary:false,
       newYear:false, automaticDeed:false, annualContext:null, stopped:false };
     c.stop = function (result) { c.stopped = true; c.result = result; };
-    // The list is stable for this pass, even if a callback registers future work.
-    const active = phases.slice();
-    /* One simulated day is synchronous: no mod, bookmark or catalogue edit
-       can interleave with it. FB.dayRead names that pass, so a definition
-       reader which fully checked its catalogue inputs during this day may
-       trust them until the day ends and compare only saved state. Outside a
-       day every reader keeps its complete validation. */
-    const outerRead = FB.dayRead;
-    FB.dayRead = outerRead || {};
+    return { state:s, player:s && s.player, context:c,
+      // The list is stable for this day, even if a callback registers future work.
+      phases:phases.slice(), next:0, done:false,
+      /* No mod, bookmark or catalogue edit may interleave with a simulated
+         day. FB.dayRead names that day, so a definition reader which fully
+         checked its catalogue inputs during it may trust them until the day
+         ends and compare only saved state. Outside a phase every reader keeps
+         its complete validation. A day started inside another shares its token. */
+      read:FB.dayRead || {} };
+  };
+  /* Run the next phase that applies, asking its conditions right before it.
+     True while the day may have more to do. A phase that throws ends the day. */
+  D.step = function (day) {
+    if (day.done) return false;
+    const s = day.state, p = day.player, c = day.context, outerRead = FB.dayRead;
+    let more = false;
+    FB.dayRead = day.read;
     try {
-      for (let i = 0; i < active.length; i++) {
-        const phase = active[i];
+      while (day.next < day.phases.length) {
+        const phase = day.phases[day.next++];
         if (phase.mode !== 'both' && phase.mode !== (c.game.observe ? 'observe' : 'play')) continue;
         if (phase.cadence !== 'daily' && !c.seasonBoundary) continue;
         if (phase.cadence === 'newYear' && !c.newYear) continue;
         if (phase.condition && !phase.condition(s, p, c)) continue;
         phase.run(s, p, c);
-        if (c.stopped) return c.result;
+        more = !c.stopped && day.next < day.phases.length;
+        break;
       }
-      return c.result;
-    } finally { FB.dayRead = outerRead; }
+    } finally {
+      FB.dayRead = outerRead;
+      day.done = !more;
+    }
+    return more;
   };
+  // Run whatever is left of a day and return its result.
+  D.finish = function (day) {
+    while (D.step(day)) { /* next phase */ }
+    return day.context.result;
+  };
+  D.run = function (opts, helpers) { return D.finish(D.start(opts, helpers)); };
 
   function add(id, order, cadence, mode, condition, run) {
     D.register({ id:id, order:order, cadence:cadence, mode:mode, condition:condition, run:run });

@@ -104,6 +104,74 @@ test('registration is ordered, detached and pure; cadence, mode, conditions and 
     });
   });
 
+test('a day done phase by phase matches a whole day and names one read token only inside phases',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    const whole = ['open', 'prepare', 'ready', 'open', 'prepare', 'ready', 'stop', 'nested', 'stop'];
+    expect(await page.evaluate(function () {
+      const D = FB.dayPhases, state = FB.state, outer = FB.dayRead;
+      let trace = [], reads = [];
+      function phase(id, order, cadence, condition, run) {
+        D.register({ id:'test.' + id, order:order, cadence:cadence, mode:'both',
+          condition:condition && function (s) { reads.push(FB.dayRead); return condition(s); },
+          run:function (s, p, c) { reads.push(FB.dayRead); if (run) run(s, c); trace.push(id); } });
+      }
+      phase('open', 1, 'daily', null, function (s, c) {
+        c.seasonBoundary = true;
+        if (s.registerLate) { s.registerLate = false; phase('late', 2.5, 'daily', null); }
+      });
+      phase('prepare', 2, 'daily', null, function (s) { s.ready = true; });
+      // Only true because the phase before it has already run.
+      phase('ready', 3, 'seasonBoundary', function (s) { return s.ready; });
+      phase('nested', 4, 'daily', function (s) { return !s.nested; }, function (s) { s.nested = true; D.run(); });
+      phase('fail', 5, 'daily', function (s) { return s.fail; }, function () { throw new Error('Phase failed.'); });
+      phase('stop', 6, 'daily', null, function (s, c) { c.stop('done'); });
+      phase('unreachable', 7, 'daily', null);
+      function begin(extra) {
+        trace = []; reads = [];
+        FB.state = Object.assign({ player:{} }, extra);
+      }
+      function oneToken() { return reads.every(function (read) { return read && read === reads[0]; }); }
+      try {
+        FB.dayRead = null;
+        begin();
+        const run = { result:D.run(), trace:trace, oneToken:oneToken(), restored:FB.dayRead === null };
+        const runToken = reads[0];
+
+        begin({ nested:true });
+        const partial = D.start();
+        D.step(partial);
+        const rest = { before:trace.slice(), result:D.finish(partial), trace:trace };
+
+        begin({ nested:true, fail:true });
+        const failing = D.start();
+        let thrown = false;
+        try { D.finish(failing); } catch (error) { thrown = error.message === 'Phase failed.'; }
+        const failed = { thrown:thrown, restored:FB.dayRead === null, more:D.step(failing), trace:trace };
+
+        begin({ registerLate:true });
+        const day = D.start(), idle = trace.length === 0 && FB.dayRead === null, steps = [];
+        let more = true, restored = true;
+        while (more) {
+          more = D.step(day);
+          restored = restored && FB.dayRead === null;
+          steps.push(trace.length);
+        }
+        const stepped = { idle:idle, steps:steps, restored:restored, oneToken:oneToken(),
+          ownToken:reads[0] !== runToken, again:D.step(day), result:D.finish(day), trace:trace };
+        return { run:run, rest:rest, failed:failed, stepped:stepped };
+      } finally { FB.state = state; FB.dayRead = outer; }
+    })).toEqual({
+      run:{ result:'done', trace:whole, oneToken:true, restored:true },
+      rest:{ before:['open'], result:'done', trace:['open', 'prepare', 'ready', 'stop'] },
+      failed:{ thrown:true, restored:true, more:false, trace:['open', 'prepare', 'ready'] },
+      // The late phase joins only the nested day, which starts after it registers.
+      stepped:{ idle:true, steps:[1, 2, 3, 9, 10], restored:true, oneToken:true, ownToken:true,
+        again:false, result:'done',
+        trace:['open', 'prepare', 'ready', 'open', 'prepare', 'late', 'ready', 'stop', 'nested', 'stop'] }
+    });
+  });
+
 test('preflight blockers stop before focus, date, RNG, UID or campaign mutation',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
