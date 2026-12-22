@@ -509,6 +509,37 @@ test('repeated terms and selection history stay bounded without a generated dyna
   expect(result.bytes).toBeLessThan(32000);
 });
 
+test('a decision taken at once ends like the same decision reviewed first', async function ({ page }, testInfo) {
+  const rid = await start(page, testInfo, true);
+  const result = await page.evaluate(function (rid) {
+    const C = FB.governments.support, saved = FB.save.serialize();
+    function run(decide) {
+      FB.save.restore(JSON.parse(saved));
+      const s = FB.state, answers = {};
+      s.realms[rid].treasury.gold = 100;
+      C.openVacancy(s, rid, 'resign');
+      const ids = C.candidates(s, rid).filter(function (id) { return id !== s.player.charId; });
+      answers.nominated = decide(s, 'nominate', { candidateId:ids[0] });
+      const settled = JSON.stringify(s);
+      answers.twice = decide(s, 'nominate', { candidateId:ids[0] });
+      answers.early = decide(s, 'select', {});
+      answers.stranger = decide(s, 'recognize', { memberId:'nobody', candidateId:ids[0] });
+      answers.refusalsKeepState = settled === JSON.stringify(s);
+      answers.votes = C.members(s, rid).every(function (m) { return decide(s, 'recognize', { memberId:m.id, candidateId:ids[0] }); });
+      answers.selected = decide(s, 'select', {});
+      answers.delegate = C.delegate(s, rid) === s.chars[ids[0]];
+      return { answers:answers, state:JSON.stringify(s), rng:FB.getRngState(), uid:FB.getUidCounter() };
+    }
+    const reviewed = run(function (s, action, terms) { return C.apply(s, C.quote(s, rid, action, terms)); });
+    const atOnce = run(function (s, action, terms) { return C.decide(s, rid, action, terms); });
+    return { answers:atOnce.answers, sameAnswers:JSON.stringify(atOnce.answers) === JSON.stringify(reviewed.answers),
+      sameState:atOnce.state === reviewed.state, sameRng:JSON.stringify(atOnce.rng) === JSON.stringify(reviewed.rng),
+      sameUid:atOnce.uid === reviewed.uid, stamped:!!C.quote(FB.state, rid, 'select', {}).stamp };
+  }, rid);
+  expect(result).toEqual({ answers:{ nominated:true, twice:false, early:false, stranger:false, refusalsKeepState:true,
+    votes:true, selected:true, delegate:true }, sameAnswers:true, sameState:true, sameRng:true, sameUid:true, stamped:true });
+});
+
 test('an ordinary household replays a season across restore', async function ({ page }, testInfo) {
   const rid = await start(page, testInfo);
   const source = await page.evaluate(function () { return JSON.parse(FB.save.serialize()); });

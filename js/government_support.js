@@ -19,9 +19,11 @@
     if (m.principal.kind === 'character') return !!person(s, m.principal.id);
     return r.scopes.indexOf(m.principal.id) >= 0;
   }
+  // The saved records themselves, for a read in this file that keeps nothing.
+  function seated(s, r) { return r.members.filter(function (m) { return sitting(s, r, m); }); }
   C.members = function (s, rid) {
     var r = C.row(s, rid);
-    return r ? r.members.filter(function (m) { return sitting(s, r, m); }).map(copy) : [];
+    return r ? seated(s, r).map(copy) : [];
   };
   C.delegate = function (s, rid) {
     var r = C.row(s, rid), p = C.profile(s, rid), m = r && r.mandate;
@@ -80,11 +82,13 @@
     r.revision++;
     return true;
   };
-  C.quote = function (s, rid, action, terms) {
+  /* stamped: whether the answer is compared later and so keeps a copy of
+     everything it rests on. */
+  function review(s, rid, action, terms, stamped) {
     var r = C.row(s, rid), p = C.profile(s, rid), reason = null, cost = 0, selected = null;
     terms = copy(terms || {});
     if (!r || !p || !s.realms[rid] || !s.realms[rid].alive || !C.isDelegated(s, rid)) return null;
-    var members = C.members(s, rid), selection = r.selection;
+    var members = seated(s, r), selection = r.selection;
     if (!members.length || members.length !== r.members.length) reason = 'constituency_unresolved';
     else if (r.scopes.some(function (pid) { return s.owner[pid] !== rid || s.holder[pid] !== rid; }) && action !== 'repair_member') reason = 'occupied';
     if (action === 'nominate') {
@@ -121,12 +125,13 @@
           person(s, missing.principal.id)) reason = reason || 'not_repairable';
       else reason = reason === 'constituency_unresolved' ? null : reason;
     } else reason = reason || 'unsupported';
-    return { realmId:rid, action:action, terms:terms, stamp:stamp(s, rid), cost:cost,
+    return { realmId:rid, action:action, terms:terms, stamp:stamped ? stamp(s, rid) : null, cost:cost,
       funds:action === 'nominate' ? treasury(s, rid, terms.candidateId) : null,
       eligibility:action === 'nominate' ? C.eligible(s, rid, terms.candidateId) :
         action === 'select' && selection ? selection.nominations.map(function (id) { return [id, C.eligible(s, rid, id)]; }) : null,
       selectedId:selected, allowed:!reason, reason:reason };
-  };
+  }
+  C.quote = function (s, rid, action, terms) { return review(s, rid, action, terms, true); };
   function install(s, rid, cid, selectionId) {
     var r = C.row(s, rid), p = C.profile(s, rid), c = person(s, cid), realm = s.realms[rid];
     var generation = FB.realmRulerGeneration(s, rid) + 1;
@@ -145,7 +150,15 @@
   C.apply = function (s, reviewed) {
     if (!reviewed) return false;
     var fresh = C.quote(s, reviewed.realmId, reviewed.action, reviewed.terms);
-    if (!fresh || !fresh.allowed || !equal(fresh, reviewed)) return false;
+    return !!fresh && fresh.allowed && equal(fresh, reviewed) && commit(s, fresh);
+  };
+  /* A decision the community takes at once. Nothing can change between its
+     review and its commit, so it is reviewed once and compared with nothing. */
+  C.decide = function (s, rid, action, terms) {
+    var fresh = review(s, rid, action, terms, false);
+    return !!fresh && fresh.allowed && commit(s, fresh);
+  };
+  function commit(s, fresh) {
     var rid = fresh.realmId, r = C.row(s, rid), t = fresh.terms;
     if (fresh.action === 'nominate') {
       if (fresh.cost && (t.candidateId === s.player.charId
@@ -164,7 +177,7 @@
     }
     r.revision++;
     return true;
-  };
+  }
   C.initialize = function (s, definitions) {
     definitions.forEach(function (d) {
       if (!d.constituency || C.row(s, d.id)) return;

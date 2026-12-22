@@ -56,6 +56,8 @@
   function finite(n,lo,hi) { return typeof n === 'number' && isFinite(n) && n >= lo && n <= hi; }
   function id(n) { return typeof n === 'string' && n.length <= 128 && /^[a-z][a-z0-9_]*$/.test(n); }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  // For the flat number tables of a policy and of a candidate's facts.
+  function copyTable(o) { return Object.assign({},o); }
   function freeze(o) {
     Object.keys(o).forEach(function (k) { if (o[k] && typeof o[k] === 'object') freeze(o[k]); });
     return Object.freeze(o);
@@ -395,8 +397,8 @@
     if (errors.length || !Array.isArray(traits) || traits.length > 128 || traits.some(function (t) { return !id(t); }) ||
         inputs.aim !== undefined && inputs.aim !== null && !id(inputs.aim)) throw new Error('Invalid AI preference inputs.');
     if (!Array.isArray(candidates) || candidates.length > 2048) throw new Error('AI decisions accept at most 2048 candidates.');
-    var parameters = copy(d.parameters), applied = [], identity = Object.create(null);
-    var investment = {buildingRoleWeights:copy(d.buildingRoleWeights || {}),benefitWeights:copy(d.benefitWeights || {})};
+    var parameters = copyTable(d.parameters), applied = [], identity = Object.create(null);
+    var investment = {buildingRoleWeights:copyTable(d.buildingRoleWeights),benefitWeights:copyTable(d.benefitWeights)};
     traits.forEach(function (t) { identity[t] = true; });
     d.adjustments.forEach(function (a) {
       if (a.kind === 'trait' ? !identity[a.id] : a.id !== inputs.aim) return;
@@ -443,7 +445,7 @@
         required.forEach(function (k) { parts[k] = candidate.facts[k] * d.weights[k]; score += parts[k]; });
         score = Math.max(0,score);
       }
-      return {id:candidate.id,eligible:candidate.eligible,facts:copy(candidate.facts),components:parts,score:score,index:index};
+      return {id:candidate.id,eligible:candidate.eligible,facts:copyTable(candidate.facts),components:parts,score:score,index:index};
     });
     if (errors.length) throw new Error(errors.join(' '));
     var ranking = rows.filter(function (r) { return r.eligible; });
@@ -454,7 +456,8 @@
       }
       return d.tieBreak === 'id' ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.index - b.index;
     });
-    var report = {policyId:policy.id,family:d.family,mode:d.mode,definition:copy(d),parameters:parameters,adjustments:applied,investment:investment,
+    // A compiled definition is frozen through and through, so a report hands it out as it is.
+    var report = {policyId:policy.id,family:d.family,mode:d.mode,definition:d,parameters:parameters,adjustments:applied,investment:investment,
       candidates:rows,ranking:ranking.map(function (r) { return {id:r.id,weight:r.score}; }),
       totalWeight:ranking.reduce(function (sum,r) { return sum + r.score; },0)};
     if (d.family === 'tactics') report.tactics = {neutralMargin:d.parameters.engagementMargin,

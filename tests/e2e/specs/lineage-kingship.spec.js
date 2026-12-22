@@ -204,7 +204,7 @@ test('conquest needs enrollment and separate assent; transformation preserves pr
 test('a field host hears the living interests once and still counts only counties that assented', async function ({ page }, testInfo) {
   await start(page, testInfo);
   const result = await page.evaluate(function () {
-    const s = FB.state, S = FB.governmentSelection, rid = 'cashel_local_476', constituency = S.constituency;
+    const s = FB.state, S = FB.governmentSelection, rid = 'cashel_local_476', interests = S.interests;
     const unassented = Object.keys(FB.world.adj.exeter).filter(function (pid) {
       return !FB.world.byId[pid].wasteland && s.owner[pid] && s.owner[pid] !== 'player' && pid !== 'cashel';
     }).sort()[0];
@@ -217,7 +217,7 @@ test('a field host hears the living interests once and still counts only countie
     const territory = { counties:['cashel', 'exeter', unassented, foreign], blocked:[], rally:'cashel',
       eligible:['cashel', 'exeter', unassented, foreign] };
     let heard = 0;
-    S.constituency = function () { heard++; return constituency.apply(this, arguments); };
+    S.interests = function () { heard++; return interests.apply(this, arguments); };
     function host(eligible) {
       heard = 0;
       const men = FB.aiBaseHost(s, rid, Object.assign({}, territory, { eligible:eligible }));
@@ -234,7 +234,7 @@ test('a field host hears the living interests once and still counts only countie
       const refused = host(territory.eligible), none = S.recognizedCounties(s, rid, territory.eligible);
       return { all:all, assented:assented, one:one, each:each, listed:listed, outside:outside.men,
         narrowed:narrowed.men, refused:refused.men, none:none };
-    } finally { S.constituency = constituency; }
+    } finally { S.interests = interests; }
   });
   expect(result.each).toEqual(['cashel', 'exeter']);
   expect(result.listed).toEqual(result.each);
@@ -246,6 +246,26 @@ test('a field host hears the living interests once and still counts only countie
   expect(result.narrowed).toBe(result.one.men);
   expect(result.refused).toBe(0);
   expect(result.none).toBeNull();
+});
+
+test('the interests read in place say the same as the copies handed out, and the copies are detached', async function ({ page }, testInfo) {
+  await start(page, testInfo);
+  const result = await page.evaluate(function () {
+    const s = FB.state, S = FB.governmentSelection, rid = 'cashel_local_476';
+    FB.realmHeldCounties(s, rid).forEach(function (pid) { FB.setCountySupport(s, pid, 40); });
+    const before = JSON.stringify(s), recognized = S.recognized(s, rid);
+    const rows = S.constituency(s, rid), same = JSON.stringify(rows) === JSON.stringify(S.interests(s, rid));
+    S.interests(s, rid).forEach(function (row) { row.weight = 0; row.active = false; });
+    rows.forEach(function (row) { row.weight = 0; row.principal.id = 'nobody'; row.scope.id = 'nowhere'; });
+    const untouched = before === JSON.stringify(s) && S.recognized(s, rid) === recognized;
+    // Each hearing follows the live support, not an earlier answer.
+    FB.realmHeldCounties(s, rid).forEach(function (pid) { FB.setCountySupport(s, pid, -100); });
+    const refused = S.recognized(s, rid);
+    FB.realmHeldCounties(s, rid).forEach(function (pid) { FB.setCountySupport(s, pid, 40); });
+    return { rows:rows.length, same:same, recognized:recognized, untouched:untouched, refused:refused, again:S.recognized(s, rid) };
+  });
+  expect(result.rows).toBeGreaterThan(0);
+  expect(result).toMatchObject({ same:true, recognized:true, untouched:true, refused:false, again:true });
 });
 
 test('optional save state stays absent and malformed selection fails on a detached copy', async function ({ page }, testInfo) {

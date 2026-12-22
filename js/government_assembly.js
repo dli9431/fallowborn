@@ -97,9 +97,9 @@
       var local = m.scope.reduce(function (n, pid) { return n + FB.countyPopularSupport(s, pid); }, 0) / m.scope.length;
       var proposer = candidates.length ? Math.max(-10, Math.min(10, (Number(s.chars[candidates[0]].skills.dip) || 0) - 4)) : 0;
       var candidate = policy && policy.support + local / 2 + proposer >= 50 && candidates.length ? candidates[0] : null;
-      C.apply(s, C.quote(s, rid, 'recognize', { memberId:m.id, candidateId:candidate }));
+      C.decide(s, rid, 'recognize', { memberId:m.id, candidateId:candidate });
     });
-    return C.apply(s, C.quote(s, rid, 'select', {}));
+    return C.decide(s, rid, 'select', {});
   };
   C.recognitionQuote = function (s, rid) {
     var q = C.quote(s, rid, 'select', {}), r = C.row(s, rid);
@@ -127,7 +127,7 @@
     }
     if (r.selection && r.selection.status === 'open' && !occupied(s, rid)) {
       C.candidates(s, rid).forEach(function (id) {
-        if (id !== s.player.charId && r.selection.nominations.indexOf(id) < 0) C.apply(s, C.quote(s, rid, 'nominate', { candidateId:id }));
+        if (id !== s.player.charId && r.selection.nominations.indexOf(id) < 0) C.decide(s, rid, 'nominate', { candidateId:id });
       });
       C.recognition(s, rid);
     }

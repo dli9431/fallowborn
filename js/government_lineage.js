@@ -25,7 +25,7 @@
       var base = G.strategy('consent', 'delegated').decision(s, rid, c);
       if (!p || !okay) return { allowed:false, reason:'local_recognition_required', required:[], approvals:{} };
       if (p.reserved.indexOf(c.operation) < 0) return base;
-      var rows = S.constituency(s, rid).filter(function (m) { return m.active; }), approvals = {};
+      var rows = S.interests(s, rid).filter(function (m) { return m.active; }), approvals = {};
       var data = S.state(s, rid);
       rows.forEach(function (m) { approvals[m.id] = data.recognition.consents.indexOf(m.id) >= 0; });
       var actor = c.actor, valid = actor && (actor.kind === 'realm' ? actor.id === rid :

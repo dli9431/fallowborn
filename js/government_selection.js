@@ -278,13 +278,22 @@
     }
     return null;
   }
-  S.constituency = function (s, rid) {
+  /* The living interests for engine readers that only look and keep nothing:
+     scope and principal are the saved records themselves. */
+  S.interests = function (s, rid) {
     var data = S.state(s, rid);
     return data ? data.members.map(function (row) {
       var who = principal(s, rid, row), inScope = row.scope.kind === 'realm'
         ? !!realm(s, rid) && realm(s, rid).alive : s.owner[row.scope.id] === rid;
-      return Object.assign(copy(row), { currentPrincipal:who, active:!!who && inScope });
+      return Object.assign({}, row, { currentPrincipal:who, active:!!who && inScope });
     }) : [];
+  };
+  // The same rows with a scope and principal of their own, for reviews and the UI.
+  S.constituency = function (s, rid) {
+    return S.interests(s, rid).map(function (row) {
+      row.principal = copy(row.principal); row.scope = copy(row.scope);
+      return row;
+    });
   };
   function candidateFacts(s, rid, id) {
     var t = tree(s, rid), m = t && t.members[id], c = memberCharacter(s, m);
@@ -328,13 +337,14 @@
     else c.gold -= amount;
     return true;
   }
-  function response(s, rid, row, id, offer) {
+  /* Why this interest refuses the candidate on these terms, or null. */
+  function refusal(s, rid, row, id, offer) {
     var p = S.profile(s, rid), rule = p.members.filter(function (m) { return m.id === (row.templateId || row.id); })[0];
     var facts = candidateFacts(s, rid, id);
     var support = row.scope.kind === 'county' ? FB.countyPopularSupport(s, row.scope.id) :
       FB.realmHeldCounties(s, rid).reduce(function (n, pid) { return n + FB.countyPopularSupport(s, pid); }, 0) /
         Math.max(1, FB.realmHeldCounties(s, rid).length);
-    var blocked = !row.active ? 'principal_unavailable' :
+    return !row.active ? 'principal_unavailable' :
       !facts || !eligible(s, rid, tree(s, rid).members[id], true) ? 'ineligible' :
       realm(s, rid).liege || FB.realmWars(s, rid).some(function (war) {
         return Object.keys(war.occupations || {}).some(function (pid) {
@@ -343,13 +353,16 @@
       }) ? 'external_coercion' : support < rule.minimumSupport ? 'local_refusal' :
       facts.martial < rule.minimumMartial ? 'candidate_refusal' :
       offer.levy > rule.maximumLevy || offer.revenue > rule.maximumRevenue ? 'terms_refused' : null;
+  }
+  function response(s, rid, row, id, offer) {
+    var blocked = refusal(s, rid, row, id, offer);
     return { memberId:row.id, principal:row.currentPrincipal, candidateId:blocked ? null : id,
       reason:blocked, terms:copy(offer) };
   }
   S.winner = function (s, rid) {
     var data = S.state(s, rid), p = S.profile(s, rid), v = data && data.vacancy;
     if (!v || !p || v.status === 'resolved' || v.generation !== generation(s, rid)) return null;
-    var members = S.constituency(s, rid), full = data.members.reduce(function (n, m) { return n + m.weight; }, 0);
+    var members = S.interests(s, rid), full = data.members.reduce(function (n, m) { return n + m.weight; }, 0);
     var active = members.filter(function (m) { return m.active; });
     var total = active.reduce(function (n, m) { return n + m.weight; }, 0);
     if (!total || total < full * p.quorum) return null;
@@ -359,7 +372,7 @@
         var vote = v.support[m.id];
         return n + (vote && vote.candidateId === id &&
           JSON.stringify(vote.principal) === JSON.stringify(m.currentPrincipal) &&
-          !response(s, rid, m, id, vote.terms).reason ? m.weight : 0);
+          !refusal(s, rid, m, id, vote.terms) ? m.weight : 0);
       }, 0);
       if (weight >= total * p.consensus && weight > bestWeight) { best = id; bestWeight = weight; }
     });
@@ -473,7 +486,7 @@
     q.allowed = !q.reasonId; q.reason = S.reason(q.reasonId); return q;
   };
   function recognition(s, rid, id, votes, offer) {
-    var p = S.profile(s, rid), members = S.constituency(s, rid), total = 0, support = 0, scopes = [], consents = [];
+    var p = S.profile(s, rid), members = S.interests(s, rid), total = 0, support = 0, scopes = [], consents = [];
     members.forEach(function (m) {
       if (!m.active) return;
       total += m.weight;
@@ -561,13 +574,13 @@
     var data = S.state(s, rid), row = data && data.recognition, t = tree(s, rid), p = S.profile(s, rid);
     if (!row || !t || !p || row.generation !== generation(s, rid) || row.memberId !== t.rulerMemberId || !alive(s, incumbent(s, rid)) ||
         data.vacancy && data.vacancy.generation === generation(s, rid) && data.vacancy.status !== 'resolved') return false;
-    var live = S.constituency(s, rid), weight = 0, total = 0, full = data.members.reduce(function (n, m) { return n + m.weight; }, 0);
+    var live = S.interests(s, rid), weight = 0, total = 0, full = data.members.reduce(function (n, m) { return n + m.weight; }, 0);
     live.forEach(function (m) {
       if (!m.active) return;
       total += m.weight;
       var saved = row.principals.filter(function (who) { return who.id === m.id; })[0];
       if (saved && JSON.stringify(saved.principal) === JSON.stringify(m.currentPrincipal) &&
-          !response(s, rid, m, row.memberId, row.terms).reason) weight += m.weight;
+          !refusal(s, rid, m, row.memberId, row.terms)) weight += m.weight;
     });
     return !!total && total >= full * p.quorum && weight >= total * p.consensus;
   }

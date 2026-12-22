@@ -142,13 +142,20 @@ test('ordered, first and weighted selection preserve eligibility, explicit rolls
     const zero = P.report(P.compile('weighted',data),[{id:'zero',eligible:true,facts:{score:0}}]);
     const first = P.report(P.resolve(null,null,'war'),[{id:'z',eligible:true,facts:{}},{id:'a',eligible:true,facts:{}}]);
     const ordered = P.report(P.compile('ordinary_expansion',FBDATA),[{id:'z',eligible:true,facts:{aggression:0}},{id:'a',eligible:true,facts:{aggression:0}}]);
+    // The numbers of a report are its own; its definition is the frozen policy itself.
     report.parameters.baseScore = 0;
-    return {picks:picks,zero:P.pick(zero),first:P.pick(first),ordered:P.pick(ordered),invalidRoll:invalidRoll,missing:missing,
+    report.candidates.forEach(function (row) { row.facts.score = -1; });
+    const investment = P.resolve(null,null,'investment'), invested = P.report(investment,[]);
+    invested.investment.buildingRoleWeights.probe = 1; invested.investment.benefitWeights.probe = 1;
+    const kept = JSON.stringify(P.report(investment,[]).investment);
+    return {definition:report.definition === P.compile('weighted',data).definition,
+      frozen:Object.isFrozen(report.definition) && Object.isFrozen(report.definition.adjustments) && Object.isFrozen(report.definition.weights),
+      ownWeights:!kept.includes('probe'),picks:picks,zero:P.pick(zero),first:P.pick(first),ordered:P.pick(ordered),invalidRoll:invalidRoll,missing:missing,
       duplicate:duplicate,unknown:unknown,overflow:overflow,adjusted:params.parameters,applied:params.adjustments,
       isolated:P.resolve(null,null,'research').definition.parameters.baseScore === 10,
       pure:before === JSON.stringify(candidates) && rng === FB.getRngState() && uid === FB.getUidCounter()};
   });
-  expect(result).toMatchObject({picks:['a','a','b','b'],zero:null,first:'z',ordered:'a',invalidRoll:true,missing:true,
+  expect(result).toMatchObject({definition:true,frozen:true,ownWeights:true,picks:['a','a','b','b'],zero:null,first:'z',ordered:'a',invalidRoll:true,missing:true,
     duplicate:true,unknown:true,overflow:true,adjusted:{chance:1,maximumCommitments:1},isolated:true,pure:true});
   expect(result.applied).toHaveLength(3);
 });
