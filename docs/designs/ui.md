@@ -828,6 +828,8 @@ view and a resize drop the rest of it, a pinch follows the fingers directly, and
 with reduced motion the zoom is set at once, as by `FB.map.zoomIn` and `FB.map.zoomOut`. A wheel
 event counts by its size: 100 pixels or three lines are one step of 1.18, at most three steps an
 event, so the small events of a touchpad zoom a little each; sideways scrolling does not zoom.
+The Scroll zoom speed setting (`FB.map.scrollZoomSpeed`) multiplies those steps, not those of the
+buttons, the keys or a pinch on a touchscreen.
 
 While zooming, the tiles already present are stretched to the new zoom and no tile is painted;
 the level matching the new zoom is chosen and painted once the zoom has been still for 200 ms,
@@ -1899,7 +1901,8 @@ form controls, and compact metadata share a higher-contrast parchment helper-tex
 Each has a browser-local custom color that applies live without replacing gold accents or
 semantic gain, danger, and warning colors. Settings also owns a dedicated Map section with the
 Map detail choice (Full or Simple, a native select whose hint explains the two or says why Full
-shows as Simple on this device; see Map tiles) and the
+shows as Simple on this device; see Map tiles), Scroll zoom speed (a slider from 25% to 300% of the
+normal step, left out on touch devices, kept in `fb_ui` as `scrollZoomSpeed`) and the
 browser-local realm-map color and fill-opacity controls. The latter set the
 focus outline and the independent player realm's displayed political fill without mutating
 saved political state; lowering opacity reveals terrain while keeping the outline clear.

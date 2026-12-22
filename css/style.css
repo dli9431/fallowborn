@@ -6764,6 +6764,7 @@ div.review-person, .review-static-row {
 .form-row { display: flex; flex-direction: column; gap: var(--ui-space-small); min-width: 0; }
 .form-row > .form-row-label { display: block; margin: 0; color: var(--helper-text-color); font-size: var(--ui-label-size); overflow-wrap: anywhere; }
 .form-row > select, .form-row > input:not([type="checkbox"]):not([type="radio"]) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+.form-row > input[type="range"] { min-height: 44px; margin: 0; }
 .form-row > .form-row-hint { color: var(--helper-text-color); font-size: var(--ui-label-size); overflow-wrap: anywhere; }
 .form-row > .form-row-error { color: var(--ui-danger-color); font-size: var(--ui-label-size); overflow-wrap: anywhere; }
 .form-row > .form-row-hint:empty, .form-row > .form-row-error:empty { display: none; }

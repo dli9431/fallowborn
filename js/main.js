@@ -5495,6 +5495,7 @@ FB.CHANGELOG = [
     realmHighlightColor:'#e8dec4',
     realmHighlightOpacity:1,
     mapDetail:null, // 'full' or 'simple' once chosen; null follows FBDATA.mapDetail
+    scrollZoomSpeed:1, // how far a scroll zooms the map, against the normal step
     musicChoice:null,
     musicVolume:0.55,
     musicBackgroundPlayback:false,
@@ -5572,6 +5573,11 @@ FB.CHANGELOG = [
       }
       G.uiPrefs.mapDetail = storedUiPrefs.mapDetail === 'full' ||
         storedUiPrefs.mapDetail === 'simple' ? storedUiPrefs.mapDetail : null;
+      if (typeof storedUiPrefs.scrollZoomSpeed === 'number' &&
+          isFinite(storedUiPrefs.scrollZoomSpeed)) {
+        // FB.map.scrollZoomSpeed keeps it within the limits
+        G.uiPrefs.scrollZoomSpeed = storedUiPrefs.scrollZoomSpeed;
+      }
       G.uiPrefs.musicChoice = storedUiPrefs.musicChoice === 'on' ||
         storedUiPrefs.musicChoice === 'off' ? storedUiPrefs.musicChoice : null;
       if (typeof storedUiPrefs.musicVolume === 'number') {

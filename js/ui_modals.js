@@ -35633,6 +35633,11 @@ window.FB = window.FB || {};
       }
       return FB.T('Full paints terrain, coasts and rivers. Simple uses less memory and power.');
     }
+    function scrollZoomHint(percent) {
+      return FB.T('{percent}% of the normal speed. How far each scroll of the mouse wheel or touchpad zooms the map.',
+        { percent:percent });
+    }
+    const scrollZoomPercent = Math.round(FB.map.scrollZoomSpeed() * 100);
     let h = '<div class="gm-body-text"><p>' + (desktopKeyboard
       ? esc(FB.T('How quickly the days flow while time runs — on a keyboard, −/+ change it at any time.'))
       : esc(FB.T('How quickly the days flow while time runs.'))) +
@@ -35680,6 +35685,12 @@ window.FB = window.FB || {};
           (FB.mapTiles.detail() === 'full' ? '' : ' selected') + '>' + esc(FB.TC('map detail', 'Simple')) +
           '</option></select>',
         hint:mapDetailHint() })) : '') +
+      // a touch device zooms with a pinch, which follows the fingers
+      (FB.isTouch ? '' : SH.formRowsHtml(SH.formRow({ id:'set-scroll-zoom', label:FB.T('Scroll zoom speed'),
+        control:'<input type="range" id="set-scroll-zoom" min="' + FB.map.SCROLL_ZOOM_MIN * 100 + '" max="' +
+          FB.map.SCROLL_ZOOM_MAX * 100 + '" step="25" value="' + scrollZoomPercent +
+          '" aria-describedby="set-scroll-zoom-hint">',
+        hint:scrollZoomHint(scrollZoomPercent) }))) +
       '<div class="realm-highlight-summary"><span id="set-realm-highlight-swatch" ' +
       'class="realm-highlight-swatch" style="background-color:' +
       esc(realmHighlightColor) + '" aria-hidden="true"></span><p class="adesc">' +
@@ -35901,6 +35912,17 @@ window.FB = window.FB || {};
         const hint = $('set-map-detail-hint');
         if (hint) hint.textContent = mapDetailHint();
       };
+    }
+    const scrollZoom = $('set-scroll-zoom');
+    if (scrollZoom) {
+      scrollZoom.addEventListener('input', function () {
+        G.uiPrefs.scrollZoomSpeed = Number(scrollZoom.value) / 100;
+        $('set-scroll-zoom-hint').textContent = scrollZoomHint(Number(scrollZoom.value));
+      });
+      scrollZoom.addEventListener('change', function () {
+        G.uiPrefs.scrollZoomSpeed = Number(scrollZoom.value) / 100;
+        G.saveUiPrefs();
+      });
     }
     if ($('set-music-enabled')) {
       $('set-music-enabled').addEventListener('change', function () {

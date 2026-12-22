@@ -51,7 +51,7 @@ Open `index.html` in any modern browser. That's it — no build step, no server,
 - **Desktop (mouse):** drag to pan the map, scroll to zoom (county names appear as you zoom
   in — small counties name themselves only close up; closer still, settlements appear as
   generated emblems — towns, cities, and villages you can click for their sheet), click
-  provinces for details.
+  provinces for details. **Settings → Map → Scroll zoom speed** sets how far each scroll zooms.
 - **Desktop (keyboard only):** fully playable without a mouse —
   arrows pan · Shift+arrows hop between neighboring provinces · `PgUp`/`PgDn` zoom · `H` center
   home · `Enter` selects the province at screen center · `T` `G` `B` `Y` `N` `U` open the

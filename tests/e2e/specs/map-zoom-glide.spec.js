@@ -1,6 +1,6 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, ['js/mapview.js', 'js/ui_misc.js']);
+dependsOnRuntime(__filename, ['js/mapview.js', 'js/ui_misc.js', 'js/ui_modals.js', 'js/main.js', 'css/style.css']);
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
@@ -152,4 +152,35 @@ test('the wheel and the buttons glide to their zoom around the pointer', async f
     });
   });
   expect(reduced, 'with reduced motion the zoom is set at once').toBeCloseTo(1.18, 6);
+
+  // the setting changes what a scroll does, not what a button does
+  await page.locator('#btn-menu').click();
+  await page.locator('#m-settings').click();
+  const slider = page.locator('#set-scroll-zoom');
+  await expect(page.locator('label[for="set-scroll-zoom"]')).toHaveText('Scroll zoom speed');
+  await expect(slider).toHaveValue('100');
+  expect((await slider.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await slider.fill('200');
+  await expect(page.locator('#set-scroll-zoom-hint')).toContainText('200%');
+  const set = await page.evaluate(function () {
+    return window.glideCheck.stage(function (t) {
+      const prefs = FB.game.uiPrefs, out = {
+        stored:JSON.parse(localStorage.getItem(FB.storageKey('fb_ui'))).scrollZoomSpeed
+      };
+      t.begin(); t.wheel(-100);
+      out.wheel = FB.map.zoom / 4;
+      t.begin(); FB.map.glideIn();
+      out.button = FB.map.zoom / 4;
+      out.odd = ['fast', null, 0, 99].map(function (value) {
+        prefs.scrollZoomSpeed = value;
+        return FB.map.scrollZoomSpeed();
+      });
+      prefs.scrollZoomSpeed = 1;
+      return out;
+    });
+  });
+  expect(set.stored).toBe(2);
+  expect(set.wheel).toBeCloseTo(1.18 * 1.18, 6);
+  expect(set.button).toBeCloseTo(1.35, 6);
+  expect(set.odd, 'a faulty stored value').toEqual([1, 1, 0.25, 3]);
 });

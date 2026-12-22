@@ -2964,9 +2964,16 @@ window.FB = window.FB || {};
     const steps = -(e.deltaY || 0) / notch;
     return e.ctrlKey ? FB.clamp(steps * WHEEL_PINCH, -1, 1) : FB.clamp(steps, -WHEEL_MOST, WHEEL_MOST);
   }
+  /* The player's own pace for those steps (Settings, Scroll zoom speed), 1 for
+     the normal one. */
+  M.SCROLL_ZOOM_MIN = 0.25; M.SCROLL_ZOOM_MAX = 3;
+  M.scrollZoomSpeed = function () {
+    const prefs = FB.game && FB.game.uiPrefs, speed = prefs && prefs.scrollZoomSpeed;
+    return typeof speed === 'number' && isFinite(speed) ? FB.clamp(speed, M.SCROLL_ZOOM_MIN, M.SCROLL_ZOOM_MAX) : 1;
+  };
   function onWheel(e) {
     e.preventDefault();
-    const steps = wheelSteps(e);
+    const steps = wheelSteps(e) * M.scrollZoomSpeed();
     if (!steps) return;
     M.wheelActive = true;
     if (M.wheelTimer !== null) window.clearTimeout(M.wheelTimer);
