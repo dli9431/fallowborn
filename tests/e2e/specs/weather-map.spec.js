@@ -152,7 +152,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
           M.centerOn('ajaccio', zoom, true);
           M.render();
           const w = el.width = M.canvas.width, h = el.height = M.canvas.height, c = el.getContext('2d');
-          O.under(c, M.viewX, M.viewY, M.zoom, false);
+          O.under(c, M.viewX, M.viewY, M.zoom);
           const data = c.getImageData(0, 0, w, h).data, found = { ink:0, sea:0 };
           for (let i = 0; i < w * h; i++) {
             if (data[i * 4 + 3] < 40) continue;

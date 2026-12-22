@@ -47,7 +47,7 @@ window.FB = window.FB || {};
   const MOTION_MS = 50, MOTION_SPRITES = 36;
 
   const O = { view:null, motion:false,
-    stats:{ paints:0, slices:0, slowestSlice:0, recolors:0, backdrops:0, strokes:0, signs:0, icons:0, tries:0 } };
+    stats:{ paints:0, slices:0, slowestSlice:0, recolors:0, strokes:0, signs:0, icons:0, tries:0 } };
   FB.mapOverlays = O;
 
   function now() { return window.performance && performance.now ? performance.now() : Date.now(); }
@@ -199,7 +199,7 @@ window.FB = window.FB || {};
 
   /* ---------- the season: wash, weather field and front depth ---------- */
   // later: what follows a finished season, each step a task of its own
-  let season = null, job = null, timer = null, wash = null, later = [];
+  let season = null, job = null, timer = null, wash = null, later = [], serials = 0;
 
   function sameWorld(s) { return !!s && s.world === FB.world && s.state === FB.state; }
   function isCurrent(s) {
@@ -215,7 +215,6 @@ window.FB = window.FB || {};
     stopJob();
     season = null; rows = null; anyWeather = null; compiled = null; picked = null; spots = {};
     dropWash();
-    dropSimple();
     if (FB.mapIcons) FB.mapIcons.reset();
   };
 
@@ -343,7 +342,6 @@ window.FB = window.FB || {};
       for (let k = 0; k < N; k++) {
         const a = sum[k * 4 + 3];
         if (a < 0.004) continue;
-        s.cover[k] = 1;
         data[k * 4] = sum[k * 4] / a;
         data[k * 4 + 1] = sum[k * 4 + 1] / a;
         data[k * 4 + 2] = sum[k * 4 + 2] / a;
@@ -359,7 +357,7 @@ window.FB = window.FB || {};
     const w = FB.world, d = FB.state.date, W = Math.ceil(w.W / CELL), H = Math.ceil(w.H / CELL);
     job = { world:w, state:FB.state, year:d.year, season:d.season, W:W, H:H,
       ids:Object.keys(FBDATA.weatherKinds || {}), kind:new Uint8Array(W * H), depth:new Float32Array(W * H),
-      cover:new Uint8Array(W * H), serial:++serials, strokes:null, signs:{} };
+      serial:++serials, strokes:null, signs:{} };
     job.steps = seasonSteps(job);
     timer = setTimeout(slice, 0);
   }
@@ -393,19 +391,13 @@ window.FB = window.FB || {};
     if (later.length) timer = setTimeout(slice, 0);
     else FB.map.request();
   }
-  /* New county colors, or Simple's picture with the new wash: painted before
-     the frame that shows them, so that the frame stays short. */
+  /* The new county colors of the Weather view, painted before the frame that
+     shows them, so that the frame stays short. */
   function afterSeason() {
-    const M = FB.map;
-    let steps = [];
-    if (O.view === 'weather') {
-      steps = M.ownerOf ? M.recolorSteps() : null;
-      if (steps) O.stats.recolors++; else steps = [function () { recolor(true); }];
-    } else if (washed() && !(FB.mapTiles && FB.mapTiles.active())) {
-      steps.push(function () {
-        simpleSteps(M.simpleImage()).forEach(function (step) { steps.push(step); });
-      });
-    }
+    if (O.view !== 'weather') return [];
+    const steps = FB.map.ownerOf ? FB.map.recolorSteps() : null;
+    if (!steps) return [function () { recolor(true); }];
+    O.stats.recolors++;
     return steps;
   }
   O.pending = function () { return !!job || later.length > 0; };
@@ -420,8 +412,6 @@ window.FB = window.FB || {};
      resources. Paints nothing. */
   O.frame = function () {
     marks = null;
-    // the tiles carry the wash themselves
-    if (simple && FB.mapTiles && FB.mapTiles.active()) dropSimple();
     if (!live()) { showLayer(); return; }
     if (FB.game && FB.game.fastForwarding) return;
     if (weatherShown() && !isCurrent(season) && !isCurrent(job)) startSeason();
@@ -469,17 +459,6 @@ window.FB = window.FB || {};
     washPlace = place;
     if (wash) wash.style.transform = place;
   };
-
-  /* ---------- the wash in the finished pictures ----------
-     washId names the season whose wash the pictures should carry, 0 for
-     none. While the first season of a world is prepared it stays as it was. */
-  let washId = 0, serials = 0, simple = null;
-  function showWash(id) {
-    if (id === washId) return;
-    washId = id;
-    if (!id) dropSimple();
-    if (FB.mapTiles) FB.mapTiles.washChanged();
-  }
   /* Switched off, the weather holds no canvases: on a phone their bytes can
      decide how sharp the map tiles are. Switched on, it is prepared again. */
   function freeWeather() {
@@ -493,148 +472,6 @@ window.FB = window.FB || {};
     if (!weatherShown()) freeWeather();
     showLayer();
   }
-  function washed() {
-    return !!washId && sameWorld(season) && season.serial === washId && !!wash && !!wash.width;
-  }
-  /* Lay the wash over a canvas of this size that shows the world from sx, sy
-     at z pixels a cell, or over one box of its pixels. */
-  function drawWash(ctx, sx, sy, z, width, height, quality, box) {
-    const W = season.W, H = season.H, part = box || [0, 0, width, height];
-    const x0 = Math.max(0, Math.floor((sx + part[0] / z) / CELL) - 2);
-    const y0 = Math.max(0, Math.floor((sy + part[1] / z) / CELL) - 2);
-    const x1 = Math.min(W, Math.ceil((sx + part[2] / z) / CELL) + 2);
-    const y1 = Math.min(H, Math.ceil((sy + part[3] / z) / CELL) + 2);
-    if (x1 <= x0 || y1 <= y0) return;
-    const smooth = ctx.imageSmoothingEnabled;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = quality;
-    ctx.drawImage(wash, x0, y0, x1 - x0, y1 - y0, (x0 * CELL - sx) * z, (y0 * CELL - sy) * z,
-      (x1 - x0) * CELL * z, (y1 - y0) * CELL * z);
-    ctx.imageSmoothingQuality = 'low';
-    ctx.imageSmoothingEnabled = smooth;
-  }
-  /* Whether the wash covers any of a part of the world, in world cells. */
-  O.washTouches = function (wx, wy, width, height) {
-    if (!washed()) return false;
-    const s = season, x0 = Math.max(0, Math.floor(wx / CELL) - 2), x1 = Math.min(s.W, Math.ceil((wx + width) / CELL) + 2);
-    const y1 = Math.min(s.H, Math.ceil((wy + height) / CELL) + 2);
-    for (let y = Math.max(0, Math.floor(wy / CELL) - 2); y < y1; y++) {
-      for (let k = y * s.W + x0, end = y * s.W + x1; k < end; k++) if (s.cover[k]) return true;
-    }
-    return false;
-  };
-  /* Lay the wash into the finished view of a map tile. True when it did. */
-  O.washTile = function (ctx, e) {
-    if (!O.washTouches(e.x0, e.y0, e.cw, e.ch)) return false;
-    drawWash(ctx, e.x0, e.y0, e.s, e.w, e.h, 'high');
-    return true;
-  };
-  function dropSimple() {
-    if (simple) { simple.canvas.width = 0; simple.canvas.height = 0; }
-    simple = null;
-  }
-  /* Without map tiles: the world image a frame draws, with the wash laid
-     over it. One copy is kept, and painted again only when the season, the
-     image or part of it changed. A few counties are brought up to date in the
-     frame that shows them, which costs no more than drawing them over the copy
-     and is done once. More takes longer than a frame should, so an animation
-     frame leaves it to tasks of their own. Until they are done it shows the
-     copy with the changed parts drawn over it (O.patch), or the plain image
-     with the wash laid over the whole view (O.under). A browser that gave no
-     canvas for the copy is not asked again. */
-  let noCopy = false;
-  function fewCells(rects) {
-    return rects.reduce(function (sum, q) { return sum + q[2] * q[3]; }, 0) <= SIMPLE_CELLS;
-  }
-  function outOfDate(source) {
-    return !simple || simple.source !== source || simple.id !== washId || !simple.rects ||
-      simple.canvas.width !== source.width || simple.canvas.height !== source.height;
-  }
-  /* Whether O.backdrop gives an image that needs no wash over it. */
-  O.dressed = function (source) {
-    return !washed() || !live() || !outOfDate(source);
-  };
-  /* Over the copy, in world cells: the parts of the image that changed since,
-     each with its wash. */
-  O.patch = function (ctx, source) {
-    if (!washed() || !live() || outOfDate(source)) return;
-    // magnified smoothly, a changed cell also shows half a cell beyond its own
-    simple.rects.forEach(function (q) { washedPart(ctx, source, [q[0] - 1, q[1] - 1, q[2] + 2, q[3] + 2]); });
-  };
-  O.backdrop = function (source) {
-    if (!washed() || !live()) return source;
-    const fresh = outOfDate(source);
-    if (!fresh && !simple.rects.length) return simple.canvas;
-    if ((FB.map.inFrame || FB.map.inPart) && (fresh || !fewCells(simple.rects))) {
-      if (!noCopy && !job && !later.length) {
-        later = afterSeason();
-        timer = setTimeout(slice, 0);
-      }
-      return fresh ? source : simple.canvas;
-    }
-    const rects = fresh ? [[0, 0, source.width, source.height]] : simple.rects;
-    if (!simpleCanvas(source)) return source;
-    rects.forEach(function (q) { washedPart(simple.ctx, source, q); });
-    simpleDone(source);
-    return simple.canvas;
-  };
-  function simpleCanvas(source) {
-    if (!simple) {
-      const canvas = document.createElement('canvas');
-      simple = { canvas:canvas, ctx:canvas.getContext('2d') };
-    }
-    if (!simple.ctx) { simple = null; noCopy = true; return false; }
-    if (simple.canvas.width !== source.width) simple.canvas.width = source.width;
-    if (simple.canvas.height !== source.height) simple.canvas.height = source.height;
-    return true;
-  }
-  function washedPart(c, source, q) {
-    c.save();
-    c.beginPath(); c.rect(q[0], q[1], q[2], q[3]); c.clip();
-    c.drawImage(source, 0, 0); // clipped, not cut out, so that a magnified edge blends with what lies beside it
-    drawWash(c, 0, 0, 1, source.width, source.height, 'low', [q[0], q[1], q[0] + q[2], q[1] + q[3]]);
-    c.restore();
-  }
-  function simpleDone(source) {
-    simple.source = source; simple.id = washId; simple.rects = [];
-    O.stats.backdrops++;
-  }
-  /* The copy brought up to date in bands of rows, as a list of short steps.
-     They stop where the images, the season or the picture needed changed. */
-  const SIMPLE_CELLS = 250000; // of one step
-  function simpleSteps(source) {
-    if (!source || noCopy || !washed() || !live()) return [];
-    const whole = outOfDate(source), rects = whole ? [[0, 0, source.width, source.height]] : simple.rects;
-    if (!rects.length || !simpleCanvas(source)) return [];
-    const own = simple, id = washId, paints = basePaints, steps = [];
-    function step(work) {
-      steps.push(function () {
-        // switched to map tiles in between, the world images are gone
-        if (simple === own && source.width === own.canvas.width && source.height === own.canvas.height &&
-            washId === id && basePaints === paints && washed() && live()) work();
-      });
-    }
-    /* A whole copy shows nothing until its last band is painted. Changed parts
-       are drawn over the copy in every frame until then, painted or not. */
-    if (whole) own.rects = null;
-    rects.forEach(function (q) {
-      const rows = Math.max(1, Math.floor(SIMPLE_CELLS / q[2]));
-      for (let y = q[1]; y < q[1] + q[3]; y += rows) {
-        step(function () {
-          washedPart(own.ctx, source, [q[0], y, q[2], Math.min(rows, q[1] + q[3] - y)]);
-          FB.map.settleCanvas(own.canvas);
-        });
-      }
-    });
-    step(function () { simpleDone(source); });
-    return steps;
-  }
-  /* The world images were painted again: in these rectangles, or whole. */
-  let basePaints = 0;
-  O.basePainted = function (rects) {
-    basePaints++;
-    if (simple) simple.rects = rects && simple.rects ? simple.rects.concat(rects) : null;
-  };
 
   /* ---------- beneath borders and names: pen strokes ---------- */
   function kindAt(s, wx, wy) {
@@ -756,14 +593,12 @@ window.FB = window.FB || {};
     const q = sheet.ink[variant];
     ctx.drawImage(sheet.canvas, variant * sheet.size + q[0], q[1], q[2], q[3], left + q[0], top + q[1], q[2], q[3]);
   }
-  /* bare: the frame's backdrop carries no wash, so it is laid here. With a box
-     only the groups that reach into it are drawn; O.stats.strokes counts the
-     last whole drawing. */
-  O.under = function (ctx, sx, sy, z, bare, box) {
+  /* With a box only the groups that reach into it are drawn; O.stats.strokes
+     counts the last whole drawing. */
+  O.under = function (ctx, sx, sy, z, box) {
     if (!box) O.stats.strokes = 0;
     if (!live() || !weatherShown() || !season) return;
     const dpr = FB.map.dpr;
-    if (bare && washed()) drawWash(ctx, sx, sy, z, FB.map.canvas.width, FB.map.canvas.height, 'low', box);
     if (z / dpr >= STROKE_FROM) {
       let count = 0, last = null, sheet = null;
       eachStroke(season, sx, sy, z, box, function (x, y, style, variant, wx, wy, marks) {
@@ -775,14 +610,11 @@ window.FB = window.FB || {};
     }
     if (motionRuns()) drawMotion(ctx, sx, sy, z);
   };
-  /* What O.under and the Simple backdrop draw from, as values to compare: a
-     kept picture of them is out of date once any of these changed. Map tiles
-     tell of their own changes. */
-  O.groundKeys = function (z, tiled) {
+  /* What O.under draws from, as values to compare: a kept picture of it is out
+     of date once any of these changed. */
+  O.groundKeys = function (z) {
     const strokes = z / FB.map.dpr >= STROKE_FROM && live() && weatherShown() && !!season;
-    const image = tiled ? null : FB.map.simpleImage();
-    return [strokes ? season : null, strokes && keyedView(), tiled ? 0 : washId, tiled ? 0 : basePaints,
-      !image || O.dressed(image)];
+    return [strokes ? season : null, strokes && keyedView()];
   };
 
   /* ---------- motion ----------
@@ -1255,11 +1087,9 @@ window.FB = window.FB || {};
   /* ---------- memory ---------- */
   O.canvases = function () {
     const list = wash && wash.width ? [{ name:'mapOverlays.wash', canvas:wash }] : [];
-    if (simple) list.push({ name:'mapOverlays.backdrop', canvas:simple.canvas });
     return list.concat(FB.mapIcons.canvases());
   };
   O.bytes = function () {
-    return (wash ? wash.width * wash.height * 4 : 0) + FB.mapIcons.bytes() +
-      (simple ? simple.canvas.width * simple.canvas.height * 4 : 0);
+    return (wash ? wash.width * wash.height * 4 : 0) + FB.mapIcons.bytes();
   };
 })();

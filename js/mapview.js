@@ -463,7 +463,7 @@ window.FB = window.FB || {};
      canvases they were painted from, and every county's final color, owner
      and holder. Null when their pixels are unknown, so the next rebuild
      paints the whole world. */
-  let painted = null;
+  let painted = null, basePaints = 0; // how often those pixels were painted, whole or in part
   function forgetPainted() { painted = null; }
   M.forgetPainted = forgetPainted;
 
@@ -621,9 +621,8 @@ window.FB = window.FB || {};
     const p = paintInputs(), changed = changedSincePaint(p);
     if (changed) p.riverBoxes = painted.riverBoxes;
     forgetPainted(); // until the new pixels are in place
-    let rects = changed ? changedRects(w, changed) : null;
+    const rects = changed ? changedRects(w, changed) : null;
     if (!rects || !paintRects(p, rects)) {
-      rects = null;
       const cells = paintCells(p, 0, 0, W, H, w._provinceBoundsReady ? null : newProvinceBounds(w));
       w._provinceBoundsReady = true;
       M.baseCtx.putImageData(cells.base, 0, 0);
@@ -632,7 +631,7 @@ window.FB = window.FB || {};
       strokeRivers(M.baseCtx, p);
       strokeRivers(M.baseFlatCtx, p);
     }
-    if (FB.mapOverlays) FB.mapOverlays.basePainted(rects);
+    basePaints++;
     painted = p;
     M.dirty = true;
   };
@@ -694,18 +693,12 @@ window.FB = window.FB || {};
           strokeRivers(M.baseCtx, p);
           strokeRivers(M.baseFlatCtx, p);
         }
-        if (FB.mapOverlays) FB.mapOverlays.basePainted(part);
+        basePaints++;
         painted = p;
         M.dirty = true;
       });
     });
     return steps;
-  };
-  /* The image a Simple frame is drawn from at this zoom, or null with map
-     tiles and where two cross-fade. */
-  M.simpleImage = function () {
-    if (FB.mapTiles && FB.mapTiles.active()) return null;
-    return M.zoom < SITE_Z_MID ? M.base : M.zoom >= SITE_Z_MID + 2 ? M.baseFlat : null;
   };
 
   /* The cells of one rectangle of the world as two images: the base, and its
@@ -1243,8 +1236,8 @@ window.FB = window.FB || {};
 
   /* ---------- the kept ground ----------
      While the view pans at one zoom, or rests, what lies under the selection
-     and the names stands still on the land: the backdrop with the weather,
-     the pen strokes and the county borders. It is kept in one picture, and a
+     and the names stands still on the land: the backdrop, the weather's
+     pen strokes and the county borders. It is kept in one picture, and a
      frame draws only what a pan uncovered and the tiles that changed, then
      copies it. The picture is anchored to the land at sx, sy: a point lies x,
      y whole pixels from there, at x, y modulo the size of its sheet, so what
@@ -1349,7 +1342,7 @@ window.FB = window.FB || {};
   /* Everything a kept ground shows beside the finished tiles, to compare. */
   function groundKeys(z, tiled, borders) {
     return [z, M.canvas.width, M.canvas.height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
-      borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys(z, tiled) : []);
+      borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys(z) : [], tiled ? 0 : basePaints);
   }
   function keysDiffer(a, b) { return a.some(function (key, i) { return key !== b[i]; }); }
   const SEASON_KEY = 9; // the first of FB.mapOverlays.groundKeys
@@ -1637,11 +1630,9 @@ window.FB = window.FB || {};
       else {
         c.fillStyle = mapLook.current().seaVoid;
         c.fillRect(x0, y0, x1 - x0, y1 - y0);
-        M.inPart = true; // no time for more than the part
         drawSimpleBackdrop(c, sx, sy, z, flatA);
-        M.inPart = false;
       }
-      if (FB.mapOverlays) FB.mapOverlays.under(c, sx, sy, z, washBare(tiled), part);
+      if (FB.mapOverlays) FB.mapOverlays.under(c, sx, sy, z, part);
       if (borders) {
         c.globalAlpha = flatA;
         strokeBorderPart(c, borderPart(borders, sx, sy, z, part), sx, sy, z);
@@ -2655,33 +2646,21 @@ window.FB = window.FB || {};
 
   /* How far the flat close-zoom image covers the other one at a zoom. */
   function flatShare(z) { return z >= SITE_Z_MID ? FB.clamp((z - SITE_Z_MID) / 2, 0, 1) : 0; }
-  /* Whether the backdrop just drawn lacks the season's wash, so that it is laid
-     over the frame: while two world images cross-fade, and until the dressed
-     copy of the one in use is painted. The tiles carry it themselves. */
-  function washBare(tiled) {
-    if (tiled || !FB.mapOverlays) return false;
-    const image = M.simpleImage();
-    return !image || !FB.mapOverlays.dressed(image);
-  }
   /* Without tiles: the world image of the zoom, magnified. */
   function drawSimpleBackdrop(ctx, sx, sy, z, flatA) {
     ctx.save();
     ctx.scale(z, z);
     ctx.translate(-sx, -sy);
-    // the season's weather is laid over a kept copy of the one image drawn
-    const dressed = FB.mapOverlays && (flatA >= 1 || flatA <= 0);
     if (flatA >= 1) {
-      ctx.drawImage(dressed ? FB.mapOverlays.backdrop(M.baseFlat) : M.baseFlat, 0, 0);
+      ctx.drawImage(M.baseFlat, 0, 0);
     } else {
-      ctx.drawImage(dressed ? FB.mapOverlays.backdrop(M.base) : M.base, 0, 0);
+      ctx.drawImage(M.base, 0, 0);
       if (flatA > 0) {
         ctx.globalAlpha = flatA;
         ctx.drawImage(M.baseFlat, 0, 0);
         ctx.globalAlpha = 1;
       }
     }
-    // what changed in it since the copy was made
-    if (dressed) FB.mapOverlays.patch(ctx, flatA >= 1 ? M.baseFlat : M.base);
     ctx.restore();
   }
 
@@ -2724,8 +2703,8 @@ window.FB = window.FB || {};
       drawSimpleBackdrop(ctx, sx, sy, z, flatA);
     }
     if (!kept) {
-      // weather lies on the land, beneath borders, the selection and names
-      if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z, washBare(tiled));
+      // pen strokes stand on the land, beneath borders, the selection and names
+      if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z);
       if (flatA > 0) drawCloseBorders(ctx, sx, sy, z, flatA);
     }
     if (flatA > 0) drawMarketOverlay(ctx, sx, sy, z);

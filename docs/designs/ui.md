@@ -798,8 +798,8 @@ border strength again and repaints the same canvas, so the new strengths show in
 without reading the grid. With tiles off the borders are traced again after every change.
 
 With either Map detail setting, while the view pans at one zoom or rests, the **kept ground**
-(`js/mapview.js`) holds one picture of everything that stands still on the land: the backdrop with
-the weather, the pen strokes and the county borders. A frame paints only the strip a pan uncovered
+(`js/mapview.js`) holds one picture of everything that stands still on the land: the backdrop,
+the weather's pen strokes and the county borders. A frame paints only the strip a pan uncovered
 and the tiles that changed, then copies the picture. It wraps around on a sheet of separate
 pieces (512 pixels wide, 256 on phones), because a browser copies a whole canvas that was shown
 before it is drawn on again. Where the memory cap has room without a coarser tile level, the sheet

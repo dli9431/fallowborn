@@ -301,8 +301,8 @@ describeSharedPage('county resources on the map', sharedBoot, function () {
       expect(result.bytes).toBeGreaterThan(0);
       expect(result.bytes).toBeLessThan(2500000);
       expect(result.icons, 'icon sheets, one for each size drawn lately').toBeLessThanOrEqual(8);
-      // four kinds of pen strokes, the level marks, the wash and, on Simple, the washed world image
-      expect(result.others, 'other canvases').toBeLessThanOrEqual(7);
+      // four kinds of pen strokes, the level marks and the wash
+      expect(result.others, 'other canvases').toBeLessThanOrEqual(6);
       expect(result.reset).toBe(0);
       expect(result.again).toBe(true);
       expect(result.within).toBe(true);

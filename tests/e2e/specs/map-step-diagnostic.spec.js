@@ -44,7 +44,7 @@ async function followSteps(input) {
   }
   wrap(M, 'render', 'frame'); wrap(M, 'select', 'select'); wrap(M, 'buildBase', 'buildBase');
   wrap(T, 'draw', 'tiles'); wrap(T, 'drawPart', 'tilePart'); wrap(T, 'changedBoxes', 'tileChanges');
-  wrap(O, 'frame', 'season'); wrap(O, 'backdrop', 'washed'); wrap(O, 'patch', 'washPatch'); wrap(O, 'under', 'strokes');
+  wrap(O, 'frame', 'season'); wrap(O, 'placeWash', 'placeWash'); wrap(O, 'under', 'strokes');
   wrap(O, 'placeIcons', 'placeIcons'); wrap(O, 'over', 'signs'); wrap(M, 'settleCanvas', 'settleCanvas');
   wrap(FB.mapLabels, 'draw', 'labels'); wrap(FB, 'renderArmies', 'armies');
   // the map's own tasks between frames: tiles, weather, the kept ground
