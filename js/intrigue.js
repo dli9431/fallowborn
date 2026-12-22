@@ -522,8 +522,8 @@ window.FB = window.FB || {};
     return rid && FB.topRealm ? FB.topRealm(state, rid) : rid;
   }
 
-  function residence(state, c) {
-    return c && FB.characterResidence ? FB.characterResidence(state, c) : null;
+  function residence(state, c, knownRealmId) {
+    return c && FB.characterResidence ? FB.characterResidence(state, c, knownRealmId) : null;
   }
 
   function characterSovereign(state, c) {
@@ -532,7 +532,7 @@ window.FB = window.FB || {};
     var reigning = FB.realmIdForRulerCharacter &&
       FB.realmIdForRulerCharacter(state, c);
     if (reigning) return topRealm(state, reigning);
-    var pid = residence(state, c);
+    var pid = residence(state, c, reigning);
     return pid && state.owner ? topRealm(state, state.owner[pid]) : null;
   }
 

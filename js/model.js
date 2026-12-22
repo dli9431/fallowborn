@@ -3081,8 +3081,11 @@ window.FB = window.FB || {};
      at the household home while its head travels. A materialized royal child
      lives at their realm's current capital until marriage brings them into the
      player's household. Foreign notables remain in their saved county roster;
-     an explicit homeProvinceId keeps relocated contacts such as rivals behind. */
-  FB.characterResidence = function (state, c) {
+     an explicit homeProvinceId keeps relocated contacts such as rivals behind.
+     A caller that has just asked FB.realmIdForRulerCharacter for this person
+     passes that answer as knownRealmId, null for none, so that it is not asked
+     again. Leave it out otherwise. */
+  FB.characterResidence = function (state, c, knownRealmId) {
     if (!state || !state.player || !c) return null;
     const separate = FB.guardedPartyResidence && FB.guardedPartyResidence(state,c.id);
     if (separate) return separate;
@@ -3092,8 +3095,8 @@ window.FB = window.FB || {};
     /* A reigning spouse keeps the court and person at the realm's current
        capital; marriage never turns that sovereign household into a managed
        member of the player's permanent home. */
-    const reigningId = FB.realmIdForRulerCharacter
-      ? FB.realmIdForRulerCharacter(state, c) : null;
+    const reigningId = knownRealmId !== undefined ? knownRealmId :
+      FB.realmIdForRulerCharacter ? FB.realmIdForRulerCharacter(state, c) : null;
     if (reigningId) {
       const reigningRealm = state.realms[reigningId];
       if (reigningRealm && reigningRealm.capital && FB.world &&

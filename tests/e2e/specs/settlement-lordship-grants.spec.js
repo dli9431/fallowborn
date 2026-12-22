@@ -5,7 +5,7 @@ dependsOnRuntime(__filename, [
   'js/util.js', 'js/politics.js',
   'js/lordships.js', 'js/actions.js', 'js/events.js', 'js/armies.js', 'js/main.js',
   'js/treasury.js', 'js/world.js', 'js/model.js', 'js/items.js', 'js/population.js', 'js/modifiers.js',
-  'js/technology.js', 'js/ui_modals.js', 'js/ui_misc.js', 'js/ui_panels.js', 'js/mapview.js',
+  'js/technology.js', 'js/intrigue.js', 'js/ui_modals.js', 'js/ui_misc.js', 'js/ui_panels.js', 'js/mapview.js',
   'data/map_data.js', 'data/actions.js', 'data/technology.js', 'data/events_war.js', 'css/style.css'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -704,6 +704,40 @@ test('victory without a remaining grant offers a purse and no territorial promis
   });
   expect(r.tier).toBe(2); expect(r.queued).toContain('military_victory_purse');
   expect(r.queued).not.toContain('military_barony_victory');
+});
+
+test('a residence given the realm its person rules matches a plain one for every caller', async function ({ page }) {
+  const r = await page.evaluate(function () {
+    const s = FB.state, plain = FB.characterResidence, lookup = FB.realmIdForRulerCharacter;
+    const living = Object.keys(s.chars).sort().filter(function (id) { return !s.chars[id].dead; });
+    const rulers = living.filter(function (id) { return lookup(s, id); });
+    const holders = Array.from(new Set(Object.keys(s.owner).map(function (pid) { return FB.settlementCountyHolder(s, pid); })))
+      .filter(Boolean).sort().slice(0, 4);
+    let asked = 0, given = 0;
+    function answers() {
+      return JSON.stringify([
+        living.map(function (id) { return FB.settlementCapacityProjection(s, { kind:'character', id:id }); }),
+        holders.map(function (rid) { return living.filter(function (id) { return FB.settlementGrantRecipient(s, id, rid); }); }),
+        living.map(function (id) { return FB.intrigueAuthority(s, id, { residenceId:'nowhere' }); })
+      ]);
+    }
+    const same = living.every(function (id) { return plain(s, s.chars[id]) === plain(s, s.chars[id], lookup(s, id)); });
+    let shared, separate, sharedAsked;
+    try {
+      FB.realmIdForRulerCharacter = function () { asked++; return lookup.apply(FB, arguments); };
+      FB.characterResidence = function (state, c, known) {
+        if (known !== undefined) given++;
+        return plain.apply(FB, arguments);
+      };
+      shared = answers(); sharedAsked = asked; asked = 0;
+      // The same callers with a residence that always looks the realm up itself.
+      FB.characterResidence = function (state, c) { return plain(state, c); };
+      separate = answers();
+    } finally { FB.characterResidence = plain; FB.realmIdForRulerCharacter = lookup; }
+    return { same:same, people:living.length > rulers.length, rulers:rulers.length > 0, given:given > 0,
+      answers:shared === separate, fewer:sharedAsked < asked };
+  });
+  expect(r).toEqual({ same:true, people:true, rulers:true, given:true, answers:true, fewer:true });
 });
 
 test('large-world seasonal work caps grants and funded building projects', async function ({ page }) {

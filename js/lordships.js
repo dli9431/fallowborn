@@ -207,9 +207,13 @@ window.FB = window.FB || {};
   FB.settlementCapacityProjection = function (state, actor) {
     actor = actorRef(state, actor);
     const sites = FB.directSettlements(state, actor);
-    const home = actor.kind === 'character' && state.chars[actor.id] ?
-      FB.characterResidence(state, state.chars[actor.id]) : state.player.provinceId;
-    const rid = actorRealm(state, actor, sites.length ? sites[0].provinceId : home);
+    // The actor is resolved already. Ask once which realm a person rules, for
+    // the residence and for the realm whose techniques apply.
+    const person = actor.kind === 'character' && state.chars[actor.id];
+    const reigning = person ? FB.realmIdForRulerCharacter(state, person) : null;
+    const home = person ? FB.characterResidence(state, person, reigning) : state.player.provinceId;
+    const at = sites.length ? sites[0].provinceId : home;
+    const rid = person ? reigning || FB.settlementCountyHolder(state, at) : actorRealm(state, actor, at);
     const c = actor.kind === 'character' ? state.chars[actor.id] : actor.id === 'player'
       ? state.chars[state.player.charId] : FB.realmRulerCharacterSnapshot(state, actor.id);
     const ste = c ? FB.skillSnapshot(state, c, 'ste') : 0;
@@ -845,7 +849,8 @@ window.FB = window.FB || {};
     if (!c || cid === state.player.charId || FB.ageOf(c, state.date.year) < 16 ||
         !(family ? FB.socialStation.isFree(c, state) : FB.socialStation.isGentle(c, state)) || c.unfree ||
         (FB.realmIdForRulerCharacter && FB.realmIdForRulerCharacter(state, c))) return false;
-    const home = FB.characterResidence(state, c);
+    // Whoever rules a realm was refused above.
+    const home = FB.characterResidence(state, c, null);
     return FB.settlementCountyHolder(state, home) === rid ||
       family || (rid === 'player' && FB.isHouseholdCharacter(state, cid));
   };

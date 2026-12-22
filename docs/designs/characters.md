@@ -673,7 +673,9 @@ county for social presence: managed household members and retainers live at the
 household home, foreign notables in their saved roster county, royal children and
 materialized reigning rulers at their realm’s current capital, and explicitly relocated
 contacts at their recorded home. A reigning ruler’s capital residence takes precedence
-over marriage to the player. `FB.socialAttentionPresence` reports `active`, `remote`, or
+over marriage to the player. A caller that has just looked up which realm the person rules
+may pass that answer, `null` for none, as a third argument, so the lookup is not repeated.
+`FB.socialAttentionPresence` reports `active`, `remote`, or
 `on-road`.
 Attention advances only when active, pauses on outbound/return roads or in another
 county, and continues alongside work, study, war, destination residence, and deeds
