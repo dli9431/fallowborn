@@ -12657,13 +12657,31 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* Every condition must hold and none depends on another, so their order
+     does not change the answer. The county, the works already standing and the known
+     techniques rule most works out before anyone asks who holds the site. */
   FB.aiCanBuildAt = function (state, rid, pid, idx, id, profileId) {
     const def = FB.buildingProfiles.definition(id, profileId);
     const pr = FB.world && FB.world.byId ? FB.world.byId[pid] : null;
     if (!def || def.fort || !pr || pr.wasteland) return false;
-    const sts = FB.settlementsOf ? FB.settlementsOf(state, pid) : [];
-    if (!sts[idx] || !FB.settlementConstructionAuthority(state, pid, idx, rid).direct) return false;
+    const dev = (state.dev && state.dev[pid]) || 1;
+    if (def.devMin && dev < def.devMin) return false;
+    if (def.coastal && !pr.coastal) return false;
+    if (def.terrains && def.terrains.indexOf(pr.terrain) < 0) return false;
+    const done = FB.builtIn(state, pid);
+    for (let i = 0; i < done.length; i++) {
+      if (done[i].id === id && done[i].s === idx) return false;
+    }
+    if (def.maxCounty && FB.buildingCountIn(state, pid, id, false) >= def.maxCounty) return false;
+    if (!FB.buildingConstructionGroupStatus(state, pid, id).ok) return false;
     const actor = FB.settlementActor(state, rid);
+    if (def.homeOnly && (actor.kind !== 'realm' || !state.realms[actor.id] || state.realms[actor.id].capital !== pid)) return false;
+    const techRealm = actor.kind === 'realm' ? actor.id : FB.settlementCountyHolder(state, pid);
+    if (def.requiresTech && FB.techRequirementMet &&
+        !FB.techRequirementMet(state, def.requiresTech, techRealm)) return false;
+    if (!FB.settlementConstructionAuthority(state, pid, idx, actor).direct) return false;
+    const sts = FB.settlementsOf ? FB.settlementsOf(state, pid) : [];
+    if (!sts[idx]) return false;
     if (!FB.buildingApplicabilityStatus(state, pid, id, actor).ready) return false;
     if (def.landmark && !FB.buildingLandmarkStatus(state, pid, idx, id, rid, def).ready) return false;
     if (def.affinity && !FB.buildingAffinityStatus(state, pid, idx, id, def).constructable) return false;
@@ -12671,20 +12689,6 @@ window.FB = window.FB || {};
     if (!FB.buildingInstitutionStatus(state, pid, idx, id, rid, null, def).allowed) return false;
     if (!FB.buildingOperations.constructionReady(state, pid, idx, id, actor, profileId)) return false;
     if (!FB.production.industrialConstructionReady(state,pid,idx,id,actor,profileId)) return false;
-    const techRealm = actor.kind === 'realm' ? actor.id : FB.settlementCountyHolder(state, pid);
-    if (def.requiresTech && FB.techRequirementMet &&
-        !FB.techRequirementMet(state, def.requiresTech, techRealm)) return false;
-    const done = FB.builtIn(state, pid);
-    for (let i = 0; i < done.length; i++) {
-      if (done[i].id === id && done[i].s === idx) return false;
-    }
-    const dev = (state.dev && state.dev[pid]) || 1;
-    if (def.devMin && dev < def.devMin) return false;
-    if (def.coastal && !pr.coastal) return false;
-    if (def.terrains && def.terrains.indexOf(pr.terrain) < 0) return false;
-    if (def.maxCounty && FB.buildingCountIn(state, pid, id, false) >= def.maxCounty) return false;
-    if (!FB.buildingConstructionGroupStatus(state, pid, id).ok) return false;
-    if (def.homeOnly && (actor.kind !== 'realm' || !state.realms[actor.id] || state.realms[actor.id].capital !== pid)) return false;
     if (def.maxDemesne) {
       let copies = 0;
       for (const site of FB.directSettlements(state, actor)) {

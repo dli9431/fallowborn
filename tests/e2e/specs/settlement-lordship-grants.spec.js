@@ -5,6 +5,8 @@ dependsOnRuntime(__filename, [
   'js/util.js', 'js/politics.js',
   'js/lordships.js', 'js/actions.js', 'js/events.js', 'js/armies.js', 'js/main.js',
   'js/treasury.js', 'js/world.js', 'js/model.js', 'js/items.js', 'js/population.js', 'js/modifiers.js',
+  'js/station.js', 'js/home_authority.js', 'js/ai_decisions.js', 'js/fortifications.js',
+  'js/building_profiles.js', 'js/building_institutions.js', 'js/building_operations.js', 'js/production.js',
   'js/technology.js', 'js/intrigue.js', 'js/ui_modals.js', 'js/ui_misc.js', 'js/ui_panels.js', 'js/mapview.js',
   'data/map_data.js', 'data/actions.js', 'data/technology.js', 'data/events_war.js', 'css/style.css'
 ]);
@@ -738,6 +740,115 @@ test('a residence given the realm its person rules matches a plain one for every
       answers:shared === separate, fewer:sharedAsked < asked };
   });
   expect(r).toEqual({ same:true, people:true, rulers:true, given:true, answers:true, fewer:true });
+});
+
+test('a grant recipient meets every condition and only people under the grantor are asked for a realm', async function ({ page }) {
+  const r = await page.evaluate(function () {
+    const s = FB.state, me = s.chars[s.player.charId], lookup = FB.realmIdForRulerCharacter;
+    const holders = Array.from(new Set(Object.keys(s.owner).map(function (pid) { return FB.settlementCountyHolder(s, pid); })))
+      .filter(function (rid) { return rid && rid !== 'player'; }).sort().slice(0, 4);
+    const home = Object.keys(s.owner).sort().find(function (pid) { return FB.settlementCountyHolder(s, pid) === holders[0]; });
+    const local = FB.makeCharacter(s, { name:'Local Candidate', station:2, born:s.date.year - 30,
+      culture:me.culture, religion:me.religion, traits:[] });
+    local.homeProvinceId = home;
+    FB.materializeRealmRuler(s, holders[0]);
+    const living = Object.keys(s.chars).sort().filter(function (id) { return !s.chars[id].dead; });
+    const kin = FB.kinOf(s).byId;
+    function suitable(id, rid) {
+      const c = s.chars[id], family = rid === 'player' && !!kin[id];
+      return id !== me.id && FB.ageOf(c, s.date.year) >= 16 && !c.unfree &&
+        (family ? FB.socialStation.isFree(c, s) : FB.socialStation.isGentle(c, s));
+    }
+    function complete(id, rid) {
+      const c = s.chars[id], rules = !!lookup(s, id), here = FB.settlementCountyHolder(s, FB.characterResidence(s, c)) === rid;
+      const household = rid === 'player' && (!!kin[id] || FB.isHouseholdCharacter(s, id));
+      return suitable(id, rid) && !rules && (here || household);
+    }
+    const all = holders.concat('player');
+    const expected = all.map(function (rid) { return living.filter(function (id) { return complete(id, rid); }); });
+    const weighed = all.reduce(function (sum, rid) {
+      return sum + living.filter(function (id) { return suitable(id, rid); }).length;
+    }, 0);
+    let asked = 0, actual;
+    try {
+      FB.realmIdForRulerCharacter = function () { asked++; return lookup.apply(FB, arguments); };
+      actual = all.map(function (rid) { return living.filter(function (id) { return FB.settlementGrantRecipient(s, id, rid); }); });
+    } finally { FB.realmIdForRulerCharacter = lookup; }
+    return { same:JSON.stringify(actual) === JSON.stringify(expected), local:actual[0].indexOf(local.id) >= 0,
+      rulers:living.some(function (id) { return !!lookup(s, id); }), fewer:asked < weighed };
+  });
+  expect(r).toEqual({ same:true, local:true, rulers:true, fewer:true });
+});
+
+test('AI construction meets every condition whichever one rules a work out first', async function ({ page }) {
+  const r = await page.evaluate(function () {
+    const s = FB.state, me = s.chars[s.player.charId], pid = s.player.provinceId, P = FB.buildingProfiles;
+    const rid = FB.settlementCountyHolder(s, pid), pr = FB.world.byId[pid];
+    FBDATA.buildings.grant_test = { name:'Plain local work', cost:1, tax:1 };
+    const baron = FB.makeCharacter(s, { name:'Building Baron', station:3, born:s.date.year - 30,
+      culture:me.culture, religion:me.religion, traits:[] });
+    FB.assignSettlementLordship(s, pid, 1, baron.id);
+    const actors = [rid, { kind:'character', id:baron.id }];
+    function complete(actor, slot, id, profileId) {
+      const d = P.definition(id, profileId), who = FB.settlementActor(s, actor);
+      if (!d || d.fort) return false;
+      const realm = who.kind === 'realm' ? who.id : FB.settlementCountyHolder(s, pid);
+      const copies = d.maxDemesne ? FB.directSettlements(s, who).reduce(function (sum, site) {
+        return sum + FB.builtIn(s, site.provinceId).filter(function (b) {
+          return b.id === id && b.s === site.settlement && !b.ruined;
+        }).length;
+      }, 0) : 0;
+      return [
+        FB.homeAuthority.quote(s, actor, 'spend', { provinceId:pid }).allowed,
+        !!FB.settlementsOf(s, pid)[slot], FB.settlementConstructionAuthority(s, pid, slot, actor).direct,
+        FB.buildingApplicabilityStatus(s, pid, id, who).ready,
+        !d.landmark || FB.buildingLandmarkStatus(s, pid, slot, id, actor, d).ready,
+        !d.affinity || FB.buildingAffinityStatus(s, pid, slot, id, d).constructable,
+        !profileId || P.status(s, pid, slot, id, profileId, actor).ready,
+        FB.buildingInstitutionStatus(s, pid, slot, id, actor, null, d).allowed,
+        FB.buildingOperations.constructionReady(s, pid, slot, id, who, profileId),
+        FB.production.industrialConstructionReady(s, pid, slot, id, who, profileId),
+        !d.requiresTech || FB.techRequirementMet(s, d.requiresTech, realm),
+        !FB.builtIn(s, pid).some(function (b) { return b.id === id && b.s === slot; }),
+        !d.devMin || (s.dev[pid] || 1) >= d.devMin, !d.coastal || !!pr.coastal,
+        !d.terrains || d.terrains.indexOf(pr.terrain) >= 0,
+        !d.maxCounty || FB.buildingCountIn(s, pid, id, false) < d.maxCounty,
+        FB.buildingConstructionGroupStatus(s, pid, id).ok,
+        !d.homeOnly || who.kind === 'realm' && s.realms[who.id].capital === pid,
+        !d.maxDemesne || copies < d.maxDemesne
+      ].every(Boolean);
+    }
+    const wrong = [];
+    let allowed = 0, refused = 0;
+    [1, 8].forEach(function (dev) {
+      [[], [{ s:1, id:'mill' }, { s:0, id:'grant_test' }]].forEach(function (works) {
+        s.dev[pid] = dev; s.buildings[pid] = works; FB.invalidateBuildingIndex(s, pid);
+        actors.forEach(function (actor, who) {
+          [0, 1].forEach(function (slot) {
+            Object.keys(FBDATA.buildings).sort().forEach(function (id) {
+              [null].concat(P.ids(id)).forEach(function (profileId) {
+                const answer = FB.aiCanBuildAt(s, actor, pid, slot, id, profileId);
+                if (answer) allowed++; else refused++;
+                if (answer !== complete(actor, slot, id, profileId)) wrong.push([dev, works.length, who, slot, id, profileId]);
+              });
+            });
+          });
+        });
+      });
+    });
+    // A site with nothing to build does not consult the ruler's preferences.
+    const parameters = FB.aiDecisions.parameters;
+    let consulted = 0, none, some, consultedForNone;
+    s.buildings[pid] = []; FB.invalidateBuildingIndex(s, pid);
+    try {
+      FB.aiDecisions.parameters = function () { consulted++; return parameters.apply(FB.aiDecisions, arguments); };
+      none = P.aiChoices(s, { kind:'realm', id:rid }, pid, 1, 'grant_test'); consultedForNone = consulted;
+      some = P.aiChoices(s, actors[1], pid, 1, 'grant_test');
+    } finally { FB.aiDecisions.parameters = parameters; }
+    return { wrong:wrong, allowed:allowed > 0, refused:refused > 0, none:none, consultedForNone:consultedForNone,
+      some:some.map(function (q) { return q.id; }), consulted:consulted > 0 };
+  });
+  expect(r).toEqual({ wrong:[], allowed:true, refused:true, none:[], consultedForNone:0, some:['grant_test'], consulted:true });
 });
 
 test('large-world seasonal work caps grants and funded building projects', async function ({ page }) {

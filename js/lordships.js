@@ -847,12 +847,14 @@ window.FB = window.FB || {};
     const c = living(state, cid);
     const family = rid === 'player' && c && !!FB.kinOf(state).byId[cid];
     if (!c || cid === state.player.charId || FB.ageOf(c, state.date.year) < 16 ||
-        !(family ? FB.socialStation.isFree(c, state) : FB.socialStation.isGentle(c, state)) || c.unfree ||
-        (FB.realmIdForRulerCharacter && FB.realmIdForRulerCharacter(state, c))) return false;
-    // Whoever rules a realm was refused above.
+        !(family ? FB.socialStation.isFree(c, state) : FB.socialStation.isGentle(c, state)) || c.unfree) return false;
+    // Whoever rules a realm is refused below, so this home is only used for
+    // a person who rules none. Few people live under the grantor, and only
+    // for them does the costlier question of a realm have to be asked.
     const home = FB.characterResidence(state, c, null);
-    return FB.settlementCountyHolder(state, home) === rid ||
-      family || (rid === 'player' && FB.isHouseholdCharacter(state, cid));
+    if (FB.settlementCountyHolder(state, home) !== rid && !family &&
+        !(rid === 'player' && FB.isHouseholdCharacter(state, cid))) return false;
+    return !(FB.realmIdForRulerCharacter && FB.realmIdForRulerCharacter(state, c));
   };
   FB.settlementGrantReserved = function (state, pid, slot) {
     return FB.isProtected(state, 'grantSettlement', pid + ':' + slot);
@@ -1031,10 +1033,10 @@ window.FB = window.FB || {};
          the domain penalty while its upkeep stays whole, so the visiting
          realm enfeoffs its whole excess, last listed site first. The
          recipient pool is read once per visit; a granted lord leaves it. */
-      const candidates = Object.keys(state.chars).sort().filter(function (cid) {
-        return FB.settlementGrantRecipient(state, cid, rid) &&
-          !FB.isHouseholdCharacter(state, cid) && !entriesFor(state, cid).length;
-      });
+      const candidates = Object.keys(state.chars).filter(function (cid) {
+        return !entriesFor(state, cid).length && FB.settlementGrantRecipient(state, cid, rid) &&
+          !FB.isHouseholdCharacter(state, cid);
+      }).sort();
       const grants = Math.min(capacity.over, sites.length,
         FBDATA.balance.aiSettlementGrantsPerVisit || 32);
       for (let g = 0; g < grants; g++) {

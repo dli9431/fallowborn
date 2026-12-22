@@ -193,6 +193,8 @@
       return benefit > 0 ? {id:buildingId,profileId:profileId,def:d,cost:cost,
         score:benefit / Math.max(1,cost + (d.upkeep || 0) * (FBDATA.balance.realmReserveSeasons || 2))} : null;
     }).filter(function (v) { return !!v; });
+    // The ruler's preferences only rank what can be built.
+    if (!choices.length) return choices;
     var realm = actor.kind === 'realm' ? actor.id : FB.settlementCountyHolder(s,pid);
     var policy = FB.aiDecisions.resolve(s,realm,'investment'), preference = FB.aiDecisions.parameters(s,realm,'investment');
     choices.forEach(function (q) {
