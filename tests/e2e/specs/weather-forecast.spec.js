@@ -209,15 +209,36 @@ test('the household steward or the council treasurer sets the forecast skill',
         return {
           pid:pid, today:FB.weatherAt(s, pid), next:FB.weatherForecast(s, pid),
           textWet:FB.weatherEffectsText(s, 'wet'), textStorms:FB.weatherEffectsText(s, 'storms'),
+          textFair:FB.weatherEffectsText(s, 'fair'), textDrought:FB.weatherEffectsText(s, 'drought'),
+          frostNoSnow:FB.weatherEffectsText(s, 'hard_frost'),
+          frostSteppe:FB.weatherEffectsText(s, 'hard_frost', { zone:'steppe', season:3 }),
+          key:['drought', 'fair', 'wet', 'storms', 'hard_frost'].map(function (id) {
+            return FB.weatherEffectParts(s, id, { battle:false }).slice(0, 2).join(', ');
+          }),
+          vary:['drought', 'fair', 'wet', 'storms', 'hard_frost'].map(function (id) {
+            return FB.weatherEffectsVary(id);
+          }),
+          day:FB.dayWeatherText(s, pid), dayText:FB.dayWeatherEffectsText(s, pid),
           pure:FB.getRngState() === rng && FB.getUidCounter() === uid
         };
       }, STAGE_WEATHER.toString());
       expect(staged.today).toBe('wet');
       expect(staged.next.kind).toBe('storms');
       expect(staged.next.accuracy).toBe(1);
-      // march days and battles belong to the kinds of day, not to the season's weather
-      expect(staged.textWet + staged.textStorms).not.toContain('march');
-      expect(staged.textWet + staged.textStorms).not.toContain('in battle');
+      // march, supply and battles are the averages of a usual season's days
+      expect(staged.textWet).toContain('march +28%');
+      expect(staged.textWet).toContain('in battle -11%');
+      expect(staged.textStorms).toContain('march +18%');
+      expect(staged.textStorms).toContain('in battle -15%');
+      // an average that its days hardly move is left out
+      expect(staged.textFair).toBe('harvest +5%');
+      expect(staged.textDrought).toBe('harvest -25%, supply use +10%, water -40%, grazing -40%');
+      // snow adds to the supply of a hard frost where it falls
+      expect(staged.frostNoSnow).toContain('supply use +13%');
+      expect(staged.frostSteppe).toContain('supply use +15%');
+      expect(staged.key).toEqual(['harvest -25%, supply use +10%', 'harvest +5%', 'march +28%, harvest -15%',
+        'march +18%, no tournaments', 'harvest -10%, supply use +13%']);
+      expect(staged.vary).toEqual([false, false, true, true, true]);
       expect(staged.textWet).toContain('harvest -15%');
       expect(staged.textWet).toContain('water +20%');
       expect(staged.textStorms).toContain('no tournaments');
@@ -229,8 +250,13 @@ test('the household steward or the council treasurer sets the forecast skill',
       await expect(forecastCard.locator('[data-county-forecast-confidence]')).toHaveText('100% sure');
       const effects = page.locator('[data-county-weather-effects="' + pid + '"]');
       const forecastEffects = page.locator('[data-county-forecast-effects="' + pid + '"]');
-      await expect(effects).toContainText('harvest -15%');
+      await expect(effects).toContainText('march +28%, harvest -15%');
       await expect(forecastEffects).toContainText('no tournaments');
+      await expect(page.locator('[data-county-weather-average="' + pid + '"]')).toContainText('averages over the season');
+      const todayCard = page.locator('[data-county-today-card="' + pid + '"]');
+      expect(staged.dayText).toContain('march ');
+      await expect(todayCard.locator('[data-county-today]')).toHaveText(staged.day);
+      await expect(todayCard.locator('[data-county-today-effects]')).toHaveText(staged.dayText);
       await expect(page.locator('[data-county-forecast-keeper="' + pid + '"]'))
         .toContainText('the forecast is certain');
       if (viewport.name === 'desktop') {
@@ -240,15 +266,18 @@ test('the household steward or the council treasurer sets the forecast skill',
         await forecastCard.locator('.land-kv').hover();
         await expect(page.locator('#tooltip')).toContainText('no tournaments');
         await expect(page.locator('#tooltip')).toContainText('the forecast is certain');
+        await todayCard.locator('.land-kv').hover();
+        await expect(page.locator('#tooltip')).toContainText(staged.dayText);
       } else {
-        for (const which of ['weather', 'forecast']) {
+        for (const which of ['today', 'weather', 'forecast']) {
           const info = page.locator('[data-county-' + which + '-card="' + pid + '"] .settcard-info');
           const details = page.locator('[data-county-' + which + '-details="' + pid + '"]');
           await expect(details).toHaveClass(/hidden/);
           await info.dispatchEvent('click');
           await expect(info).toHaveAttribute('aria-expanded', 'true');
           await expect(details).not.toHaveClass(/hidden/);
-          await expect(details).toContainText(which === 'weather' ? 'harvest -15%' : 'no tournaments');
+          await expect(details).toContainText(
+            { today:staged.dayText, weather:'harvest -15%', forecast:'no tournaments' }[which]);
           await info.dispatchEvent('click');
           await expect(details).toHaveClass(/hidden/);
         }

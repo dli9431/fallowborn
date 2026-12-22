@@ -1346,6 +1346,13 @@ window.FB = window.FB || {};
       const host = (s.armies || []).find(function (a) { return String(a.id) === id; });
       node.textContent = host && FB.armyProvisionText ? FB.armyProvisionText(s, host) : '';
     });
+    document.querySelectorAll('[data-host-weather]').forEach(function (node) {
+      const id = node.getAttribute('data-host-weather');
+      const text = hostWeatherText(s, (s.armies || []).find(function (a) { return String(a.id) === id; }));
+      const value = node.querySelector('b');
+      if (value.textContent !== text) value.textContent = text;
+      node.classList.toggle('hidden', !text);
+    });
     document.querySelectorAll('[data-war-recruitment]').forEach(function (node) {
       node.textContent = recruitmentFeedback(s);
     });
@@ -8182,6 +8189,8 @@ window.FB = window.FB || {};
       const today = rows.querySelector('[data-county-today]');
       const text = today ? FB.dayWeatherText(s, pid) : '';
       if (today && today.textContent !== text) today.textContent = text;
+      const details = today && rows.querySelector('[data-county-today-details]');
+      if (details) details.innerHTML = todayDetailsHtml(s, pid, text);
       return;
     }
     const open = [], active = document.activeElement;
@@ -8207,8 +8216,8 @@ window.FB = window.FB || {};
     const weather = FB.weatherText ? FB.weatherText(s, pid) : '';
     const forecast = FB.weatherForecastText ? FB.weatherForecastText(s, pid) : '';
     const next = forecast && FB.weatherForecast ? FB.weatherForecast(s, pid) : null;
-    return (today ? landKv('Weather today',
-      '<span data-county-today="' + esc(pid) + '">' + esc(today) + '</span>') : '') +
+    return (today ? weatherRow('Weather today', pid, 'today',
+      '<span data-county-today="' + esc(pid) + '">' + esc(today) + '</span>', todayDetailsHtml(s, pid, today)) : '') +
       (weather ? weatherRow('Weather this season', pid, 'weather',
       '<span data-county-weather="' + esc(pid) + '">' + esc(weather) + '</span>',
       weatherDetailsHtml(s, FB.weatherAt(s, pid), s.date.season, 'weather', pid)) : '') +
@@ -8233,17 +8242,29 @@ window.FB = window.FB || {};
       esc(pid) + '">' + detailsHtml + '</div></div>';
   }
 
-  /* What a weather kind does in a county, for example "Autumn: Wet" over
-     "march +35%, harvest -15%", and for the forecast who keeps the stores
-     and how often the forecast is right. */
+  /* What today's weather does in a county, under its name (text), for example
+     "Rain" over "march +41%, Archers in battle -10%". */
+  function todayDetailsHtml(s, pid, text) {
+    return '<div><b>' + esc(text) + '</b></div><div data-county-today-effects="' + esc(pid) + '">' +
+      esc(FB.dayWeatherEffectsText(s, pid) || FB.T('no effect on march, supply or battle')) + '</div>';
+  }
+
+  /* What a usual season of a weather kind does in a county, for example
+     "Autumn: Wet" over "march +28%, harvest -15%", and for the forecast who
+     keeps the stores and how often the forecast is right. */
   function weatherDetailsHtml(s, kindId, season, which, pid, forecast) {
-    const effects = FB.weatherEffectsText ? FB.weatherEffectsText(s, kindId) : '';
+    const place = { zone:FB.climateZoneOf(pid), season:season };
+    const effects = FB.weatherEffectsText ? FB.weatherEffectsText(s, kindId, place) : '';
     const local = FB.seasonKindAt(pid, season);
     let h = '<div><b>' + esc(FB.T('{season}: {weather}', {
       season:local ? FB.seasonKindName(s, local) : FB.seasonName(season),
       weather:FB.weatherKindName(s, kindId)
     })) + '</b></div><div data-county-' + which + '-effects="' + esc(pid) + '">' +
       esc(effects || FB.T('no effect on march, harvest or supply')) + '</div>';
+    if (effects && FB.weatherEffectsVary(kindId, place)) {
+      h += '<div class="hint" data-county-' + which + '-average="' + esc(pid) + '">' + esc(FB.T(
+        'March, supply and battle figures are averages over the season; the weather of each day decides.')) + '</div>';
+    }
     if (forecast && forecast.accuracy >= 1) {
       h += '<div class="hint" data-county-forecast-keeper="' + esc(pid) + '">' + esc(FB.T(
         'Only one kind of weather is possible here that season, so the forecast is certain.')) + '</div>';
@@ -8496,8 +8517,8 @@ window.FB = window.FB || {};
 
   /* The route of a host the player commands to the selected county, or to
      the goal it already marches on: the whole march in days and the days
-     today's weather adds to it (FB.armyRoutePreview). Empty without a
-     route. */
+     the season's usual weather adds to it (FB.armyRoutePreview). Empty
+     without a route. */
   function hostRouteRow(s, selA, playerControlsHost) {
     if (!playerControlsHost || !FB.armyRoutePreview) return null;
     const selected = FB.map && FB.map.selected;
@@ -8512,6 +8533,17 @@ window.FB = window.FB || {};
         place:target.name, days:plan.totalDays, weather:weatherDays })
       : FB.T('{place}: about {days} days', { place:target.name, days:plan.totalDays });
     return { dest:dest, plan:plan, weatherDays:weatherDays, text:text };
+  }
+
+  /* Today's weather, shown only while it slows the host or raises its supply
+     use. The row stays in the card, hidden, so a live tick can fill it. */
+  function hostWeatherText(s, host) {
+    return host && FB.armyWeatherText ? FB.armyWeatherText(s, host) : '';
+  }
+  function hostWeatherRow(s, host) {
+    const text = hostWeatherText(s, host);
+    return '<div class="kv land-kv' + (text ? '' : ' hidden') + '" data-host-weather="' + esc(String(host.id)) +
+      '"><span>' + esc(FB.T('Weather today')) + '</span><b>' + esc(text) + '</b></div>';
   }
 
   function renderWarCard(s, selA, pr) {
@@ -8687,7 +8719,7 @@ window.FB = window.FB || {};
 
     if (route && route.weatherDays) {
       detailsHtml += '<div class="land-section-title" style="margin-top:8px">' + esc(FB.T('Route')) + '</div>' +
-        '<div>' + esc(FB.T('The march days count today’s weather in each county on the route; a change of season on the way changes the later legs.')) + '</div>';
+        '<div>' + esc(FB.T('The march days count the usual weather of this season in each county on the route. The days themselves may be better or worse, and a change of season on the way changes the later legs.')) + '</div>';
     }
 
     // Assemble the card
@@ -8701,6 +8733,7 @@ window.FB = window.FB || {};
       (route ? landKv('Route', '<span data-host-route-preview="' + esc(route.dest) +
         '" data-route-days="' + route.plan.totalDays + '" data-route-weather-days="' +
         route.weatherDays + '">' + esc(route.text) + '</span>') : '') +
+      hostWeatherRow(s, selA) +
       landKv('Troops', esc(troopSummary), true) +
       landKv('Supply & Upkeep', esc(supplyUpkeepLine)) +
       '<div data-host-provision="' + esc(String(selA.id)) + '">' +

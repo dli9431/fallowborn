@@ -98,8 +98,9 @@ Object.assign(FBDATA.balance, {
   /* Weather planning (js/wars.js, js/armies.js): a campaign waits when its
      target's forecast costs at least aiWeatherHoldCost (supply weight times
      march factor; a hard season is 1.4), and an AI host's route search
-     weighs each land leg's days by 1 + aiWeatherRouteWeight * (today's
-     supply weight - 1). Zero turns either off. */
+     weighs each land leg's days by 1 + aiWeatherRouteWeight * (supply
+     weight - 1), the supply weight of an average day of this season there.
+     Zero turns either off. */
   aiWeatherHoldCost:1.4, aiWeatherRouteWeight:1,
   aiWarPolicy:'ordinary_war', aiExpansionPolicy:'strategic_expansion', aiTacticsPolicy:'ordinary_tactics',
   aiInvestmentPolicy:'ruler_investment', aiResearchPolicy:'ordinary_research',

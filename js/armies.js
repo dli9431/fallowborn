@@ -3116,6 +3116,16 @@ window.FB = window.FB || {};
     return Math.max(1, Math.round(army.moveLeft * expectedMarchFactor(state, landLegTarget(army))));
   };
 
+  /* What today's weather costs a host: the march into the county it is
+     entering and the supply it uses where it stands, the two readings the day
+     itself takes (march, FB.armyProvisionUse). '' when it costs nothing. */
+  FB.armyWeatherText = function (state, army) {
+    if (!army || !FB.weatherBurdenText) return '';
+    const to = army.moveLeft > 0 ? landLegTarget(army) : null;
+    return [to ? FB.weatherBurdenText(state, to, 'marchMult') : '',
+      FB.weatherBurdenText(state, army.at, 'drainMult')].filter(Boolean).join('; ');
+  };
+
   /* Make a host's present leg take days longer than quoted, in the weather to
      expect. */
   FB.delayArmyLeg = function (state, army, days) {

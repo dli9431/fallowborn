@@ -629,6 +629,13 @@ test('the county sheet names today’s weather, follows its step and the season 
     // a new step changes the text and nothing else, the next day in it reads nothing
     expect(await liveTick({ day:staged.afterDay })).toEqual({ reads:1, pure:true, kept:true, seasonKept:true });
     await expect(today).toHaveText(staged.after);
+    // its Details follow, and every shipped kind of day changes the march
+    const effects = await page.evaluate(function (pid) {
+      return FB.dayWeatherEffectsText(FB.state, pid);
+    }, staged.pid);
+    expect(effects).toContain('march ');
+    await expect(tab.locator('[data-county-today-details="' + staged.pid + '"]')).toContainText(staged.after);
+    await expect(tab.locator('[data-county-today-effects="' + staged.pid + '"]')).toHaveText(effects);
     expect(await liveTick({ day:staged.afterDay + 1 })).toEqual({ reads:0, pure:true, kept:true, seasonKept:true });
     await expect(today).toHaveText(staged.after);
 

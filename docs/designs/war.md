@@ -1049,12 +1049,20 @@ quoted days to a leg (a camp's minimum journey).
 Weather this season and Forecast rows (`data-county-weather`, `data-county-forecast`), each with
 the shared Details disclosure (a `settcard`: side tooltip on roomy layouts, the `?`
 toggle elsewhere; `data-county-weather-card`, `data-county-forecast-card`,
-`data-county-weather-details`, `data-county-forecast-details`). Details state what the
-kind does all season, for example "harvest -15%, … in battle -10%, water +20%"
-(`FB.weatherEffectsText`, `data-county-weather-effects`, `data-county-forecast-effects`),
-listing march days where the kind itself changes them (no shipped one does; its days
-do), harvest, supply use, battle quality by unit class, site capacity and the hardship
-and tournament flags that kind sets. The forecast is uncertain
+`data-county-weather-details`, `data-county-forecast-details`). Details state what a
+usual season of the kind does there, for example "march +28%, harvest -15%, … in battle
+-10%, water +20%" (`FB.weatherEffectsText`, `data-county-weather-effects`,
+`data-county-forecast-effects`): march days, harvest, supply use, battle quality by unit
+class, site capacity and the hardship and tournament flags that kind sets. March, supply
+and battle figures are the averages of the county's zone and season
+(`FB.weatherExpectedFactor`), and a line below says so
+(`data-county-weather-average`, `data-county-forecast-average`). An average that the
+kinds of day move by less than 5 percent is left out, as every season has a few percent
+of everything. The Weather map view's key names the first two of these phrases without
+battles, for a land without snow. Weather today has the same disclosure
+(`data-county-today-card`, `data-county-today-details`); its Details give the figures
+of the day itself (`FB.dayWeatherEffectsText`, `data-county-today-effects`), for example
+"march +41%, … in battle -15%". The forecast is uncertain
 (`FB.weatherForecast`): next season's kind, right with probability 60% plus 3% for each
 point of stewardship of whoever keeps the player's stores, at most 95%
 (`FB.weatherForecastAccuracy`; the council seat with the `market` decision role, the
@@ -1075,9 +1083,16 @@ With a player-commanded host selected, its war card shows a Route row
 selected county, or the goal it marches on: "about N days", and "N of them added by the
 weather" when the season's weather adds days. It reads `FB.armyRoutePreview`, the same cached
 plan as the map's preview line, so it is pure. The preview prices every leg with this
-season's expected weather; a change of season on the way changes the later legs, which
-the card's Details say. The order toast for an ordinary land march adds the same weather
-days.
+season's expected weather; the days themselves may be better or worse and a change of
+season on the way changes the later legs, which the card's Details say. The order toast
+for an ordinary land march adds the same weather days.
+
+The card of any selected host has a Weather today row (`data-host-weather`) while the
+weather of the day costs that host something: "Rain in Kent: march +41%" for the county
+it is entering by land, "Frost in Kent: supply use +30%" for the county it stands in, or
+both (`FB.armyWeatherText`). It names the kind of day, or the season's weather when only
+that costs, such as a drought on a clear day. Weather that helps or changes nothing
+hides the row. A live tick keeps it up to date.
 
 An AI host (any host the player neither owns nor commands) also weighs supply: the
 search orders its routes by cost rather than days alone, each land leg's days times

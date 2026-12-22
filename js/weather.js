@@ -859,37 +859,59 @@ window.FB = window.FB || {};
       Math.round((mult - 1) * 100) !== 0;
   }
 
-  /* What a weather kind does, as short phrases in a fixed order: march
-     days, harvest, supply use, battle quality by unit class, site
-     capacity, then the hardship and tournament flags. A kind that changes
-     nothing gives an empty list. options.battle false leaves out battle
-     quality, for a short list. */
+  /* Phrases for the effects on hosts and harvests, in a fixed order: march
+     days, harvest, supply use, then battle quality by unit class, classes
+     with the same change together. battleOf gives a class's multiplier; null
+     leaves battles out. */
+  function changeParts(state, march, harvest, supply, battleOf) {
+    const out = [];
+    if (changed(march)) out.push(FB.T('march {change}', { change:changeText(march) }));
+    if (changed(harvest)) out.push(FB.T('harvest {change}', { change:changeText(harvest) }));
+    if (changed(supply)) out.push(FB.T('supply use {change}', { change:changeText(supply) }));
+    if (!battleOf) return out;
+    const classes = FBDATA.unitClasses || {}, groups = [], byChange = {};
+    Object.keys(classes).forEach(function (classId) {
+      const value = battleOf(classId);
+      if (!changed(value)) return;
+      const text = changeText(value);
+      if (!own(byChange, text)) { byChange[text] = { change:text, names:[] }; groups.push(byChange[text]); }
+      byChange[text].names.push(FB.dataText(state, null, 'unitClass', classId, classes[classId], 'name', {}));
+    });
+    groups.forEach(function (group) {
+      out.push(FB.T('{units} in battle {change}', { units:group.names.join(', '), change:group.change }));
+    });
+    return out;
+  }
+
+  /* The kinds of day bring every season a few percent of everything. An
+     average they move by less than this many percent is not worth a phrase. */
+  const USUAL_LEAST = 5;
+
+  /* What a usual season of a weather kind costs in one field: the average with
+     its kinds of day (FB.weatherExpectedFactor), or the kind's own factor when
+     the days hardly move it. place may name a climate zone and a calendar
+     season; without them the average is that of a land without snow. */
+  function usualFactor(kindId, place, field, classId) {
+    const kind = FB.weatherKind(kindId);
+    const base = field === 'battleFactors' ? battleFactorOf(kind, classId) : factorOf(kind, field);
+    const value = FB.weatherExpectedFactor(kindId, place && place.zone, place && place.season, field, classId);
+    return Math.abs(Math.round((value / base - 1) * 100)) >= USUAL_LEAST ? value : base;
+  }
+
+  /* What a usual season of a weather kind does, as short phrases in a fixed
+     order: march days, harvest, supply use, battle quality by unit class,
+     site capacity, then the hardship and tournament flags. March, supply and
+     battles are averages with the kinds of day of such a season. A kind that
+     changes nothing gives an empty list. options.zone and options.season (a
+     climate zone and a calendar season) say where and when; options.battle
+     false leaves out battle quality, for a short list. */
   FB.weatherEffectParts = function (state, id, options) {
     const kind = FB.weatherKind(id);
-    const out = [];
-    if (!kind) return out;
-    if (changed(kind.marchMult)) out.push(FB.T('march {change}', { change:changeText(kind.marchMult) }));
-    if (changed(kind.harvestMult)) out.push(FB.T('harvest {change}', { change:changeText(kind.harvestMult) }));
-    if (changed(kind.drainMult)) out.push(FB.T('supply use {change}', { change:changeText(kind.drainMult) }));
-    if (plain(kind.battleFactors) && !(options && options.battle === false)) {
-      const classes = FBDATA.unitClasses || {};
-      const factors = kind.battleFactors;
-      const groups = [], byChange = {};
-      Object.keys(classes).forEach(function (classId) {
-        const def = classes[classId];
-        let value = own(factors, classId) ? Number(factors[classId]) : NaN;
-        if (!isFinite(value) && def && typeof def.role === 'string' && own(factors, def.role)) {
-          value = Number(factors[def.role]);
-        }
-        if (!changed(value)) return;
-        const text = changeText(value);
-        if (!own(byChange, text)) { byChange[text] = { change:text, names:[] }; groups.push(byChange[text]); }
-        byChange[text].names.push(FB.dataText(state, null, 'unitClass', classId, def, 'name', {}));
+    if (!kind) return [];
+    const out = changeParts(state, usualFactor(id, options, 'marchMult'), kind.harvestMult,
+      usualFactor(id, options, 'drainMult'), options && options.battle === false ? null : function (classId) {
+        return usualFactor(id, options, 'battleFactors', classId);
       });
-      groups.forEach(function (group) {
-        out.push(FB.T('{units} in battle {change}', { units:group.names.join(', '), change:group.change }));
-      });
-    }
     if (plain(kind.siteCapacity)) {
       if (changed(kind.siteCapacity.water)) {
         out.push(FB.T('water {change}', { change:changeText(kind.siteCapacity.water) }));
@@ -905,9 +927,20 @@ window.FB = window.FB || {};
     if (kind.fairWeather === false) out.push(FB.T('no tournaments'));
     return out;
   };
-  /* The same phrases on one line, for example "march +35%, harvest -15%". */
-  FB.weatherEffectsText = function (state, id) {
-    return FB.weatherEffectParts(state, id).join(', ');
+  /* The same phrases on one line, for example "march +28%, harvest -15%". */
+  FB.weatherEffectsText = function (state, id, options) {
+    return FB.weatherEffectParts(state, id, options).join(', ');
+  };
+  /* Whether those phrases hold an average that the kinds of day moved, so the
+     single days differ from it. */
+  FB.weatherEffectsVary = function (id, options) {
+    const kind = FB.weatherKind(id);
+    if (!kind) return false;
+    return usualFactor(id, options, 'marchMult') !== factorOf(kind, 'marchMult') ||
+      usualFactor(id, options, 'drainMult') !== factorOf(kind, 'drainMult') ||
+      Object.keys(FBDATA.unitClasses || {}).some(function (classId) {
+        return usualFactor(id, options, 'battleFactors', classId) !== battleFactorOf(kind, classId);
+      });
   };
 
   FB.dayWeatherKindName = function (state, id) {
@@ -926,6 +959,35 @@ window.FB = window.FB || {};
     return lies && lies !== kind ? FB.T('{weather} · {lying} on the ground', {
       weather:weather, lying:FB.dayWeatherKindName(state, lies)
     }) : weather;
+  };
+
+  /* What today's weather does in a county to a march into it, the supply of a
+     host there and a battle there, on one line; '' when it changes nothing.
+     These are the numbers of today, the season's own factors included. */
+  FB.dayWeatherEffectsText = function (state, countyId) {
+    return changeParts(state, FB.weatherFactor(state, countyId, 'marchMult'), 1,
+      FB.weatherFactor(state, countyId, 'drainMult'), function (classId) {
+        return FB.weatherBattleFactor(state, countyId, classId);
+      }).join(', ');
+  };
+
+  /* The weather that makes a march into a county longer (marchMult) or a host
+     there use more supply (drainMult) today, with its cost, for example "Rain
+     in Kent: march +41%"; '' when today's weather costs nothing there. It
+     names the kind of day, or the season's weather when only that costs. */
+  FB.weatherBurdenText = function (state, countyId, field) {
+    const total = FB.weatherFactor(state, countyId, field);
+    if (!changed(total) || total < 1) return '';
+    const day = FB.dayWeatherAt(state, countyId), season = FB.weatherAt(state, countyId);
+    const costs = day && factorOf(FBDATA.dayWeatherKinds[day], field) > 1;
+    const text = {
+      weather:costs ? FB.dayWeatherKindName(state, day)
+        : factorOf(FB.weatherKind(season), field) > 1 ? FB.weatherKindName(state, season)
+          : FB.dayWeatherText(state, countyId),
+      place:countyName(countyId), change:changeText(total)
+    };
+    return field === 'marchMult' ? FB.T('{weather} in {place}: march {change}', text)
+      : FB.T('{weather} in {place}: supply use {change}', text);
   };
 
   /* The county sheet's values for the season's weather and the Forecast, or

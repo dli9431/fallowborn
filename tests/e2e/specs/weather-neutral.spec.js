@@ -303,9 +303,17 @@ for (const season of SEASONS) {
           const pr = FB.world.byId[pid];
           return !!pr && !pr.wasteland;
         }).sort();
-        const out = { counties:counties.length, weather:0, lean:0, bonus:0, relief:0, withResources:0 };
+        const out = { counties:counties.length, weather:0, day:0, costs:0, lean:0, bonus:0, relief:0,
+          withResources:0 };
         counties.forEach(function (pid) {
           if (FB.weatherAt(s, pid) !== null) out.weather++;
+          if (FB.dayWeatherAt(s, pid) !== null || FB.snowLiesAt(s, pid) !== null) out.day++;
+          if (['marchMult', 'drainMult'].some(function (field) {
+            return FB.weatherFactor(s, pid, field) !== 1 ||
+              FB.weatherExpectedAt(s, pid, s.date.year, s.date.season, field) !== 1;
+          }) || Object.keys(FBDATA.unitClasses).some(function (id) {
+            return FB.weatherBattleFactor(s, pid, id) !== 1;
+          })) out.costs++;
           if (FB.weatherLeanHarvest(s, pid)) out.lean++;
           if (Object.keys(FB.countyResourceMarketBonus(s, pid)).length) out.bonus++;
           if (FB.countyResourceRiderRelief(s, pid) !== 0) out.relief++;
@@ -315,6 +323,8 @@ for (const season of SEASONS) {
       });
       expect(neutral.counties, 'counties checked').toBeGreaterThan(50);
       expect(neutral.weather, 'counties with weather').toBe(0);
+      expect(neutral.day, 'counties with weather of the day or snow on the ground').toBe(0);
+      expect(neutral.costs, 'counties whose weather changes a march, supply or a battle').toBe(0);
       expect(neutral.lean, 'counties with a lean harvest').toBe(0);
       expect(neutral.bonus, 'counties whose resources raise a market good').toBe(0);
       expect(neutral.relief, 'counties whose horses ease a host').toBe(0);

@@ -2,7 +2,7 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'data/climate.js', 'data/map_data.js', 'js/climate.js', 'js/weather.js',
-  'js/armies.js', 'js/save.js', 'js/mods.js'
+  'js/armies.js', 'js/logistics.js', 'js/save.js', 'js/mods.js', 'js/ui_panels.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { startWarSafety } = require('../support/game/war-safety');
@@ -35,8 +35,11 @@ async function stageMarch(page, testInfo) {
       // one weather kind in every season; days, when given, are its only chances
       weather:function (kind, days) {
         const row = {}; row[kind] = 1;
-        const zones = {}; zones[zone] = { name:'Staged', seasons:['spring', 'summer', 'autumn', 'winter'],
-          weather:[row, row, row, row] };
+        const zones = {};
+        [zone, FB.climateZoneOf(home)].forEach(function (id) {
+          zones[id] = { name:'Staged', seasons:['spring', 'summer', 'autumn', 'winter'],
+            weather:[row, row, row, row] };
+        });
         FB.mods.apply(JSON.parse(JSON.stringify({ climateZones:zones })));
         if (days) FBDATA.weatherKinds[kind].days = days;
         FB.weatherReset();
@@ -177,6 +180,59 @@ test('hosts on one road arrive together through changing weather, and saved marc
     expect(result.arrived).toBe(true);
     expect(result.oldDays).toBeGreaterThanOrEqual(4);
     expect(result.oldDays).toBeLessThanOrEqual(8);
+  });
+
+test('the host card names today’s weather while it slows the host or raises its supply use, and follows the days',
+  async function ({ page }, testInfo) {
+    await stageMarch(page, testInfo);
+    const names = await page.evaluate(function () {
+      const X = window.e2eMarch;
+      X.weather('fair', { rain:1 });
+      const host = X.order(['e2e_host'])[0];
+      FB.selectArmy(host.id);
+      FB.ui.showTab('prov');
+      FB.ui.selectProvince(X.home);
+      FB.ui.refresh();
+      return { home:FB.world.byId[X.home].name, goal:FB.world.byId[X.goal].name };
+    });
+    const row = page.locator('#tab-prov [data-host-weather="e2e_host"]');
+    await expect(row).toBeVisible();
+    await expect(row.locator('span')).toHaveText('Weather today');
+    await expect(row.locator('b')).toHaveText('Rain in ' + names.goal + ': march +41%');
+
+    // the weather turns while the card stays open
+    async function turn(kind, day, standing) {
+      return page.evaluate(function (next) {
+        const X = window.e2eMarch, only = {}, host = FB.state.armies[0]; only[next.day] = 1;
+        X.weather(next.kind, only);
+        if (next.standing) { host.path = []; host.goal = null; host.moveLeft = 0; }
+        const rng = FB.getRngState(), card = document.getElementById('land-war-card');
+        FB.ui.refresh({ liveTick:true });
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () { requestAnimationFrame(function () {
+            resolve({ pure:FB.getRngState() === rng, kept:document.contains(card) });
+          }); });
+        });
+      }, { kind:kind, day:day, standing:!!standing });
+    }
+    const quiet = { pure:true, kept:true };
+    // snow slows the march and raises the use where the host stands
+    expect(await turn('fair', 'snow')).toEqual(quiet);
+    await expect(row.locator('b')).toHaveText('Snow in ' + names.goal + ': march +41%; Snow in ' +
+      names.home + ': supply use +8%');
+    // frost makes the road better, so only the supply is named
+    expect(await turn('fair', 'frost')).toEqual(quiet);
+    await expect(row.locator('b')).toHaveText('Frost in ' + names.home + ': supply use +30%');
+    // a clear day costs nothing
+    expect(await turn('fair', 'clear')).toEqual(quiet);
+    await expect(row).toBeHidden();
+    // in a drought it is the season that costs, on a clear day too
+    expect(await turn('drought', 'clear')).toEqual(quiet);
+    await expect(row).toBeVisible();
+    await expect(row.locator('b')).toHaveText('Drought in ' + names.home + ': supply use +10%');
+    // rain slows only a host on the road
+    expect(await turn('fair', 'rain', true)).toEqual(quiet);
+    await expect(row).toBeHidden();
   });
 
 test('the days left on a leg are whole, follow the season and take a delay, and the averages keep the balance',
