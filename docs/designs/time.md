@@ -140,9 +140,9 @@ passes `pauseDay`; the ordinary clock and every deed do a whole day at once.
 
 A day that may stay open is started in pieces, and then a long phase may do its work
 in pieces too: it sets `c.unfinished`, keeps its place on the context, and the next
-`step` runs it again without asking its conditions. Five phases do so: the world's year
+`step` runs it again without asking its conditions. Six phases do so: the world's year
 and, in play, the season of accounts, the season of offices and contracts, the yearly
-life of the characters and the day of the institutions.
+life of the characters, the day of the institutions and the season of games.
 
 `FB.worldTick(state)` does all of it; `FB.worldTick(state, year)`, with an
 object the caller keeps, does one piece a call and may wait between its parts and
@@ -188,6 +188,12 @@ petition, and before the repair of elections, privileges and demands. The list o
 institutions is made once, before the first one acts. A day without any of this work is a
 single piece. `FB.localInstitutionsSeason` and `FB.religiousInstitutionAI` take the same
 optional last argument. `FB.dayPhases.piece` is the shared way to write such a function.
+
+`FB.tournaments.season(state)` takes the same optional last argument. It may wait between
+realms while the fiscal snapshot is read, before each host's income is sampled, before
+the hosts are grouped by kingdom, and before each ruler decides whether to hold games.
+The snapshot and its shared reads are kept until the hosts are listed. A booking is
+never split: the quote, the payment and the edition belong to one piece.
 
 Readers that run on a timer, a frame or a hover must not look at half a day either,
 since a lookup could fill a cache of that turn too early. They wait while
@@ -1049,8 +1055,9 @@ of work, looked at after every phase, so one day may take several frames. A seas
 or yearly phase never starts in a frame that has already done daily work: it waits for
 the next one, which may then use 40 milliseconds. The larger budget keeps the last day
 of a season from spending most of its time waiting for frames. A single phase is never
-interrupted, except the five that can be done in pieces: the world's year, the season
-of accounts, the season of offices, the yearly life and the day of the institutions. A phase or a piece of one can exceed either budget. Events, death, pause and season boundaries
+interrupted, except the six that can be done in pieces: the world's year, the season
+of accounts, the season of offices, the yearly life, the day of the institutions and
+the season of games. A phase or a piece of one can exceed either budget. Events, death, pause and season boundaries
 are still checked after each whole day: a day that is open goes on to its end even when
 the game was paused meanwhile, and its result is collected before the skip stops. A
 frame in which no day may open, because an input is being handled, counts as no day.

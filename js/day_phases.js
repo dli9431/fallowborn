@@ -343,7 +343,7 @@ window.FB = window.FB || {};
   add('play.worldYear', 890, 'newYear', 'play', null, function (s, p, c) { c.annualContext = pieces(s, c, FB.worldTick); });
   add('play.authorityYear', 900, 'newYear', 'play', function () { return FB.authorityYear; }, function (s) { FB.authorityYear(s); });
   add('play.storyYear', 910, 'newYear', 'play', function () { return FB.stories; }, function (s) { FB.stories.year(s); });
-  add('play.tournamentSeason', 920, 'seasonBoundary', 'play', function (s) { return FB.tournaments && FB.systemAvailable(s, 'tournaments'); }, function (s) { FB.tournaments.season(s); });
+  add('play.tournamentSeason', 920, 'seasonBoundary', 'play', function (s) { return FB.tournaments && FB.systemAvailable(s, 'tournaments'); }, function (s, p, c) { pieces(s, c, FB.tournaments.season); });
   add('play.autosave', 930, 'seasonBoundary', 'play', null, function () { FB.save.autosave(); });
   add('play.yearlyLife', 940, 'newYear', 'play', null, function (s, p, c) { pieces(s, c, function (state, life) { c.helpers.yearlyLife(state, c.annualContext, life); }); });
   add('play.yearlyDeath', 950, 'newYear', 'play', null, function (s, p, c) { if (p.dead) c.stop('dead'); });

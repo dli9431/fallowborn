@@ -3,7 +3,8 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['index.html','data/tournaments.js','data/events_tournament.js','data/travel.js',
   'data/technology.js','js/tournaments.js','js/travel.js','js/actions.js','js/events.js','js/main.js',
   'js/lordships.js','js/treasury.js','js/holywar.js','js/wars.js','js/rebellions.js','js/save.js','js/model.js','js/world.js',
-  'js/economy.js','js/fiscal.js','js/authority.js','js/institutions.js','js/government_support.js','js/government_administration.js']);
+  'js/economy.js','js/fiscal.js','js/authority.js','js/institutions.js','js/government_support.js','js/government_administration.js',
+  'js/day_phases.js','js/civic_transactions.js','js/save_v4.js']);
 const { test, expect } = require('../support/fixture');
 const tournaments = require('../support/game/tournaments');
 const { bookGames } = tournaments;
@@ -15,7 +16,7 @@ function startGames(page, info) {
   return tournaments.startGames(page, info, isSharedPage(page) ? { open:async function () {} } : undefined);
 }
 
-/* The save restore case keeps a fresh page and follows this group. The others
+/* The save restore cases keep a fresh page and follow this group. The others
    share one page booted with the 867 world active, reset before each case. */
 describeSharedPage('scheduled games on one booted page', { boot:async function (page, info) {
   await openGame(page, info);
@@ -332,6 +333,56 @@ test('actual world definition changes recalculate capacity while funded editions
   },id);
   expect(r.count).toBe(1);expect(r.limits).toEqual([1,1,1]);expect(r.used).toEqual([1,0,0]);expect(r.status).toBe('announced');expect(r.booking).toBe(false);
 });
+});
+
+/* A skip may wait between two hosts. The registered phase is run as the day
+   dispatcher runs it, first whole and then piece by piece. Every ruler is rich
+   and willing, so that bookings pay, draw and take capacity from later ones. */
+test('a season of games done host by host ends like one done at once',async function({page},info){
+  await startGames(page,info);
+  const r=await page.evaluate(function(){
+    var T=FB.tournaments,rules=FBDATA.tournamentRules,chance=rules.aiHosting.chance;
+    var projection=T.projection,book=T.book,saved=FB.save.serialize();
+    var phase=FB.dayPhases.list().find(function(row){return row.id==='play.tournamentSeason';});
+    function unwrap(){T.projection=projection;T.book=book;rules.aiHosting.chance=chance;}
+    function run(inPieces){
+      unwrap();FB.save.restore(JSON.parse(saved));
+      var s=FB.state,order=[],context={inPieces:inPieces,unfinished:false},calls=0,most=0,before;
+      function end(){return JSON.stringify(s)+FB.getRngState()+':'+FB.getUidCounter();}
+      Object.keys(s.realms).forEach(function(rid){
+        var account=rid!=='player'&&s.realms[rid].treasury;
+        if(account){account.gold=1000000;account.reserveTarget=0;}
+      });
+      s.tournaments.samples={};s.tournaments.lastSeason=-1;
+      var realms=Object.keys(FB.treasurySnapshot(s).rows).length;
+      rules.aiHosting.chance=1;
+      // A quote reads the income again without the shared context; only the season's samples count.
+      T.projection=function(state,id,fiscal,shared){if(shared)order.push('sample:'+id);return projection.apply(this,arguments);};
+      T.book=function(state,quote){var event=book.apply(this,arguments);if(event)order.push('book:'+quote.hostId);return event;};
+      do{
+        before=order.length;context.unfinished=false;
+        phase.run(s,s.player,context);
+        calls++;most=Math.max(most,order.length-before);
+      }while(context.unfinished&&calls<5000);
+      var done=end();
+      context.unfinished=false;phase.run(s,s.player,context);
+      return {calls:calls,most:most,realms:realms,order:order.join(),end:done,
+        samples:order.filter(function(row){return row.indexOf('sample:')===0;}).length,
+        booked:order.filter(function(row){return row.indexOf('book:')===0;}).length,
+        settled:!context.unfinished&&done===end()};
+    }
+    try{
+      var whole=run(false),pieces=run(true);
+      return {whole:whole.calls,calls:pieces.calls,most:pieces.most,realms:pieces.realms,samples:pieces.samples,
+        booked:pieces.booked,sameOrder:whole.order===pieces.order,same:whole.end===pieces.end,
+        settled:[whole.settled,pieces.settled]};
+    }finally{unwrap();}
+  });
+  expect(r.whole).toBe(1);
+  expect(r.realms).toBeGreaterThan(1);expect(r.samples).toBeGreaterThan(1);expect(r.booked).toBeGreaterThan(1);
+  expect(r.calls).toBeGreaterThan(r.realms+r.samples+r.booked);
+  // A season already done is a single piece that changes nothing.
+  expect(r).toMatchObject({most:1,sameOrder:true,same:true,settled:[true,true]});
 });
 
 test('three scored rounds pay once, preserve save state and bound skill gains',async function({page},info){

@@ -1244,14 +1244,22 @@ window.FB = window.FB || {};
     rows.push({ season:period, net:T.projection(s, id) });
     r.samples[id] = rows.slice(-4);
   };
-  T.season = function (s) {
+  /* With work, an empty object the caller keeps, one call does one piece and
+     work.open stays true until the last. Nothing may act in between. */
+  T.season = function (s, work) {
+    FB.dayPhases.piece(work, function (whole) { return hostingSeason(s, whole); });
+  };
+  // Each yield is a place where the season may wait for the next frame.
+  function* hostingSeason(s, whole) {
     if (!FB.systemAvailable(s, 'tournaments')) return;
     var r = T.ensure(s), period = Math.floor(s.turn / 90);
     if (r.lastSeason === period) return;
     r.lastSeason = period;
     // Games read neither the levies nor the office budget of a realm. The shared
     // context ends with the list of hosts below; nothing it reads is written before.
-    var shared = { accountsOnly:true, skipOffices:true }, fiscal = FB.treasurySnapshot(s, shared);
+    var shared = { accountsOnly:true, skipOffices:true };
+    var fiscal = yield* FB.dayPhases.inPieces(whole, function (work) { return FB.treasurySnapshot(s, shared, work); });
+    yield;
     var ids = [s.player.charId], seen = Object.create(null);
     seen[s.player.charId] = true;
     Object.keys(s.realms).sort().forEach(function (rid) {
@@ -1268,13 +1276,15 @@ window.FB = window.FB || {};
       return true;
     });
     var nets = {};
-    ids.forEach(function (id) {
-      var rows = r.samples[id] || (r.samples[id] = []), sampled = rows.length && rows[rows.length - 1].season === period;
+    for (const id of ids) {
+      yield;
+      const rows = r.samples[id] || (r.samples[id] = []), sampled = rows.length && rows[rows.length - 1].season === period;
       // The player is never picked as a host below, so a season T.samplePlayer has recorded is settled.
       if (!sampled || id !== s.player.charId) nets[id] = T.projection(s, id, fiscal, shared);
       if (!sampled) rows.push({ season:period, net:nets[id] });
       r.samples[id] = rows.slice(-4);
-    });
+    }
+    yield;
     Object.keys(r.samples).forEach(function (id) { if (!enabled[id] && !T.referencesCharacter(s, id)) { delete r.samples[id]; delete r.starts[id]; } });
     Object.keys(r.starts).forEach(function (id) { if (!enabled[id] && !T.referencesCharacter(s,id)) delete r.starts[id]; });
     var groups = {};
@@ -1289,12 +1299,13 @@ window.FB = window.FB || {};
     var defaultPriority = scaleRule(rules().defaultScale).aiPriority;
     var higherScales = Object.keys(D.scales).filter(function (id) { return scaleRule(id).aiPriority > defaultPriority; })
       .sort(function (a, b) { return scaleRule(b).aiPriority - scaleRule(a).aiPriority; });
-    Object.keys(groups).sort().forEach(function (key) {
-      var list = groups[key], start = num(r.cursors[key]) % list.length;
+    for (const key of Object.keys(groups).sort()) {
+      const list = groups[key], start = num(r.cursors[key]) % list.length;
       r.cursors[key] = (start + 1) % list.length;
-      for (var i = 0; i < list.length; i++) {
-        var candidate = list[(start + i) % list.length], id = candidate.id;
+      for (let i = 0; i < list.length; i++) {
+        const candidate = list[(start + i) % list.length], id = candidate.id;
         if (activeHosts[id]) continue;
+        yield;
         var dates = T.dates(s, id, candidate.site.provinceId);
         if (!dates.length || !T.eligibility(s, id).ok) continue;
         // A hosting profile for the host's government form or culture replaces the default terms.
@@ -1320,8 +1331,8 @@ window.FB = window.FB || {};
           activeHosts[id] = true;
         }
       }
-    });
-  };
+    }
+  }
   T.tick = function (s) {
     if (!FB.systemAvailable(s, 'tournaments')) return;
     var r = T.ensure(s);
