@@ -474,6 +474,34 @@ test('a player who wins a community county controls it without adding it to the 
     home:result.home, valid:true, saved:true });
 });
 
+test('a community that wins its own war recovers its seat, gains prestige and takes no land', async function ({ page }, testInfo) {
+  const rid = await start(page, testInfo, true);
+  const result = await page.evaluate(function (rid) {
+    const s = FB.state, C = FB.governments.support, cause = C.frontierCauses(s, rid)[0], pid = cause.target;
+    const facts = function () { return JSON.stringify([s.owner[pid], s.holder[pid], C.row(s, rid).scopes,
+      s.dev[pid], FB.realmHeldCounties(s, rid)]); };
+    const news = function (key) { return JSON.stringify(s).split('"' + key + '"').length - 1; };
+    C.assent(s, C.assentQuote(s, rid, 'war', { causes:[cause] }));
+    const launched = C.launchWar(s, C.warQuote(s, rid, { causes:[cause] })), war = FB.realmWars(s, rid)[0];
+    const before = facts(), prestige = Number(s.realms[rid].prestige) || 0;
+    const announced = news('news.war.objective_awarded'), seat = C.row(s, rid).scopes[0];
+    // The enemy takes the community's own seat before the war is won.
+    FB.transferProvince(s, seat, cause.enemy);
+    const lost = s.owner[seat] === cause.enemy;
+    war.objectives.push({ type:'aggression', target:seat });
+    [pid, seat].forEach(function (id) { war.occupations[id] = { occupied:true, progress:0 }; });
+    FB.advanceOrdinaryObjectives(s, war.id);
+    let saved = true;
+    try { FB.save.serialize(); } catch (error) { saved = error.message; }
+    return { launched:launched, result:war.result, seat:[lost, s.owner[seat] === rid, s.holder[seat] === rid],
+      unchanged:before === facts(),
+      prestige:s.realms[rid].prestige - prestige, news:news('news.war.victory_without_land') > 0,
+      claimed:news('news.war.objective_awarded') - announced, valid:C.validate(s), saved:saved };
+  }, rid);
+  expect(result).toEqual({ launched:true, result:'victory', seat:[true, true, true], unchanged:true, prestige:50, news:true,
+    claimed:0, valid:true, saved:true });
+});
+
 test('assembly and lineage institutions retain independent mandates across a shared restore', async function ({ page }, testInfo) {
   const rid = await start(page, testInfo);
   const result = await page.evaluate(function (rid) {
