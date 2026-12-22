@@ -20,6 +20,18 @@
    seed or tables change. The county sheet shows it with next season's
    forecast.
 
+   On top of the season's weather lies the weather of the day, which changes
+   every few days (FBDATA.dayWeatherKinds and FBDATA.dayWeather in
+   data/climate.js). A season is divided into steps, and a second field of
+   smaller and faster fronts, with its own seed from the same source, gives
+   every county a kind of day in each step by the days chances of its
+   season's weather kind. A front also carries a second value that decides
+   whether its rain falls as snow, against the snowShare of the county's
+   zone, so snow covers a region. It is derived like the season's weather:
+   nothing is saved or drawn, a step is worked out for all counties when it
+   is first read, and only the steps around today are kept. No rule reads it
+   yet.
+
    Weather takes part in war and supply through the existing hooks: a kind
    may set or clear its season's hardship and fairWeather flags
    (FB.seasonHasOn in js/climate.js, so supply loss and tournament dates
@@ -53,9 +65,13 @@ window.FB = window.FB || {};
 (function () {
   'use strict';
 
-  const CELL = 4;              // seed-grid degrees between front centres
-  const SEASONS_PER_CELL = 2;  // seasons a front lasts
-  const DRIFT = 1.5;           // degrees a front moves east each season
+  /* The fronts of the season's weather: seed-grid degrees between front
+     centres, seasons a front lasts, degrees it moves east each season. The
+     fronts of the day have the same three fields, counted in steps
+     (FBDATA.dayWeather). */
+  const SEASON_FRONTS = { degrees:4, life:2, drift:1.5 };
+  const SEASON_DAYS = 90;
+  const STEPS_AHEAD = 2;       // steps kept after today's
 
   function own(object, key) {
     return !!object && Object.prototype.hasOwnProperty.call(object, key);
@@ -75,13 +91,14 @@ window.FB = window.FB || {};
     return (h >>> 0) / 4294967296;
   }
 
-  /* The front value at a seed-grid point (degrees) in season t (year * 4 +
-     season). Every front's value is uniform and independent of where the
-     front lies, so a zone's chances hold exactly on average. */
-  function frontValue(seed, X, Y, t) {
-    const x = (X - DRIFT * t) / CELL, y = Y / CELL, z = t / SEASONS_PER_CELL;
+  /* The front nearest to a seed-grid point (degrees) at time t: the season
+     number (year * 4 + season) or the step number. Returns one shared
+     record, valid until the next call. */
+  const nearest = { i:0, j:0, k:0 };
+  function nearestFront(seed, X, Y, t, fronts) {
+    const x = (X - fronts.drift * t) / fronts.degrees, y = Y / fronts.degrees, z = t / fronts.life;
     const ci = Math.floor(x), cj = Math.floor(y), ck = Math.floor(z);
-    let best = Infinity, value = 0;
+    let best = Infinity, bi = ci, bj = cj, bk = ck;
     for (let di = -1; di <= 1; di++) {
       for (let dj = -1; dj <= 1; dj++) {
         for (let dk = -1; dk <= 1; dk++) {
@@ -90,16 +107,22 @@ window.FB = window.FB || {};
           const fy = j + hash(seed, i, j, k, 1) - y;
           const fz = k + hash(seed, i, j, k, 2) - z;
           const d = fx * fx + fy * fy + fz * fz;
-          if (d < best) { best = d; value = hash(seed, i, j, k, 3); }
+          if (d < best) { best = d; bi = i; bj = j; bk = k; }
         }
       }
     }
-    return value;
+    nearest.i = bi; nearest.j = bj; nearest.k = bk;
+    return nearest;
   }
 
-  /* The weather kind a front value gives in a zone's chances for one
-     calendar season, or null for a zone without weather. Kinds are taken
-     in FBDATA.weatherKinds order. */
+  /* The values a front carries. Each is uniform and independent of the other
+     and of where the front lies, so chances hold exactly on average. */
+  function kindValue(seed, front) { return hash(seed, front.i, front.j, front.k, 3); }
+  function snowValue(seed, front) { return hash(seed, front.i, front.j, front.k, 4); }
+
+  /* The index in ids of the kind a front value gives by a table of chances,
+     or -1 for no table or no chance above 0. Kinds are taken in the order of
+     ids, which is that of their data table. */
   function kindFor(ids, chances, u) {
     if (!plain(chances)) return -1;
     let total = 0;
@@ -134,18 +157,24 @@ window.FB = window.FB || {};
     if (!state || !world || !Array.isArray(world.provs)) return null;
     const kinds = FBDATA.weatherKinds, zones = FBDATA.climateZones;
     const episodes = FBDATA.climateEpisodes;
+    const dayKinds = FBDATA.dayWeatherKinds, timing = FBDATA.dayWeather;
     const startId = state.start ? state.start.id : undefined;
     if (cache && cache.state === state && cache.seedText === state.seed &&
         cache.startId === startId && cache.world === world && cache.kinds === kinds &&
         cache.zones === zones && cache.episodes === episodes &&
+        cache.dayKinds === dayKinds && cache.timing === timing &&
         cache.bookmark === FB.activeBookmark) return cache;
     const scope = FB.creationScope(state, 'weather');
     if (!cache || cache.world !== world || cache.scope !== scope ||
         cache.kinds !== kinds || cache.zones !== zones || cache.episodes !== episodes ||
+        cache.dayKinds !== dayKinds || cache.timing !== timing ||
         cache.bookmark !== FB.activeBookmark) {
       cache = { world:world, scope:scope, kinds:kinds, zones:zones, episodes:episodes,
+        dayKinds:dayKinds, timing:timing,
         bookmark:FB.activeBookmark, seed:FB.hashSeed(scope) | 0,
-        ids:plain(kinds) ? Object.keys(kinds) : [], seasons:{} };
+        daySeed:FB.hashSeed(FB.creationScope(state, 'dayWeather')) | 0,
+        ids:plain(kinds) ? Object.keys(kinds) : [],
+        dayIds:plain(dayKinds) ? Object.keys(dayKinds) : [], seasons:{}, steps:{} };
     }
     cache.state = state;
     cache.seedText = state.seed;
@@ -216,8 +245,8 @@ window.FB = window.FB || {};
       }
       const chances = zoneCache[zoneId];
       if (!chances) continue;
-      const u = frontValue(c.seed, pr.sx / scale, pr.sy / scale, t);
-      out[n] = kindFor(c.ids, chances, u) + 1;
+      const front = nearestFront(c.seed, pr.sx / scale, pr.sy / scale, t, SEASON_FRONTS);
+      out[n] = kindFor(c.ids, chances, kindValue(c.seed, front)) + 1;
     }
     return out;
   }
@@ -236,6 +265,57 @@ window.FB = window.FB || {};
       c.seasons[t] = buildSeason(c, t);
     }
     return c.seasons[t];
+  }
+
+  /* The share of rain that falls as snow in a county, 0 to 1, for a calendar
+     season; 0 in a zone without snowShare. */
+  function snowShareOf(countyId, calendar) {
+    const zone = FB.climateZone(FB.climateZoneOf(countyId));
+    const share = zone && Array.isArray(zone.snowShare) ? Number(zone.snowShare[calendar]) : 0;
+    return share > 0 ? share : 0;
+  }
+
+  /* Build one step's byte array: 0 for no weather of the day, else 1 + the
+     kind's index in FBDATA.dayWeatherKinds. The season's table gives each
+     county the chances, so a county without weather has none here. */
+  function buildStep(state, c, step) {
+    const provs = c.world.provs, scale = FB.proj && FB.proj.scale > 0 ? FB.proj.scale : 1;
+    const t = Math.floor(step / c.timing.steps), calendar = ((t % 4) + 4) % 4;
+    const seasons = seasonTable(state, t);
+    const fronts = { degrees:c.timing.frontDegrees, life:c.timing.frontSteps, drift:c.timing.driftDegrees };
+    // by the season byte: the chances of the kinds of day
+    const chances = [null].concat(c.ids.map(function (id) {
+      return plain(c.kinds[id]) && plain(c.kinds[id].days) ? c.kinds[id].days : null;
+    }));
+    // by the kind of day: the index of the kind it becomes as snow, or -1
+    const asSnow = c.dayIds.map(function (id) { return c.dayIds.indexOf(c.dayKinds[id].asSnow); });
+    const out = new Uint8Array(provs.length);
+    for (let n = 0; n < provs.length; n++) {
+      const days = chances[seasons[n]];
+      if (!days) continue;
+      const pr = provs[n];
+      const front = nearestFront(c.daySeed, pr.sx / scale, pr.sy / scale, step, fronts);
+      let kind = kindFor(c.dayIds, days, kindValue(c.daySeed, front));
+      if (kind >= 0 && asSnow[kind] >= 0 &&
+          snowValue(c.daySeed, front) < snowShareOf(pr.id, calendar)) kind = asSnow[kind];
+      out[n] = kind + 1;
+    }
+    return out;
+  }
+
+  function stepTable(state, step) {
+    const c = cacheFor(state);
+    if (!c || !plain(c.timing) || !c.dayIds.length) return null;
+    if (!c.steps[step]) {
+      /* Keep the steps a fall of snow is remembered for and the next few. */
+      const now = state.date ? FB.dayWeatherStep(state.date) : step;
+      Object.keys(c.steps).forEach(function (key) {
+        const k = Number(key);
+        if (k < now - c.timing.snowLiesSteps || k > now + STEPS_AHEAD) delete c.steps[key];
+      });
+      c.steps[step] = buildStep(state, c, step);
+    }
+    return c.steps[step];
   }
 
   FB.weatherKind = function (id) {
@@ -278,6 +358,35 @@ window.FB = window.FB || {};
   FB.weatherAt = function (state, countyId) {
     if (!state || !state.date) return null;
     return FB.weatherKindAt(state, countyId, state.date.year, state.date.season);
+  };
+
+  /* The number of the step a date (year, season, day 1 to 90) falls in,
+     counted through all seasons; a season's first day always starts a step.
+     Null without a timing table. */
+  FB.dayWeatherStep = function (date) {
+    const timing = FBDATA.dayWeather;
+    if (!date || !plain(timing) || !(timing.steps > 0)) return null;
+    const day = FB.clamp(Math.floor(Number(date.day)) || 1, 1, SEASON_DAYS);
+    return seasonIndex(date.year, date.season) * timing.steps +
+      Math.floor((day - 1) * timing.steps / SEASON_DAYS);
+  };
+
+  /* A county's kind of day (an id in FBDATA.dayWeatherKinds) in a step
+     (FB.dayWeatherStep), or null when it has none: its zone has no weather
+     or its season's weather kind names no days. */
+  FB.dayWeatherKindAt = function (state, countyId, step) {
+    const c = cacheFor(state);
+    const pr = c && c.world.byId ? c.world.byId[countyId] : null;
+    if (!pr || typeof step !== 'number' || !isFinite(step)) return null;
+    const table = stepTable(state, Math.floor(step));
+    const value = table ? table[pr.idx] : 0;
+    return value ? c.dayIds[value - 1] : null;
+  };
+
+  /* Today's weather of the day in a county. */
+  FB.dayWeatherAt = function (state, countyId) {
+    if (!state || !state.date) return null;
+    return FB.dayWeatherKindAt(state, countyId, FB.dayWeatherStep(state.date));
   };
 
   /* Forecast reliability: right with probability base + perSkill * the
