@@ -1020,9 +1020,12 @@ county's terrain (`balance.terrainMarchMult`: mountains double the crossing, mar
 tundra half again, desert and forest and hills in between, open steppe slightly
 faster), times the destination's weather this season (`marchMult` in
 `FBDATA.weatherKinds`: wet ground 1.35, storms 1.15) — the day-weighted search
-therefore detours around bad going and mud on its own. A leg is quoted with today's
-weather, so a route planned in a wet autumn is priced by that autumn.
-`FB.armyOrderPlan` also returns `weatherDays`: the days today's weather adds to the
+therefore detours around bad going and mud on its own. A leg is quoted with the march
+factor to expect of this season's weather there (`FB.weatherExpectedAt` in
+`js/weather.js`: the season kind's `marchMult` times the average of its kinds of day,
+see [time.md](time.md), Weather), so a route planned in a wet autumn is priced by that
+autumn and a quote never depends on the day it is made or tells which days are bad.
+`FB.armyOrderPlan` also returns `weatherDays`: the days that expected weather adds to the
 route it chose, counted leg by leg against the same leg without weather (the same
 rounding, land legs only; sea crossings keep their own clock). It is derived on the
 finished route, so the search itself and every route stay as before.
@@ -1054,15 +1057,16 @@ uncertain forecast for a result.
 With a player-commanded host selected, its war card shows a Route row
 (`data-host-route-preview`, `data-route-days`, `data-route-weather-days`) for the
 selected county, or the goal it marches on: "about N days", and "N of them added by the
-weather" when today's weather adds days. It reads `FB.armyRoutePreview`, the same cached
-plan as the map's preview line, so it is pure. The preview prices every leg with today's
-weather; a change of season on the way changes the later legs, which the card's Details
-say. The order toast for an ordinary land march adds the same weather days.
+weather" when the season's weather adds days. It reads `FB.armyRoutePreview`, the same cached
+plan as the map's preview line, so it is pure. The preview prices every leg with this
+season's expected weather; a change of season on the way changes the later legs, which
+the card's Details say. The order toast for an ordinary land march adds the same weather
+days.
 
 An AI host (any host the player neither owns nor commands) also weighs supply: the
 search orders its routes by cost rather than days alone, each land leg's days times
 `1 + balance.aiWeatherRouteWeight * (w - 1)`, where `w` is the destination's supply
-weight today (`FB.weatherSupplyWeightAt`: the weather's `drainMult` times
+weight this season (`FB.weatherSupplyWeightAt`: the `drainMult` to expect times
 `supplyWinterDrainMult` in a season of hardship, the factors of daily supply use).
 Of two routes of equal days it therefore takes the one through milder weather, and it
 accepts a slightly longer march to avoid a hard frost. The default weight is 1; zero

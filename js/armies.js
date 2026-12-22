@@ -660,12 +660,16 @@ window.FB = window.FB || {};
     return isFinite(value) && value > 0 ? value : 1;
   }
 
-  /* Today's weather in the county multiplies each terrain factor
-     (js/weather.js, data/climate.js): marchMult the march days into it,
-     drainMult the daily supply use there and battleFactors each class's
-     battle quality. A county without weather reads 1. */
-  function weatherMarchFactor(state, pid) {
-    return state && pid && FB.weatherFactor ? FB.weatherFactor(state, pid, 'marchMult') : 1;
+  /* Weather in the county multiplies each terrain factor (js/weather.js,
+     data/climate.js): marchMult the march days into it, drainMult the daily
+     supply use there and battleFactors each class's battle quality. A quote
+     of march days takes the factor to expect of this season's weather, so
+     it does not hang on the day it is made; supply use and battles take
+     today's. A county without weather reads 1. */
+  function expectedMarchFactor(state, pid) {
+    const date = state && state.date;
+    return date && pid && FB.weatherExpectedAt
+      ? FB.weatherExpectedAt(state, pid, date.year, date.season, 'marchMult') : 1;
   }
   function weatherDrainFactor(state, pid) {
     return state && pid && FB.weatherFactor ? FB.weatherFactor(state, pid, 'drainMult') : 1;
@@ -2509,8 +2513,8 @@ window.FB = window.FB || {};
      computed once per search instead of once per edge (the fromPid/toPid
      seam of FB.armySeaTransportCapacity stays national — constant per
      route — until future fleets need it otherwise). */
-  /* An AI host weighs a land leg's days by today's supply weight where it
-     leads (FB.weatherSupplyWeightAt), so of two routes it takes the one
+  /* An AI host weighs a land leg's days by this season's supply weight where
+     it leads (FB.weatherSupplyWeightAt), so of two routes it takes the one
      through milder weather. balance.aiWeatherRouteWeight scales the weight;
      the player's hosts and hosts the player commands route by days alone. */
   function aiRouteWeight(state, army) {
@@ -2535,15 +2539,15 @@ window.FB = window.FB || {};
     };
   }
 
-  /* Today's weather in a county as a route search reads it: [march factor,
-     supply weight]. Several legs lead into one county, and all hosts ask during
-     the orders phase, in which no day passes, so that phase shares one table;
-     any other search keeps its own. */
+  /* This season's expected weather in a county as a route search reads it:
+     [march factor, supply weight]. Several legs lead into one county, and
+     all hosts ask during the orders phase, in which no day passes, so that
+     phase shares one table; any other search keeps its own. */
   function legWeather(memo, pid) {
     const shared = orderQueries && orderQueries.state === memo.state ? orderQueries : memo;
     const table = shared.legWeather || (shared.legWeather = Object.create(null));
     const date = memo.state && memo.state.date;
-    return table[pid] || (table[pid] = [weatherMarchFactor(memo.state, pid),
+    return table[pid] || (table[pid] = [expectedMarchFactor(memo.state, pid),
       date && FB.weatherSupplyWeightAt ? FB.weatherSupplyWeightAt(memo.state, pid, date.year, date.season) : 1]);
   }
 
@@ -2559,7 +2563,7 @@ window.FB = window.FB || {};
         return land[routeKey];
       }
       if (timing) timing.count('Paths: land quotes built');
-      /* land legs pay the destination's terrain and today's weather there:
+      /* land legs pay the destination's terrain and its expected weather:
          the day-weighted route search then detours around mountains, mires
          and mud on its own. Sea legs keep their crossing-class clock. */
       const weather = legWeather(memo, toPid);
@@ -2611,9 +2615,9 @@ window.FB = window.FB || {};
     return quoteFromMemo(legQuoteMemo(state, army), fromPid, toPid);
   };
 
-  /* The days today's weather adds to a route, counted leg by leg against
-     the same leg without weather (the same rounding), land legs only. 0 on
-     a route through counties without weather. */
+  /* The days this season's expected weather adds to a route, counted leg by
+     leg against the same leg without weather (the same rounding), land legs
+     only. 0 on a route through counties without weather. */
   function routeWeatherDays(memo, fromPid, path) {
     let extra = 0, from = fromPid;
     for (let i = 0; i < path.length; i++) {
@@ -5636,7 +5640,7 @@ window.FB = window.FB || {};
   }
   /* The selected host's order plan to a county, cached for the day, for the
      route preview line and the Land tab's route row (plan.totalDays is the
-     whole march and plan.weatherDays the days today's weather adds). */
+     whole march and plan.weatherDays the days the expected weather adds). */
   FB.armyRoutePreview = cachedArmyPreviewPlan;
 
   let armyCrestCanvas = null, armyCrestSeed = null;

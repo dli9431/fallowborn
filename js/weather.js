@@ -36,7 +36,8 @@
    is always worked out from the same number of steps back, so a loaded game
    agrees with one that kept running. FB.weatherExpectedFactor gives the
    average effect of a season with its kinds of day, for plans that must not
-   know which day brings what.
+   know which day brings what: route quotes, AI route choice and AI campaign
+   timing read it through FB.weatherExpectedAt.
 
    Weather takes part in war and supply through the existing hooks: a kind
    may set or clear its season's hardship and fairWeather flags
@@ -64,7 +65,7 @@
 
    AI rulers plan around it from the same factors: a campaign whose target
    has a costly forecast waits (FB.weatherForecastCost, js/wars.js), and an
-   AI host's route search weighs each land leg by today's supply weight
+   AI host's route search weighs each land leg by this season's supply weight
    (FB.weatherSupplyWeightAt, js/armies.js). */
 window.FB = window.FB || {};
 
@@ -738,6 +739,14 @@ window.FB = window.FB || {};
     return a.values[key];
   };
 
+  /* The factor to expect in a county over a year's calendar season, from its
+     weather kind then and its climate zone; 1 when it has no weather. Route
+     quotes and AI planning read this, never the weather of a day. */
+  FB.weatherExpectedAt = function (state, countyId, year, season, field, classId) {
+    const kind = FB.weatherKindAt(state, countyId, year, season);
+    return kind ? FB.weatherExpectedFactor(kind, FB.climateZoneOf(countyId), season, field, classId) : 1;
+  };
+
   /* Whether a county's weather in a year and calendar season sets (true)
      or clears (false) a season flag such as hardship or fairWeather; null
      when the weather leaves the season kind's flag alone. */
@@ -778,32 +787,28 @@ window.FB = window.FB || {};
     return isFinite(value) && value >= 0 ? value : 1;
   };
 
-  /* The supply weight of a county's season: the weather's drainMult times
-     balance.supplyWinterDrainMult when the season carries hardship there
-     (season kind or weather), the two factors daily supply use reads
-     (js/armies.js, js/logistics.js). 1 for a mild season. AI route choice
-     reads it for today and campaign timing for next season. */
+  /* The supply weight of a county's season: the drainMult to expect of its
+     weather times balance.supplyWinterDrainMult when the season carries
+     hardship there (season kind or weather), the two factors daily supply
+     use reads (js/armies.js, js/logistics.js). 1 for a mild season. AI route
+     choice reads it for this season and campaign timing for the next. */
   FB.weatherSupplyWeightAt = function (state, countyId, year, season) {
-    const kind = FB.weatherKind(FB.weatherKindAt(state, countyId, year, season));
-    const drain = kind ? Number(kind.drainMult) : NaN;
     const hard = FB.seasonHasOn
       ? FB.seasonHasOn(state, countyId, year, season, 'hardship') : false;
     const winter = Number(FBDATA.balance && FBDATA.balance.supplyWinterDrainMult);
-    return (isFinite(drain) && drain > 0 ? drain : 1) *
+    return FB.weatherExpectedAt(state, countyId, year, season, 'drainMult') *
       (hard ? (isFinite(winter) && winter > 0 ? winter : 1.4) : 1);
   };
 
   /* Next season's campaign cost in a county: the forecast's supply weight
-     times its march factor, so a hard winter or a muddy season costs a
-     host more days and more supply. 1 for a mild season. */
+     times the march factor to expect, so a hard winter or a muddy season
+     costs a host more days and more supply. 1 for a mild season. */
   FB.weatherForecastCost = function (state, countyId) {
     if (!state || !state.date) return 1;
     const t = seasonIndex(state.date.year, state.date.season) + 1;
     const year = Math.floor(t / 4), season = t - year * 4;
-    const kind = FB.weatherKind(FB.weatherKindAt(state, countyId, year, season));
-    const march = kind ? Number(kind.marchMult) : NaN;
     return FB.weatherSupplyWeightAt(state, countyId, year, season) *
-      (isFinite(march) && march > 0 ? march : 1);
+      FB.weatherExpectedAt(state, countyId, year, season, 'marchMult');
   };
 
   /* Drop the derived arrays, for a table change made in place. */

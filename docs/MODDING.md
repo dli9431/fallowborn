@@ -3068,7 +3068,7 @@ Kinds of day (data/climate.js, FBDATA.dayWeatherKinds) describe weather that cha
 - thaw: steps, a whole number from 1 to 36, and optionally belowSnowShare, a number from 0 to 1. That many steps in a row of this kind clear what lies, with belowSnowShare only in a zone and season whose snowShare is below it. Shipped rain and storm thaw at once, two clear steps thaw where the share is below 0.35.
 - wash, land, sea: the #rrggbb color laid over the map where the kind holds and its strength, 0 to 1, over land and over the water near it. land, sea and lying need a wash. A kind without a wash is calm and gets no sign on the map.
 - icon: the snake_case id of the kind's picture.
-- marchMult, drainMult, battleFactors: as in a weather kind, with the same ranges. No shipped kind of day sets them, and so far only the average FB.weatherExpectedFactor gives for a weather kind, zone and calendar season reads them.
+- marchMult, drainMult, battleFactors: as in a weather kind, with the same ranges. No shipped kind of day sets them, and so far only the average FB.weatherExpectedFactor gives for a weather kind, zone and calendar season reads them. Quoted march days, AI route choice and AI campaign timing use that average.
 
 FBDATA.dayWeather holds the timing: steps (1 to 90, whole), how many times a season the weather of the day is worked out, shipped 36; frontDegrees (0.5 to 90), the seed-grid degrees between fronts, shipped 3; frontSteps (0.5 to 90), how many steps a front lasts, shipped 1.5; driftDegrees (-90 to 90), how far a front moves east each step, shipped 1.5; and snowLiesSteps (1 to 36, whole), how many steps back a fall of snow is remembered, shipped 6. All five are required.
 

@@ -153,6 +153,98 @@ test('an AI host takes the drier of two equal routes; the player and a zero weig
     expect(result.pure).toBe(true);
   });
 
+test('quotes and AI plans equal those of the season kind, and take the average of its days once days have effects',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    await stageWeather(page);
+    await stageDiamond(page);
+    const result = await page.evaluate(function () {
+      const s = FB.state, g = window.e2eDiamond, kinds = Object.keys(FBDATA.weatherKinds);
+      const rng = FB.getRngState(), uid = FB.getUidCounter();
+      const zones = {};
+      kinds.forEach(function (kind) {
+        const chances = {}; chances[kind] = 1;
+        zones['e2e_all_' + kind] = { name:kind, seasons:['spring', 'spring', 'spring', 'spring'],
+          weather:[chances, chances, chances, chances] };
+      });
+      FB.mods.apply(JSON.parse(JSON.stringify({ climateZones:zones })));
+      const host = { id:'e2e_quote', realm:g.rid, men:1000, supply:100, at:g.a, from:g.a };
+      const landDays = FB.armyMarchDays(s, g.rid, host);
+      // the rules written out from given march and supply factors
+      function legDays(from, to, march) {
+        const terrain = FBDATA.balance.terrainMarchMult[FB.world.byId[to].terrain] || 1;
+        return Math.max(1, Math.round(landDays * terrain * march * FB.landRouteUnits(from, to)));
+      }
+      function weight(kind, drain) {
+        return drain * (FBDATA.weatherKinds[kind].hardship ? FBDATA.balance.supplyWinterDrainMult : 1);
+      }
+      function own(kind, field) { return FBDATA.weatherKinds[kind][field] || 1; }
+      function routeCost(middle, march, supply) {
+        return Math.max(1, Math.round(legDays(g.a, middle, march) * 100 *
+          Math.max(0.1, 1 + FBDATA.balance.aiWeatherRouteWeight * (supply - 1)))) + legDays(middle, g.d, 1) * 100;
+      }
+      const out = { rows:[], days:[] };
+      kinds.forEach(function (kind) {
+        const march = own(kind, 'marchMult'), supply = weight(kind, own(kind, 'drainMult'));
+        window.e2eSetZones('e2e_all_' + kind);
+        const plan = FB.armyOrderPlan(s, host, g.d);
+        let from = g.a, wanted = 0, plain = 0;
+        plan.path.forEach(function (to) {
+          const sea = FB.waterCrossing(from, to) ? FB.armyLegQuote(s, host, from, to).totalDays : 0;
+          wanted += sea || legDays(from, to, march);
+          plain += sea || legDays(from, to, 1);
+          from = to;
+        });
+        const cost = FB.weatherForecastCost(s, g.b);
+        const seen = { kind:kind, days:plan.totalDays, weatherDays:plan.weatherDays,
+          leg:FB.armyLegQuote(s, host, g.a, g.b).totalDays,
+          weight:FB.weatherSupplyWeightAt(s, g.b, s.date.year, s.date.season),
+          cost:cost, held:FB.aiCampaignWeatherHolds(s, g.rid, g.b) };
+        const only = {}; only[g.b] = 'e2e_all_' + kind;
+        window.e2eSetZones('e2e_fair', only);
+        seen.first = FB.findArmyPath(s, host, g.d).path[0];
+        out.rows.push({ seen:seen, wanted:{ kind:kind, days:wanted, weatherDays:wanted - plain,
+          leg:legDays(g.a, g.b, march), weight:supply, cost:supply * march,
+          held:supply * march >= FBDATA.balance.aiWeatherHoldCost,
+          // equal routes fall to the smaller id, which is b
+          first:routeCost(g.b, march, supply) <= routeCost(g.c, 1, 1) ? g.b : g.c } });
+      });
+
+      /* Days with effects of their own: a wet season is 20 clear, 66 rain and
+         14 storm. The quote is the same on every day, whatever today's is. */
+      FBDATA.dayWeatherKinds.rain.marchMult = 3;
+      FBDATA.dayWeatherKinds.clear.drainMult = 2;
+      window.e2eSetZones('e2e_all_wet');
+      const today = s.date.day, seenKinds = {};
+      for (let day = 1; day <= 90; day += 5) {
+        s.date.day = day;
+        seenKinds[FB.dayWeatherAt(s, g.b)] = true;
+        out.days.push([FB.armyLegQuote(s, host, g.a, g.b).totalDays,
+          FB.weatherSupplyWeightAt(s, g.b, s.date.year, s.date.season), FB.weatherForecastCost(s, g.b)]);
+      }
+      s.date.day = today;
+      out.kindsSeen = Object.keys(seenKinds).length;
+      out.march = own('wet', 'marchMult') * (0.2 + 0.66 * 3 + 0.14);
+      out.averageLeg = legDays(g.a, g.b, out.march);
+      out.pure = FB.getRngState() === rng && FB.getUidCounter() === uid;
+      return out;
+    });
+    expect(result.rows.length).toBe(5);
+    result.rows.forEach(function (row) { expect(row.seen).toEqual(row.wanted); });
+    // the season changes both choices, so the equal rows above mean something
+    expect(result.rows.some(function (row) { return row.seen.held; })).toBe(true);
+    expect(result.rows.some(function (row) { return !row.seen.held; })).toBe(true);
+    expect(new Set(result.rows.map(function (row) { return row.seen.first; })).size).toBe(2);
+    expect(result.kindsSeen).toBeGreaterThan(1);
+    result.days.forEach(function (day) {
+      expect(day[0]).toBe(result.averageLeg);
+      expect(day[1]).toBeCloseTo(1.2, 9);
+      expect(day[2]).toBeCloseTo(1.2 * result.march, 9);
+    });
+    expect(result.pure).toBe(true);
+  });
+
 test('staged march ledger: AI host losses to supply before and after weather routing',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
