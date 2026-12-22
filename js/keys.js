@@ -368,14 +368,14 @@ window.FB = window.FB || {};
       case 'u': case 'U': if (FB.state) FB.ui.showTab('log', { reuse:true }); return;
       case '+': case '=':
         e.preventDefault();
-        if (FB.state) FB.game.setSpeed(1); else M.zoomIn();
+        if (FB.state) FB.game.setSpeed(1); else M.glideIn();
         return;
       case '-': case '_':
         e.preventDefault();
-        if (FB.state) FB.game.setSpeed(-1); else M.zoomOut();
+        if (FB.state) FB.game.setSpeed(-1); else M.glideOut();
         return;
-      case 'PageUp': e.preventDefault(); M.zoomIn(); return;
-      case 'PageDown': e.preventDefault(); M.zoomOut(); return;
+      case 'PageUp': e.preventDefault(); M.glideIn(); return;
+      case 'PageDown': e.preventDefault(); M.glideOut(); return;
       case 'v': case 'V':
         if (FB.state && !FB.ui.eventsBusy()) FB.ui.showAutoResolve();
         return;

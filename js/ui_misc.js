@@ -4648,8 +4648,8 @@ window.FB = window.FB || {};
       });
     });
     $('btn-menu').addEventListener('click', UI.showMenu);
-    $('btn-zoomin').addEventListener('click', function () { FB.map.zoomIn(); });
-    $('btn-zoomout').addEventListener('click', function () { FB.map.zoomOut(); });
+    $('btn-zoomin').addEventListener('click', function () { FB.map.glideIn(); });
+    $('btn-zoomout').addEventListener('click', function () { FB.map.glideOut(); });
     $('btn-home').addEventListener('click', function () {
       FB.map.centerHome();
     });

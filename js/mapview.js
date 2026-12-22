@@ -187,8 +187,9 @@ window.FB = window.FB || {};
     frameCount: 0 // frames drawn: work for one of them can be told from the next
   };
   FB.map = M;
+  let glide = null; // the zoom under way: { zoom, px, py, at }, see glideTo
   M.isInteracting = function () {
-    return M.wheelActive || Object.keys(M.pointers).length > 0;
+    return M.wheelActive || !!glide || Object.keys(M.pointers).length > 0;
   };
 
   function flushUiAfterMapInteraction() {
@@ -313,6 +314,7 @@ window.FB = window.FB || {};
   M.resize = function () {
     const el = M.canvas;
     if (!el) return;
+    stopGlide();
     M.dpr = window.devicePixelRatio || 1;
     const w = el.clientWidth, h = el.clientHeight;
     if (w && h) { el.width = Math.round(w * M.dpr); el.height = Math.round(h * M.dpr); }
@@ -326,6 +328,7 @@ window.FB = window.FB || {};
 
   M.fitView = function () {
     const el = M.canvas;
+    stopGlide();
     M.zoom = Math.min(el.width / FB.world.W, el.height / FB.world.H);
     M.viewX = (FB.world.W - el.width / M.zoom) / 2;
     M.viewY = (FB.world.H - el.height / M.zoom) / 2;
@@ -334,6 +337,7 @@ window.FB = window.FB || {};
   M.centerOn = function (provId, zoomTo, forceZoom) {
     const pr = FB.world.byId[provId];
     if (!pr) return;
+    stopGlide();
     if (zoomTo) {
       M.zoom = forceZoom ? zoomTo : Math.max(M.zoom, zoomTo);
       M.zoom = Math.max(M.minZoom, Math.min(M.maxZoom, M.zoom));
@@ -346,6 +350,7 @@ window.FB = window.FB || {};
 
   M.centerOnXY = function (x, y, zoomTo, forceZoom) {
     if (typeof x !== 'number' || typeof y !== 'number') return;
+    stopGlide();
     if (zoomTo) {
       M.zoom = forceZoom ? zoomTo : Math.max(M.zoom, zoomTo);
       M.zoom = Math.max(M.minZoom, Math.min(M.maxZoom, M.zoom));
@@ -2609,8 +2614,9 @@ window.FB = window.FB || {};
       return;
     }
     if (M._raf) return;
-    M._raf = requestAnimationFrame(function () {
+    M._raf = requestAnimationFrame(function (at) {
       M._raf = null;
+      stepGlide(at);
       if (FB.game && FB.game.fastForwarding) {
         M._fastForwardRenderPending = true;
         return;
@@ -2868,6 +2874,7 @@ window.FB = window.FB || {};
     M.canvas.setPointerCapture(e.pointerId);
     const p = ptr(e);
     M.pointers[e.pointerId] = p;
+    stopGlide(); // what is pressed is what is seen
     const keys = Object.keys(M.pointers);
     if (keys.length === 1) { M.downX = p[0]; M.downY = p[1]; M.moved = false; }
     else if (keys.length === 2) {
@@ -2945,8 +2952,22 @@ window.FB = window.FB || {};
       if (M.onTap) M.onTap(pr, g[0], g[1], site);
     }
   }
+  /* How many steps of WHEEL_STEP a wheel event zooms, positive to zoom in. A
+     mouse notch is about WHEEL_PX pixels or three lines; a touchpad sends many
+     events of a few pixels, which count in proportion. A touchpad pinch arrives
+     as a wheel with ctrlKey and much smaller numbers. Sideways scrolling is no
+     zoom. */
+  const WHEEL_STEP = 1.18, WHEEL_PX = 100, WHEEL_LINES = 3, WHEEL_MOST = 3, WHEEL_PINCH = 10;
+  function wheelSteps(e) {
+    // the unit is read before the amount: a browser may convert it otherwise
+    const mode = e.deltaMode, notch = mode === 1 ? WHEEL_LINES : mode === 2 ? 1 : WHEEL_PX;
+    const steps = -(e.deltaY || 0) / notch;
+    return e.ctrlKey ? FB.clamp(steps * WHEEL_PINCH, -1, 1) : FB.clamp(steps, -WHEEL_MOST, WHEEL_MOST);
+  }
   function onWheel(e) {
     e.preventDefault();
+    const steps = wheelSteps(e);
+    if (!steps) return;
     M.wheelActive = true;
     if (M.wheelTimer !== null) window.clearTimeout(M.wheelTimer);
     M.wheelTimer = window.setTimeout(function () {
@@ -2955,19 +2976,72 @@ window.FB = window.FB || {};
       flushUiAfterMapInteraction();
     }, 120);
     const p = ptr(e);
-    zoomAt(p[0], p[1], e.deltaY < 0 ? 1.18 : 1 / 1.18);
+    glideTo(p[0], p[1], Math.pow(WHEEL_STEP, steps));
   }
-  function zoomAt(px, py, factor) {
+  /* Another zoom, with the land under one point of the canvas kept there. */
+  function setZoom(px, py, zoom) {
     const wx = M.viewX + px / M.zoom, wy = M.viewY + py / M.zoom;
     // the tile path stretches the tiles it has until the zoom is still
-    M.zoomedAt = window.performance && performance.now ? performance.now() : Date.now();
-    M.zoom = FB.clamp(M.zoom * factor, M.minZoom, M.maxZoom);
+    M.zoomedAt = clock();
+    M.zoom = FB.clamp(zoom, M.minZoom, M.maxZoom);
     M.viewX = wx - px / M.zoom;
     M.viewY = wy - py / M.zoom;
-    clampView(); M.request();
+    clampView();
+  }
+  // at once: a pinch follows the fingers
+  function zoomAt(px, py, factor) {
+    stopGlide();
+    setZoom(px, py, M.zoom * factor);
+    M.request();
+  }
+
+  /* ---------- the gliding zoom ----------
+     The wheel, the zoom buttons and the zoom keys set the zoom the map is to
+     reach, and the animation frames take it there around the same point of the
+     canvas: each goes a share of the way that depends on the time since the last
+     one, so a slow frame goes further instead of arriving later. Another step
+     moves the target. M.zoom is always the zoom drawn. */
+  const GLIDE_MS = 45;      // nine tenths of the way take about 2.3 times as long
+  const GLIDE_FIRST_MS = 8; // the first frame already moves
+  const GLIDE_END = 0.004;  // of the logarithm: nearer than this it has arrived
+  const calm = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function glideTo(px, py, factor) {
+    if (!M.canvas || !FB.world) return;
+    const zoom = FB.clamp((glide ? glide.zoom : M.zoom) * factor, M.minZoom, M.maxZoom);
+    // a skip draws no frames to glide in
+    if ((calm && calm.matches) || (FB.game && FB.game.fastForwarding)) {
+      stopGlide();
+      setZoom(px, py, zoom);
+    } else glide = { zoom:zoom, px:px, py:py, at:glide ? glide.at : clock() - GLIDE_FIRST_MS };
+    M.request();
+  }
+  /* Move the view for the frame of this time, and ask for the next one. */
+  function stepGlide(at) {
+    const g = glide;
+    if (!g) return;
+    const way = Math.log(g.zoom / M.zoom), left = way * Math.exp(-Math.max(0, at - g.at) / GLIDE_MS);
+    g.at = Math.max(g.at, at);
+    if (Math.abs(left) < GLIDE_END || (FB.game && FB.game.fastForwarding)) {
+      stopGlide();
+      setZoom(g.px, g.py, g.zoom);
+    } else {
+      setZoom(g.px, g.py, M.zoom * Math.exp(way - left));
+      M.request();
+    }
+  }
+  /* Leave the zoom where it is. The panels that waited for it are refreshed in
+     a task of their own, not in the frame that ends it. */
+  function stopGlide() {
+    if (!glide) return;
+    glide = null;
+    window.setTimeout(flushUiAfterMapInteraction, 0);
   }
   M.zoomIn = function () { zoomAt(M.canvas.width / 2, M.canvas.height / 2, 1.35); };
   M.zoomOut = function () { zoomAt(M.canvas.width / 2, M.canvas.height / 2, 1 / 1.35); };
+  // the same for a button or a key: the map glides there
+  M.glideIn = function () { glideTo(M.canvas.width / 2, M.canvas.height / 2, 1.35); };
+  M.glideOut = function () { glideTo(M.canvas.width / 2, M.canvas.height / 2, 1 / 1.35); };
   M.panBy = function (dx, dy) {
     M.viewX += dx / M.zoom; M.viewY += dy / M.zoom;
     clampView(); M.request();

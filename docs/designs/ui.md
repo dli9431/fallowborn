@@ -61,7 +61,7 @@ once rather than deriving the same descriptor separately for the crest and portr
 Live refreshes also never compete with a direct map gesture. While a pointer drag, pinch,
 or wheel-zoom is active, refresh requests retain the last completed topbar and panel DOM
 and collapse into one deferred refresh. Pointer release, cancellation, or 120 ms of wheel
-idleness flushes it without raising its priority: deferred natural ticks remain lightweight
+idleness, once the zoom has also arrived, flushes it without raising its priority: deferred natural ticks remain lightweight
 and cannot cause a whole-panel rebuild between repeated drags, while a deferred pause or
 other exact request still repaints immediately. The simulation updates daily throughout;
 only repeated text calculation and DOM replacement are skipped.
@@ -819,6 +819,15 @@ a new season and repainted tiles do not discard the picture: it stays up while i
 are painted again in the same short tasks, and one more frame shows the result.
 `FB.map.keepGround = false` in the console draws every frame whole, to compare. The sheet and the cached picture of the county
 borders share one allowance under the cap: only one of them has pixels at a time.
+
+The wheel, the zoom buttons and the zoom keys do not jump: they set the zoom the map is to reach,
+and the animation frames take `FB.map.zoom` there around the same point of the screen, nine tenths
+of the way in about 100 ms whatever the frame rate. Another step moves the target. `FB.map.zoom`
+is always the zoom drawn. Pressing on the map stops the zoom where it is, centring, fitting the
+view and a resize drop the rest of it, a pinch follows the fingers directly, and during a skip or
+with reduced motion the zoom is set at once, as by `FB.map.zoomIn` and `FB.map.zoomOut`. A wheel
+event counts by its size: 100 pixels or three lines are one step of 1.18, at most three steps an
+event, so the small events of a touchpad zoom a little each; sideways scrolling does not zoom.
 
 While zooming, the tiles already present are stretched to the new zoom and no tile is painted;
 the level matching the new zoom is chosen and painted once the zoom has been still for 200 ms,
