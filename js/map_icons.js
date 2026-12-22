@@ -371,11 +371,15 @@ window.FB = window.FB || {};
     }
     return list;
   }
-  /* The box [x, y, width, height] of one painted group's ink, in pixels of a
-     group size pixels wide. */
-  function inkBox(style, variant, size) {
+  /* Where the marks of one group stand, from its top left corner in CSS pixels. */
+  function markSpots(style, variant) {
+    const def = STROKES[style];
+    return spots(sequence(def.seed + variant + 1), def.spots[0], def.spots[1]);
+  }
+  /* The box [x, y, width, height] of the ink of some marks of a style, in
+     pixels of a group size pixels wide. */
+  function inkBox(style, list, size) {
     const def = STROKES[style], k = size / STROKE_SIZE;
-    const list = spots(sequence(def.seed + variant + 1), def.spots[0], def.spots[1]);
     const box = [size, size, 0, 0];
     list.forEach(function (p) {
       for (let a = 0; a < 2; a++) {
@@ -421,7 +425,7 @@ window.FB = window.FB || {};
         }
       }
     } },
-    cracks:{ seed:70, spots:[4, 24], reach:[11, 12], paint:function (c, next) {
+    cracks:{ seed:70, spots:[4, 24], reach:[10, 11], paint:function (c, next) {
       for (const p of spots(next, this.spots[0], this.spots[1])) {
         const turn = next() * 6.28;
         for (const pass of [['rgba(255,232,180,0.6)', 1.4, 1], ['rgba(92,48,18,0.78)', 1.2, 0]]) {
@@ -439,9 +443,22 @@ window.FB = window.FB || {};
     } }
   };
   I.strokeStyles = function () { return Object.keys(STROKES); };
+  /* The marks of one group: { spots, reach }, each spot [x, y] from the middle
+     of the group and how far its ink goes from there at most, in CSS pixels. */
+  I.strokeMarks = function (style, variant) {
+    const key = style + variant;
+    if (!strokeMarks[key]) {
+      strokeMarks[key] = { reach:Math.max(STROKES[style].reach[0], STROKES[style].reach[1]),
+        spots:markSpots(style, variant).map(function (p) { return [p[0] - STROKE_SIZE / 2, p[1] - STROKE_SIZE / 2]; }) };
+    }
+    return strokeMarks[key];
+  };
+  const strokeMarks = {};
   /* The sheet of one stroke style, its variants side by side:
-     { canvas, size, ink }, size being one group's width in the sheet and ink
-     the box of each variant that is not empty. The strength
+     { canvas, size, ink, marks }, size being one group's width in the sheet,
+     ink the box of each variant that is not empty and marks the boxes of its
+     single marks. Those of cracks hold no ink of another mark; the finer
+     styles stand too close for that. The strength
      (an opacity) is painted in, and the sheet has the size it is copied at: a
      copy that is neither faded nor scaled costs a frame far less. Sheets of
      one strength are kept at a time. */
@@ -465,9 +482,13 @@ window.FB = window.FB || {};
       c.globalCompositeOperation = 'destination-in';
       c.fillStyle = 'rgba(0,0,0,' + strength + ')';
       c.fillRect(0, 0, canvas.width, canvas.height);
-      const ink = [];
-      for (let v = 0; v < STROKE_VARIANTS; v++) ink.push(inkBox(style, v, size));
-      strokes[style] = { canvas:canvas, size:size, ink:ink };
+      const ink = [], marksOf = [];
+      for (let v = 0; v < STROKE_VARIANTS; v++) {
+        const list = markSpots(style, v);
+        ink.push(inkBox(style, list, size));
+        marksOf.push(list.map(function (p) { return inkBox(style, [p], size); }));
+      }
+      strokes[style] = { canvas:canvas, size:size, ink:ink, marks:marksOf };
     }
     return strokes[style];
   };
