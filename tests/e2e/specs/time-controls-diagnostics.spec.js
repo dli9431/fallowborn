@@ -77,6 +77,62 @@ test('fast-forward uses twelve-millisecond slices and stops immediately at a bou
   expect(result.options).toEqual(Array.from({ length:5 }, function () { return { liveTick:true, deferUi:true }; }));
 });
 
+/* A scripted last day of a season. Each step names the milliseconds it takes
+   and whether its phase has more pieces to come. */
+test('only a phase in pieces uses the longer seasonal budget, and the refresh gets its own frame', async function ({ page }) {
+  await startDeterministicGame(page);
+  const result = await page.evaluate(function () {
+    const game = FB.game, phases = FB.dayPhases, frame = window.requestAnimationFrame;
+    const original = { start:phases.start, step:phases.step, seasonalNext:phases.seasonalNext };
+    const finished = FB.ui.fastForwardFinished, coachmark = FB.ui.coachmarkOpen;
+    const originalNow = Object.getOwnPropertyDescriptor(performance, 'now');
+    const steps = [
+      { ms:1 },
+      { ms:5 }, { ms:5 }, { ms:34 },
+      { ms:15, more:true }, { ms:15, more:true }, { ms:15, more:true }, { ms:5 }, { ms:6 }, { ms:3 },
+      { ms:4 }, { ms:20 }
+    ];
+    const callbacks = [], frames = [];
+    let clock = 0, next = 0, ended = 0;
+    Object.defineProperty(performance, 'now', { configurable:true, value:function () { return clock; } });
+    window.requestAnimationFrame = function (callback) { callbacks.push(callback); return callbacks.length; };
+    FB.ui.coachmarkOpen = function () { return false; };
+    FB.ui.fastForwardFinished = function () { ended++; };
+    phases.start = function () {
+      return { state:FB.state, done:false, context:{ unfinished:false, result:'season' } };
+    };
+    phases.step = function (day) {
+      const step = steps[next++];
+      clock += step.ms; day.context.unfinished = !!step.more; day.done = next === steps.length;
+      return !day.done;
+    };
+    phases.seasonalNext = function (day) { return !day.done && next > 0; };
+    try {
+      game.skipAhead();
+      while (callbacks.length && frames.length < 20) {
+        const before = clock, first = next;
+        callbacks.shift()();
+        frames.push({ ms:clock - before, steps:next - first, ended:ended, running:game.fastForwarding });
+      }
+      return { frames:frames, paused:game.paused };
+    } finally {
+      Object.assign(phases, original); window.requestAnimationFrame = frame;
+      FB.ui.fastForwardFinished = finished; FB.ui.coachmarkOpen = coachmark;
+      if (originalNow) Object.defineProperty(performance, 'now', originalNow); else delete performance.now;
+      game.fastForwarding = false; game.paused = true;
+    }
+  });
+  expect(result.frames).toEqual([
+    { ms:1, steps:1, ended:0, running:true },   // daily work stops before the season
+    { ms:44, steps:3, ended:0, running:true },  // a long phase begins within twelve
+    { ms:45, steps:3, ended:0, running:true },  // pieces go on to forty
+    { ms:14, steps:3, ended:0, running:true },  // the last piece and what follows it stop at twelve
+    { ms:24, steps:2, ended:0, running:true },  // the season has turned
+    { ms:0, steps:0, ended:1, running:false }   // the refresh alone
+  ]);
+  expect(result.paused).toBe(true);
+});
+
 test('a skip over a year end spreads its last day over frames and ends like whole days', async function ({ page }) {
   await startDeterministicGame(page);
   const result = await page.evaluate(function () {

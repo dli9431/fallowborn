@@ -5339,10 +5339,12 @@ FB.CHANGELOG = [
      The simulation remains one authoritative day at a time, but neither a whole
      autoresolved season nor the last day of one may monopolize the browser's
      main thread, so a day can go on in the next frame after any of its phases. */
-  // Milliseconds of ordinary daily work before the page gets a frame.
+  /* Milliseconds of work before the page gets a frame, looked at between two
+     phases. Some phases take 30 or more in one go, so none begins later. */
   const FAST_FORWARD_FRAME_BUDGET = 12;
-  /* The same once seasonal or yearly phases run. Every frame given away costs
-     the skip some waiting, and that work is many times an ordinary day. */
+  /* The same inside a phase done in pieces, in a frame that began with seasonal
+     or yearly work. Every frame given away costs the skip some waiting, and
+     that work is many times an ordinary day. */
   const FAST_FORWARD_SEASON_BUDGET = 40;
   /* The time budget is the primary responsiveness guard. A two-day cap added
      a 45-frame floor to a quiet season, so retain a modest coarse-timer cap
@@ -5384,6 +5386,7 @@ FB.CHANGELOG = [
 
     const timing = beginFastForwardTiming();
     let daysLeft = 92;
+    let ending = null; // the season has turned and only the refresh is left
     function finishFastForward(reason) {
       try {
         G.fastForwarding = false;
@@ -5405,6 +5408,10 @@ FB.CHANGELOG = [
     function runFastForwardChunk() {
       if (timing) timing.batch();
       try {
+        if (ending) {
+          finishFastForward(ending);
+          return;
+        }
         /* A day this skip left open is done to its end, and one that something
            else finished meanwhile still owes its result, before a pause or a
            death counts: a whole day in one go ended the same way. */
@@ -5417,10 +5424,12 @@ FB.CHANGELOG = [
           ? function () { return window.performance.now(); }
           : function () { return Date.now(); };
         const started = now();
-        // Seasonal work starts only in a frame of its own, with the longer budget.
+        /* Seasonal work starts only in a frame of its own. Its pieces may use the
+           longer budget, but the next phase does not begin on what is left of it. */
         const seasonal = owed && FB.dayPhases.seasonalNext(openDay);
-        const budget = seasonal ? FAST_FORWARD_SEASON_BUDGET : FAST_FORWARD_FRAME_BUDGET;
         const pauseDay = function (day) {
+          const budget = seasonal && day.context.unfinished
+            ? FAST_FORWARD_SEASON_BUDGET : FAST_FORWARD_FRAME_BUDGET;
           return now() - started >= budget || (!seasonal && FB.dayPhases.seasonalNext(day));
         };
         let daysThisFrame = 0;
@@ -5430,14 +5439,18 @@ FB.CHANGELOG = [
           if (r === 'open') break;
           daysLeft--;
           daysThisFrame++;
+          const spent = now() - started >= FAST_FORWARD_FRAME_BUDGET;
+          if (r === 'season' && !G.paused && spent) {
+            ending = r; // the refresh is long work too and waits for the next frame
+            break;
+          }
           if (r !== 'day' || G.paused) {
             finishFastForward(r || 'blocked');
             return;
           }
-          if (daysThisFrame >= FAST_FORWARD_MAX_DAYS_PER_FRAME ||
-              now() - started >= budget) break;
+          if (daysThisFrame >= FAST_FORWARD_MAX_DAYS_PER_FRAME || spent) break;
         }
-        if (daysLeft <= 0) {
+        if (daysLeft <= 0 && !ending) {
           finishFastForward();
           return;
         }

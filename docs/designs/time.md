@@ -733,8 +733,8 @@ next due date, and materialized ruler synchronization reuses each ruler
 projection within a pass. These retained paths never batch RNG-bearing
 mechanics or move expiry boundaries; focus, travel, armies, events, and dated
 transitions keep their ordinary per-day order. The player-facing skip is
-frame-sliced between the phases of a day, to a budget of 12 milliseconds of daily
-work or 40 milliseconds of seasonal work (and at most six days per frame as a
+frame-sliced between the phases of a day, to a budget of 12 milliseconds, or 40 inside
+a seasonal phase that is done in pieces (and at most six days per frame as a
 coarse-timer safeguard), with per-day UI refresh requests,
 political-map base
 rebuilds, canvas renders, transient Chronicle-news toasts, and the replaceable
@@ -1053,8 +1053,11 @@ to decay or halve on succession.
 Fast-forward retains the six-day coarse-timer cap and yields after 12 milliseconds
 of work, looked at after every phase, so one day may take several frames. A seasonal
 or yearly phase never starts in a frame that has already done daily work: it waits for
-the next one, which may then use 40 milliseconds. The larger budget keeps the last day
-of a season from spending most of its time waiting for frames. A single phase is never
+the next one. In such a frame a phase that is done in pieces may go on to 40
+milliseconds, which keeps the last day of a season from spending most of its time
+waiting for frames, but once 12 are used no further phase begins. When a season turns
+in a frame that has used its 12 milliseconds, the refresh that ends the skip waits for
+the next frame. A single phase is never
 interrupted, except the six that can be done in pieces: the world's year, the season
 of accounts, the season of offices, the yearly life, the day of the institutions and
 the season of games. A phase or a piece of one can exceed either budget. Events, death, pause and season boundaries
