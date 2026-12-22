@@ -1035,7 +1035,7 @@
     var leader=!!commander && !!request.actor && (request.actor.kind==='character' ? request.actor.id===commander.id : ar===rid);
     if (signing === 'all') q.signature = stamp(s, rid, t, request.actor);
     function no(reason) { q.reason = reason; return q; }
-    function yes() {
+    function allow() {
       q.allowed = true; q.reason = null;
       if (signing === 'allowed') q.signature = stamp(s, rid, t, request.actor);
       return q;
@@ -1170,7 +1170,7 @@
           !FB.expeditionPrograms.corridorResponseAllowed(s,rid,a))) return no('partner');
       if (action==='decline') {
         if (!a.accessOrigin && !a.extraction && a.kind!=='access') return no('operation');
-        return yes();
+        return allow();
       }
       var partnerTerms = Object.assign({},a,{externalRealmId:rid,
         agreementPrice:a.price,price:a.kind === 'protection' || a.extraction ? a.price : 0});
@@ -1283,7 +1283,7 @@
       if (!leader || !service || !q.war || !army || army.men<service.levy || FB.isRealmAtWar(s,rid) ||
           [q.war.attacker,q.war.defender].indexOf(service.partnerId)<0) return no('commitment');
     } else return no('operation');
-    return yes();
+    return allow();
   };
   function next(r, prefix) {
     var id;
