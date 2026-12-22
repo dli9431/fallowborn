@@ -217,9 +217,13 @@ FBDATA.dayWeather = { steps:36, frontDegrees:3, frontSteps:1.5, driftDegrees:1.5
    - forecastBase, forecastPerSkill, forecastMax: the forecast is right with
      probability forecastBase + forecastPerSkill * the skill of whoever keeps
      the player's stores, at most forecastMax (each 0 to 1).
-   - forecastSkill: the skill that counts for it (dip, mar, ste, int, lea). */
+   - forecastSkill: the skill that counts for it (dip, mar, ste, int, lea).
+   - outlookStepMult: the outlook on the next steps of the weather of the day
+     is right as often as the forecast for the nearest step, and this many
+     times as often as the step before for each later one (0 to 1). */
 FBDATA.weatherRules = { frontDegrees:4, frontSeasons:2, driftDegrees:1.5,
-  forecastBase:0.6, forecastPerSkill:0.03, forecastMax:0.95, forecastSkill:'ste' };
+  forecastBase:0.6, forecastPerSkill:0.03, forecastMax:0.95, forecastSkill:'ste',
+  outlookStepMult:0.85 };
 
 /* Long climate episodes, keyed by id (dust_veil_cold is the cold after the
    536 eruptions; late_antique_cold is the Late Antique Little Ice Age that

@@ -19,7 +19,8 @@ test.describe.configure({ mode:'parallel' });
 const KINDS = ['drought', 'fair', 'wet', 'storms', 'hard_frost'];
 const DAYS = ['clear', 'rain', 'storm', 'snow', 'frost'];
 const RULES = { frontDegrees:4, frontSeasons:2, driftDegrees:1.5,
-  forecastBase:0.6, forecastPerSkill:0.03, forecastMax:0.95, forecastSkill:'ste' };
+  forecastBase:0.6, forecastPerSkill:0.03, forecastMax:0.95, forecastSkill:'ste',
+  outlookStepMult:0.85 };
 
 /* One zone for every county of the 867 world. */
 function zone(weather, snowShare) {
@@ -342,6 +343,7 @@ test('a bad weather row is refused with its name or path and changes nothing',
         'weatherRules.frontDegrees':{ weatherRules:{ frontDegrees:0 } },
         'weatherRules.forecastMax':{ weatherRules:{ forecastMax:1.5 } },
         'weatherRules.forecastSkill':{ weatherRules:{ forecastSkill:'luck' } },
+        'weatherRules.outlookStepMult':{ weatherRules:{ outlookStepMult:1.5 } },
         'climate episode e2e_long zone nowhere':{ climateEpisodes:flat({ nowhere:four }) },
         'unknown weather kind e2e_none':{ climateEpisodes:flat({ steppe:[{ e2e_none:1 }, {}, {}, {}] }) },
         'unknown weather kind e2e_gone':{ climateZones:input.zone }

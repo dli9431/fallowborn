@@ -289,7 +289,8 @@ window.FB = window.FB || {};
     frontSeasons:{ type:'number', min:0.5, max:90 },
     driftDegrees:{ type:'number', min:-90, max:90 },
     forecastBase:SHARE, forecastPerSkill:SHARE, forecastMax:SHARE,
-    forecastSkill:{ type:'string', test:function (id) { return FB.SKILLS.indexOf(id) >= 0; } }
+    forecastSkill:{ type:'string', test:function (id) { return FB.SKILLS.indexOf(id) >= 0; } },
+    outlookStepMult:SHARE
   } };
   FB.weatherRulesFaults = function (rules) {
     return FB.schema.faults(rules === undefined ? FBDATA.weatherRules : rules, RULES, 'weatherRules');

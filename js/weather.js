@@ -72,6 +72,9 @@
    keeper never turns a right forecast wrong), never from a random draw,
    and it reads and writes nothing saved. FB.weatherForecast with
    certain:true is the weather itself, for rules and tests.
+   FB.dayWeatherOutlook does the same for the weather of the day in the next
+   steps, about five days, each step less certain than the one before. It is
+   there for the player to read: no rule and no AI may use it.
 
    AI rulers plan around it from the same factors: a campaign whose target
    has a costly forecast waits (FB.weatherForecastCost, js/wars.js), and an
@@ -83,7 +86,7 @@ window.FB = window.FB || {};
   'use strict';
 
   const SEASON_DAYS = 90;
-  const STEPS_AHEAD = 2;       // steps kept after today's
+  const STEPS_AHEAD = 2;       // steps kept after today's, those of the outlook
 
   function own(object, key) {
     return !!object && Object.prototype.hasOwnProperty.call(object, key);
@@ -292,6 +295,29 @@ window.FB = window.FB || {};
     return share > 0 ? share : 0;
   }
 
+  /* For each kind of day in ids, the index of the kind it becomes as snow,
+     or -1. */
+  function snowForms(dayKinds, ids) {
+    return ids.map(function (id) { return ids.indexOf(dayKinds[id].asSnow); });
+  }
+
+  /* How often each kind of day in ids comes up by a season's chances, with
+     the snow share of a kind moved to the kind it becomes as snow. Returns
+     { odds, total }, the odds in the order of ids. */
+  function dayOdds(ids, days, asSnow, share) {
+    const odds = ids.map(function () { return 0; });
+    let total = 0;
+    ids.forEach(function (id, i) {
+      const w = days[id];
+      if (!(typeof w === 'number' && w > 0)) return;
+      const snow = asSnow[i] >= 0 ? share : 0;
+      total += w;
+      odds[i] += w * (1 - snow);
+      if (snow > 0) odds[asSnow[i]] += w * snow;
+    });
+    return { odds:odds, total:total };
+  }
+
   /* Build one step's byte array: 0 for no weather of the day, else 1 + the
      kind's index in FBDATA.dayWeatherKinds. The season's table gives each
      county the chances, so a county without weather has none here. */
@@ -304,8 +330,7 @@ window.FB = window.FB || {};
     const chances = [null].concat(c.ids.map(function (id) {
       return plain(c.kinds[id]) && plain(c.kinds[id].days) ? c.kinds[id].days : null;
     }));
-    // by the kind of day: the index of the kind it becomes as snow, or -1
-    const asSnow = c.dayIds.map(function (id) { return c.dayIds.indexOf(c.dayKinds[id].asSnow); });
+    const asSnow = snowForms(c.dayKinds, c.dayIds);
     const out = new Uint8Array(provs.length);
     for (let n = 0; n < provs.length; n++) {
       const days = chances[seasons[n]];
@@ -578,6 +603,41 @@ window.FB = window.FB || {};
     return out;
   };
 
+  /* The outlook on the weather of the day in a county: a list of
+     { kind, step, accuracy } for the next STEPS_AHEAD steps, nearest first.
+     kind is a kind of day, right or wrong, step its number
+     (FB.dayWeatherStep) and accuracy the chance that it is right: that of the
+     season's forecast by the keeper's skill for the nearest step, and
+     FBDATA.weatherRules.outlookStepMult times the one before for each later
+     step; 1 when no other kind can come up. A wrong kind is another one of
+     that season, by its odds. The roll belongs to the county and the step, so
+     a better keeper never turns a right outlook wrong, and one that was right
+     stays right as its day comes nearer. A step without weather of the day is
+     left out. options.skill replaces the keeper's skill.
+     Only the player sees it: no rule and no AI may read it. */
+  FB.dayWeatherOutlook = function (state, countyId, options) {
+    const out = [], c = cacheFor(state);
+    const pr = c && c.world.byId ? c.world.byId[countyId] : null;
+    const today = pr && state.date ? FB.dayWeatherStep(state.date) : null;
+    if (today === null) return out;
+    const zoneId = FB.climateZoneOf(countyId), asSnow = snowForms(c.dayKinds || {}, c.dayIds);
+    let accuracy = FB.weatherForecastAccuracy(
+      options && options.skill !== undefined ? options.skill : FB.weatherKeeper(state).skill);
+    for (let step = today + 1; step <= today + STEPS_AHEAD; step++) {
+      if (step > today + 1) accuracy *= c.rules.outlookStepMult;
+      const truth = FB.dayWeatherKindAt(state, countyId, step);
+      if (!truth) continue;
+      const t = Math.floor(step / c.timing.steps), year = Math.floor(t / 4), season = t - year * 4;
+      const days = FB.weatherKind(FB.weatherKindAt(state, countyId, year, season)).days;
+      const odds = dayOdds(c.dayIds, days, asSnow, zoneSnowShare(zoneId, season)).odds, others = {};
+      c.dayIds.forEach(function (id, i) { if (id !== truth) others[id] = odds[i]; });
+      const other = kindFor(c.dayIds, others, hash(c.daySeed, pr.idx, step, 0, 6));
+      const right = other < 0 || hash(c.daySeed, pr.idx, step, 0, 5) < accuracy;
+      out.push({ kind:right ? truth : c.dayIds[other], step:step, accuracy:other < 0 ? 1 : accuracy });
+    }
+    return out;
+  };
+
   /* The weather kind record a county has today, or null. */
   function todayKind(state, countyId) {
     return state && state.date ? FB.weatherKind(FB.weatherAt(state, countyId)) : null;
@@ -715,17 +775,8 @@ window.FB = window.FB || {};
     const kind = FB.weatherKind(kindId), days = kind ? kind.days : null;
     if (!plain(days) || !plain(a.dayKinds) || !plain(a.timing)) return 1;
     const ids = Object.keys(a.dayKinds), share = zoneSnowShare(zoneId, calendar);
-    const asSnow = ids.map(function (id) { return ids.indexOf(a.dayKinds[id].asSnow); });
-    const odds = ids.map(function () { return 0; });
-    let total = 0;
-    ids.forEach(function (id, i) {
-      const w = days[id];
-      if (!(typeof w === 'number' && w > 0)) return;
-      const snow = asSnow[i] >= 0 ? share : 0;
-      total += w;
-      odds[i] += w * (1 - snow);
-      if (snow > 0) odds[asSnow[i]] += w * snow;
-    });
+    const asSnow = snowForms(a.dayKinds, ids);
+    const counted = dayOdds(ids, days, asSnow, share), odds = counted.odds, total = counted.total;
     if (!(total > 0)) return 1;
     const falling = ids.map(function (id) { return effectOf(a.dayKinds[id]); });
     const lying = ids.map(function (id) {

@@ -90,6 +90,111 @@ test('forecast accuracy follows the stores keeper’s skill and never changes re
     expect(result.pure).toBe(true);
   });
 
+test('the outlook names the next two steps, the second less surely, follows the keeper’s skill and never changes results',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function () {
+      const s = FB.state, ids = FB.world.provs.map(function (pr) { return pr.id; });
+      const rng = FB.getRngState(), uid = FB.getUidCounter(), savedBefore = FB.save.serialize();
+      const perSeason = FBDATA.dayWeather.steps, skills = [0, 4, 8, 12, 16, 20];
+      function on(day) {
+        return Object.assign({}, s, { date:Object.assign({}, s.date, { day:day }) });
+      }
+      // whether a kind of day can come up in a county's season
+      function possible(id, kind, step) {
+        const t = Math.floor(step / perSeason), season = t % 4;
+        const days = FB.weatherKind(FB.weatherKindAt(s, id, Math.floor(t / 4), season)).days;
+        const share = FB.climateZone(FB.climateZoneOf(id)).snowShare[season];
+        return days[kind] > 0 || share > 0 && Object.keys(days).some(function (day) {
+          return days[day] > 0 && FBDATA.dayWeatherKinds[day].asSnow === kind;
+        });
+      }
+      // the last day of a season looks into the next one
+      const dates = [1, 90].map(function (day) {
+        const at = on(day), now = FB.dayWeatherStep(at.date);
+        let shape = true;
+        const rows = skills.map(function (skill) {
+          const right = [[], []];
+          let accuracy = null;
+          ids.forEach(function (id) {
+            const list = FB.dayWeatherOutlook(at, id, { skill:skill });
+            if (list.length !== 2) { shape = false; return; }
+            list.forEach(function (entry, n) {
+              if (entry.step !== now + n + 1 || !possible(id, entry.kind, entry.step)) shape = false;
+              right[n].push(entry.kind === FB.dayWeatherKindAt(at, id, entry.step));
+            });
+            const pair = [list[0].accuracy, list[1].accuracy];
+            if (accuracy && (accuracy[0] !== pair[0] || accuracy[1] !== pair[1])) shape = false;
+            accuracy = pair;
+          });
+          return { skill:skill, right:right, accuracy:accuracy, wanted:FB.weatherForecastAccuracy(skill),
+            rate:right.map(function (list) { return list.filter(Boolean).length / list.length; }) };
+        });
+        let nested = true;
+        for (let i = 1; i < rows.length; i++) {
+          rows[i].right.forEach(function (list, n) {
+            list.forEach(function (ok, k) { if (rows[i - 1].right[n][k] && !ok) nested = false; });
+          });
+        }
+        return { shape:shape, nested:nested, rows:rows.map(function (row) {
+          return { skill:row.skill, accuracy:row.accuracy, wanted:row.wanted, rate:row.rate };
+        }) };
+      });
+      // day 1 is in the first step of a season and day 4 in the second
+      const nearer = ids.every(function (id) {
+        const far = FB.dayWeatherOutlook(on(1), id, { skill:4 })[1];
+        const near = FB.dayWeatherOutlook(on(4), id, { skill:4 })[0];
+        return far.step === near.step &&
+          (far.kind !== FB.dayWeatherKindAt(s, id, far.step) || near.kind === far.kind);
+      });
+      function all(options) {
+        return JSON.stringify(ids.map(function (id) { return FB.dayWeatherOutlook(s, id, options); }));
+      }
+      const own = all(), keeper = all({ skill:FB.weatherKeeper(s).skill });
+      FB.weatherReset();
+      const again = all();
+      const pure = FB.getRngState() === rng && FB.getUidCounter() === uid && FB.save.serialize() === savedBefore;
+      function mod(text) { FB.mods.apply(JSON.parse(text)); }
+      function zone(weather) {
+        mod('{"climateZones":{"northern_temperate":{"name":"Northern temperate",' +
+          '"seasons":["spring","summer","autumn","winter"]' + weather + '}}}');
+      }
+      mod('{"weatherRules":{"outlookStepMult":0.5}}');
+      const halved = FB.dayWeatherOutlook(s, ids[0], { skill:0 }).map(function (entry) { return entry.accuracy; });
+      mod('{"weatherKinds":{"fair":{"name":"Fair","days":{"clear":1}}}}');
+      zone(',"weather":[{"fair":1},{"fair":1},{"fair":1},{"fair":1}]');
+      const sure = FB.dayWeatherOutlook(s, ids[0], { skill:0 }).map(function (entry) {
+        return [entry.kind, entry.accuracy];
+      });
+      zone('');
+      return { count:ids.length, dates:dates, nearer:nearer, keeper:own === keeper, stable:own === again,
+        pure:pure, halved:halved, sure:sure, without:FB.dayWeatherOutlook(s, ids[0]) };
+    });
+    expect(result.count).toBeGreaterThan(100);
+    result.dates.forEach(function (date) {
+      expect(date.shape).toBe(true);
+      // a better keeper never turns a right outlook wrong
+      expect(date.nested).toBe(true);
+      date.rows.forEach(function (row) {
+        expect(row.accuracy[0]).toBeCloseTo(row.wanted, 8);
+        expect(row.accuracy[1]).toBeCloseTo(row.wanted * 0.85, 8);
+        expect(Math.abs(row.rate[0] - row.accuracy[0])).toBeLessThan(0.1);
+        expect(Math.abs(row.rate[1] - row.accuracy[1])).toBeLessThan(0.1);
+      });
+    });
+    // what was right for the second step stays right when it is the next one
+    expect(result.nearer).toBe(true);
+    expect(result.keeper).toBe(true);
+    expect(result.stable).toBe(true);
+    expect(result.pure).toBe(true);
+    expect(result.halved[0]).toBeCloseTo(0.6, 8);
+    expect(result.halved[1]).toBeCloseTo(0.3, 8);
+    // where only one kind can come up the outlook is certain
+    expect(result.sure).toEqual([['clear', 1], ['clear', 1]]);
+    expect(result.without).toEqual([]);
+  });
+
 test('the household steward or the council treasurer sets the forecast skill',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
