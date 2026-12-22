@@ -751,9 +751,12 @@ test('settlement Chronicle exports name actual rulers, county grants, custody an
       }
       else expect(entry.message.key).toBe('news.holywar.award_independent');
     }
+    // The world names the county by its culture, so the entry uses that name.
+    const jerusalem = result.grants[0].county;
+    expect(jerusalem).toBeTruthy();
     expect(result.entries.some(function (e) {
       return e.message.key === 'news.holywar.award_custody' &&
-        e.message.params.sites.indexOf('Jerusalem') >= 0;
+        e.message.params.sites.indexOf(jerusalem) >= 0 && e.text.indexOf(jerusalem) >= 0;
     })).toBe(true);
   });
 

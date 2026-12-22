@@ -1,18 +1,18 @@
 {
-  "total": 5428,
+  "total": 5494,
   "categories": {
-    "builtin_content_binding": 128,
-    "builtin_event": 220,
-    "builtin_handler": 620,
+    "builtin_content_binding": 133,
+    "builtin_event": 222,
+    "builtin_handler": 628,
     "builtin_strategy": 1,
     "effect_ledger": 89,
     "legacy_default": 57,
-    "presentation_token": 83,
-    "protocol_enum": 2148,
+    "presentation_token": 104,
+    "protocol_enum": 2162,
     "saved_identity": 56,
-    "schema_token_collision": 1506,
-    "system_capability": 282,
+    "schema_token_collision": 1519,
+    "system_capability": 281,
     "technology_capability": 20,
-    "trait_mechanic": 218
+    "trait_mechanic": 222
   }
 }
