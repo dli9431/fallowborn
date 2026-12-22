@@ -900,12 +900,7 @@
     });
     return done;
   };
-  var breakawayWorldYear = FB.worldTick;
-  FB.worldTick = function (s) {
-    var result = breakawayWorldYear.apply(this, arguments);
-    FB.breakawayYear(s);
-    return result;
-  };
+  FB.worldYearParts.push(function (s) { FB.breakawayYear(s); });
 
   /* Where the default row's revolt event is gated off, the subject's own
      profile supplies the event. */

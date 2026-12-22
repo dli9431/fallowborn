@@ -628,12 +628,7 @@ window.FB = window.FB || {};
   /* The world's year runs this pass only where the institution is available,
      and the year's stamp then makes the call below do nothing. Every other
      campaign weighs its dated courts once the year has settled its realms. */
-  const worldYear = FB.worldTick;
-  FB.worldTick = function (s) {
-    const result = worldYear.apply(FB, arguments);
-    FB.religionYear(s);
-    return result;
-  };
+  FB.worldYearParts.push(function (s) { FB.religionYear(s); });
   function listedYear(s) {
     Object.keys(s.realms).sort().forEach(function (rid) {
       if (rid === 'player' || rulerReason(s, rid, 'ruler_conversion')) return;

@@ -11,6 +11,10 @@ dependsOnRuntime(__filename, [
   'js/armies.js',
   'js/economy.js',
   'js/world.js',
+  'js/justice.js',
+  'js/religion.js',
+  'js/court_change.js',
+  'js/government_division.js',
   'js/papacy.js',
   'js/holywar.js',
   'js/modifiers.js',
@@ -79,8 +83,9 @@ test('a skip over a year end spreads its last day over frames and ends like whol
     const g = FB.game, passDay = g.passDay, frame = window.requestAnimationFrame;
     const finished = FB.ui.fastForwardFinished, coachmark = FB.ui.coachmarkOpen, pick = FB.pickDailyEvents;
     const originalNow = Object.getOwnPropertyDescriptor(performance, 'now');
-    const automation = g.auto.all;
-    let callbacks = [], results = [], clock = 0, clockStep = 0, ended = 0;
+    const automation = g.auto.all, worldTick = FB.worldTick;
+    // yearCalls: the world's year is one call, or one for each of its pieces.
+    let callbacks = [], results = [], clock = 0, clockStep = 0, ended = 0, yearCalls = 0;
     // Starting a skip records that this life has let time flow.
     FB.state.player.flags.tut_unpause = 1;
     FB.state.slotDays = []; FB.state.eventQueue = [];
@@ -92,22 +97,23 @@ test('a skip over a year end spreads its last day over frames and ends like whol
       // Stage the last three days of the first winter directly.
       FB.state.turn = 357;
       FB.state.date = { year:867, season:3, day:88 };
-      callbacks = []; results = []; ended = 0;
+      callbacks = []; results = []; ended = 0; yearCalls = 0;
     }
     function capture() {
       return JSON.stringify({ state:FB.state, rng:FB.getRngState(), uid:FB.getUidCounter() });
     }
     function frames(until) {
       let count = 0;
-      while (callbacks.length && g.fastForwarding && count++ < 2000 && !(until && until())) callbacks.shift()();
+      while (callbacks.length && g.fastForwarding && count++ < 8000 && !(until && until())) callbacks.shift()();
     }
     try {
       g.auto.all = true;
       FB.pickDailyEvents = function () { return []; };
+      FB.worldTick = function () { yearCalls++; return worldTick.apply(FB, arguments); };
       stage();
       const whole = [];
       while (whole.length < 3) whole.push(g.passDay({ liveTick:true, deferUi:true }));
-      const expected = capture(), date = Object.assign({}, FB.state.date);
+      const expected = capture(), date = Object.assign({}, FB.state.date), wholeYear = yearCalls;
 
       Object.defineProperty(performance, 'now', { configurable:true, value:function () { clock += clockStep; return clock; } });
       window.requestAnimationFrame = function (callback) { callbacks.push(callback); return callbacks.length; };
@@ -123,10 +129,22 @@ test('a skip over a year end spreads its last day over frames and ends like whol
       stage(); clockStep = 0; g.skipAhead(); frames();
       const still = { results:results, same:capture() === expected, ended:ended, running:g.fastForwarding };
 
-      // Every phase uses up its frame.
+      // Every phase, and every piece of the world's year, uses up its frame.
       stage(); clockStep = 50; g.skipAhead(); frames();
+      const realms = Object.keys(FB.state.realms).filter(function (id) { return FB.state.realms[id].alive; }).length;
       const slow = { days:results.filter(function (value) { return value !== 'open'; }),
-        open:results.length - 3 > 60, same:capture() === expected, ended:ended, running:g.fastForwarding };
+        open:results.length - 3 > 60, pieces:yearCalls > realms, same:capture() === expected,
+        ended:ended, running:g.fastForwarding };
+
+      // Whatever finishes the day in the middle of the world's year does the rest of it.
+      stage(); g.skipAhead();
+      frames(function () { return yearCalls > 20; });
+      const year = { half:g.dayOpen() };
+      g.finishOpenDay();
+      year.completed = !g.dayOpen();
+      frames();
+      year.same = capture() === expected; year.ended = ended;
+      year.last = results[results.length - 1]; year.running = g.fastForwarding;
 
       // A pause in the middle of a day completes that day and ends the skip.
       stage(); g.skipAhead();
@@ -138,9 +156,9 @@ test('a skip over a year end spreads its last day over frames and ends like whol
       const pause = { half:half, completed:completed, turn:FB.state.turn, ended:ended,
         days:results.filter(function (value) { return value !== 'open'; }),
         running:g.fastForwarding, paused:g.paused };
-      return { whole:whole, date:date, still:still, slow:slow, pause:pause };
+      return { whole:whole, wholeYear:wholeYear, date:date, still:still, slow:slow, year:year, pause:pause };
     } finally {
-      g.passDay = passDay; window.requestAnimationFrame = frame; FB.pickDailyEvents = pick;
+      g.passDay = passDay; FB.worldTick = worldTick; window.requestAnimationFrame = frame; FB.pickDailyEvents = pick;
       FB.ui.fastForwardFinished = finished; FB.ui.coachmarkOpen = coachmark;
       if (originalNow) Object.defineProperty(performance, 'now', originalNow); else delete performance.now;
       g.auto.all = automation; g.fastForwarding = false; g.paused = true;
@@ -148,9 +166,11 @@ test('a skip over a year end spreads its last day over frames and ends like whol
   });
   const days = ['day', 'day', 'season'];
   expect(result.whole).toEqual(days);
+  expect(result.wholeYear).toBe(1);
   expect(result.date).toEqual({ year:868, season:0, day:1 });
   expect(result.still).toEqual({ results:['day', 'day', 'open', 'season'], same:true, ended:1, running:false });
-  expect(result.slow).toEqual({ days:days, open:true, same:true, ended:1, running:false });
+  expect(result.slow).toEqual({ days:days, open:true, pieces:true, same:true, ended:1, running:false });
+  expect(result.year).toEqual({ half:true, completed:true, same:true, ended:1, last:'season', running:false });
   expect(result.pause).toEqual({ half:true, completed:true, turn:358, ended:1, days:['day'],
     running:false, paused:true });
 });

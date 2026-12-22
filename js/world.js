@@ -9354,9 +9354,43 @@ window.FB = window.FB || {};
     };
   }
 
-  FB.worldTick = function (state) {
+  /* Systems loaded later add what they do once the year has settled its realms:
+     functions of the state, run in the order they were added. */
+  FB.worldYearParts = [];
+
+  /* The world's year. FB.worldTick(state) does all of it at once and returns the
+     annual context. With a second argument, an empty object the caller keeps, it
+     does one piece a call: year.open stays true until the last piece, whose call
+     returns the context. Nothing outside may act on the campaign in between. */
+  FB.worldTick = function (state, year) {
+    const whole = !year;
+    if (whole) year = {};
+    if (!year.work) {
+      year.open = true;
+      year.label = 'World annual phase: preparation';
+      year.work = worldYear(state, year);
+    }
     const timing = FB.game && FB.game._fastForwardTiming;
-    let phase = timing && timing.enter('World annual phase: preparation');
+    let row = timing && year.label ? timing.enter(year.label) : null;
+    try {
+      for (;;) {
+        const piece = year.work.next();
+        if (piece.done) return piece.value;
+        if (piece.value !== undefined) {
+          year.label = piece.value;
+          if (row) timing.leave(row);
+          row = whole && timing && year.label ? timing.enter(year.label) : null;
+        }
+        if (!whole) return null;
+      }
+    } finally { if (row) timing.leave(row); }
+  };
+
+  /* Each yield is a place where the year may wait for the next frame. One with a
+     text begins the part of that name; a plain one goes on with the same part.
+     Everything the parts share lives here, so a wait changes nothing. */
+  function* worldYear(state, year) {
+    const timing = FB.game && FB.game._fastForwardTiming;
     try {
       const B = FBDATA.balance;
       /* A direct annual step can precede the first daily campaign tick.
@@ -9364,16 +9398,21 @@ window.FB = window.FB || {};
          or declaring breakaway wars, just as restore already does. */
       if (FB.ensureWars) FB.ensureWars(state);
       FB.ensureDynasticState(state, { yearly:true });
+      yield;
       FB.checkAllCrownRecognition(state);
+      yield;
       if (FB.realmStandingYearly) FB.realmStandingYearly(state);
-      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: fortifications and population'); }
+      yield 'World annual phase: fortifications and population';
       if (FB.fortAIYear) FB.fortAIYear(state);
+      yield;
       if (FB.populationYear) FB.populationYear(state);
-      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: religion'); }
+      yield 'World annual phase: religion';
       if (FB.religionYear && FB.systemAvailable(state, 'ruler_conversion')) FB.religionYear(state);
+      yield;
       if (FB.papacyYearly && FB.systemAvailable(state, 'papacy')) FB.papacyYearly(state);
+      yield;
       if (FB.greatHolyWarYearly && FB.systemAvailable(state, 'great_holy_wars')) FB.greatHolyWarYearly(state);
-      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: indexes and family links'); }
+      yield 'World annual phase: indexes and family links';
       /* Family deaths invalidate the live index. This read-only snapshot stays
          valid for retention and reverse-link cleanup for the rest of this
          mortality pass, avoiding one full character rebuild per corpse. */
@@ -9388,11 +9427,12 @@ window.FB = window.FB || {};
         courtMortalityHandled:Object.create(null)
       };
 
-      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: realm families and rulers'); }
+      yield 'World annual phase: realm families and rulers';
       // realm AI
       for (const id in state.realms) {
         const r = state.realms[id];
         if (!r.alive || r.rebelFaction) continue;
+        yield;
         if (id === 'player') {
           const form = FB.governments.forRealm(state, id);
           if (form && form.use.succession.selectionManaged && r.succession && r.succession.members)
@@ -9523,12 +9563,13 @@ window.FB = window.FB || {};
         }
       }
 
-      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: vassal breakaways'); }
+      yield 'World annual phase: vassal breakaways';
       // vassal breakaways: a strong duke or subject king may renounce his
       // liege and stand alone; the old sovereign marches to take him back
       for (const id in state.realms) {
         const r = state.realms[id];
         if (!r.alive || !r.liege || id === 'player') continue;
+        yield;
         if (FB.intrigueRealmRulerCaptive &&
             FB.intrigueRealmRulerCaptive(state, id)) continue;
         const top = FB.topRealm(state, id);
@@ -9588,13 +9629,15 @@ window.FB = window.FB || {};
         }
       }
 
-      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: alliances'); }
+      yield 'World annual phase: alliances';
       /* A rare yearly opening between neighboring, peaceful sovereign crowns.
          The compact is bilateral and defensive; no allied war is created. */
       const courted = {};
       for (const id in state.realms) {
         const r = state.realms[id];
-        if (id === 'player' || !r.alive || r.liege || !FB.realmRank.isRoyal(r, state) || yearWars.has(id) ||
+        if (id === 'player' || !r.alive || r.liege) continue;
+        yield;
+        if (!FB.realmRank.isRoyal(r, state) || yearWars.has(id) ||
             courted[id] || yearAlliances.has(id) || !FB.chance(FB.governments.call(state, id, 'ai', 'goals', {}).allianceChance)) continue;
         const choices = [];
         for (const id2 in state.realms) {
@@ -9624,18 +9667,26 @@ window.FB = window.FB || {};
         }
       }
 
-      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: ruler agency'); }
+      yield 'World annual phase: ruler agency';
       if (FB.rulerAgencyYearly) FB.rulerAgencyYearly(state, familyLinks);
 
-      if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: AI buildings'); }
+      yield 'World annual phase: AI buildings';
       const annualBudget = {};
       FB.aiBuildingsYear(state, annualBudget);
+      yield;
       if (FB.buildingSeasons.runAI(state)) annualBudget.snapshot = null;
+      yield;
       if (FB.buildingOperations.runAI(state)) annualBudget.snapshot = null;
+      yield;
       if (FB.treasurySurplusYear) FB.treasurySurplusYear(state, annualBudget.snapshot);
+
+      for (const part of FB.worldYearParts) {
+        yield ''; // these have no timing row of their own
+        part(state);
+      }
       return annualContext;
-    } finally { if (timing) timing.leave(phase); }
-  };
+    } finally { year.open = false; }
+  }
 
   /* ================= PLAYER WAR (seasonal) ================= */
 

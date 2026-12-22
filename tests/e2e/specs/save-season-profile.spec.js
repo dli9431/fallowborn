@@ -192,7 +192,8 @@ test('profile one fast-forward from an exported save', async function ({ page },
     const timing = result.fastForwardTiming;
     expect(timing.workload.start.holyWarArmies).toBeGreaterThanOrEqual(40);
     expect(timing.counters['Workload: marching host-days']).toBeGreaterThan(0);
-    expect(timing.rows.worldTick.calls).toBe(1);
+    // A skip does the world's year in pieces, one call each.
+    expect(timing.rows.worldTick.calls).toBeGreaterThan(1);
     if (!referenceTreasury) expect(timing.rows['Treasury: seasonal settlement'].calls).toBe(1);
   }
 });

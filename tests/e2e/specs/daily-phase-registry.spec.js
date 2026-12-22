@@ -182,6 +182,54 @@ test('a day done phase by phase matches a whole day and names one read token onl
     });
   });
 
+test('a long phase goes on piece by piece without being asked again, and only when the day allows it',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    expect(await page.evaluate(function () {
+      const D = FB.dayPhases, state = FB.state;
+      let trace = [], asked = 0, failAt = 0;
+      function add(id, order, cadence, condition, run) {
+        D.register({ id:'test.' + id, order:order, cadence:cadence, mode:'both', condition:condition, run:run });
+      }
+      add('open', 1, 'daily', null, function (s, p, c) { c.seasonBoundary = c.newYear = true; trace.push('open'); });
+      add('long', 2, 'newYear', function () { asked++; return true; }, function (s, p, c) {
+        s.pieces = (s.pieces || 0) + 1;
+        if (s.pieces === failAt) throw new Error('Piece failed.');
+        trace.push('long ' + s.pieces);
+        c.unfinished = c.inPieces && s.pieces < 3;
+      });
+      add('stop', 3, 'daily', null, function (s, p, c) { trace.push('stop'); c.stop('done'); });
+      function begin() { trace = []; asked = 0; FB.state = { player:{} }; }
+      try {
+        begin();
+        const whole = { result:D.run(), trace:trace, asked:asked };
+
+        begin();
+        const day = D.start(undefined, undefined, true), seasonal = [];
+        while (D.step(day)) seasonal.push(D.seasonalNext(day));
+        const pieces = { result:D.finish(day), trace:trace, asked:asked, seasonal:seasonal };
+
+        begin();
+        const rest = D.start(undefined, undefined, true);
+        D.step(rest); D.step(rest);
+        const finished = { before:trace.slice(), result:D.finish(rest), trace:trace };
+
+        begin(); failAt = 2;
+        const failing = D.start(undefined, undefined, true);
+        let thrown = false;
+        try { D.finish(failing); } catch (error) { thrown = error.message === 'Piece failed.'; }
+        const failed = { thrown:thrown, more:D.step(failing), trace:trace };
+        return { whole:whole, pieces:pieces, finished:finished, failed:failed };
+      } finally { FB.state = state; }
+    })).toEqual({
+      whole:{ result:'done', trace:['open', 'long 1', 'stop'], asked:1 },
+      pieces:{ result:'done', trace:['open', 'long 1', 'long 2', 'long 3', 'stop'], asked:1,
+        seasonal:[true, true, true, false] },
+      finished:{ before:['open', 'long 1'], result:'done', trace:['open', 'long 1', 'long 2', 'long 3', 'stop'] },
+      failed:{ thrown:true, more:false, trace:['open', 'long 1'] }
+    });
+  });
+
 test('a day left open is finished before anything outside acts on the campaign or stores it',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);

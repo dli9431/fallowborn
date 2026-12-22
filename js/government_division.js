@@ -827,12 +827,7 @@ window.FB = window.FB || {};
     if (left.length) s.realmDivision.claims = left;
     else delete s.realmDivision.claims;
   };
-  var worldYear = FB.worldTick;
-  FB.worldTick = function (s) {
-    var result = worldYear.apply(FB, arguments);
-    D.year(s);
-    return result;
-  };
+  FB.worldYearParts.push(function (s) { D.year(s); });
 
   /* ---------- rulers who share a divided realm ----------
 

@@ -815,12 +815,7 @@ window.FB = window.FB || {};
     if (before) C.converted(s, ME, before, FB.realmReligionId(s, ME));
     return result;
   };
-  var worldYear = FB.worldTick;
-  FB.worldTick = function (s) {
-    var result = worldYear.apply(FB, arguments);
-    C.year(s);
-    return result;
-  };
+  FB.worldYearParts.push(function (s) { C.year(s); });
   var rebellions = FB.rebellionsAfterArmies;
   FB.rebellionsAfterArmies = function (s) {
     var result = rebellions.apply(FB, arguments);

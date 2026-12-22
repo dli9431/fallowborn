@@ -138,6 +138,16 @@ phase that throws ends its day and pauses the game. A day that something else
 finished still returns its result to the caller that left it open. Only fast-forward
 passes `pauseDay`; the ordinary clock and every deed do a whole day at once.
 
+A day that may stay open is started in pieces, and then a long phase may do its work
+in pieces too: it sets `c.unfinished`, keeps its place on the context, and the next
+`step` runs it again without asking its conditions. The world's year is the one phase
+that does so. `FB.worldTick(state)` does all of it; `FB.worldTick(state, year)`, with an
+object the caller keeps, does one piece a call and may wait between its parts and
+between realms. The order of realms, the indexes made once for the year and the
+annual context are the same either way. What later systems do after the world's year
+(breakaways, dated conversions, court change, heirs' claims) is a function added to
+`FB.worldYearParts`, run in script order; do not wrap `FB.worldTick` for it.
+
 Readers that run on a timer, a frame or a hover must not look at half a day either,
 since a lookup could fill a cache of that turn too early. They wait while
 `G.dayOpen()` is true (tooltips, music, queued portraits, the focus scene, the
@@ -996,7 +1006,8 @@ of work, looked at after every phase, so one day may take several frames. A seas
 or yearly phase never starts in a frame that has already done daily work: it waits for
 the next one, which may then use 40 milliseconds. The larger budget keeps the last day
 of a season from spending most of its time waiting for frames. A single phase is never
-interrupted and can exceed either budget. Events, death, pause and season boundaries
+interrupted, except the world's year, which can wait between its parts and between
+realms. A phase or a piece of the year can exceed either budget. Events, death, pause and season boundaries
 are still checked after each whole day: a day that is open goes on to its end even when
 the game was paused meanwhile, and its result is collected before the skip stops. A
 frame in which no day may open, because an input is being handled, counts as no day.
@@ -1102,6 +1113,8 @@ ruler agency and AI buildings. Nested operation rows cover dynasty normalization
 crown recognition, population, royal-family aging, succession, deaths, compacting
 court records, raids and the annual subsystem calls. Public annual-operation rows
 are recorded only within worldTick, so ordinary daily/UI calls do not pollute them.
+A skip does the year in pieces, so there the calls of worldTick and of its phase rows
+count pieces and maxMs is the longest piece.
 Counters report realms and royal families processed, ruler deaths, breakaways and
 alliances formed. Phase timers close on exceptions and do not change RNG or execution
 order. These rows appear on year-boundary fast-forwards; diagnostics remain local-only

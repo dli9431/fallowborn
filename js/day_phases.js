@@ -27,11 +27,14 @@ window.FB = window.FB || {};
     });
   };
   /* A day is started, stepped one phase at a time and finished. Starting runs
-     nothing: it fixes the campaign, the phase list and the day's read token. */
-  D.start = function (opts, helpers) {
+     nothing: it fixes the campaign, the phase list and the day's read token.
+     inPieces: a long phase may do a part of its work, set c.unfinished and be
+     run again by the next step, which does not ask its conditions again. */
+  D.start = function (opts, helpers, inPieces) {
     const s = FB.state;
     const c = { game:FB.game, opts:opts, helpers:helpers, seasonBoundary:false,
-      newYear:false, automaticDeed:false, annualContext:null, stopped:false };
+      newYear:false, automaticDeed:false, annualContext:null, stopped:false,
+      inPieces:!!inPieces, unfinished:false, worldYear:null };
     c.stop = function (result) { c.stopped = true; c.result = result; };
     return { state:s, player:s && s.player, context:c,
       // The list is stable for this day, even if a callback registers future work.
@@ -58,19 +61,25 @@ window.FB = window.FB || {};
     }
     return false;
   };
-  /* Run the next phase that applies, asking its conditions right before it.
+  /* Run the next phase that applies, asking its conditions right before it, or
+     the next piece of an unfinished one.
      True while the day may have more to do. A phase that throws ends the day. */
   D.step = function (day) {
     if (day.done) return false;
     const s = day.state, p = day.player, c = day.context, outerRead = FB.dayRead;
+    const resumed = c.unfinished;
     let more = false;
+    c.unfinished = false;
     FB.dayRead = day.read;
     try {
       while (day.next < day.phases.length) {
         const phase = day.phases[day.next++];
-        if (!due(phase, c)) continue;
-        if (phase.condition && !phase.condition(s, p, c)) continue;
+        if (!resumed) {
+          if (!due(phase, c)) continue;
+          if (phase.condition && !phase.condition(s, p, c)) continue;
+        }
         phase.run(s, p, c);
+        if (c.unfinished) day.next--;
         more = !c.stopped && day.next < day.phases.length;
         break;
       }
@@ -89,6 +98,15 @@ window.FB = window.FB || {};
 
   function add(id, order, cadence, mode, condition, run) {
     D.register({ id:id, order:order, cadence:cadence, mode:mode, condition:condition, run:run });
+  }
+  /* The world's year, one piece a step when the day is done in pieces. The
+     annual context comes with the last piece; until then this returns null. */
+  function worldYear(s, c) {
+    if (!c.inPieces) return FB.worldTick(s);
+    const year = c.worldYear || (c.worldYear = {});
+    const result = FB.worldTick(s, year);
+    c.unfinished = !!year.open;
+    return result;
   }
   function refresh(s, p, c) {
     if (!(c.opts && c.opts.deferUi)) {
@@ -190,7 +208,7 @@ window.FB = window.FB || {};
   add('observe.intrigueSeason', 350, 'seasonBoundary', 'observe', function () { return FB.intrigueSeason; }, function (s) { FB.intrigueSeason(s); });
   add('observe.techSeason', 360, 'seasonBoundary', 'observe', function () { return FB.techSeason; }, function (s) { FB.techSeason(s, false); });
   add('observe.warSeason', 370, 'seasonBoundary', 'observe', null, function (s) { FB.playerWarTick(s); });
-  add('observe.worldYear', 380, 'newYear', 'observe', null, function (s) { FB.worldTick(s); });
+  add('observe.worldYear', 380, 'newYear', 'observe', null, function (s, p, c) { worldYear(s, c); });
   add('observe.authorityYear', 390, 'newYear', 'observe', function () { return FB.authorityYear; }, function (s) { FB.authorityYear(s); });
   add('observe.storyYear', 400, 'newYear', 'observe', function () { return FB.stories; }, function (s) { FB.stories.year(s); });
   add('observe.federatePrepare', 410, 'daily', 'observe', function () { return FB.federatePrepareDay; }, function (s) { FB.federatePrepareDay(s); });
@@ -294,7 +312,7 @@ window.FB = window.FB || {};
   add('play.scheduleSlots', 870, 'seasonBoundary', 'play', null, function (s, p, c) { c.helpers.scheduleSlots(s); });
   // Annual coin revaluation belongs after the closed winter ledger.
   add('play.financeYear', 880, 'newYear', 'play', null, function (s, p, c) { FB.financeYear(s, c.seasonEconomy); });
-  add('play.worldYear', 890, 'newYear', 'play', null, function (s, p, c) { c.annualContext = FB.worldTick(s); });
+  add('play.worldYear', 890, 'newYear', 'play', null, function (s, p, c) { c.annualContext = worldYear(s, c); });
   add('play.authorityYear', 900, 'newYear', 'play', function () { return FB.authorityYear; }, function (s) { FB.authorityYear(s); });
   add('play.storyYear', 910, 'newYear', 'play', function () { return FB.stories; }, function (s) { FB.stories.year(s); });
   add('play.tournamentSeason', 920, 'seasonBoundary', 'play', function (s) { return FB.tournaments && FB.systemAvailable(s, 'tournaments'); }, function (s) { FB.tournaments.season(s); });

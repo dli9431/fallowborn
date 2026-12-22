@@ -5266,7 +5266,8 @@ FB.CHANGELOG = [
      opts.liveTick: the natural clock may leave heavy panel DOM mounted;
      opts.deferUi: an active fast-forward owns the completion refresh.
      Returns 'event' | 'dead' | 'season' | 'day' (or undefined if blocked).
-     pauseDay: asked after each phase while more may follow. When it says true
+     pauseDay: asked after each phase, and after each piece of a phase that is
+     done in several, while more may follow. When it says true
      the day stays open and the result is 'open'; the next such call goes on
      with that day. Without pauseDay the whole day is done at once. */
   G.passDay = function (opts, pauseDay) {
@@ -5280,7 +5281,7 @@ FB.CHANGELOG = [
     }
     if (dayHolds) return 'open';
     if (openDay && openDay.state !== FB.state) openDay = null;
-    if (!openDay) openDay = FB.dayPhases.start(opts, helpers);
+    if (!openDay) openDay = FB.dayPhases.start(opts, helpers, true);
     // A day that something else finished still owes its result to this caller.
     const result = openDay.done ? openDay.context.result : runOpenDay(pauseDay);
     if (result !== 'open') openDay = null;
