@@ -39,7 +39,8 @@ const WEATHER_MOD = {
 };
 
 const WEATHER_EVENTS = ['weather_river_flood', 'weather_frozen_river', 'weather_murrain',
-  'weather_drought_wells', 'weather_storm_coast', 'weather_good_year'];
+  'weather_drought_wells', 'weather_storm_coast', 'weather_good_year',
+  'weather_first_snow', 'weather_snowed_road', 'weather_storm_camp'];
 const EPISODES = ['dust_veil_cold', 'late_antique_cold'];
 
 test('the shipped episodes and weather events are valid, and the schema rejects bad rows',
@@ -71,8 +72,9 @@ test('the shipped episodes and weather events are valid, and the schema rejects 
       const events = input.events.map(function (id) {
         const ev = FB.eventById(id);
         return ev ? {
-          id:id, pack:ev.pack, kinds:ev.trigger.weatherKinds,
-          known:ev.trigger.weatherKinds.every(function (kind) {
+          id:id, pack:ev.pack,
+          bound:!!(ev.trigger.weatherKinds || ev.trigger.dayWeather),
+          known:(ev.trigger.weatherKinds || []).every(function (kind) {
             return Object.prototype.hasOwnProperty.call(FBDATA.weatherKinds, kind);
           }),
           faults:FB.validateEventStateConditions(ev), options:ev.options.length
@@ -110,6 +112,7 @@ test('the shipped episodes and weather events are valid, and the schema rejects 
     result.events.forEach(function (row) {
       expect(row.missing, row.id).toBeUndefined();
       expect(row.pack, row.id).toBe('weather');
+      expect(row.bound, row.id).toBe(true);
       expect(row.known, row.id).toBe(true);
       expect(row.faults, row.id).toEqual([]);
       expect(row.options, row.id).toBeGreaterThanOrEqual(3);
@@ -659,4 +662,131 @@ test('the flood, the frozen river and the coastal storm fire only on their day, 
       });
     });
     expect(result.pure).toBe(true);
+  });
+
+/* An ordinary JSON mod: two zones of wet seasons, one where half the rain falls
+   as snow and one where it never snows. */
+const SNOW_EVENT_MOD = {
+  name:'Snowy and snowless',
+  climateZones:{
+    e2e_snowy:sameSeasons('Snowy', 'wet'),
+    e2e_snowless:stillZone('Snowless', 'wet')
+  }
+};
+/* What each choice changes: gold, prestige, piety and health, for a choice
+   without a roll or for its success and its failure. cost is the gold without
+   which the choice is not offered. */
+const SNOW_EVENT_CHOICES = {
+  weather_first_snow:[
+    { none:[1, 0, 0, -1] },
+    { cost:1, none:[-1, 1, 2, 0] },
+    { success:[2, 0, 0, 0], failure:[0, 0, 0, -1] }],
+  weather_snowed_road:[
+    { none:[0, 2, 0, -1] },
+    { cost:1, none:[-1, 1, 1, 0] },
+    { success:[3, 0, 0, 0], failure:[0, 0, 0, -2] }],
+  weather_storm_camp:[
+    { cost:1, none:[-1, 2, 1, 0] },
+    { success:[3, 1, 0, 0], failure:[0, 0, 0, -2] },
+    { none:[0, -1, 0, 0] }]
+};
+
+test('the first deep snow, the snowed road and the storm over a camp fire on their day and do what they say',
+  async function ({ page }, testInfo) {
+    await openGameWithMods(page, testInfo, JSON.stringify(SNOW_EVENT_MOD));
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function (choices) {
+      const s = FB.state, home = s.player.provinceId, year = s.date.year;
+      const base = FB.climateZoneOf, ids = Object.keys(choices), start = Object.assign({}, s.date);
+      const rng = FB.getRngState(), uid = FB.getUidCounter();
+      let forced = null;
+      FB.climateZoneOf = function (pid, definition) {
+        return definition ? base(pid, definition) : forced;
+      };
+      const out = { days:{}, choices:{} };
+      // the whole trigger, day by day through one season kind of six years
+      function walk(zone, season) {
+        const seen = { passed:{}, wrong:[] };
+        forced = zone;
+        FB.weatherReset();
+        ids.forEach(function (id) { seen.passed[id] = 0; });
+        for (let n = 0; n < 6; n++) {
+          for (let day = 1; day <= 90; day++) {
+            s.date = { year:year + n, season:season, day:day };
+            const today = FB.dayWeatherAt(s, home), winter = season === 3;
+            const fits = {
+              weather_first_snow:today === 'snow' && (winter || season === 2),
+              weather_snowed_road:FB.snowLiesAt(s, home) === 'snow' && winter,
+              weather_storm_camp:today === 'storm'
+            };
+            ids.forEach(function (id) {
+              const passes = FB.checkTrigger(s, FB.eventById(id).trigger, {});
+              if (passes) seen.passed[id]++;
+              if (passes !== fits[id]) seen.wrong.push(id + ' ' + n + ' ' + day + ' ' + today);
+            });
+          }
+        }
+        return seen;
+      }
+      out.days.winter = walk('e2e_snowy', 3);
+      out.days.autumn = walk('e2e_snowy', 2);
+      out.days.spring = walk('e2e_snowy', 0);
+      out.days.snowless = walk('e2e_snowless', 3);
+      out.pure = rng === FB.getRngState() && uid === FB.getUidCounter();
+      FB.climateZoneOf = base;
+      FB.weatherReset();
+      s.date = start;
+      // every choice, and both ends of every roll
+      const p = s.player, me = s.chars[p.charId], chance = FB.chance;
+      function purse(gold) {
+        p.gold = gold; p.prestige = 20; p.piety = 20; me.health = 8;
+      }
+      ids.forEach(function (id) {
+        const ev = FB.eventById(id);
+        out.choices[id] = ev.options.map(function (option) {
+          const row = { offered:{}, text:!!(option.label && option.desc) };
+          [0, 1].forEach(function (gold) {
+            purse(gold);
+            row.offered[gold] = !option.require || FB.checkTrigger(s, option.require, {});
+          });
+          (option.chance === undefined ? ['none'] : ['success', 'failure']).forEach(function (roll) {
+            purse(20);
+            FB.chance = function () { return roll === 'success'; };
+            let receipt;
+            try { receipt = FB.resolveEventOption(s, ev, option, FB.eventContext(s, {})); }
+            finally { FB.chance = chance; }
+            row[roll] = [p.gold - 20, p.prestige - 20, p.piety - 20, me.health - 8];
+            row[roll + 'Result'] = receipt && receipt.result;
+          });
+          return row;
+        });
+      });
+      return out;
+    }, SNOW_EVENT_CHOICES);
+    ['winter', 'autumn', 'spring', 'snowless'].forEach(function (key) {
+      expect(result.days[key].wrong, key).toEqual([]);
+      expect(result.days[key].passed.weather_storm_camp, key).toBeGreaterThan(0);
+    });
+    expect(result.days.winter.passed.weather_first_snow).toBeGreaterThan(0);
+    // Snow lies on more days than it falls.
+    expect(result.days.winter.passed.weather_snowed_road)
+      .toBeGreaterThan(result.days.winter.passed.weather_first_snow);
+    expect(result.days.autumn.passed.weather_first_snow).toBeGreaterThan(0);
+    expect(result.days.autumn.passed.weather_snowed_road).toBe(0);
+    expect(result.days.spring.passed.weather_first_snow).toBe(0);
+    expect(result.days.snowless.passed.weather_first_snow).toBe(0);
+    expect(result.days.snowless.passed.weather_snowed_road).toBe(0);
+    expect(result.pure).toBe(true);
+    Object.keys(SNOW_EVENT_CHOICES).forEach(function (id) {
+      expect(result.choices[id].length, id).toBe(SNOW_EVENT_CHOICES[id].length);
+      SNOW_EVENT_CHOICES[id].forEach(function (expected, n) {
+        const row = result.choices[id][n], where = id + ' choice ' + n;
+        expect(row.text, where).toBe(true);
+        expect(row.offered, where).toEqual({ 0:!expected.cost, 1:true });
+        ['none', 'success', 'failure'].forEach(function (roll) {
+          expect(row[roll], where + ' ' + roll).toEqual(expected[roll]);
+          if (expected[roll]) expect(row[roll + 'Result'], where + ' ' + roll).toBe(roll);
+        });
+      });
+    });
   });

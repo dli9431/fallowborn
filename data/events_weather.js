@@ -1,17 +1,22 @@
 /* =========================================================================
    Fallowborn — WEATHER EVENTS
    =========================================================================
-   Floods, frozen rivers, murrain, drought, storms and good years. Each event
-   names the weather kinds it needs with the weatherKinds trigger (data/climate.js,
-   js/weather.js): the weather of the event's county in the current season, so
-   an event fires only under its weather. The flood, the frozen river and the
-   storm also need a kind of day today (dayWeather): rain or storm, frost or
-   snow, storm. A random event is drawn on one or two days a season and has its
+   Floods, frozen rivers, murrain, drought, storms, good years and snow. Most
+   events name the weather kinds they need with the weatherKinds trigger
+   (data/climate.js, js/weather.js): the weather of the event's county in the
+   current season, so they fire only under their weather. The flood, the frozen
+   river and the coastal storm also need a kind of day today (dayWeather): rain
+   or storm, frost or snow, storm. A random event is drawn on one or two days a season and has its
    chance on that day alone, so the chance of these three is their chance for
    the whole season (0.35, 0.35 and 0.4) divided by the share of the season's
    days that qualify, taken from the days of the weather kind and the snowShare
    of northern_temperate: 0.72, 0.57 and 0.42. Change them together with those
-   tables to keep the events as frequent as they are. A long climate episode
+   tables to keep the events as frequent as they are. The first deep snow, the
+   snowed road and the storm over a camp name only a kind of day, so they come
+   in any season's weather that brings it, and the first two never where no
+   snow falls. Their chances are not fitted to a share of days. The camp is one
+   near the player's home, because a trigger reads the weather there and not
+   where a host stands. A long climate episode
    that changes a zone's chances (FBDATA.climateEpisodes) makes these happen
    more or less often in its years without any rule of its own. Their wording
    does not name a culture or an era, so every start can use them.
@@ -92,6 +97,45 @@ FBDATA.events.push(
     { label:'Store the surplus for a thin year.', desc:'Grain keeps, and so does a careful name.', effects:{ gold:2, log:'Stored the surplus of a good year.' } },
     { label:'Hold a harvest feast.', require:{ goldMin:1 }, desc:'Share the plenty with the whole district. It costs {money:1}.', effects:{ gold:-1, prestige:3 } },
     { label:'Give a tenth to the poor of the parish.', desc:'Thank the giver of the harvest by feeding the hungry.', effects:{ piety:2, prestige:1 } }
+  ]},
+{ id:'weather_first_snow', title:'The First Deep Snow',
+  trigger:{ tierMax:2, dayWeather:['snow'], seasonKinds:['autumn','winter','mild_winter','cool_season'], chance:0.4 },
+  weight:8, cooldown:4,
+  text:'Snow has fallen thickly since last night, the first deep snow of the year. The paths are gone, the animals press together for warmth, and hare tracks cross the white ground.',
+  options:[
+    { label:'Bring the animals under cover.', desc:'Cold work until dark, but none of them are lost.',
+      effects:{ health:-1, gold:1, log:'Brought the animals in through the first deep snow.' } },
+    { label:'Carry food and fuel to the old people nearby.', require:{ goldMin:1 }, desc:'They cannot dig themselves out. It costs {money:1}.',
+      effects:{ gold:-1, piety:2, prestige:1, log:'Carried food and fuel to the old people through the snow.' } },
+    { label:'Follow the hare tracks.', desc:'Fresh snow shows where they went. It also hides the ditches.', chance:0.6,
+      success:{ text:'The tracks lead you to three hares, and their skins sell well.', effects:{ gold:2 } },
+      failure:{ text:'You step into a ditch hidden by the snow and limp home wet to the waist.', effects:{ health:-1 } } }
+  ]},
+{ id:'weather_snowed_road', title:'The Road Under Snow',
+  trigger:{ tierMax:2, dayWeather:['lying:snow'], seasonKinds:['winter','mild_winter','cool_season'], chance:0.25 },
+  weight:8, cooldown:4,
+  text:'Snow lies deep on the road, and no cart can get through. A carter is stuck near your home with his goods, his oxen and an empty food bag.',
+  options:[
+    { label:'Dig the road open with your neighbours.', desc:'Two days with shovels, for everyone who needs the road.',
+      effects:{ health:-1, prestige:2, log:'Helped dig the road out of the snow.' } },
+    { label:'Take the carter in until the road opens.', require:{ goldMin:1 }, desc:'Food and a bed for him, and hay for the oxen. It costs {money:1}.',
+      effects:{ gold:-1, piety:1, prestige:1, log:'Took in a carter stranded by the snow.' } },
+    { label:'Show him a way around for pay.', desc:'You know the ground, but not what the snow covers.', chance:0.6,
+      success:{ text:'You test each step with a pole, and by evening the cart stands on clear road. He pays you well.', effects:{ gold:3 } },
+      failure:{ text:'The cart breaks through the snow into a stream. You help pull the oxen out and come home half frozen, without pay.', effects:{ health:-2 } } }
+  ]},
+{ id:'weather_storm_camp', title:'A Storm Over the Camp',
+  trigger:{ tierMax:2, dayWeather:['storm'], chance:0.25 },
+  weight:7, cooldown:4,
+  text:'Drovers on the way to market have made camp near your home. Tonight a storm has torn down their tents, and their animals are breaking loose in the rain.',
+  options:[
+    { label:'Bring the drovers in out of the storm.', require:{ goldMin:1 }, desc:'A dry floor and hot food for strangers. It costs {money:1}.',
+      effects:{ gold:-1, piety:1, prestige:2, log:'Sheltered a camp of drovers from a storm.' } },
+    { label:'Help them catch the animals.', desc:'It is dark, and a frightened ox can crush you.', chance:0.55,
+      success:{ text:'By morning every animal is tied up again. The drovers pay you for the night’s work.', effects:{ gold:3, prestige:1 } },
+      failure:{ text:'A frightened ox throws you against a cart, and by morning half the herd is gone.', effects:{ health:-2 } } },
+    { label:'Bar the door and stay inside.', desc:'They are strangers, and people will hear that you left them outside.',
+      effects:{ prestige:-1, log:'Left a camp of drovers out in the storm.' } }
   ]}
 );
 

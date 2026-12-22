@@ -1132,7 +1132,7 @@ lies is allowed after `lying:` and does not pass, so a mod may replace a kind wi
 an event that names it. Reading the trigger draws nothing from a random stream. It is a word
 for authors that gates no capability by itself, so it needs no technology-impact decision.
 
-`data/events_weather.js` holds the `weather` pack (all three eras, no dated window), six
+`data/events_weather.js` holds the `weather` pack (all three eras, no dated window), nine
 household events with ordinary effects and no new state:
 
 | Event | Weather of the season | Day | Also needs |
@@ -1143,10 +1143,19 @@ household events with ordinary effects and no new state:
 | `weather_drought_wells` | drought | any | a summer season kind |
 | `weather_storm_coast` | storms | storm | a coastal county |
 | `weather_good_year` | fair | any | autumn, farmland |
+| `weather_first_snow` | any | snow | autumn or a winter season kind |
+| `weather_snowed_road` | any | snow lying | a winter season kind |
+| `weather_storm_camp` | any | storm | nothing |
 
-The three events that need a day come about as often in a year as they would without it. A
-random event has its `chance` only on the one or two slot days of a season, so theirs is
-the chance they had for any day of the season (0.35, 0.35 and 0.4) divided by the share of
+The last three name only the day. The first two never come in a zone without snow. The
+first deep snow is the first the player is told of, not a count of the snowfalls: its
+cooldown of four seasons keeps it to once a year. The camp is one of drovers near the
+player's home and not a host in the field, because a random event's trigger reads the
+weather of the home county.
+
+The flood, the frozen river and the coastal storm come about as often in a year as they
+would without their day. A random event has its `chance` only on the one or two slot days
+of a season, so theirs is the chance they had for any day of the season (0.35, 0.35 and 0.4) divided by the share of
 its days that qualify: 0.49, 0.61 and 0.95. The share follows the `days` of the weather
 kind and the zone's `snowShare`. One number serves every zone and is fitted to
 `northern_temperate`: the flood is up to 12 percent rarer or more frequent elsewhere, and
@@ -1161,7 +1170,7 @@ years, so the frozen river and a lean year come more often in those years and zo
 events add content to existing systems and open no new gateable capability, so they need no
 technology-impact decision. The events change the seeded draw of a campaign on any slot
 day on which one of them is eligible, so the weather of that day decides whether one of the
-three draws its chance.
+six that need a day draws its chance.
 
 ## Localized display
 
