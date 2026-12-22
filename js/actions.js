@@ -12979,16 +12979,27 @@ window.FB = window.FB || {};
   }
 
   /* The annual AI building pass (js/world.js) runs with the realm and
-     county narrowing above, then offers landmarks. */
+     county narrowing above, then offers landmarks. With work it does one piece
+     a call, as the pass itself: the narrowing is read before the first piece,
+     holds only while a piece runs, and the landmarks are the last piece. */
   const ordinaryAiBuildingsYear = FB.aiBuildingsYear;
-  FB.aiBuildingsYear = function (state, annualBudget) {
-    const outer = realmPass;
-    realmPass = state && state.realms && state.dev ? aiRealmPass(state) : null;
-    let result;
-    try { result = ordinaryAiBuildingsYear.apply(this, arguments); }
-    finally { realmPass = outer; }
+  FB.aiBuildingsYear = function (state, annualBudget, work) {
+    const whole = !work;
+    if (whole) work = {};
+    if (!work.ordinary) {
+      work.ordinary = { open:true };
+      work.realmPass = state && state.realms && state.dev ? aiRealmPass(state) : null;
+    }
+    if (work.ordinary.open) {
+      const outer = realmPass;
+      realmPass = work.realmPass;
+      try { ordinaryAiBuildingsYear.call(this, state, annualBudget, whole ? undefined : work.ordinary); }
+      finally { realmPass = outer; }
+      work.open = !whole;
+      if (work.open) return;
+    }
+    work.open = false;
     if (aiLandmarksYear(state, annualBudget) && annualBudget) annualBudget.snapshot = null;
-    return result;
   };
 
   /* what one settlement can still raise: one of each building per

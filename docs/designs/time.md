@@ -150,6 +150,11 @@ between realms. The order of realms, the indexes made once for the year and the
 annual context are the same either way. What later systems do after the world's year
 (breakaways, dated conversions, court change, heirs' claims) is a function added to
 `FB.worldYearParts`, run in script order; do not wrap `FB.worldTick` for it.
+Within the year, `FB.aiBuildingsYear` and `FB.treasurySurplusYear` take an object as last
+argument and then do one piece a call. The building pass may wait while the fiscal
+snapshot is read, before a realm chooses, after each purchase and before landmarks are
+offered; the distributions wait while they read a snapshot of their own.
+`FB.dayPhases.inPieces` runs such a step inside a phase that is itself done in pieces.
 
 `FB.authoritySeason(state)` and `FB.authoritySeason(state, season)` work the same way.
 The season may wait after recognitions, contracts and appointments are settled, after

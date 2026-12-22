@@ -9035,17 +9035,36 @@ window.FB = window.FB || {};
   /* AI-governed counties construct tangible settlement buildings during peace.
      Prioritizes productive economic anchors (mills, markets, harbors, bridges)
      and civic resilience (granaries, temples, libraries). Direct player
-     counties use the player's own construction deeds. */
-  FB.aiBuildingsYear = function (state, annualBudget) {
+     counties use the player's own construction deeds.
+     With work, an empty object the caller keeps, one call does one piece and
+     work.open stays true until the last. Nothing may act in between. */
+  FB.aiBuildingsYear = function (state, annualBudget, work) {
+    const whole = !work;
+    if (whole) work = {};
+    if (!work.steps) work.steps = aiBuildingsYear(state, annualBudget, whole);
+    do {
+      work.open = !work.steps.next().done;
+    } while (whole && work.open);
+  };
+
+  /* Each yield is a place where the pass may wait for the next frame: while the
+     fiscal snapshot is read, before a realm chooses and after each purchase,
+     which may read every account again. */
+  function* aiBuildingsYear(state, annualBudget, whole) {
     if (!state || !state.realms || !state.dev) return;
     FB.buildingProfiles.reviewInheritedAI(state);
     const changed = developmentChangesFor(state);
+    yield;
 
     // Reuse only after a no-purchase pass. Succession and population work have
     // already finished; any construction below invalidates the handoff.
+    const fiscalContext = { accountsOnly:true };
     const snapshot = state.treasuryAccounting && state.treasuryAccounting.mode === 'active'
-      ? FB.treasurySnapshot(state) : null;
+      ? yield* FB.dayPhases.inPieces(whole, function (work) {
+        return FB.treasurySnapshot(state, fiscalContext, work);
+      }) : null;
     if (annualBudget) annualBudget.snapshot = snapshot;
+    yield;
     const reserves = FB.treasuryConstructionReserves ?
       FB.treasuryConstructionReserves(state, snapshot) : null;
     if (!reserves) return;
@@ -9106,6 +9125,7 @@ window.FB = window.FB || {};
         (String(a.profileId) < String(b.profileId) ? -1 : String(a.profileId) > String(b.profileId) ? 1 : 0);
     });
 
+    yield;
     const realmIds = Object.keys(state.realms);
     /* Development granted below invalidates strength and holdings caches.
        Direct ownership itself cannot change during this construction pass,
@@ -9129,6 +9149,7 @@ window.FB = window.FB || {};
       const held = heldByRealm[rid] || [];
       if (!held.length) continue;
       if (reserves && (reserves[rid] === undefined || FB.treasuryAvailable(state, rid) <= reserves[rid])) continue;
+      yield;
       const reserveSeasons = FB.balanceFor(state, rid, 'realmReserveSeasons');
       const maxPerYear = FB.balanceFor(state,rid,'aiMaxBuildingsPerYear');
       // Read once a realm: no purchase below changes its ruler, aim or policy.
@@ -9220,6 +9241,7 @@ window.FB = window.FB || {};
             civilianNet[rid] -= upkeepBurden(rid, chosen.def);
             if (annualBudget) annualBudget.snapshot = null;
             builtThisYear++;
+            yield;
             continue;
           }
           if (reserves && !FB.treasurySpendOptional(state, rid, chosen.cost,
@@ -9242,10 +9264,11 @@ window.FB = window.FB || {};
             FB.reconcileSettlementCommunities(state, chosen.pid);
           }
           builtThisYear++;
+          yield;
         }
       }
     }
-  };
+  }
 
   /* The yearly realm simulation asks the same two global questions many
      times while considering wars, raids, breakaways, and alliances. Their
@@ -9387,7 +9410,7 @@ window.FB = window.FB || {};
     if (!year.work) {
       year.open = true;
       year.label = 'World annual phase: preparation';
-      year.work = worldYear(state, year);
+      year.work = worldYear(state, year, whole);
     }
     const timing = FB.game && FB.game._fastForwardTiming;
     let row = timing && year.label ? timing.enter(year.label) : null;
@@ -9408,7 +9431,7 @@ window.FB = window.FB || {};
   /* Each yield is a place where the year may wait for the next frame. One with a
      text begins the part of that name; a plain one goes on with the same part.
      Everything the parts share lives here, so a wait changes nothing. */
-  function* worldYear(state, year) {
+  function* worldYear(state, year, whole) {
     const timing = FB.game && FB.game._fastForwardTiming;
     try {
       const B = FBDATA.balance;
@@ -9691,13 +9714,19 @@ window.FB = window.FB || {};
 
       yield 'World annual phase: AI buildings';
       const annualBudget = {};
-      FB.aiBuildingsYear(state, annualBudget);
+      yield* FB.dayPhases.inPieces(whole, function (work) {
+        return FB.aiBuildingsYear(state, annualBudget, work);
+      });
       yield;
       if (FB.buildingSeasons.runAI(state)) annualBudget.snapshot = null;
       yield;
       if (FB.buildingOperations.runAI(state)) annualBudget.snapshot = null;
       yield;
-      if (FB.treasurySurplusYear) FB.treasurySurplusYear(state, annualBudget.snapshot);
+      if (FB.treasurySurplusYear) {
+        yield* FB.dayPhases.inPieces(whole, function (work) {
+          return FB.treasurySurplusYear(state, annualBudget.snapshot, work);
+        });
+      }
 
       for (const part of FB.worldYearParts) {
         yield ''; // these have no timing row of their own

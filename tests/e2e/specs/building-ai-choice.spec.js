@@ -11,7 +11,8 @@ dependsOnRuntime(__filename, [
   'js/actions.js', 'js/world.js', 'js/ai_decisions.js', 'js/lordships.js', 'js/fortifications.js',
   'js/building_operations.js', 'js/building_profiles.js', 'js/home_authority.js', 'js/station.js',
   'js/treasury.js', 'js/population.js', 'js/model.js', 'js/main.js', 'js/mods.js', 'js/save.js',
-  'js/save_v4.js', 'data/ai_decisions.js', 'data/map_data.js', 'data/cultures.js'
+  'js/save_v4.js', 'js/day_phases.js', 'js/civic_transactions.js',
+  'data/ai_decisions.js', 'data/map_data.js', 'data/cultures.js'
 ]);
 
 /* An ordinary JSON mod imported at boot. Three special buildings carry
@@ -385,6 +386,77 @@ test('a wealthy Duke-rank AI realm buys one landmark it qualifies for every twen
     expect(result.reload).toEqual({ kept:true, count:2 });
     expect(result.automation).toEqual({ ready:true, built:false, towers:0 });
   });
+
+/* A skip may wait between the realms and purchases of the yearly building pass
+   and between the realms of the accounts read for it. The pass and the public
+   distributions after it are run as the world's year runs them, first whole and
+   then piece by piece: once with purchases and a landmark, once with no money,
+   when the accounts of the pass are handed on. */
+test('a building year done realm by realm ends like one done at once', async function ({ page }, info) {
+  await fitStart(page, info);
+  const result = await page.evaluate(function () {
+    const york = 'york', ruler = FB.materializeRealmRuler(FB.state, york);
+    ruler.religion = 'catholic'; // so that the realm may hold the minster
+    const saved = FB.save.serialize(), civilianNet = FB.treasuryCivilianNet;
+    function count(s) {
+      return Object.keys(s.buildings).reduce(function (sum, pid) { return sum + (s.buildings[pid] || []).length; }, 0);
+    }
+    function run(inPieces, rich) {
+      FB.save.restore(JSON.parse(saved));
+      const s = FB.state;
+      Object.keys(s.realms).sort().filter(function (rid) {
+        return rid !== 'player' && s.realms[rid].alive && s.realms[rid].treasury;
+      }).forEach(function (rid, index) {
+        s.realms[rid].treasury.gold = !rich ? 0 : rid === york ? 1e6 : index < 12 ? 5000 : 0;
+      });
+      s.date.year++; s.turn += 360;
+      const realms = Object.keys(FB.treasurySnapshot(s).rows).length, first = count(s), budget = {};
+      let calls = 0, most = 0;
+      function drive(step) {
+        const steps = FB.dayPhases.inPieces(!inPieces, step), start = calls;
+        for (let done = false; !done && calls - start < 5000;) {
+          const before = count(s);
+          done = steps.next().done;
+          calls++; most = Math.max(most, count(s) - before);
+        }
+        return calls - start;
+      }
+      const building = drive(function (work) { return FB.aiBuildingsYear(s, budget, work); });
+      const built = count(s) - first, kept = !!budget.snapshot;
+      const surplus = drive(function (work) { return FB.treasurySurplusYear(s, budget.snapshot, work); });
+      return { realms:realms, building:building, surplus:surplus, most:most, built:built, kept:kept,
+        minster:FB.buildingWorldCount(s, 'ai_fit_test_minster'),
+        shared:Object.keys(s.realms).filter(function (rid) {
+          const account = s.realms[rid].treasury;
+          return account && account.lastDistribution && account.lastDistribution.turn === s.turn;
+        }).length,
+        end:JSON.stringify(s) + FB.getRngState() + ':' + FB.getUidCounter() };
+    }
+    function compare(rich) {
+      const whole = run(false, rich), pieces = run(true, rich), same = whole.end === pieces.end;
+      delete whole.end; delete pieces.end;
+      return { whole:whole, pieces:pieces, same:same };
+    }
+    // Receipts that carry the upkeep are not under test here.
+    FB.treasuryCivilianNet = function () { return 1000; };
+    try { return { rich:compare(true), poor:compare(false) }; }
+    finally { FB.treasuryCivilianNet = civilianNet; }
+  });
+  const rich = result.rich, poor = result.poor;
+  expect(rich.same).toBe(true);
+  expect(rich.whole).toMatchObject({ building:1, surplus:1, minster:1, kept:false });
+  expect(rich.pieces.realms).toBeGreaterThan(1);
+  expect(rich.pieces.building).toBeGreaterThan(rich.pieces.realms);
+  // Purchases make the distributions read the accounts again, also in pieces.
+  expect(rich.pieces.surplus).toBeGreaterThan(rich.pieces.realms);
+  expect(rich.pieces.built).toBeGreaterThan(2);
+  expect(rich.pieces.shared).toBeGreaterThan(0);
+  expect(rich.pieces).toMatchObject({ most:1, built:rich.whole.built, minster:1, kept:false, shared:rich.whole.shared });
+  expect(poor.same).toBe(true);
+  expect(poor.whole).toMatchObject({ building:1, surplus:1, built:0, kept:true });
+  expect(poor.pieces).toMatchObject({ surplus:1, built:0, kept:true });
+  expect(poor.pieces.building).toBeGreaterThan(poor.pieces.realms);
+});
 
 /* The existing annual profiler, around one yearly world tick in which every
    AI realm can afford a purchase. Work counts are exact; times are reported

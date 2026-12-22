@@ -475,6 +475,8 @@ accounting, with all existing building unlocks preserved.
 Development grants may invalidate realm strength caches, but they cannot change county
 ownership during this pass; reusing the snapshot prevents each grant from forcing the next realm
 to rebuild the holdings index from the complete map.
+A skip does the pass in pieces and may wait between realms and after a purchase; the
+snapshots, the order of realms and every choice are the same (`docs/designs/time.md`).
 
 Every visible settlement slot (`FB.settlementsOf`) contributes to the county's fiscal output
 (Villages 0.75g, Towns 2.0g, Cities 4.5g per season), scaled by the sovereign's demographic

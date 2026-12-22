@@ -308,9 +308,24 @@
       { amount:amount, count:q.counties.length }));
     return true;
   };
-  FB.treasurySurplusYear = function (state, constructionSnapshot) {
+  /* With work, an empty object the caller keeps, one call does one piece and
+     work.open stays true until the last. Nothing may act in between. */
+  FB.treasurySurplusYear = function (state, constructionSnapshot, work) {
     if (!state.treasuryAccounting || state.treasuryAccounting.mode !== 'active') return;
-    const snapshot = constructionSnapshot || FB.treasurySnapshot(state);
+    const whole = !work;
+    if (whole) work = {};
+    if (!work.steps) work.steps = surplusYear(state, constructionSnapshot, whole);
+    advance(work, whole);
+  };
+  function* surplusYear(state, constructionSnapshot, whole) {
+    let snapshot = constructionSnapshot;
+    if (!snapshot) {
+      const context = { accountsOnly:true };
+      snapshot = yield* FB.dayPhases.inPieces(whole, function (work) {
+        return FB.treasurySnapshot(state, context, work);
+      });
+      yield;
+    }
     count(constructionSnapshot ? 'annual unchanged snapshot reused' : 'annual post-construction snapshot built');
     const reserves = FB.treasuryConstructionReserves(state, snapshot);
     for (const rid of Object.keys(snapshot.rows)) {
@@ -322,7 +337,7 @@
       const amount = excess * Math.min(1, Math.max(0, FB.balanceFor(state,rid,'distributionSurplusRate')));
       FB.publicDistribution(state, rid, amount, snapshot.rows[rid]);
     }
-  };
+  }
 
   /* One direct-holder pass. Liege receipts never get taxed recursively.
      settlementContext, when given, keeps the settlement quotes for the direct
@@ -735,24 +750,12 @@
     }
     return measured('seasonal settlement', function () { return advance(work, whole); });
   };
-  /* A step of the season that can itself be done in pieces: run(work) does one,
-     run() all of it. */
-  function* inPieces(whole, run) {
-    if (whole) return run();
-    const work = {};
-    let result = run(work);
-    while (work.open) {
-      yield;
-      result = run(work);
-    }
-    return result;
-  }
   function* settleSeason(state, playerTax, period, whole) {
     const snapshot = yield* settleAccounts(state, playerTax, period, whole);
     yield;
     if (FB.publicOfficeSettle) FB.publicOfficeSettle(state, snapshot, period, false);
     yield;
-    yield* inPieces(whole, function (work) { return FB.settlementLordshipSeason(state, period, work); });
+    yield* FB.dayPhases.inPieces(whole, function (work) { return FB.settlementLordshipSeason(state, period, work); });
     for (const part of FB.treasurySeasonParts) {
       yield;
       part(state);
@@ -763,7 +766,7 @@
     // No fiscal inputs change between the county snapshot and baron credits.
     // Discard this detached context before grants or construction can run.
     const settlementContext = { accountsOnly:true };
-    const snapshot = yield* inPieces(whole, function (work) {
+    const snapshot = yield* FB.dayPhases.inPieces(whole, function (work) {
       return FB.treasurySnapshot(state, settlementContext, work);
     });
     FB.settleBaronyAccounts(state, period, settlementContext);

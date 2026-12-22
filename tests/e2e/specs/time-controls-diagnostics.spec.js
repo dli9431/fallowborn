@@ -104,7 +104,7 @@ test('a skip over a year end spreads its last day over frames and ends like whol
     }
     function frames(until) {
       let count = 0;
-      while (callbacks.length && g.fastForwarding && count++ < 8000 && !(until && until())) callbacks.shift()();
+      while (callbacks.length && g.fastForwarding && count++ < 20000&& !(until && until())) callbacks.shift()();
     }
     try {
       g.auto.all = true;

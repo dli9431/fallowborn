@@ -110,6 +110,18 @@ window.FB = window.FB || {};
     if (!c.unfinished) c.work = null;
     return result;
   }
+  /* For a generator that does such a phase: a step of it that can itself be done
+     in pieces, entered with yield*. run(work) does one piece, run() all of it. */
+  D.inPieces = function* (whole, run) {
+    if (whole) return run();
+    const work = {};
+    let result = run(work);
+    while (work.open) {
+      yield;
+      result = run(work);
+    }
+    return result;
+  };
   function refresh(s, p, c) {
     if (!(c.opts && c.opts.deferUi)) {
       FB.ui.refresh(c.opts && c.opts.liveTick ? { liveTick:true } : undefined);
