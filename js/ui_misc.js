@@ -3671,7 +3671,7 @@ window.FB = window.FB || {};
       }
     );
     FB.map.buildBase();
-    FB.map.select(FB.map.selected, SH.mapGroupOf, SH.mapHighlightColorOf ? SH.mapHighlightColorOf(FB.map.selected) : null); // realm highlight tracks conquests
+    SH.selectOnMap(FB.map.selected, SH.mapHighlightColorOf(FB.map.selected)); // realm highlight tracks conquests
     FB.map.request();
   }
 

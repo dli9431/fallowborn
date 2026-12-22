@@ -616,7 +616,8 @@ window.FB = window.FB || {};
     return Math.min(look().fadeMs, dayMs * Math.max(1, Math.floor(90 / FBDATA.dayWeather.steps)));
   }
   /* The wash gives way to the selection: it is thinner over the realm of the
-     selected county and thinnest over that county. A field keeps its picture
+     selected county and over its enemies, which the map shows in red, and
+     thinnest over that county. A field keeps its picture
      at full strength, so a new selection only puts it up again. thinned is
      the share of the wash each cell keeps, with softened edges, and what it
      was worked out for; washFor the selection the wash on the map shows. */
@@ -625,6 +626,7 @@ window.FB = window.FB || {};
     const M = FB.map;
     return { id:M.selected || null, members:M.selected && M.focusGroupActive ? M.focusMembers : null };
   }
+  // FB.map.select makes a new list of members when the enemies change too
   function sameSelection(a, b) { return !!a && a.id === b.id && a.members === b.members; }
   function thinning(now) {
     const pr = now.id && FB.world.byId[now.id], g = gridOf(FB.world), kept = look().selected;
@@ -633,7 +635,7 @@ window.FB = window.FB || {};
     const field = thinned && thinned.grid === g ? thinned.field : new Float32Array(g.county.length);
     // by the number of the county, 0 being water
     const shares = [1].concat(FB.world.provs.map(function (p, i) {
-      return p === pr ? kept.county : now.members && now.members[i] ? kept.realm : 1;
+      return p === pr ? kept.county : now.members && FB.map.inFocus(i) ? kept.realm : 1;
     }));
     for (let k = 0; k < field.length; k++) field[k] = shares[g.county[k]];
     blur(field, g.line, g.W, g.H, 1);

@@ -66,6 +66,7 @@ window.FB = window.FB || {};
     if (FB.loadTiming) FB.loadTiming.measure('Render top bar and panels',refreshNow,null,[runKind === 1]);
     else refreshNow(runKind === 1);
     if (FB.mapOverlays) FB.mapOverlays.day(); // the weather on the map follows the date
+    SH.syncMapEnemies(); // and the red of the selected realm's enemies its wars
     if (UI.refreshCoachmarkTarget) UI.refreshCoachmarkTarget();
     if (UI.maybeShowCoachmark) UI.maybeShowCoachmark();
   }

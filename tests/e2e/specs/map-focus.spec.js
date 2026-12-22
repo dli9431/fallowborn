@@ -4,6 +4,8 @@ dependsOnRuntime(__filename, [
   'data/actions.js',
   'js/actions.js',
   'js/mapview.js',
+  'js/wars.js',
+  'js/map_labels.js',
   'js/map_tiles.js',
   'js/map_paint.js',
   'js/ui_panels.js',
@@ -83,6 +85,95 @@ test('map focus preserves member colors and shades only land outside the group',
     expect(result.outsideChannels).toHaveLength(3);
     expect(result.outsideChannels[0]).toBeLessThan(result.outsideChannels[1]);
     expect(result.outsideChannels[1]).toBeLessThan(result.outsideChannels[2]);
+  });
+
+test('a selected realm shows the land of its enemies in red, a rebel vassal’s too, until the war ends',
+  async function ({ page }) {
+    const setup = await page.evaluate(function () {
+      const s = FB.state, w = FB.world, M = FB.map;
+      FB.game.setPaused(true);
+      FB.ui.setMapMode('realm');
+      function heldBy(rid) {
+        return w.provs.filter(function (p) { return !p.wasteland && s.owner[p.id] === rid; });
+      }
+      // three sovereigns at peace; the first has a vassal with land
+      const realms = Object.keys(s.realms).sort().filter(function (rid) {
+        const r = s.realms[rid];
+        return rid !== 'player' && r.alive && !r.liege && s.owner[r.capital] === rid &&
+          !FB.warOpponents(s, rid).length && heldBy(rid).length;
+      });
+      function vassalOf(rid) {
+        return Object.keys(s.realms).sort().filter(function (id) {
+          return id !== 'player' && s.realms[id].alive && s.realms[id].liege === rid && !FB.warOpponents(s, id).length &&
+            heldBy(rid).some(function (p) { return s.holder[p.id] === id; });
+        })[0];
+      }
+      const own = realms.filter(vassalOf)[0], others = realms.filter(function (rid) { return rid !== own; });
+      const enemy = others[0], third = others[1], rebel = vassalOf(own);
+      window.e2eWar = { own:own, enemy:enemy, third:third, rebel:rebel, heldBy:heldBy };
+      window.e2eWar.look = function () {
+        M.fitView();
+        M.render();
+        const at = {};
+        for (let k = 0; k < w.grid.length; k++) if (w.grid[k] && at[w.grid[k]] === undefined) at[w.grid[k]] = k;
+        // the alpha over one cell of a county: 0 clear, 56 shaded, 84 red
+        function over(p) {
+          const k = at[p.idx + 1];
+          return M.hiliteCtx.getImageData(k % w.W, Math.floor(k / w.W), 1, 1).data[3];
+        }
+        const rebels = heldBy(own).filter(function (p) { return FB.liegeChain(s, s.holder[p.id]).indexOf(rebel) >= 0; });
+        const loyal = heldBy(own).filter(function (p) { return rebels.indexOf(p) < 0; });
+        function all(list) {
+          return list.map(over).filter(function (a, i, rows) { return rows.indexOf(a) === i; });
+        }
+        return { loyal:all(loyal), rebels:all(rebels), enemy:all(heldBy(enemy)), third:all(heldBy(third)),
+          outline:!!M.enemyOutline, enemyNames:M.inFocus(heldBy(enemy)[0].idx), otherNames:M.inFocus(heldBy(third)[0].idx) };
+      };
+      // a loyal county, so that the selection is the sovereign's
+      const pid = s.realms[own].capital;
+      FB.ui.selectProvince(pid);
+      return { found:!!(own && enemy && third && rebel), peace:window.e2eWar.look() };
+    });
+    expect(setup.found).toBe(true);
+    expect(setup.peace).toEqual({ loyal:[0], rebels:[0], enemy:[56], third:[56], outline:false,
+      enemyNames:false, otherNames:false });
+
+    // the wars begin while the county stays selected
+    await page.evaluate(function () {
+      const s = FB.state, t = window.e2eWar;
+      t.wars = [[t.own, t.enemy], [t.rebel, t.own]].map(function (sides) {
+        return FB.registerOrdinaryWar(s, sides[0], { enemy:sides[1], target:s.realms[sides[1]].capital, legacy:false }).id;
+      });
+      FB.ui.refresh();
+    });
+    await waitForUiRefresh(page);
+    expect(await page.evaluate(function () { return window.e2eWar.look(); })).toEqual({ loyal:[0], rebels:[84],
+      enemy:[84], third:[56], outline:true, enemyNames:true, otherNames:false });
+    await expect(page.locator('#tab-prov .land-current-war')).toBeVisible();
+
+    // map tiles draw the same along the drawn edges, and a view without realms shows no enemy
+    expect(await page.evaluate(function () {
+      const M = FB.map, T = FB.mapTiles, tiles = T.enabled;
+      T.setEnabled(true);
+      try {
+        M.centerOn(M.selected, 8, true);
+        M.render();
+        const drawn = !!(M.drawnSelection && M.drawnSelection.enemy);
+        FB.ui.setMapMode('duchy');
+        const duchy = M.enemyMembers;
+        FB.ui.setMapMode('realm');
+        return { drawn:drawn, duchy:duchy, realm:!!M.enemyMembers };
+      } finally { T.setEnabled(tiles); }
+    })).toEqual({ drawn:true, duchy:null, realm:true });
+
+    await page.evaluate(function () {
+      const s = FB.state, t = window.e2eWar;
+      FB.ui.selectProvince(s.realms[t.own].capital);
+      t.wars.forEach(function (id) { FB.settleOrdinaryWar(s, id, 'white_peace'); });
+      FB.ui.refresh();
+    });
+    await waitForUiRefresh(page);
+    expect(await page.evaluate(function () { return [FB.map.enemyMembers, FB.map.enemyOutline]; })).toEqual([null, null]);
   });
 
 test('Self rank shows demesne details and Settings changes text and map presentation',

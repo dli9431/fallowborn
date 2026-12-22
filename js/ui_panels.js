@@ -7307,6 +7307,42 @@ window.FB = window.FB || {};
     return null;
   }
 
+  /* The realms at war with the realm that the map lights up for a county, in
+     the views that light one up. For your lands under a liege the liege's
+     enemies count too, as in the war line of the Land panel. */
+  function mapEnemies(s, pid) {
+    const group = pid && ['realm', 'mine', 'liege', 'war'].indexOf(mapMode) >= 0 ? mapGroupOf(pid) : null;
+    if (!group || group === 'war_enemy') return { self:null, ids:[] };
+    const self = group === 'liege' ? s.player.liege : group;
+    let ids = FB.warOpponents(s, self);
+    if (self === 'player' && s.owner[pid] !== 'player') ids = ids.concat(FB.warOpponents(s, s.owner[pid]));
+    return { self:self, ids:ids.filter(function (id) { return id !== self; }) };
+  }
+  /* Select a county on the map with the group of the view and its enemies. */
+  let shownEnemies = '', shownMembers = null;
+  function selectOnMap(pid, color) {
+    const s = FB.state, enemies = s ? mapEnemies(s, pid) : { self:null, ids:[] }, ids = enemies.ids;
+    FB.map.select(pid, mapGroupOf, color, !ids.length ? null : function (id) {
+      // up from the holder, the nearer side has the county: a rebel vassal's land is the enemy's
+      let rid = s.holder && s.holder[id] || s.owner[id];
+      for (let guard = 0; rid && guard < 20; guard++) {
+        if (rid === enemies.self) return false;
+        if (ids.indexOf(rid) >= 0) return true;
+        rid = rid === 'player' ? s.player.liege : s.realms[rid] && s.realms[rid].liege;
+      }
+      return s.owner[id] !== enemies.self && ids.indexOf(s.owner[id]) >= 0;
+    });
+    shownEnemies = ids.join();
+    shownMembers = FB.map.focusMembers;
+  }
+  /* A war may begin or end with no county changing hands: called with every
+     refresh. A selection made elsewhere, such as a target picker's, stays. */
+  function syncMapEnemies() {
+    const M = FB.map, pid = M && M.selected;
+    if (!FB.state || !pid || !M.focusGroupActive || M.focusMembers !== shownMembers) return;
+    if (mapEnemies(FB.state, pid).ids.join() !== shownEnemies) selectOnMap(pid, mapHighlightColorOf(pid));
+  }
+
   const MAPMODES = { realm: 'Realm', mine: 'Mine', liege: '{Term:liege}', duchy: 'De jure {term:duchy.other}', kingdom: 'De jure {term:kingdom.other}', war: 'War',
     weather: 'Weather', resources: 'Resources', market: 'Market' };
   // in panel order, which is also the order of the panel's letter keys
@@ -7704,7 +7740,7 @@ window.FB = window.FB || {};
     UI.renderMapFilterOverlay();
     UI.renderMapKey();
     const targetPid = FB.map.selected || FB.state.player.provinceId;
-    FB.map.select(targetPid, mapGroupOf, mapHighlightColorOf(targetPid));
+    selectOnMap(targetPid, mapHighlightColorOf(targetPid));
     FB.map.request();
   };
 
@@ -7789,7 +7825,7 @@ window.FB = window.FB || {};
       }
     }
     UI.toast(toastText, toastParams);
-    FB.map.select(selectProvId, mapGroupOf, mapHighlightColorOf(selectProvId));
+    selectOnMap(selectProvId, mapHighlightColorOf(selectProvId));
     if (FB.map && FB.map.request) FB.map.request();
     return true;
   };
@@ -7801,7 +7837,7 @@ window.FB = window.FB || {};
     /* System reach telemetry: a place opened by the player. */
     if (selectedProv !== pid && FB.game && FB.game.noteSystemUse) FB.game.noteSystemUse('map_place');
     selectedProv = pid;
-    FB.map.select(pid, mapGroupOf);
+    selectOnMap(pid);
     setTab('prov');
   };
 
@@ -9783,6 +9819,8 @@ window.FB = window.FB || {};
   SH.markActionsDirty = markActionsDirty;
   SH.mapGroupOf = mapGroupOf;
   SH.mapHighlightColorOf = mapHighlightColorOf;
+  SH.selectOnMap = selectOnMap;
+  SH.syncMapEnemies = syncMapEnemies;
   SH.relationText = relationText;
   SH.renderActions = renderActions;
   SH.renderActiveTab = renderActiveTab;

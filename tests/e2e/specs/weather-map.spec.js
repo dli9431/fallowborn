@@ -433,6 +433,11 @@ describeSharedPage('weather on the map', sharedBoot, function () {
           // the wash follows in a task of its own
           await new Promise(function (done) { setTimeout(done, 50); });
           out.shares = strengths().map(function (a, i) { return Math.round(a / full[i] * 100) / 100; });
+          // an enemy of the realm, shown in red, gets the realm's share
+          M.select(home.id, M.ownerOf, null, function (pid) { return M.ownerOf(pid) === M.ownerOf(away.id); });
+          M.render();
+          await new Promise(function (done) { setTimeout(done, 50); });
+          out.enemy = strengths()[2] / full[2];
           out.prepared = [O.stats.changes - changes, O.stats.paints - paints];
           M.select(null);
           O.finish();
@@ -450,6 +455,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       expect(Math.abs(result.shares[0] - result.kept.county), 'the county').toBeLessThan(0.05);
       expect(Math.abs(result.shares[1] - result.kept.realm), 'its realm').toBeLessThan(0.05);
       expect(result.shares[2], 'elsewhere').toBe(1);
+      expect(Math.abs(result.enemy - result.kept.realm), 'an enemy').toBeLessThan(0.05);
       expect(result.prepared, 'nothing is prepared again').toEqual([0, 0]);
       expect(result.back).toBe(true);
     });

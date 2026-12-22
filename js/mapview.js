@@ -12,6 +12,11 @@ window.FB = window.FB || {};
   /* the same shade as a fill (alpha 56 of 255), and the zoom from which
      county fills follow the drawn edges of the edge shift */
   const FOCUS_SHADE_CSS = 'rgba(18,28,38,0.2196)';
+  /* the realms at war with the selected one: their outline, and the tint of
+     their land as a pixel (alpha 84 of 255) and as a fill, strong enough to
+     tell from a realm whose own color is orange or brown */
+  const ENEMY_COLOR = '#e8261c', ENEMY_TINT = [178, 16, 26, 84], ENEMY_TINT_CSS = 'rgba(178,16,26,0.3294)';
+  const ENEMY_UNDER = 'rgba(38,4,6,0.85)';
   const SHIFT_FILL_Z = 6;
   /* the zoom from which markers on the grid move with the edge shift */
   const SHIFT_MARK_Z = 1.5;
@@ -184,6 +189,7 @@ window.FB = window.FB || {};
     ownerOf: null, colorOf: null, colorOpacityOf: null,
     selected: null, playerProv: null, capitals: [], capitalSet: {},
     focusMembers: null, focusGroupActive: false,
+    enemyMembers: null, enemyOutline: null, enemyOutlineSmooth: null,
     groupOutline: null, selectedOutline: null,
     groupOutlineSmooth: null, selectedOutlineSmooth: null,
     highlightColor: null,
@@ -307,6 +313,7 @@ window.FB = window.FB || {};
     M.holderOf = null;
     M.focusMembers = null;
     M.focusGroupActive = false;
+    forgetEnemies();
     M.groupOutline = null;
     M.selectedOutline = null;
     M.groupOutlineSmooth = null;
@@ -1915,11 +1922,11 @@ window.FB = window.FB || {};
     return '#' + channel(rgb[0]) + channel(rgb[1]) + channel(rgb[2]);
   }
 
-  function strokeFocusPath(ctx, path, color, width, z) {
+  function strokeFocusPath(ctx, path, color, width, z, under) {
     if (!path) return;
     ctx.lineCap = 'square';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = outlineUnderColor(color);
+    ctx.strokeStyle = under || outlineUnderColor(color);
     ctx.lineWidth = (width + 2.2) * M.dpr / z;
     ctx.stroke(path);
     ctx.strokeStyle = color;
@@ -2270,15 +2277,19 @@ window.FB = window.FB || {};
   /* The members the shade raster (M.hilite) was painted for, null when it has
      to be painted whole. The raster outlives its selection: the next one
      repaints only the counties that joined or left the group. */
-  let shadedMembers = null;
-  function forgetShade() { shadedMembers = null; }
+  let shadedMembers = null, shadedTones = null;
+  function forgetShade() { shadedMembers = shadedTones = null; }
+  /* What lies over a county: 0 nothing, 1 the shade, 2 the tint of an enemy.
+     A rebel vassal is an enemy inside the group. */
+  function toneOf(i) { return M.enemyMembers && M.enemyMembers[i] ? 2 : M.focusMembers[i] ? 0 : 1; }
   function paintShade() {
-    const w = FB.world, W = w.W, H = w.H, grid = w.grid, members = M.focusMembers;
-    const pixel = new Uint32Array(new Uint8Array(FOCUS_SHADE.concat(56)).buffer)[0];
+    const w = FB.world, W = w.W, H = w.H, grid = w.grid;
+    const tones = M.focusMembers.map(function (member, i) { return toneOf(i); });
+    const pixels = new Uint32Array(new Uint8Array([0, 0, 0, 0].concat(FOCUS_SHADE, 56, ENEMY_TINT)).buffer);
     let boxes = [], area = 0;
     if (shadedMembers) {
-      for (let i = 0; i < members.length; i++) {
-        const b = members[i] !== shadedMembers[i] && FB.provinceBounds(w.provs[i].id);
+      for (let i = 0; i < tones.length; i++) {
+        const b = tones[i] !== shadedTones[i] && FB.provinceBounds(w.provs[i].id);
         if (b) { boxes.push(b); area += (b.maxX - b.minX + 1) * (b.maxY - b.minY + 1); }
       }
     }
@@ -2289,18 +2300,24 @@ window.FB = window.FB || {};
       for (let y = b.minY, o = 0; y <= b.maxY; y++) {
         for (let k = y * W + b.minX, end = y * W + b.maxX; k <= end; k++, o++) {
           const v = grid[k];
-          if (v && !members[v - 1]) px[o] = pixel;
+          if (v) px[o] = pixels[tones[v - 1]];
         }
       }
       M.hiliteCtx.putImageData(img, b.minX, b.minY);
     });
-    shadedMembers = members;
+    shadedMembers = M.focusMembers; shadedTones = tones;
   }
 
   function groupMember(v) { return !!(v && M.focusMembers[v - 1]); }
-  function groupBounds() {
+  function enemyMember(v) { return !!(v && M.enemyMembers[v - 1]); }
+  function forgetEnemies() { M.enemyMembers = M.enemyOutline = M.enemyOutlineSmooth = null; }
+  // whether a county's names stand out: no group is lit, or it is in it or at war with it
+  M.inFocus = function (i) {
+    return !M.focusGroupActive || !!(M.focusMembers && M.focusMembers[i]) || !!(M.enemyMembers && M.enemyMembers[i]);
+  };
+  function groupBounds(members) {
     const w = FB.world, box = { minX:w.W, minY:w.H, maxX:-1, maxY:-1 };
-    M.focusMembers.forEach(function (member, i) {
+    members.forEach(function (member, i) {
       const b = member && FB.provinceBounds(w.provs[i].id);
       if (!b) return;
       widenBounds(box, b.minX, b.maxX, b.minY);
@@ -2314,11 +2331,14 @@ window.FB = window.FB || {};
     if (smooth) {
       if (!M.selectedOutlineSmooth) M.selectedOutlineSmooth = FB.provinceOutline(M.selected);
     } else if (!M.selectedOutline) M.selectedOutline = provincePixelOutline(M.selected);
-    if (!M.focusGroupActive || (smooth ? M.groupOutlineSmooth : M.groupOutline)) return;
-    const b = groupBounds();
-    if (!b) return;
-    if (smooth) M.groupOutlineSmooth = traceSmoothOutline(groupMember, b.minX, b.minY, b.maxX, b.maxY);
-    else M.groupOutline = tracePixelOutline(groupMember, b);
+    if (!M.focusGroupActive) return;
+    function trace(members, member) {
+      const b = groupBounds(members);
+      return !b ? null : smooth ? traceSmoothOutline(member, b.minX, b.minY, b.maxX, b.maxY) : tracePixelOutline(member, b);
+    }
+    const group = smooth ? 'groupOutlineSmooth' : 'groupOutline', enemy = smooth ? 'enemyOutlineSmooth' : 'enemyOutline';
+    if (!M[group]) M[group] = trace(M.focusMembers, groupMember);
+    if (M.enemyMembers && !M[enemy]) M[enemy] = trace(M.enemyMembers, enemyMember);
   }
 
   M.selectProvince = function (provId, highlightColor) {
@@ -2327,6 +2347,7 @@ window.FB = window.FB || {};
       ? highlightColor.toLowerCase() : null;
     M.focusMembers = null;
     M.focusGroupActive = false;
+    forgetEnemies();
     M.groupOutline = null;
     M.groupOutlineSmooth = null;
     M.selectedOutline = provId ? provincePixelOutline(provId) : null;
@@ -2343,13 +2364,21 @@ window.FB = window.FB || {};
     if (M.drawnSelection) return M.drawnSelection;
     const pr = FB.world.byId[M.selected];
     if (!pr) return null;
-    const b = M.focusGroupActive ? groupBounds() : null;
-    M.drawnSelection = { selected:provinceDrawn(pr, 'shape'),
-      group:b ? drawnShape(groupMember, b.minX - 1, b.minY - 1, b.maxX + 1, b.maxY + 1) : null };
+    function shape(members, member) {
+      const b = M.focusGroupActive && members ? groupBounds(members) : null;
+      return b ? drawnShape(member, b.minX - 1, b.minY - 1, b.maxX + 1, b.maxY + 1) : null;
+    }
+    M.drawnSelection = { selected:provinceDrawn(pr, 'shape'), group:shape(M.focusMembers, groupMember),
+      enemy:shape(M.enemyMembers, enemyMember) };
     return M.drawnSelection;
   }
 
-  M.select = function (provId, groupOf, highlightColor) {
+  function sameMembers(a, b) {
+    return a === b || !!(a && b) && a.length === b.length && a.every(function (member, i) { return member === b[i]; });
+  }
+  /* enemyOf: optional (pid) => whether the county belongs to an enemy of the
+     group; such land is tinted and outlined in red instead of shaded. */
+  M.select = function (provId, groupOf, highlightColor, enemyOf) {
     const w = FB.world, pr = provId ? w.byId[provId] : null;
     M.highlightColor = (typeof highlightColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(highlightColor))
       ? highlightColor.toLowerCase() : null;
@@ -2360,13 +2389,16 @@ window.FB = window.FB || {};
     const members = pr ? w.provs.map(function (p) {
       return active && !p.wasteland && groupOf(p.id) === own;
     }) : null;
-    const before = M.focusMembers;
-    const same = !!(members && before) && M.selected === provId && M.focusGroupActive === active &&
-      before.length === members.length && members.every(function (member, i) { return member === before[i]; });
+    let enemies = active && enemyOf ? w.provs.map(function (p) { return !p.wasteland && !!enemyOf(p.id); }) : null;
+    if (enemies && enemies.indexOf(true) < 0) enemies = null;
+    const same = !!members && M.selected === provId && M.focusGroupActive === active &&
+      sameMembers(members, M.focusMembers) && sameMembers(enemies, M.enemyMembers);
     M.selected = provId;
     if (!same) {
       M.focusMembers = members;
       M.focusGroupActive = active;
+      forgetEnemies();
+      M.enemyMembers = enemies;
       M.groupOutline = null;
       M.selectedOutline = null;
       M.groupOutlineSmooth = null;
@@ -2464,8 +2496,7 @@ window.FB = window.FB || {};
         const at = M.markPoint(site.x, site.y);
         const scrX = (at[0] - M.viewX) * z, scrY = (at[1] - M.viewY) * z;
         const rank = sweep;
-        const focused = !M.focusGroupActive ||
-          (M.focusMembers && M.focusMembers[site.pidx]);
+        const focused = M.inFocus(site.pidx);
         const u = dpr;
         /* detailed zoom: the site's cached emblem, scaled from its one fixed
            canvas to the current css-pixel size — zooming changes only the
@@ -2721,8 +2752,8 @@ window.FB = window.FB || {};
          two; at lower zooms the shade raster sits within the outline */
       const drawnShade = shifted && M.focusGroupActive && z >= SHIFT_FILL_Z && M.focusMembers;
       if (drawnShade) {
-        const members = M.focusMembers;
-        fillDrawnCounties(ctx, sx, sy, z, function (i) { return members[i] ? null : FOCUS_SHADE_CSS; });
+        const tints = [null, FOCUS_SHADE_CSS, ENEMY_TINT_CSS];
+        fillDrawnCounties(ctx, sx, sy, z, function (i) { return tints[toneOf(i)]; });
       }
       ctx.save();
       ctx.scale(M.zoom, M.zoom);
@@ -2741,6 +2772,9 @@ window.FB = window.FB || {};
       if (!drawn) ensureSelectionOutlines(smooth);
       strokeFocusPath(ctx, drawn ? drawn.group : smooth ? M.groupOutlineSmooth : M.groupOutline,
         focusColor, 1.35, M.zoom);
+      // above the group's own outline: where the two realms meet, the border is red
+      strokeFocusPath(ctx, drawn ? drawn.enemy : smooth ? M.enemyOutlineSmooth : M.enemyOutline,
+        ENEMY_COLOR, 2.4, M.zoom, ENEMY_UNDER);
       strokeFocusPath(ctx, drawn ? drawn.selected : smooth ? M.selectedOutlineSmooth : M.selectedOutline,
         lighterFocusColor(focusColor), 2, M.zoom);
       ctx.restore();

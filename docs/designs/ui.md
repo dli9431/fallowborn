@@ -620,7 +620,7 @@ drought shows on its clear days. When the weather of the day changes, the old wa
 new one in at most 900 ms, less at a fast game speed, and weather that stays keeps its strength
 meanwhile. With reduced motion, and after a skip, it changes at once. The wash lies over the names,
 so it gives way to the selection: thinner over the realm of the selected county (or the group the
-map view lights up with it), thinnest over the county itself, at the shares in
+map view lights up with it) and over its enemies in red, thinnest over the county itself, at the shares in
 `FBDATA.mapOverlays.weather.selected`. The finished picture is kept at full strength, so a new
 selection only puts it up again, in a task after the frame. In the Weather, Resources and
 Market views, where color is the key, the wash is left out. Each front of the day has one sign

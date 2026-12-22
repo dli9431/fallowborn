@@ -598,8 +598,7 @@ window.FB = window.FB || {};
 
   function paint(ctx, drawn) {
     const M = FB.map, dpr = M.dpr, look = FB.mapLook.current();
-    const focusOn = M.focusGroupActive, members = M.focusMembers;
-    function focused(idx) { return !focusOn || !!(members && members[idx]); }
+    const focused = M.inFocus;
     /* Font and colors are set only when they change: parsing them for every
        name would cost more than drawing it. */
     let font = '', fill = '', stroke = '', width = -1;

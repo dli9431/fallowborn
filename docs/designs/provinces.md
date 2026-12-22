@@ -578,6 +578,16 @@ nothing and only outline the selected county (ui.md, Weather and resources on th
 **Market** shows commodity prices through the Market lens (markets.md).
 Membership walks `FB.liegeChain` over `state.holder` for the realm-based modes.
 
+**Enemies of the selected realm are red.** In the Realm, Mine, Liege and War views the land of every
+realm at war with the lit one (`FB.warOpponents`, ordinary and great holy wars) gets a red tint and a
+red outline instead of the shade, and its names stay clear. The red line lies above the outline of the
+lit realm, so a shared border is red, and the weather wash is as thin there as over the lit realm. A
+rebel vassal is red inside the realm of its sovereign. For your own lands under a liege, the liege's enemies count too, as in the war line of
+the Land panel, which names the same enemies in words. `selectOnMap` in `ui_panels.js` passes them to
+`FB.map.select` as `enemyOf`, and every refresh of the panels compares them (`syncMapEnemies`), since a
+war may begin or end with no county changing hands. A selection with its own grouping, such as the
+target picker's, shows none.
+
 Every map refresh selects the county again, so the highlight follows conquests.
 `FB.map.select` only works out the members and keeps everything it has when the county and its
 group are the same; a new accent color never rebuilds anything. The frame that draws a changed
