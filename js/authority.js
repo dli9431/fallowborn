@@ -1669,24 +1669,28 @@
       }
       return member[id] = !!territory[FB.characterResidence(s, c)];
     }
-    function able(officeId, requirement) {
-      if (fit[officeId]) return fit[officeId];
+    /* Most of the campaign's people have no tie to a court, so that is asked
+       first. Offices with the same requirement share one answer, and only the
+       people who meet it are put in order, the ruler last. */
+    function able(requirement) {
+      var key = requirement.skill + ':' + requirement.minimum;
+      if (fit[key]) return fit[key];
       if (!people) people = Object.keys(s.chars).filter(function (id) {
         var c = s.chars[id];
-        return id !== s.player.charId && !officeUnfit(s, c) && (id === ruler.id ||
-          c.royalLine && c.royalLine.realmId === rid || c.role === 'notable');
+        return (c.role === 'notable' || id === ruler.id || c.royalLine && c.royalLine.realmId === rid) &&
+          id !== s.player.charId && !officeUnfit(s, c);
+      });
+      return fit[key] = people.filter(function (id) {
+        return FB.skillSnapshot(s, s.chars[id], requirement.skill) >= requirement.minimum && belongs(id);
       }).sort(function (a, b) {
         return (a === ruler.id ? 1 : 0) - (b === ruler.id ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0);
-      });
-      return fit[officeId] = people.filter(function (id) {
-        return FB.skillSnapshot(s, s.chars[id], requirement.skill) >= requirement.minimum && belongs(id);
       });
     }
     for (var officeId of officeCatalogue(s, rid)) for (var at of FB.officeScopes(s, rid, officeId)) {
       var requirement = FBDATA.authorityOffices[officeId].appointment;
       if (!requirement || officeOccupants(s, rid, officeId, at).length ||
           !officeImperialMandate(s, courtRuler(s, rid), requirement)) continue;
-      for (var id of able(officeId, requirement)) {
+      for (var id of able(requirement)) {
         var review = FB.officeAppointmentQuote(s, actor, { institutionId:rid,
           officeId:officeId, holder:{ kind:'character', id:id }, scope:at });
         if (review.allowed && FB.officeSeekAppointment(s, review)) return;

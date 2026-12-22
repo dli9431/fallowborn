@@ -10,7 +10,7 @@ dependsOnRuntime(__filename, [
   'js/authority.js', 'js/governments.js', 'js/federates.js', 'js/actions.js',
   'js/story_courts.js', 'js/story_track.js', 'js/stories.js', 'js/systems.js', 'js/progression.js',
   'js/politics.js', 'js/world.js', 'js/model.js', 'js/treasury.js', 'js/justice.js',
-  'js/main.js', 'js/lordships.js', 'js/armies.js',
+  'js/main.js', 'js/lordships.js', 'js/armies.js', 'js/items.js',
   'js/ui_panels.js', 'js/ui_modals.js', 'js/ui_misc.js', 'js/save.js', 'js/save_v4.js',
   'js/i18n.js', 'css/style.css'
 ]);
@@ -300,6 +300,16 @@ test('a court season reviews only posts and people that can match and misses non
     s.turn = 90;
     const ruler = FB.realmRulerCharacterSnapshot(s, rid) || FB.materializeRealmRuler(s, rid);
     FB.SKILLS.forEach(function (key) { ruler.skills[key] = 25; });
+    // several able notables at the capital, so that the order among them shows
+    const notables = Object.keys(s.chars).filter(function (id) {
+      const c = s.chars[id];
+      return id !== ruler.id && id !== s.player.charId && !c.dead && !c.unfree && FB.ageOf(c, s.date.year) >= 16 &&
+        !FB.justiceCustodyOf(s, id) && !FB.realmIdForRulerCharacter(s, c) && !FB.isHouseholdCharacter(s, id);
+    }).slice(-3);
+    notables.forEach(function (id) {
+      s.chars[id].role = 'notable'; s.chars[id].homeProvinceId = s.realms[rid].capital;
+      FB.SKILLS.forEach(function (key) { s.chars[id].skills[key] = 25; });
+    });
     // two places of each office keep the complete comparison short
     FB.officeScopes = function () { return scopes.apply(this, arguments).slice(0, 2); };
     const offered = [], every = [];
@@ -327,9 +337,51 @@ test('a court season reviews only posts and people that can match and misses non
         });
       });
     } finally { FB.officeScopes = scopes; FB.officeSeekAppointment = seek; FB.officeAppointmentQuote = quote; }
-    return { matches:every.length > 0, same:JSON.stringify(offered) === JSON.stringify(every), fewer:reviewed < quotes };
+    const holders = new Set(every.map(function (row) { return JSON.parse(row).terms.holder.id; }));
+    return { matches:every.length > 0, several:holders.size > 1, same:JSON.stringify(offered) === JSON.stringify(every),
+      fewer:reviewed < quotes };
   });
-  expect(result).toEqual({ matches:true, same:true, fewer:true });
+  expect(result).toEqual({ matches:true, several:true, same:true, fewer:true });
+});
+
+test('one skill read alone equals its share of all trait effects', async function ({ page }, testInfo) {
+  await start(page, testInfo);
+  const result = await page.evaluate(function () {
+    const s = FB.state, enabled = FB.systemContentEnabled, aggregate = FB.traitAgg;
+    const person = s.chars[s.player.charId], traits = person.traits, differ = [];
+    let read = 0, replaced = 0;
+    function compare(label) {
+      Object.keys(s.chars).forEach(function (id) {
+        const c = s.chars[id], all = aggregate(c);
+        FB.SKILLS.forEach(function (key) {
+          const expected = Math.max(0, ((c.skills || {})[key] || 0) + all[key] + FB.itemBonusReadOnly(s, key, id));
+          if (FB.skillSnapshot(s, c, key) !== expected) differ.push([label, id, key]);
+          read++;
+        });
+      });
+    }
+    FBDATA.traits.test_plain = { name:'Plain', dip:2, mar:-3, health:1 };
+    FBDATA.traits.test_system = { name:'System', dip:1, ste:4, system:'roman_offices' };
+    person.traits = traits.concat(['test_plain','test_system','test_missing']);
+    try {
+      compare('campaign');
+      [true, false].forEach(function (answer) {
+        FB.systemContentEnabled = function () { return answer; };
+        compare('system ' + answer);
+      });
+      FB.systemContentEnabled = enabled;
+      // a replaced aggregate is still asked
+      FB.traitAgg = function () { const all = aggregate.apply(this, arguments); all.dip += 7; return all; };
+      replaced = FB.skillSnapshot(s, person, 'dip');
+      FB.traitAgg = aggregate;
+      replaced -= FB.skillSnapshot(s, person, 'dip');
+    } finally {
+      FB.systemContentEnabled = enabled; FB.traitAgg = aggregate; person.traits = traits;
+      delete FBDATA.traits.test_plain; delete FBDATA.traits.test_system;
+    }
+    return { read:read > 0, differ:differ, replaced:replaced };
+  });
+  expect(result).toEqual({ read:true, differ:[], replaced:7 });
 });
 
 for (const ended of ['death','removal']) {

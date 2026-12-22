@@ -2854,10 +2854,24 @@ window.FB = window.FB || {};
     return agg;
   };
 
+  /* One skill's share of FB.traitAgg, under the same system conditions, without
+     adding up the rest. A replaced aggregate keeps the complete reading. */
+  const completeTraitAgg = FB.traitAgg;
+  function traitSkill(c, key) {
+    if (FB.traitAgg !== completeTraitAgg || SKILLS.indexOf(key) < 0) return FB.traitAgg(c)[key] || 0;
+    let total = 0;
+    for (const id of c.traits) {
+      const t = FBDATA.traits[id];
+      if (t && t[key] && (!(t.system || t.systems) ||
+          FB.systemContentEnabled(FB.state, t, { character:c }))) total += t[key];
+    }
+    return total || 0;
+  }
+
   function baseSkill(c, key) {
     if (!c) return 0;
     const skills = c.skills || {};
-    return (skills[key] || 0) + (FB.traitAgg(c)[key] || 0);
+    return (skills[key] || 0) + traitSkill(c, key);
   }
 
   FB.skillOf = function (c, key) {
