@@ -557,7 +557,7 @@
     if (FB.invalidatePoliticsState) FB.invalidatePoliticsState();
     return true;
   };
-  S.recognized = function (s, rid, pid) {
+  function rulerRecognized(s, rid) {
     var data = S.state(s, rid), row = data && data.recognition, t = tree(s, rid), p = S.profile(s, rid);
     if (!row || !t || !p || row.generation !== generation(s, rid) || row.memberId !== t.rulerMemberId || !alive(s, incumbent(s, rid)) ||
         data.vacancy && data.vacancy.generation === generation(s, rid) && data.vacancy.status !== 'resolved') return false;
@@ -569,8 +569,22 @@
       if (saved && JSON.stringify(saved.principal) === JSON.stringify(m.currentPrincipal) &&
           !response(s, rid, m, row.memberId, row.terms).reason) weight += m.weight;
     });
-    return !!total && total >= full * p.quorum && weight >= total * p.consensus &&
-      (!pid || (p.procedure && p.procedure.realmRecognition || row.scopes.indexOf(pid) >= 0) && s.owner[pid] === rid);
+    return !!total && total >= full * p.quorum && weight >= total * p.consensus;
+  }
+  /* Whether the assent of a recognized ruler reaches this county. */
+  function countyRecognized(s, rid, pid) {
+    var p = S.profile(s, rid);
+    return !!(p.procedure && p.procedure.realmRecognition || S.state(s, rid).recognition.scopes.indexOf(pid) >= 0) &&
+      s.owner[pid] === rid;
+  }
+  S.recognized = function (s, rid, pid) {
+    return rulerRecognized(s, rid) && (!pid || countyRecognized(s, rid, pid));
+  };
+  /* The counties among these where the ruler is recognized, in their order,
+     or null without recognition. The living interests are heard once: their
+     answer is the same for every county. */
+  S.recognizedCounties = function (s, rid, pids) {
+    return rulerRecognized(s, rid) ? pids.filter(function (pid) { return countyRecognized(s, rid, pid); }) : null;
   };
   S.initialize = function (s, rid) {
     var p = S.profile(s, rid), t = tree(s, rid), row = record(s, rid);

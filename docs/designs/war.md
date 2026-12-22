@@ -2024,7 +2024,8 @@ check applies. Home-fort movement restrictions do not stop
 rebels assembling; fort strength still gates every siege. Occupation blocks
 recruitment and tax collection. See descent.md for warnings and independence.
 
-AI muster shares its territory and strength projection with the same phase's
+AI muster asks whether a realm may call its levy before it works out what the realm
+could raise, and shares that territory and strength projection with the same phase's
 detachment check. These projections are discarded before orders and movement;
 reinforcement calculates fresh capacity after movement and shares available room
 between hosts of the same realm. No recruitment projection survives into another

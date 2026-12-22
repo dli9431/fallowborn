@@ -3,6 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'js/logistics.js', 'js/market.js', 'js/main.js', 'js/armies.js', 'js/wars.js', 'js/fortifications.js', 'js/world.js',
   'js/technology.js', 'js/rebellions.js', 'js/modifiers.js', 'js/population.js', 'js/ambitions.js', 'js/actions.js',
+  'js/lordships.js', 'js/governments.js', 'js/government_levy.js',
   'data/map_data.js', 'data/units.js', 'data/modifiers.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -377,6 +378,70 @@ test('muster county reads are shared within a phase and support is fresh next ph
   expect(result.next).toBe(result.reference);
   expect(result.calls).toBeGreaterThan(result.repeatedCalls);
   expect(result.next).toBeLessThan(result.first);
+});
+
+test('a realm that may not call its levy is refused before its muster is worked out', async function ({ page }, testInfo) {
+  const ids = await startWarSafety(page, testInfo);
+  const result = await page.evaluate(function (ids) {
+    const s = FB.state, call = FB.governments.call, territory = FB.recruitmentTerritory;
+    const retrenching = FB.treasuryRetrenching, ready = FB.treasuryRetryReady;
+    let allowed = false, asked = 0, projected = 0;
+    FB.treasuryRetrenching = function () { return false; };
+    FB.treasuryRetryReady = function () { return true; };
+    FB.governments.call = function (state, rid, slot, method) {
+      if (rid !== ids.enemy || method !== 'mayCall') return call.apply(this, arguments);
+      asked++; return allowed;
+    };
+    FB.recruitmentTerritory = function (state, rid, hosts) {
+      // Only the muster phase hands over its index of hosts.
+      if (rid === ids.enemy && hosts) projected++;
+      return territory.apply(this, arguments);
+    };
+    function tick() {
+      asked = projected = 0;
+      FB.armyTick(s);
+      return { asked:asked, projected:projected,
+        hosts:s.armies.filter(function (host) { return host.realm === ids.enemy; }).length };
+    }
+    try {
+      const refused = tick();
+      allowed = true;
+      return { refused:refused, allowed:tick() };
+    } finally {
+      FB.governments.call = call; FB.recruitmentTerritory = territory;
+      FB.treasuryRetrenching = retrenching; FB.treasuryRetryReady = ready;
+    }
+  }, ids);
+  expect(result.refused).toEqual({ asked:1, projected:0, hosts:0 });
+  expect(result.allowed.asked).toBe(1);
+  expect(result.allowed.projected).toBeGreaterThan(0);
+});
+
+test('recruitment looks for separate holdings outside the territory only and still finds them', async function ({ page }, testInfo) {
+  const ids = await startWarSafety(page, testInfo);
+  const result = await page.evaluate(function (ids) {
+    const s = FB.state, direct = FB.directSettlements, before = FB.recruitmentTerritory(s, ids.enemy);
+    const outside = Object.keys(s.owner).filter(function (pid) { return before.counties.indexOf(pid) < 0; }).sort()[0];
+    const unfiltered = ['player', ids.enemy, ids.other].every(function (rid) {
+      const counties = FB.recruitmentTerritory(s, rid).counties;
+      return direct(s, rid).every(function (site) { return counties.indexOf(site.provinceId) >= 0; });
+    });
+    let wantsInside = null, wantsOutside = null;
+    FB.directSettlements = function (state, rid, wanted) {
+      const sites = direct.apply(this, arguments);
+      if (rid !== ids.enemy) return sites;
+      wantsInside = before.counties.some(wanted); wantsOutside = wanted(outside);
+      return wantsOutside ? sites.concat([{ provinceId:outside, settlement:0 }, { provinceId:outside, settlement:1 }]) : sites;
+    };
+    try {
+      return { unfiltered:unfiltered, before:before.counties, after:FB.recruitmentTerritory(s, ids.enemy).counties,
+        outside:outside, wantsInside:wantsInside, wantsOutside:wantsOutside };
+    } finally { FB.directSettlements = direct; }
+  }, ids);
+  expect(result.unfiltered).toBe(true);
+  expect(result.wantsInside).toBe(false);
+  expect(result.wantsOutside).toBe(true);
+  expect(result.after).toEqual(result.before.concat([result.outside]));
 });
 
 test('shared recruitment host indexes agree with fresh projections after hosts arrive', async function ({ page }, testInfo) {

@@ -201,6 +201,53 @@ test('conquest needs enrollment and separate assent; transformation preserves pr
   expect(result).toEqual({ occupied:false, enrolled:true, afterEnrollment:false, assent:true, recognized:true, direct:false, changed:true, form:'regnum', publicReceipts:true, kept:true });
 });
 
+test('a field host hears the living interests once and still counts only counties that assented', async function ({ page }, testInfo) {
+  await start(page, testInfo);
+  const result = await page.evaluate(function () {
+    const s = FB.state, S = FB.governmentSelection, rid = 'cashel_local_476', constituency = S.constituency;
+    const unassented = Object.keys(FB.world.adj.exeter).filter(function (pid) {
+      return !FB.world.byId[pid].wasteland && s.owner[pid] && s.owner[pid] !== 'player' && pid !== 'cashel';
+    }).sort()[0];
+    ['exeter', unassented].forEach(function (pid) { FB.transferProvince(s, pid, rid); });
+    ['cashel', 'exeter', unassented].forEach(function (pid) { FB.setCountySupport(s, pid, 40); s.dev[pid] = 200; });
+    const recognition = S.state(s, rid).recognition;
+    recognition.scopes = ['cashel', 'exeter'];
+    // The last county has another owner, whatever the caller handed in.
+    const foreign = Object.keys(s.owner).filter(function (pid) { return s.owner[pid] !== rid; }).sort()[0];
+    const territory = { counties:['cashel', 'exeter', unassented, foreign], blocked:[], rally:'cashel',
+      eligible:['cashel', 'exeter', unassented, foreign] };
+    let heard = 0;
+    S.constituency = function () { heard++; return constituency.apply(this, arguments); };
+    function host(eligible) {
+      heard = 0;
+      const men = FB.aiBaseHost(s, rid, Object.assign({}, territory, { eligible:eligible }));
+      return { men:men, heard:heard };
+    }
+    try {
+      const all = host(territory.eligible), assented = host(['cashel', 'exeter']), one = host(['cashel']);
+      const each = territory.eligible.filter(function (pid) { return S.recognized(s, rid, pid); });
+      const listed = S.recognizedCounties(s, rid, territory.eligible);
+      const outside = host([unassented, foreign]);
+      recognition.scopes = ['cashel'];
+      const narrowed = host(territory.eligible);
+      recognition.generation--;
+      const refused = host(territory.eligible), none = S.recognizedCounties(s, rid, territory.eligible);
+      return { all:all, assented:assented, one:one, each:each, listed:listed, outside:outside.men,
+        narrowed:narrowed.men, refused:refused.men, none:none };
+    } finally { S.constituency = constituency; }
+  });
+  expect(result.each).toEqual(['cashel', 'exeter']);
+  expect(result.listed).toEqual(result.each);
+  expect(result.all.men).toBe(result.assented.men);
+  expect(result.all.men).toBeGreaterThan(result.one.men);
+  expect(result.one.heard).toBeGreaterThan(0);
+  expect(result.all.heard).toBe(result.one.heard);
+  expect(result.outside).toBe(0);
+  expect(result.narrowed).toBe(result.one.men);
+  expect(result.refused).toBe(0);
+  expect(result.none).toBeNull();
+});
+
 test('optional save state stays absent and malformed selection fails on a detached copy', async function ({ page }, testInfo) {
   await start(page, testInfo);
   const result = await page.evaluate(function () {

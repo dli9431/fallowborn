@@ -43,10 +43,12 @@
   var baseHost = levy.fieldHost;
   levy.fieldHost = function (s, rid, c) {
     var territory = c.recruitment || FB.recruitmentTerritory(s, rid);
-    if (!territory || !S.recognized(s, rid)) return 0;
-    territory = Object.assign({}, territory, { eligible:territory.eligible.filter(function (pid) { return S.recognized(s, rid, pid); }) });
-    if (!territory.eligible.length) return 0;
-    return Math.floor(baseHost(s, rid, Object.assign({}, c, { recruitment:territory })) * accepted(s, rid, 'levy'));
+    var counties = territory && S.recognizedCounties(s, rid, territory.eligible);
+    if (!counties || !counties.length) return 0;
+    territory = Object.assign({}, territory, { eligible:counties });
+    // Quoting the host only reads, so the recognition just heard still stands.
+    return Math.floor(baseHost(s, rid, Object.assign({}, c, { recruitment:territory })) *
+      S.state(s, rid).recognition.terms.levy);
   };
   var baseLevy = levy.countyBase, baseSettlementLevy = levy.settlementBase;
   levy.countyBase = function (s, rid, c) { return baseLevy(s, rid, c) * accepted(s, rid, 'levy', c.provinceId); };

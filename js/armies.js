@@ -1832,7 +1832,8 @@ window.FB = window.FB || {};
     let counties = FB.realmTerritory(state, realm).slice();
     const included = Object.create(null), hostsByCounty = countyHostIndex || Object.create(null);
     for (const pid of counties) included[pid] = true;
-    for (const site of FB.directSettlements(state, realm)) {
+    // Only a county outside the territory can add anything: look at no other.
+    for (const site of FB.directSettlements(state, realm, function (pid) { return !included[pid]; })) {
       if (!included[site.provinceId]) { counties.push(site.provinceId); included[site.provinceId] = true; }
     }
     if (realm === 'player') {
@@ -2132,17 +2133,20 @@ window.FB = window.FB || {};
     return host;
   };
 
-  function raiseAIHost(state, rid, projection) {
+  /* project works out the realm's muster. It is asked only once the realm may
+     call its levy at all. */
+  function raiseAIHost(state, rid, project) {
     const timing = FB.game && FB.game._fastForwardTiming;
-    if (!timing) return raiseAIHostUntimed(state, rid, projection);
+    if (!timing) return raiseAIHostUntimed(state, rid, project);
     const entry = timing.enter('Muster: raise host');
-    try { return raiseAIHostUntimed(state, rid, projection); }
+    try { return raiseAIHostUntimed(state, rid, project); }
     finally { timing.leave(entry); }
   }
-  function raiseAIHostUntimed(state, rid, projection) {
+  function raiseAIHostUntimed(state, rid, project) {
     if (!FB.governments.call(state, rid, 'levy', 'mayCall', {})) return null;
     const r = state.realms[rid];
     if (!r || !r.alive) return null;
+    const projection = project ? project() : null;
     const territory = projection ? projection.territory : FB.recruitmentTerritory(state, rid);
     if (!territory.rally) {
       if (FB.game._fastForwardTiming) FB.game._fastForwardTiming.count('Muster raise rejected: no rally county');
@@ -4812,9 +4816,11 @@ window.FB = window.FB || {};
         if (down !== undefined && state.turn - down < B().armyRearmDays) continue;
         if (FB.treasuryRetrenching && FB.treasuryRetrenching(state, id)) continue;
         if (FB.treasuryRetryReady && !FB.treasuryRetryReady(state, id, 'muster')) continue;
-        const projection = musterProjection(id, 'new host');
-        projection.getPolicy = militaryPolicy;
-        const raised = raiseAIHost(state, id, projection);
+        const raised = raiseAIHost(state, id, function () {
+          const projection = musterProjection(id, 'new host');
+          projection.getPolicy = militaryPolicy;
+          return projection;
+        });
         if (timing) timing.count(raised ? 'Muster new hosts raised' : 'Muster raise attempts failed');
         if (raised) {
           hostsByRealm[id] = [raised];
