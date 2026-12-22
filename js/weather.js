@@ -32,6 +32,12 @@
    is first read, and only the steps around today are kept. No rule reads it
    yet.
 
+   Snow lies on the ground after it fell, until a thaw (FB.snowLiesAt). That
+   is always worked out from the same number of steps back, so a loaded game
+   agrees with one that kept running. FB.weatherExpectedFactor gives the
+   average effect of a season with its kinds of day, for plans that must not
+   know which day brings what.
+
    Weather takes part in war and supply through the existing hooks: a kind
    may set or clear its season's hardship and fairWeather flags
    (FB.seasonHasOn in js/climate.js, so supply loss and tournament dates
@@ -174,7 +180,7 @@ window.FB = window.FB || {};
         bookmark:FB.activeBookmark, seed:FB.hashSeed(scope) | 0,
         daySeed:FB.hashSeed(FB.creationScope(state, 'dayWeather')) | 0,
         ids:plain(kinds) ? Object.keys(kinds) : [],
-        dayIds:plain(dayKinds) ? Object.keys(dayKinds) : [], seasons:{}, steps:{} };
+        dayIds:plain(dayKinds) ? Object.keys(dayKinds) : [], seasons:{}, steps:{}, lying:{} };
     }
     cache.state = state;
     cache.seedText = state.seed;
@@ -267,10 +273,10 @@ window.FB = window.FB || {};
     return c.seasons[t];
   }
 
-  /* The share of rain that falls as snow in a county, 0 to 1, for a calendar
+  /* The share of rain that falls as snow in a zone, 0 to 1, for a calendar
      season; 0 in a zone without snowShare. */
-  function snowShareOf(countyId, calendar) {
-    const zone = FB.climateZone(FB.climateZoneOf(countyId));
+  function zoneSnowShare(zoneId, calendar) {
+    const zone = FB.climateZone(zoneId);
     const share = zone && Array.isArray(zone.snowShare) ? Number(zone.snowShare[calendar]) : 0;
     return share > 0 ? share : 0;
   }
@@ -297,25 +303,97 @@ window.FB = window.FB || {};
       const front = nearestFront(c.daySeed, pr.sx / scale, pr.sy / scale, step, fronts);
       let kind = kindFor(c.dayIds, days, kindValue(c.daySeed, front));
       if (kind >= 0 && asSnow[kind] >= 0 &&
-          snowValue(c.daySeed, front) < snowShareOf(pr.id, calendar)) kind = asSnow[kind];
+          snowValue(c.daySeed, front) < zoneSnowShare(FB.climateZoneOf(pr.id), calendar)) kind = asSnow[kind];
       out[n] = kind + 1;
     }
     return out;
+  }
+
+  /* Drop the tables of steps no rule reads any more: those before the steps
+     a fall of snow is remembered for and those after the next few. */
+  function dropSteps(state, c, tables, step) {
+    const now = state.date ? FB.dayWeatherStep(state.date) : step;
+    Object.keys(tables).forEach(function (key) {
+      const k = Number(key);
+      if (k < now - c.timing.snowLiesSteps || k > now + STEPS_AHEAD) delete tables[key];
+    });
   }
 
   function stepTable(state, step) {
     const c = cacheFor(state);
     if (!c || !plain(c.timing) || !c.dayIds.length) return null;
     if (!c.steps[step]) {
-      /* Keep the steps a fall of snow is remembered for and the next few. */
-      const now = state.date ? FB.dayWeatherStep(state.date) : step;
-      Object.keys(c.steps).forEach(function (key) {
-        const k = Number(key);
-        if (k < now - c.timing.snowLiesSteps || k > now + STEPS_AHEAD) delete c.steps[key];
-      });
+      dropSteps(state, c, c.steps, step);
       c.steps[step] = buildStep(state, c, step);
     }
     return c.steps[step];
+  }
+
+  /* What lies on the ground after a row of steps, oldest first: 0 for
+     nothing, else the value in the row of the kind that fell. A kind with
+     lying covers the ground; a kind with thaw clears it after enough steps in
+     a row, where the snow share of the last of them is below its limit. row
+     holds 0 or 1 + the index of a kind of day for each step, records holds
+     the kinds under those values, and shares the snow share of each step. */
+  function lyingAfter(records, row, shares) {
+    let lies = 0, last = 0, run = 0;
+    for (let i = 0; i < row.length; i++) {
+      const value = row[i], kind = records[value];
+      run = value === last ? run + 1 : 1;
+      last = value;
+      if (!kind) continue;
+      if (plain(kind.lying)) lies = value;
+      else if (lies && plain(kind.thaw) && run >= kind.thaw.steps &&
+          (kind.thaw.belowSnowShare === undefined || shares[i] < kind.thaw.belowSnowShare)) lies = 0;
+    }
+    return lies;
+  }
+
+  /* The records of the kinds of day by the value their tables hold. */
+  function dayRecords(dayKinds, ids) {
+    return [null].concat(ids.map(function (id) { return plain(dayKinds[id]) ? dayKinds[id] : null; }));
+  }
+  function anyLies(records) {
+    return records.some(function (kind) { return !!kind && plain(kind.lying); });
+  }
+
+  /* Build the byte array of what lies on the ground in one step, with the
+     values of buildStep. The last snowLiesSteps steps and the step itself are
+     always read in full, whatever was worked out before. */
+  function buildLying(state, c, step) {
+    const provs = c.world.provs, length = c.timing.snowLiesSteps + 1;
+    const records = dayRecords(c.dayKinds, c.dayIds), out = new Uint8Array(provs.length);
+    if (!anyLies(records)) return out;
+    const tables = [], calendars = [], row = new Uint8Array(length), zoneShares = {};
+    for (let i = 0; i < length; i++) {
+      const at = step - length + 1 + i;
+      tables.push(stepTable(state, at));
+      calendars.push(((Math.floor(at / c.timing.steps) % 4) + 4) % 4);
+    }
+    for (let n = 0; n < provs.length; n++) {
+      let fell = false;
+      for (let i = 0; i < length; i++) {
+        row[i] = tables[i][n];
+        if (row[i] && records[row[i]] && records[row[i]].lying) fell = true;
+      }
+      if (!fell) continue;
+      const zoneId = FB.climateZoneOf(provs[n].id);
+      if (!own(zoneShares, zoneId)) {
+        zoneShares[zoneId] = calendars.map(function (calendar) { return zoneSnowShare(zoneId, calendar); });
+      }
+      out[n] = lyingAfter(records, row, zoneShares[zoneId]);
+    }
+    return out;
+  }
+
+  function lyingTable(state, step) {
+    const c = cacheFor(state);
+    if (!c || !plain(c.timing) || !c.dayIds.length) return null;
+    if (!c.lying[step]) {
+      dropSteps(state, c, c.lying, step);
+      c.lying[step] = buildLying(state, c, step);
+    }
+    return c.lying[step];
   }
 
   FB.weatherKind = function (id) {
@@ -387,6 +465,20 @@ window.FB = window.FB || {};
   FB.dayWeatherAt = function (state, countyId) {
     if (!state || !state.date) return null;
     return FB.dayWeatherKindAt(state, countyId, FB.dayWeatherStep(state.date));
+  };
+
+  /* The kind of day that lies on the ground in a county (an id in
+     FBDATA.dayWeatherKinds, shipped only snow), or null when nothing does. It
+     lies from the step it falls in until a thaw, or until it fell more than
+     snowLiesSteps steps ago. step is today's when left out. */
+  FB.snowLiesAt = function (state, countyId, step) {
+    const at = step === undefined && state && state.date ? FB.dayWeatherStep(state.date) : step;
+    const c = cacheFor(state);
+    const pr = c && c.world.byId ? c.world.byId[countyId] : null;
+    if (!pr || typeof at !== 'number' || !isFinite(at)) return null;
+    const table = lyingTable(state, Math.floor(at));
+    const value = table ? table[pr.idx] : 0;
+    return value ? c.dayIds[value - 1] : null;
   };
 
   /* Forecast reliability: right with probability base + perSkill * the
@@ -483,20 +575,24 @@ window.FB = window.FB || {};
     return state && state.date ? FB.weatherKind(FB.weatherAt(state, countyId)) : null;
   }
 
+  /* A multiplier field of a record; 1 when there is no record or it leaves
+     the field out. */
+  function factorOf(record, field) {
+    const value = record ? Number(record[field]) : NaN;
+    return isFinite(value) && value > 0 ? value : 1;
+  }
+
   /* A multiplier field of today's weather in a county (harvestMult,
      marchMult or drainMult); 1 when the county has no weather or the kind
      leaves the field out. */
   FB.weatherFactor = function (state, countyId, field) {
-    const kind = todayKind(state, countyId);
-    const value = kind ? Number(kind[field]) : NaN;
-    return isFinite(value) && value > 0 ? value : 1;
+    return factorOf(todayKind(state, countyId), field);
   };
 
-  /* The battle quality multiplier today's weather in a county gives a unit
-     class: the kind's battleFactors entry for the class id, else for the
-     class's role (data/units.js), else 1. */
-  FB.weatherBattleFactor = function (state, countyId, classId) {
-    const kind = todayKind(state, countyId);
+  /* The battle quality multiplier a record gives a unit class: its
+     battleFactors entry for the class id, else for the class's role
+     (data/units.js), else 1. */
+  function battleFactorOf(kind, classId) {
     const factors = kind && plain(kind.battleFactors) ? kind.battleFactors : null;
     if (!factors) return 1;
     let value = own(factors, classId) ? Number(factors[classId]) : NaN;
@@ -507,6 +603,139 @@ window.FB = window.FB || {};
       value = role && own(factors, role) ? Number(factors[role]) : NaN;
     }
     return isFinite(value) && value > 0 ? value : 1;
+  }
+
+  /* The battle quality multiplier today's weather in a county gives a unit
+     class. */
+  FB.weatherBattleFactor = function (state, countyId, classId) {
+    return battleFactorOf(todayKind(state, countyId), classId);
+  };
+
+  /* Averages over the kinds of day come from the tables, not from a campaign;
+     like the arrays above they are dropped with the world, in case a table was
+     changed in place while it was made. How often snow lies has no short
+     formula, because a front lasts longer than a step. It is counted on a
+     fixed sample instead: SAMPLE_ROWS places far apart, each with the front
+     values of one row of steps, from a seed of its own, so every campaign gets
+     the same numbers. */
+  const SAMPLE_SEED = 476867;
+  const SAMPLE_ROWS = 1500;
+  let averages = null;
+
+  function averagesNow() {
+    const a = averages;
+    if (!a || a.world !== FB.world || a.kinds !== FBDATA.weatherKinds ||
+        a.zones !== FBDATA.climateZones || a.dayKinds !== FBDATA.dayWeatherKinds ||
+        a.timing !== FBDATA.dayWeather || a.classes !== FBDATA.unitClasses) {
+      averages = { world:FB.world, kinds:FBDATA.weatherKinds, zones:FBDATA.climateZones,
+        dayKinds:FBDATA.dayWeatherKinds, timing:FBDATA.dayWeather, classes:FBDATA.unitClasses,
+        sample:null, lying:{}, values:{} };
+    }
+    return averages;
+  }
+
+  function sampleFronts(timing) {
+    const length = timing.snowLiesSteps + 1;
+    const kinds = new Float64Array(SAMPLE_ROWS * length), snow = new Float64Array(SAMPLE_ROWS * length);
+    const fronts = { degrees:timing.frontDegrees, life:timing.frontSteps, drift:timing.driftDegrees };
+    for (let n = 0; n < SAMPLE_ROWS; n++) {
+      // more than five fronts from the row before, at another place in the grid
+      const X = n * 5.37 * timing.frontDegrees, Y = n * 3.71 * timing.frontDegrees;
+      for (let i = 0; i < length; i++) {
+        const front = nearestFront(SAMPLE_SEED, X, Y, n + i, fronts);
+        kinds[n * length + i] = kindValue(SAMPLE_SEED, front);
+        snow[n * length + i] = snowValue(SAMPLE_SEED, front);
+      }
+    }
+    return { length:length, kinds:kinds, snow:snow };
+  }
+
+  /* For each kind of day, the share of its days on which each other kind
+     lies on the ground, as [day][lying], in a long season with these chances
+     and this snow share. */
+  function lyingShares(a, ids, days, asSnow, share) {
+    if (!a.sample) a.sample = sampleFronts(a.timing);
+    const sample = a.sample, length = sample.length;
+    const records = dayRecords(a.dayKinds, ids);
+    const row = new Uint8Array(length), shares = [], seen = ids.map(function () { return 0; });
+    const out = ids.map(function () { return ids.map(function () { return 0; }); });
+    for (let i = 0; i < length; i++) shares.push(share);
+    for (let n = 0; n < SAMPLE_ROWS; n++) {
+      for (let i = 0; i < length; i++) {
+        let kind = kindFor(ids, days, sample.kinds[n * length + i]);
+        if (kind >= 0 && asSnow[kind] >= 0 && sample.snow[n * length + i] < share) kind = asSnow[kind];
+        row[i] = kind + 1;
+      }
+      const day = row[length - 1] - 1, lies = lyingAfter(records, row, shares) - 1;
+      seen[day]++;
+      if (lies >= 0 && lies !== day) out[day][lies]++;
+    }
+    return out.map(function (counts, day) {
+      return counts.map(function (count) { return seen[day] ? count / seen[day] : 0; });
+    });
+  }
+
+  /* The average over a season's days of what its kinds of day do to one
+     effect, read from a record with effectOf. The kinds count by their odds;
+     on a day when another kind lies on the ground, the effect of its lying
+     record multiplies the day's own. Exactly 1 when no kind that can come up
+     changes the effect. */
+  function dayAverage(a, kindId, zoneId, calendar, effectOf) {
+    const kind = FB.weatherKind(kindId), days = kind ? kind.days : null;
+    if (!plain(days) || !plain(a.dayKinds) || !plain(a.timing)) return 1;
+    const ids = Object.keys(a.dayKinds), share = zoneSnowShare(zoneId, calendar);
+    const asSnow = ids.map(function (id) { return ids.indexOf(a.dayKinds[id].asSnow); });
+    const odds = ids.map(function () { return 0; });
+    let total = 0;
+    ids.forEach(function (id, i) {
+      const w = days[id];
+      if (!(typeof w === 'number' && w > 0)) return;
+      const snow = asSnow[i] >= 0 ? share : 0;
+      total += w;
+      odds[i] += w * (1 - snow);
+      if (snow > 0) odds[asSnow[i]] += w * snow;
+    });
+    if (!(total > 0)) return 1;
+    const falling = ids.map(function (id) { return effectOf(a.dayKinds[id]); });
+    const lying = ids.map(function (id) {
+      return plain(a.dayKinds[id].lying) ? effectOf(a.dayKinds[id].lying) : 1;
+    });
+    function acts(value, i) { return odds[i] > 0 && value !== 1; }
+    const lies = lying.some(acts);
+    if (!lies && !falling.some(acts)) return 1;
+    let shares = null;
+    if (lies) {
+      const key = kindId + '|' + zoneId + '|' + calendar;
+      shares = a.lying[key] || (a.lying[key] = lyingShares(a, ids, days, asSnow, share));
+    }
+    let sum = 0;
+    for (let i = 0; i < ids.length; i++) {
+      if (!(odds[i] > 0)) continue;
+      let ground = 1;
+      for (let j = 0; shares && j < ids.length; j++) ground += shares[i][j] * (lying[j] - 1);
+      sum += odds[i] * falling[i] * ground;
+    }
+    return sum / total;
+  }
+
+  /* The factor to expect over a season in a climate zone: the weather kind's
+     own times the average of its kinds of day. field is marchMult, drainMult,
+     harvestMult, or battleFactors with a unit class. It names no day and no
+     campaign, so a plan that reads it gives nothing away. Worked out once and
+     kept until a table changes. */
+  FB.weatherExpectedFactor = function (kindId, zoneId, season, field, classId) {
+    const kind = FB.weatherKind(kindId);
+    if (!kind) return 1;
+    const calendar = ((Math.floor(Number(season)) || 0) % 4 + 4) % 4;
+    const a = averagesNow();
+    const key = kindId + '|' + zoneId + '|' + calendar + '|' + field + '|' + (classId || '');
+    if (!own(a.values, key)) {
+      const effectOf = field === 'battleFactors'
+        ? function (record) { return battleFactorOf(record, classId); }
+        : function (record) { return factorOf(record, field); };
+      a.values[key] = effectOf(kind) * dayAverage(a, kindId, zoneId, calendar, effectOf);
+    }
+    return a.values[key];
   };
 
   /* Whether a county's weather in a year and calendar season sets (true)
@@ -578,7 +807,7 @@ window.FB = window.FB || {};
   };
 
   /* Drop the derived arrays, for a table change made in place. */
-  FB.weatherReset = function () { cache = null; };
+  FB.weatherReset = function () { cache = null; averages = null; };
 
   FB.weatherKindName = function (state, id) {
     const def = FB.weatherKind(id);

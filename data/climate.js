@@ -162,7 +162,9 @@ FBDATA.weatherKinds = {
    - asSnow names the kind this one becomes on the share of days the zone's
      snowShare gives.
    - lying makes the kind lie on the ground after it fell, until a thaw. Its
-     land and sea are the strength of the wash while it lies.
+     land and sea are the strength of the wash while it lies. It may hold a
+     marchMult, drainMult and battleFactors of its own, which multiply those
+     of the day while it lies and another kind of day holds.
    - thaw clears what lies after steps steps in a row of this kind; with
      belowSnowShare only where the zone's snowShare is below that number.
    - wash is the color laid over the map where the kind holds, at the

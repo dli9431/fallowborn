@@ -216,6 +216,8 @@ window.FB = window.FB || {};
   const SHARE = { type:'number', min:0, max:1 };
   const OPTIONAL_SHARE = { type:'number', min:0, max:1, optional:true };
   const OPTIONAL_MULT = { type:'number', exclusiveMin:0, max:4, optional:true };
+  const DAY_BATTLE = { type:'object', optional:true, keys:ID,
+    values:{ type:'number', exclusiveMin:0, max:4 } };
   const DAY_TIMING = { type:'object', fields:{
     steps:{ type:'integer', min:1, max:90 },
     frontDegrees:{ type:'number', min:0.5, max:90 },
@@ -234,14 +236,13 @@ window.FB = window.FB || {};
           const other = c.data.dayWeatherKinds[id];
           return other !== c.parent && plain(other) && other.asSnow === undefined;
         } },
-      lying:{ type:'object', optional:true, fields:{ land:SHARE, sea:SHARE } },
+      lying:{ type:'object', optional:true, fields:{ land:SHARE, sea:SHARE,
+        marchMult:OPTIONAL_MULT, drainMult:OPTIONAL_MULT, battleFactors:DAY_BATTLE } },
       thaw:{ type:'object', optional:true, fields:{
         steps:{ type:'integer', min:1, max:36 }, belowSnowShare:OPTIONAL_SHARE } },
       wash:{ type:'string', pattern:'^#[0-9a-fA-F]{6}$', optional:true },
       land:OPTIONAL_SHARE, sea:OPTIONAL_SHARE,
-      marchMult:OPTIONAL_MULT, drainMult:OPTIONAL_MULT,
-      battleFactors:{ type:'object', optional:true, keys:ID,
-        values:{ type:'number', exclusiveMin:0, max:4 } }
+      marchMult:OPTIONAL_MULT, drainMult:OPTIONAL_MULT, battleFactors:DAY_BATTLE
     },
     // a strength without a color would lay nothing over the map
     test:function (kind) {

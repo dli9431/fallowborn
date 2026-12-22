@@ -1,7 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
-  'data/climate.js', 'data/geographies.js', 'data/counties.js',
+  'data/climate.js', 'data/geographies.js', 'data/counties.js', 'data/units.js',
   'js/climate.js', 'js/schema.js', 'js/weather.js', 'js/util.js', 'js/world.js',
   'js/mods.js', 'js/save.js', 'js/ui_panels.js', 'index.html'
 ]);
@@ -129,6 +129,7 @@ test('the tables of the weather of the day are valid, bad rows are refused with 
         'dayWeatherKinds.frost.asSnow':faults(function (t) { t.kinds.frost.asSnow = 'frost'; }),
         'dayWeatherKinds.storm.asSnow':faults(function (t) { t.kinds.storm.asSnow = 'rain'; }),
         'dayWeatherKinds.snow.lying.sea':faults(function (t) { delete t.kinds.snow.lying.sea; }),
+        'dayWeatherKinds.snow.lying.drainMult':faults(function (t) { t.kinds.snow.lying.drainMult = 5; }),
         'dayWeatherKinds.clear.thaw.steps':faults(function (t) { t.kinds.clear.thaw.steps = 0; }),
         'dayWeatherKinds.storm.marchMult':faults(function (t) { t.kinds.storm.marchMult = 0; }),
         'dayWeatherKinds.storm.battleFactors.missile':faults(function (t) {
@@ -146,6 +147,7 @@ test('the tables of the weather of the day are valid, bad rows are refused with 
         effects:faults(function (t) {
           t.kinds.rain.marchMult = 1.4; t.kinds.frost.drainMult = 1.2;
           t.kinds.storm.battleFactors = { missile:0.8 };
+          t.kinds.snow.lying.marchMult = 1.2; t.kinds.snow.lying.battleFactors = { cavalry:0.9 };
         }),
         noSnowShare:faults(function (t) { delete t.zones.steppe.snowShare; }),
         noDays:faults(function (t) { delete t.weather.wet.days; })
@@ -458,6 +460,186 @@ test('kinds of day come up as often as their odds, change about once a week, and
     expect(result.withoutTotal).toBe(0);
     expect(result.withoutNone).toBe(result.counties * result.perYear);
     expect(result.today).toBe(null);
+    expect(result.rng).toBe(true);
+  });
+
+test('snow lies until a thaw, and a loaded game agrees across a season and a year',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function () {
+      const provs = FB.world.provs, perSeason = FBDATA.dayWeather.steps, back = FBDATA.dayWeather.snowLiesSteps;
+      const year0 = FB.state.date.year;
+      // A scratch state on the first day of a step, so no day is simulated.
+      function on(step) {
+        const t = Math.floor(step / perSeason);
+        return Object.assign({}, FB.state, { date:{ year:Math.floor(t / 4), season:t % 4,
+          day:Math.ceil((step - t * perSeason) * 90 / perSeason) + 1 } });
+      }
+      function lies(step) {
+        const s = on(step);
+        return provs.map(function (pr) { return FB.snowLiesAt(s, pr.id); });
+      }
+      function days(step) {
+        const s = on(step);
+        return provs.map(function (pr) { return FB.dayWeatherAt(s, pr.id); });
+      }
+      FB.save.serialize();
+      const savedText = FB.save.serialize();
+      const rng = FB.getRngState(), uid = FB.getUidCounter();
+
+      // Two years from spring to spring, step by step as a running game reads them.
+      const first = year0 * 4 * perSeason, last = first + 8 * perSeason + back;
+      const kinds = {}, ground = {};
+      const dated = FB.dayWeatherStep(on(first + 1).date) === first + 1 &&
+        FB.dayWeatherStep(on(first + perSeason - 1).date) === first + perSeason - 1;
+      FB.weatherReset();
+      for (let step = first; step <= last; step++) { kinds[step] = days(step); ground[step] = lies(step); }
+
+      const cases = { snow:0, rain:0, storm:0, frost:0, oneClear:0, coldClear:0, mildClear:0, forgotten:0 };
+      const wrong = [];
+      function check(name, holds) {
+        cases[name]++;
+        if (!holds && wrong.length < 5) wrong.push(name);
+      }
+      for (let step = first + back; step <= last; step++) {
+        const season = Math.floor(step / perSeason) % 4;
+        provs.forEach(function (pr, n) {
+          const today = kinds[step][n], before = kinds[step - 1][n], earlier = kinds[step - 2][n];
+          const now = ground[step][n];
+          const share = FB.climateZone(FB.climateZoneOf(pr.id)).snowShare[season];
+          let fell = false;
+          for (let k = 0; k <= back; k++) if (kinds[step - k][n] === 'snow') fell = true;
+          if (!fell) check('forgotten', now === null);
+          if (today === 'snow') check('snow', now === 'snow');
+          if (today === 'rain') check('rain', now === null);
+          if (today === 'storm') check('storm', now === null);
+          if (today === 'frost' && before === 'snow') check('frost', now === 'snow');
+          if (today === 'clear' && before === 'snow') check('oneClear', now === 'snow');
+          if (today === 'clear' && before === 'clear' && earlier === 'snow') {
+            if (share < 0.35) check('mildClear', now === null);
+            else check('coldClear', now === 'snow');
+          }
+        });
+      }
+
+      // Around each turn of a season, two of them the turn of a year.
+      const turns = [];
+      for (let t = 1; t <= 8; t++) {
+        for (let k = 0; k < back; k++) turns.push(first + t * perSeason + k);
+      }
+      const fresh = turns.filter(function (step) {
+        FB.weatherReset();
+        return lies(step).join() !== ground[step].join();
+      });
+      const acrossYear = ground[first + 4 * perSeason].some(function (kind, n) {
+        return kind === 'snow' && kinds[first + 4 * perSeason][n] !== 'snow';
+      });
+      const drawsUnchanged = FB.getRngState() === rng && FB.getUidCounter() === uid;
+      const saveUnchanged = FB.save.serialize() === savedText;
+      const oldState = FB.state;
+      FB.save.restore(JSON.parse(savedText));
+      FB.weatherReset();
+      const loaded = lies(first + 4 * perSeason).join() === ground[first + 4 * perSeason].join();
+      const newState = FB.state !== oldState;
+
+      // a real JSON import: the same zone without a snow share has no snow to lie
+      FB.mods.apply(JSON.parse('{"climateZones":{"northern_temperate":{"name":"Northern temperate",' +
+        '"seasons":["spring","summer","autumn","winter"],' +
+        '"weather":[{"wet":1},{"wet":1},{"wet":1},{"wet":1}]}}}'));
+      FB.weatherReset();
+      const bare = lies(first + 4 * perSeason).every(function (kind) { return kind === null; });
+      return { dated:dated, cases:cases, wrong:wrong, fresh:fresh, acrossYear:acrossYear, loaded:loaded,
+        newState:newState, drawsUnchanged:drawsUnchanged, saveUnchanged:saveUnchanged, bare:bare };
+    });
+    expect(result.dated).toBe(true);
+    expect(result.wrong).toEqual([]);
+    Object.keys(result.cases).forEach(function (name) {
+      expect(result.cases[name], name).toBeGreaterThan(0);
+    });
+    expect(result.fresh).toEqual([]);
+    expect(result.acrossYear).toBe(true);
+    expect(result.newState).toBe(true);
+    expect(result.loaded).toBe(true);
+    expect(result.drawsUnchanged).toBe(true);
+    expect(result.saveUnchanged).toBe(true);
+    expect(result.bare).toBe(true);
+  });
+
+test('the expected factor is the season factor without day effects and the average of the days with them',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function () {
+      const s = FB.state, provs = FB.world.provs, perSeason = FBDATA.dayWeather.steps;
+      const zones = Object.keys(FBDATA.climateZones), weather = Object.keys(FBDATA.weatherKinds);
+      const classes = Object.keys(FBDATA.unitClasses);
+      // the battle factor a record gives a class: by its id, else by its role
+      function battle(record, id) {
+        const factors = record.battleFactors || {}, role = FBDATA.unitClasses[id].role;
+        return factors[id] !== undefined ? factors[id] : factors[role] !== undefined ? factors[role] : 1;
+      }
+      const unequal = [];
+      weather.forEach(function (kind) {
+        zones.forEach(function (zone) {
+          for (let season = 0; season < 4; season++) {
+            ['marchMult', 'drainMult', 'harvestMult'].forEach(function (field) {
+              const own = FBDATA.weatherKinds[kind][field];
+              if (FB.weatherExpectedFactor(kind, zone, season, field) !== (own === undefined ? 1 : own)) {
+                unequal.push([kind, zone, season, field].join(' '));
+              }
+            });
+            classes.forEach(function (id) {
+              if (FB.weatherExpectedFactor(kind, zone, season, 'battleFactors', id) !==
+                  battle(FBDATA.weatherKinds[kind], id)) unequal.push([kind, zone, season, id].join(' '));
+            });
+          }
+        });
+      });
+      const none = FB.weatherExpectedFactor('no_such_kind', zones[0], 0, 'marchMult');
+
+      const rng = FB.getRngState(), table = FBDATA.dayWeatherKinds;
+      table.clear.marchMult = 0.8;
+      table.rain.marchMult = 1.5;
+      table.snow.marchMult = 1.6;
+      table.snow.lying.marchMult = 1.5;
+      table.storm.battleFactors = { missile:0.5 };
+      FB.weatherReset();
+      const missile = classes.filter(function (id) { return FBDATA.unitClasses[id].role === 'missile'; })[0];
+      // fair days are 74 clear, 21 rain and 5 storm; no snow falls in summer
+      const summer = FB.weatherExpectedFactor('fair', 'northern_temperate', 1, 'marchMult');
+      const summerWet = FB.weatherExpectedFactor('wet', 'northern_temperate', 1, 'marchMult');
+      const shot = FB.weatherExpectedFactor('fair', 'northern_temperate', 1, 'battleFactors', missile);
+
+      // Winters of eight years, day by day on the map, against the average.
+      let seen = 0, wanted = 0, count = 0, lying = 0;
+      for (let year = s.date.year; year < s.date.year + 8; year++) {
+        const first = (year * 4 + 3) * perSeason;
+        for (let step = first + FBDATA.dayWeather.snowLiesSteps; step < first + perSeason; step++) {
+          const day = Math.ceil((step - first) * 90 / perSeason) + 1;
+          const at = Object.assign({}, s, { date:{ year:year, season:3, day:day } });
+          provs.forEach(function (pr) {
+            const kind = FB.weatherAt(at, pr.id), today = FB.dayWeatherAt(at, pr.id);
+            const ground = FB.snowLiesAt(at, pr.id);
+            const own = FBDATA.weatherKinds[kind].marchMult || 1;
+            const covered = ground && ground !== today;
+            if (covered) lying++;
+            seen += own * (table[today].marchMult || 1) * (covered ? table[ground].lying.marchMult : 1);
+            wanted += FB.weatherExpectedFactor(kind, FB.climateZoneOf(pr.id), 3, 'marchMult');
+            count++;
+          });
+        }
+      }
+      return { unequal:unequal, none:none, summer:summer, summerWet:summerWet, shot:shot,
+        seen:seen / count, wanted:wanted / count, lying:lying / count, rng:FB.getRngState() === rng };
+    });
+    expect(result.unequal).toEqual([]);
+    expect(result.none).toBe(1);
+    expect(result.summer).toBeCloseTo(0.74 * 0.8 + 0.21 * 1.5 + 0.05, 9);
+    expect(result.summerWet).toBeCloseTo(1.35 * (0.2 * 0.8 + 0.66 * 1.5 + 0.14), 9);
+    expect(result.shot).toBeCloseTo(0.95 + 0.05 * 0.5, 9);
+    expect(result.lying).toBeGreaterThan(0.05);
+    expect(Math.abs(result.seen - result.wanted), JSON.stringify(result)).toBeLessThan(0.04);
     expect(result.rng).toBe(true);
   });
 
