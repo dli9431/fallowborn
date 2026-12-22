@@ -122,13 +122,29 @@ window.FB = window.FB || {};
     }
     return false;
   }
-  function actorRef(state, actor) {
+  /* What one synchronous read has found out: the realm each person rules and the
+     settlements each actor holds. Readers below take it as an optional last
+     argument. Never retain it across mutations, and never change its lists. */
+  FB.settlementReads = function () {
+    return { rulers:Object.create(null), sites:Object.create(null) };
+  };
+  function ruledRealm(state, cid, reads) {
+    const kept = reads && reads.rulers[cid];
+    if (kept !== undefined) return kept;
+    const c = state.chars[cid];
+    const rid = c && FB.realmIdForRulerCharacter && FB.realmIdForRulerCharacter(state, c) || null;
+    if (reads) reads.rulers[cid] = rid;
+    return rid;
+  }
+  /* A person can rule a realm and still count as a person here, when the realm
+     owns its property itself (institutionalProperty). */
+  function actorRef(state, actor, reads) {
     if (!actor) return { kind:'realm', id:'player' };
     if (typeof actor === 'string') return { kind:'realm', id:actor };
     if (actor.kind === 'character' && actor.id === state.player.charId)
       return FB.electiveCrown && FB.electiveCrown(state, 'player') ? actor : { kind:'realm', id:'player' };
-    if (actor.kind === 'character' && state.chars[actor.id] && FB.realmIdForRulerCharacter) {
-      const rid = FB.realmIdForRulerCharacter(state, state.chars[actor.id]);
+    if (actor.kind === 'character') {
+      const rid = ruledRealm(state, actor.id, reads);
       if (rid && state.realms[rid] && state.realms[rid].alive &&
           !FB.governments.institutionalProperty(state, rid)) return { kind:'realm', id:rid };
     }
@@ -136,8 +152,10 @@ window.FB = window.FB || {};
   }
   FB.settlementActor = actorRef;
   /* wanted(pid), when given, limits the answer to the counties it accepts. */
-  FB.directSettlements = function (state, actor, wanted) {
-    actor = actorRef(state, actor);
+  FB.directSettlements = function (state, actor, wanted, reads) {
+    actor = actorRef(state, actor, reads);
+    const key = actor.kind + ':' + actor.id;
+    if (reads && !wanted && reads.sites[key]) return reads.sites[key];
     const out = [], candidates = Object.create(null);
     let cid = actor.kind === 'character' ? actor.id : null;
     let rid = actor.kind === 'realm' ? actor.id : null;
@@ -146,9 +164,7 @@ window.FB = window.FB || {};
     else if (rid) {
       const c = FB.realmRulerCharacterSnapshot(state, rid);
       cid = !publicCrown && c && c.id;
-    } else if (cid && FB.realmIdForRulerCharacter) {
-      rid = FB.realmIdForRulerCharacter(state, state.chars[cid]);
-    }
+    } else if (cid) rid = ruledRealm(state, cid, reads);
     if (rid) for (const pid of FB.realmHeldCounties(state, rid)) candidates[pid] = true;
     if (cid) for (const site of entriesFor(state, cid)) candidates[site.provinceId] = true;
     Object.keys(candidates).sort().forEach(function (pid) {
@@ -166,6 +182,7 @@ window.FB = window.FB || {};
         }
       }
     });
+    if (reads && !wanted) reads.sites[key] = out;
     return out;
   };
   // County-local eligibility must not enumerate the actor's entire domain.
@@ -193,24 +210,23 @@ window.FB = window.FB || {};
       direct:!(actor.kind === 'realm' && actor.id === 'player' && !FB.station.isLanded(state.player, state)) &&
         actorHolds(state, actor, holder), liveAccounting:'settlement', integrated:true };
   };
-  function actorRealm(state, actor, pid) {
-    actor = actorRef(state, actor);
+  function actorRealm(state, actor, pid, reads) {
+    actor = actorRef(state, actor, reads);
     if (actor.kind === 'realm') {
       if (actor.id === 'player' && !(state.realms.player && state.realms.player.alive)) {
         return FB.playerRealmId(state) || FB.settlementCountyHolder(state, pid);
       }
       return actor.id;
     }
-    const c = state.chars[actor.id];
-    return (c && FB.realmIdForRulerCharacter(state, c)) || FB.settlementCountyHolder(state, pid);
+    return ruledRealm(state, actor.id, reads) || FB.settlementCountyHolder(state, pid);
   }
-  FB.settlementCapacityProjection = function (state, actor) {
-    actor = actorRef(state, actor);
-    const sites = FB.directSettlements(state, actor);
+  FB.settlementCapacityProjection = function (state, actor, reads) {
+    actor = actorRef(state, actor, reads);
+    const sites = FB.directSettlements(state, actor, undefined, reads);
     // The actor is resolved already. Ask once which realm a person rules, for
     // the residence and for the realm whose techniques apply.
     const person = actor.kind === 'character' && state.chars[actor.id];
-    const reigning = person ? FB.realmIdForRulerCharacter(state, person) : null;
+    const reigning = person ? ruledRealm(state, actor.id, reads) : null;
     const home = person ? FB.characterResidence(state, person, reigning) : state.player.provinceId;
     const at = sites.length ? sites[0].provinceId : home;
     const rid = person ? reigning || FB.settlementCountyHolder(state, at) : actorRealm(state, actor, at);
@@ -225,8 +241,8 @@ window.FB = window.FB || {};
       technology:bonus, multiplier:Math.pow(1 - (FBDATA.balance.overDomainPenalty || 0.15), over),
       enforced:true, stage:'integrated' };
   };
-  FB.settlementCountyPenalty = function (state, actor) {
-    actor = actorRef(state, actor);
+  FB.settlementCountyPenalty = function (state, actor, reads) {
+    actor = actorRef(state, actor, reads);
     if (actor.kind !== 'realm') return 1;
     if (actor.id === 'player') return FB.domainPenalty(state);
     const c = FB.realmRulerCharacterSnapshot(state, actor.id);
@@ -265,14 +281,17 @@ window.FB = window.FB || {};
     } else profileCount('fiscal visibility cache hits');
     const holder = context.holder || FB.settlementHolder(state, pid, slot, visible[pid]);
     if (!holder) return null;
-    const actor = actorRef(state, holder), key = actor.kind + ':' + actor.id;
+    // Only a caller that keeps its context for one read supplies reads; without
+    // them the holder is resolved once for this projection.
+    const reads = context.reads || FB.settlementReads();
+    const actor = actorRef(state, holder, reads), key = actor.kind + ':' + actor.id;
     const capacities = context.capacities || (context.capacities = {});
     profileCount(capacities[key] ? 'fiscal capacity cache hits' : 'fiscal capacity builds');
-    const capacity = capacities[key] || (capacities[key] = FB.settlementCapacityProjection(state, actor));
+    const capacity = capacities[key] || (capacities[key] = FB.settlementCapacityProjection(state, actor, reads));
     const penalties = context.penalties || (context.penalties = {});
     if (penalties[key] === undefined) {
       profileCount('fiscal county penalty builds');
-      penalties[key] = FB.settlementCountyPenalty(state, actor);
+      penalties[key] = FB.settlementCountyPenalty(state, actor, reads);
     } else profileCount('fiscal county penalty cache hits');
     const countyPenalty = penalties[key];
     const populations = context.populations || (context.populations = {});
@@ -282,7 +301,9 @@ window.FB = window.FB || {};
     const governments = context.governments || (context.governments = {});
     const government = governments[governmentRealm] ||
       (governments[governmentRealm] = FB.governments.forRealm(state, governmentRealm));
-    const militaryOnly = !!context.militaryOnly;
+    // Either half of the quote can be left out by a context nobody reads it from;
+    // its amounts are then 0.
+    const militaryOnly = !!context.militaryOnly, accountsOnly = !!context.accountsOnly;
     const base = militaryOnly ? 0 : FB.governments.call(state, governmentRealm, 'revenue', 'settlementBase', {
       provinceId:pid, settlement:slot, shares:shares
     }, government);
@@ -293,7 +314,7 @@ window.FB = window.FB || {};
       if (FB.hasModifier(state, 'commons_uprising', pid)) support *= 1 - FB.commonsUprisingReduction(state, pid);
       input = countyInputs[pid] = { support:support,
         population:!context.baseline && FB.countyPopulationFactor ? FB.countyPopulationFactor(state, pid) : 1,
-        levy:Math.max(0, 1 + FB.modBonus(state, 'levy', pid)) };
+        levy:accountsOnly ? 0 : Math.max(0, 1 + FB.modBonus(state, 'levy', pid)) };
       profileCount('fiscal county input builds');
     } else profileCount('fiscal county input cache hits');
     const support = input.support;
@@ -304,21 +325,21 @@ window.FB = window.FB || {};
     const factor = capacity.multiplier * countyPenalty;
     const tax = base * factor, tolls = building * factor;
     const gross = tax + tolls;
-    const national = militaryOnly ? 0 : gross * FB.techBonus(state, 'tax', actorRealm(state, actor, pid));
+    const national = militaryOnly ? 0 : gross * FB.techBonus(state, 'tax', actorRealm(state, actor, pid, reads));
     const r = record(state, pid, slot);
     const delegated = holder.kind === 'character' &&
       !actorHolds(state, { kind:'realm', id:FB.settlementCountyHolder(state, pid) }, holder);
     const charter = FB.feudalCharterDef(r && r.obligations && r.obligations.charterId || 'customary_service');
     let dues = delegated ? FB.governments.call(state, governmentRealm, 'revenue', 'remittance', { amount:gross, share:charter.taxShare, kind:'settlement', provinceId:pid, settlement:slot }, government) : 0;
     if (delegated && FB.episcopalClaims) dues = FB.episcopalClaims.dues(state,pid,slot,gross,dues);
-    const rawLevy = FB.governments.call(state, governmentRealm, 'levy', 'settlementBase', {
+    const rawLevy = accountsOnly ? 0 : FB.governments.call(state, governmentRealm, 'levy', 'settlementBase', {
       provinceId:pid, settlement:slot, share:shares[slot], population:input.population,
       modifier:input.levy, buildings:bonus('levy'), support:support
     }, government);
     const levy = rawLevy * factor;
-    const levyDues = delegated ? FB.governments.call(state, governmentRealm, 'levy', 'service', { amount:levy, share:charter.levyShare }, government) : 0;
-    const specialists = (bonus('retinue') + bonus('archers')) * factor;
-    const specialistDues = delegated ? FB.governments.call(state, governmentRealm, 'levy', 'service', { amount:specialists, share:charter.levyShare }, government) : 0;
+    const levyDues = delegated && !accountsOnly ? FB.governments.call(state, governmentRealm, 'levy', 'service', { amount:levy, share:charter.levyShare }, government) : 0;
+    const specialists = accountsOnly ? 0 : (bonus('retinue') + bonus('archers')) * factor;
+    const specialistDues = delegated && !accountsOnly ? FB.governments.call(state, governmentRealm, 'levy', 'service', { amount:specialists, share:charter.levyShare }, government) : 0;
     const upkeep = militaryOnly ? 0 : bonus('upkeep');
     return { provinceId:pid, settlement:slot, holder:holder,
       countyHolderId:FB.settlementCountyHolder(state, pid),
@@ -357,7 +378,7 @@ window.FB = window.FB || {};
       profileCount('fiscal quote builds');
       return (quotes[key] = FB.settlementFiscalProjection(state, pid, slot, context));
     }
-    for (const site of FB.directSettlements(state, actor)) {
+    for (const site of FB.directSettlements(state, actor, undefined, context.reads)) {
       const a = quote(site.provinceId, site.settlement).amounts;
       result.tax += a.tax; result.tolls += a.tolls; result.upkeep += a.upkeep; result.national += a.national;
       result.countyLoss += (a.base + (a.countyPenalty * a.settlementPenalty ? a.tolls / (a.countyPenalty * a.settlementPenalty) : 0)) * (a.countyPenalty - 1);
@@ -375,8 +396,8 @@ window.FB = window.FB || {};
     return result;
   }
   FB.settlementActorFiscal = function (state, actor, context) {
-    actor = actorRef(state, actor);
-    context = context || {};
+    context = context || { reads:FB.settlementReads() };
+    actor = actorRef(state, actor, context.reads);
     return FB.aristocracy && (actor.kind === 'realm' && aristocraticFiscalRealm(state, actor.id) || FB.aristocracy.fiscalReadActive()) ? FB.aristocracy.withFiscalRead(state, context, function () {
       return settlementActorFiscal(state, actor, context);
     }) : settlementActorFiscal(state, actor, context);
@@ -396,7 +417,7 @@ window.FB = window.FB || {};
       for (const slot of Object.keys(root.counties[pid].lordships || {})) {
         const cid = root.counties[pid].lordships[slot].holderId;
         if (cid !== state.player.charId && living(state, cid) &&
-            actorRef(state, { kind:'character', id:cid }).kind === 'character') holders[cid] = true;
+            actorRef(state, { kind:'character', id:cid }, context.reads).kind === 'character') holders[cid] = true;
       }
     }
     for (const cid of Object.keys(holders).sort()) {

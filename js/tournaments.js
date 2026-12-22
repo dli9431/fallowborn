@@ -403,7 +403,8 @@ window.FB = window.FB || {};
     return s.realms.player && s.realms.player.alive ? 'player' : s.player.liege || holder(s,s.player.provinceId);
   }
   function holder(s, pid) { return s.holder && s.holder[pid] || s.owner && s.owner[pid]; }
-  function actor(s, id) { return FB.settlementActor(s, { kind:'character', id:id }); }
+  // reads: what the caller's settlement context has found out (FB.settlementReads).
+  function actor(s, id, reads) { return FB.settlementActor(s, { kind:'character', id:id }, reads); }
   function account(s, id) {
     if (player(s, id)) return s.player;
     var a = actor(s, id);
@@ -614,7 +615,7 @@ window.FB = window.FB || {};
   T.projection = function (s, id, fiscal, context) {
     // These established economic readers normalize old records. Work on a detached
     // snapshot at the quote boundary so browsing cannot rewrite an old save.
-    var a = actor(s, id), shadow;
+    var a = actor(s, id, context && context.reads), shadow;
     if (player(s, id)) {
       shadow = budgetState(s);
       var b = FB.playerCivilianBudget(shadow, undefined, false, { excludeFocus:true });
@@ -1248,7 +1249,10 @@ window.FB = window.FB || {};
     var r = T.ensure(s), period = Math.floor(s.turn / 90);
     if (r.lastSeason === period) return;
     r.lastSeason = period;
-    var ids = [s.player.charId], seen = Object.create(null), reads = {}, fiscal = FB.treasurySnapshot(s, reads);
+    // Games read neither the levies nor the office budget of a realm. The shared
+    // context ends with the list of hosts below; nothing it reads is written before.
+    var shared = { accountsOnly:true, skipOffices:true }, fiscal = FB.treasurySnapshot(s, shared);
+    var ids = [s.player.charId], seen = Object.create(null);
     seen[s.player.charId] = true;
     Object.keys(s.realms).sort().forEach(function (rid) {
       var c = FB.realmRulerCharacterSnapshot(s, rid);
@@ -1267,7 +1271,7 @@ window.FB = window.FB || {};
     ids.forEach(function (id) {
       var rows = r.samples[id] || (r.samples[id] = []), sampled = rows.length && rows[rows.length - 1].season === period;
       // The player is never picked as a host below, so a season T.samplePlayer has recorded is settled.
-      if (!sampled || id !== s.player.charId) nets[id] = T.projection(s, id, fiscal, reads);
+      if (!sampled || id !== s.player.charId) nets[id] = T.projection(s, id, fiscal, shared);
       if (!sampled) rows.push({ season:period, net:nets[id] });
       r.samples[id] = rows.slice(-4);
     });
@@ -1275,7 +1279,7 @@ window.FB = window.FB || {};
     Object.keys(r.starts).forEach(function (id) { if (!enabled[id] && !T.referencesCharacter(s,id)) delete r.starts[id]; });
     var groups = {};
     ids.filter(function (id) { return id !== s.player.charId && tier(s, id) >= 3; }).sort().forEach(function (id) {
-      var sites = FB.directSettlements(s, actor(s, id));
+      var sites = FB.directSettlements(s, actor(s, id, shared.reads), undefined, shared.reads);
       if (!sites.length) return;
       var site = sites[0], key = kingdom(site.provinceId) || 'frontier';
       (groups[key] || (groups[key] = [])).push({ id:id, site:site });

@@ -324,9 +324,14 @@
     }
   };
 
-  // One direct-holder pass. Liege receipts never get taxed recursively.
+  /* One direct-holder pass. Liege receipts never get taxed recursively.
+     settlementContext, when given, keeps the settlement quotes for the direct
+     readers of this snapshot; discard it before anything is written. With
+     accountsOnly its quotes hold no levies. With skipOffices the rows have no
+     publicOffices, so they cannot be used for a reserve. */
   FB.treasurySnapshot = function (state, settlementContext) {
-    settlementContext = settlementContext || {};
+    settlementContext = settlementContext || { accountsOnly:true };
+    if (!settlementContext.reads) settlementContext.reads = FB.settlementReads();
     return measured('fiscal snapshot', function () {
       const rows = Object.create(null), counties = Object.create(null);
       const realms = state.realms || {}, ids = Object.keys(realms).sort();
@@ -407,7 +412,7 @@
         rows[rid].administration = costs.administration;
         rows[rid].court = costs.court;
         rows[rid].government = costs.total;
-        if (FB.publicOfficeBudget) rows[rid].publicOffices = FB.publicOfficeBudget(state, rid, settlementContext);
+        if (FB.publicOfficeBudget && !settlementContext.skipOffices) rows[rid].publicOffices = FB.publicOfficeBudget(state, rid, settlementContext);
       }
       return { rows:rows, holders:counties };
     });
@@ -694,7 +699,7 @@
     return measured('seasonal settlement', function () {
       // No fiscal inputs change between the county snapshot and baron credits.
       // Discard this detached context before grants or construction can run.
-      const settlementContext = {};
+      const settlementContext = { accountsOnly:true };
       const snapshot = FB.treasurySnapshot(state, settlementContext);
       FB.settleBaronyAccounts(state, period, settlementContext);
       // Mirror the existing player's liege deduction without changing player cash.

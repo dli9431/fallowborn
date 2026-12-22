@@ -519,6 +519,17 @@ before any grant or building changes can occur, then discard their context. Quot
 county-input build/hit counters expose this reuse in the local profiler. No gameplay
 eligibility or technology gate changes are introduced.
 
+A context made for accounts (accountsOnly) is the counterpart of the military one: it
+skips the levy, its service, the specialists and the levy modifier, and those amounts are
+0 in its quotes. The seasonal settlement, the games season and a snapshot asked for
+without a context use it. The games season also leaves out the office budget
+(skipOffices), so its rows have no publicOffices and cannot set a reserve.
+FB.settlementReads holds what one such read has already found out, the realm each person
+rules and the settlements each actor holds. A treasury snapshot puts it in its context,
+and settlementActor, directSettlements, settlementCapacityProjection and
+settlementCountyPenalty take it as an optional last argument. Without it they look again.
+It is discarded with the context. Its lists are shared, so readers must not change them.
+
 
 Annual construction and public distributions can share the full treasury snapshot
 when the construction pass buys nothing. The snapshot is created after annual

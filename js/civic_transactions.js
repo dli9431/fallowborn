@@ -230,7 +230,7 @@
   };
   var snapshot = FB.treasurySnapshot;
   FB.treasurySnapshot = function (s,context) {
-    var out = snapshot(s,context), fiscalContext = context || {}, transfers = [];
+    var fiscalContext = context || { accountsOnly:true }, out = snapshot(s,fiscalContext), transfers = [];
     Object.keys(s.authority && s.authority.governments || {}).forEach(function (rid) {
       var r = V.row(s,rid); if (!r || !out.rows[rid]) return;
       r.rights.forEach(function (right) {
