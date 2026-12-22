@@ -3,6 +3,22 @@
   "sourceSha256": "503cca79163ba9eb237693c3da34d2b2c3fa9fb6c77f24a1d3e2e1d8a04f8c27",
   "patches": [
     {
+      "current": "      // a community or city stays holder; only control of its county is won\n      const kept = !!FB.governments.support && FB.governments.support.keepsCounty(state, pid);\n",
+      "reference": ""
+    },
+    {
+      "current": "      if (state.holder && !kept) state.holder[pid] = 'player'; // the player's own demesne",
+      "reference": "      if (state.holder) state.holder[pid] = 'player'; // the player's own demesne"
+    },
+    {
+      "current": "      if (!kept && p.provs.indexOf(pid) < 0) p.provs.push(pid);",
+      "reference": "      if (p.provs.indexOf(pid) < 0) p.provs.push(pid);"
+    },
+    {
+      "current": "      if (kept) FB.news(state, FB.msg('news.war.conquest_controlled',\n        '🏰 You win control of {province}. Its local government stays in place.', { province: FB.world.byId[pid].name }));\n      else FB.news(state, FB.msg('news.war.conquest',",
+      "reference": "      FB.news(state, FB.msg('news.war.conquest',"
+    },
+    {
       "current": "  /* Identities and attached world stories of one resolved world, read from\n     the given registry alone. A composition uses it to show that its world\n     needs no story which only an optional start would supply. */\n  FB.bookmarkWorldRequirementFaults = function (definition, storyContext) {\n    definition = preparedDefinition(resolveBookmarkRevision(definition));\n    var context = bookmarkRequirementContext(definition, FB.resolveBookmarkPlatform(definition), storyContext);\n    context.worldRequirements();\n    return context.errors;\n  };\n",
       "reference": ""
     },
