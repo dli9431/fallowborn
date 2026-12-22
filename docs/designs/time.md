@@ -120,6 +120,8 @@ A day can also be done phase by phase: `start` fixes the campaign, the phase lis
 and the day's read token without running anything, `step` runs the next phase that
 applies and says whether more may follow, and `finish` runs the rest and returns the
 day's result. `run`, which `G.passDay(opts)` uses, does all three at once.
+`seasonalNext` tells from mode and cadence alone whether the next phase in line is
+seasonal or yearly, without asking its condition.
 
 `G.passDay(opts, pauseDay)` may leave a day open: `pauseDay` is asked after each
 phase, and when it says true the call returns `open` and the next such call goes on
@@ -133,7 +135,8 @@ opens until the timers its handlers started have run. A repeated F key is exempt
 since it only asks for the skip in progress. Called from inside a phase of the open
 day it does nothing, so the seasonal autosave stores the same moment as before. A
 phase that throws ends its day and pauses the game. A day that something else
-finished still returns its result to the caller that left it open.
+finished still returns its result to the caller that left it open. Only fast-forward
+passes `pauseDay`; the ordinary clock and every deed do a whole day at once.
 
 Readers that run on a timer, a frame or a hover must not look at half a day either,
 since a lookup could fill a cache of that turn too early. They wait while
@@ -673,7 +676,8 @@ next due date, and materialized ruler synchronization reuses each ruler
 projection within a pass. These retained paths never batch RNG-bearing
 mechanics or move expiry boundaries; focus, travel, armies, events, and dated
 transitions keep their ordinary per-day order. The player-facing skip is
-frame-sliced to an eight-millisecond budget (and at most six days per frame as a
+frame-sliced between the phases of a day, to a budget of 12 milliseconds of daily
+work or 40 milliseconds of seasonal work (and at most six days per frame as a
 coarse-timer safeguard), with per-day UI refresh requests,
 political-map base
 rebuilds, canvas renders, transient Chronicle-news toasts, and the replaceable
@@ -987,10 +991,15 @@ Unjust-war debt separately recovers in twelve equal annual steps, measured in
 360-day years from its latest declaration refresh. There is no personal score
 to decay or halve on succession.
 
-Fast-forward retains the six-day coarse-timer cap and yields after eight milliseconds
-of daily work. It checks events, death, pause and season boundaries after each day;
-only the amount of work before the next animation frame changes. A single expensive
-day can exceed that budget because the authoritative tick remains synchronous.
+Fast-forward retains the six-day coarse-timer cap and yields after 12 milliseconds
+of work, looked at after every phase, so one day may take several frames. A seasonal
+or yearly phase never starts in a frame that has already done daily work: it waits for
+the next one, which may then use 40 milliseconds. The larger budget keeps the last day
+of a season from spending most of its time waiting for frames. A single phase is never
+interrupted and can exceed either budget. Events, death, pause and season boundaries
+are still checked after each whole day: a day that is open goes on to its end even when
+the game was paused meanwhile, and its result is collected before the skip stops. A
+frame in which no day may open, because an input is being handled, counts as no day.
 
 
 ## Local fast-forward timing
@@ -1021,6 +1030,9 @@ Each completed burst prints a report and function table; `fastForwardTiming.last
 retains only the latest report. elapsedMs includes frame waits and synchronous final
 UI refresh. betweenBatchesMs includes browser scheduling and any other browser work
 between batches; it is not necessarily idle CPU time. simulationMs measures passDay.
+One day may take several passDay calls, so the calls of that row count pieces of days
+and its maxMs is the longest piece; `days` counts the days. The rest of a day that an
+input or a save finishes is not in that row.
 Rows report calls, inclusive totalMs, exclusive selfMs and maximum call duration.
 Inclusive rows must not be added together: save serialization, for example, is also
 inside autosave and the enclosing day. Untimed work remains in its parent's selfMs.

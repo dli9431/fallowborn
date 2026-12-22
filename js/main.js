@@ -5241,7 +5241,7 @@ FB.CHANGELOG = [
           version:FB.VERSION, observe:!!G.observe,
           workload:{ start:workloadStart, end:workloadEnd },
           rows:rows, counters:counters,
-          note:'Rows are inclusive totals; selfMs excludes timed children. Workload snapshots run only at burst boundaries. Host-days count daily supply-pass visits. Waiting includes browser work. Deferred paint and IndexedDB completion are not measured.'
+          note:'Rows are inclusive totals; selfMs excludes timed children. Simulation calls count the pieces of days done in one go, not days; the rest of a day that an input or a save finishes is not in that row. Workload snapshots run only at burst boundaries. Host-days count daily supply-pass visits. Waiting includes browser work. Deferred paint and IndexedDB completion are not measured.'
         };
         G.fastForwardTiming.last = report;
         if (window.console) {
@@ -5335,11 +5335,14 @@ FB.CHANGELOG = [
   });
 
   /* Fast-forward until something happens: an event, a new season, or death.
-     The simulation remains one authoritative day at a time, but a whole
-     autoresolved season must not monopolize the browser's main thread. */
-  // Leave room for input and paint without forcing a five-millisecond day
-  // to occupy an entire animation frame by itself.
-  const FAST_FORWARD_FRAME_BUDGET = 8;
+     The simulation remains one authoritative day at a time, but neither a whole
+     autoresolved season nor the last day of one may monopolize the browser's
+     main thread, so a day can go on in the next frame after any of its phases. */
+  // Milliseconds of ordinary daily work before the page gets a frame.
+  const FAST_FORWARD_FRAME_BUDGET = 12;
+  /* The same once seasonal or yearly phases run. Every frame given away costs
+     the skip some waiting, and that work is many times an ordinary day. */
+  const FAST_FORWARD_SEASON_BUDGET = 40;
   /* The time budget is the primary responsiveness guard. A two-day cap added
      a 45-frame floor to a quiet season, so retain a modest coarse-timer cap
      without forcing cheap days to wait for dozens of paints. */
@@ -5368,6 +5371,9 @@ FB.CHANGELOG = [
   G.skipAhead = function () {
     if (G.fastForwarding ||
         (FB.ui && FB.ui.coachmarkOpen && FB.ui.coachmarkOpen())) return;
+    // An uncollected result of an earlier skip would end this one at once.
+    G.finishOpenDay();
+    openDay = null;
     /* The button and F pause the ordinary ticker before entering this
        burst. Clear only that existing pause so a new pause raised
        by a coachmark remains distinguishable and can still stop the skip. */
@@ -5398,7 +5404,11 @@ FB.CHANGELOG = [
     function runFastForwardChunk() {
       if (timing) timing.batch();
       try {
-        if (G.paused || !FB.state || FB.state.player.dead) {
+        /* A day this skip left open is done to its end, and one that something
+           else finished meanwhile still owes its result, before a pause or a
+           death counts: a whole day in one go ended the same way. */
+        const owed = !!openDay && openDay.state === FB.state;
+        if (!owed && (G.paused || !FB.state || FB.state.player.dead)) {
           finishFastForward();
           return;
         }
@@ -5406,17 +5416,25 @@ FB.CHANGELOG = [
           ? function () { return window.performance.now(); }
           : function () { return Date.now(); };
         const started = now();
+        // Seasonal work starts only in a frame of its own, with the longer budget.
+        const seasonal = owed && FB.dayPhases.seasonalNext(openDay);
+        const budget = seasonal ? FAST_FORWARD_SEASON_BUDGET : FAST_FORWARD_FRAME_BUDGET;
+        const pauseDay = function (day) {
+          return now() - started >= budget || (!seasonal && FB.dayPhases.seasonalNext(day));
+        };
         let daysThisFrame = 0;
         while (daysLeft > 0) {
+          const r = G.passDay({ liveTick:true, deferUi:true }, pauseDay);
+          // Unfinished, or held back while an input is handled: not a day yet.
+          if (r === 'open') break;
           daysLeft--;
           daysThisFrame++;
-          const r = G.passDay({ liveTick:true, deferUi:true });
           if (r !== 'day' || G.paused) {
             finishFastForward(r || 'blocked');
             return;
           }
           if (daysThisFrame >= FAST_FORWARD_MAX_DAYS_PER_FRAME ||
-              now() - started >= FAST_FORWARD_FRAME_BUDGET) break;
+              now() - started >= budget) break;
         }
         if (daysLeft <= 0) {
           finishFastForward();

@@ -43,6 +43,21 @@ window.FB = window.FB || {};
          its complete validation. A day started inside another shares its token. */
       read:FB.dayRead || {} };
   };
+  // Mode and cadence only: a phase's own condition is asked once, when it is due.
+  function due(phase, c) {
+    if (phase.mode !== 'both' && phase.mode !== (c.game.observe ? 'observe' : 'play')) return false;
+    if (phase.cadence !== 'daily' && !c.seasonBoundary) return false;
+    return phase.cadence !== 'newYear' || c.newYear;
+  }
+  /* Whether the next phase in line is a seasonal or yearly one. Read-only; that
+     phase may still be passed over when its condition says no. */
+  D.seasonalNext = function (day) {
+    if (day.done) return false;
+    for (let i = day.next; i < day.phases.length; i++) {
+      if (due(day.phases[i], day.context)) return day.phases[i].cadence !== 'daily';
+    }
+    return false;
+  };
   /* Run the next phase that applies, asking its conditions right before it.
      True while the day may have more to do. A phase that throws ends the day. */
   D.step = function (day) {
@@ -53,9 +68,7 @@ window.FB = window.FB || {};
     try {
       while (day.next < day.phases.length) {
         const phase = day.phases[day.next++];
-        if (phase.mode !== 'both' && phase.mode !== (c.game.observe ? 'observe' : 'play')) continue;
-        if (phase.cadence !== 'daily' && !c.seasonBoundary) continue;
-        if (phase.cadence === 'newYear' && !c.newYear) continue;
+        if (!due(phase, c)) continue;
         if (phase.condition && !phase.condition(s, p, c)) continue;
         phase.run(s, p, c);
         more = !c.stopped && day.next < day.phases.length;

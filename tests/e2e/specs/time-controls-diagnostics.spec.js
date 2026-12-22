@@ -3,6 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'data/events_tutorial.js',
   'js/main.js',
+  'js/day_phases.js',
   'js/wars.js',
   'js/ui_wars.js',
   'data/actions.js',
@@ -38,7 +39,7 @@ test.beforeEach(async function ({ page }, testInfo) {
   await openTitle(page, testInfo);
 });
 
-test('fast-forward uses eight-millisecond slices and stops immediately at a boundary', async function ({ page }) {
+test('fast-forward uses twelve-millisecond slices and stops immediately at a boundary', async function ({ page }) {
   await startDeterministicGame(page);
   const result = await page.evaluate(function () {
     const game = FB.game, originalDay = game.passDay, originalFrame = window.requestAnimationFrame;
@@ -65,11 +66,93 @@ test('fast-forward uses eight-millisecond slices and stops immediately at a boun
       game.fastForwarding = false; game.paused = true;
     }
   });
-  expect(result.slices).toEqual([2, 2, 1]);
+  expect(result.slices).toEqual([3, 2]);
   expect(result.finished).toBe(1);
   expect(result.paused).toBe(true);
   expect(result.running).toBe(false);
   expect(result.options).toEqual(Array.from({ length:5 }, function () { return { liveTick:true, deferUi:true }; }));
+});
+
+test('a skip over a year end spreads its last day over frames and ends like whole days', async function ({ page }) {
+  await startDeterministicGame(page);
+  const result = await page.evaluate(function () {
+    const g = FB.game, passDay = g.passDay, frame = window.requestAnimationFrame;
+    const finished = FB.ui.fastForwardFinished, coachmark = FB.ui.coachmarkOpen, pick = FB.pickDailyEvents;
+    const originalNow = Object.getOwnPropertyDescriptor(performance, 'now');
+    const automation = g.auto.all;
+    let callbacks = [], results = [], clock = 0, clockStep = 0, ended = 0;
+    // Starting a skip records that this life has let time flow.
+    FB.state.player.flags.tut_unpause = 1;
+    FB.state.slotDays = []; FB.state.eventQueue = [];
+    // Every run starts from the same restored save, so load repairs are equal.
+    FB.save.restore(JSON.parse(FB.save.serialize()));
+    const initial = FB.save.serialize();
+    function stage() {
+      FB.save.restore(JSON.parse(initial));
+      // Stage the last three days of the first winter directly.
+      FB.state.turn = 357;
+      FB.state.date = { year:867, season:3, day:88 };
+      callbacks = []; results = []; ended = 0;
+    }
+    function capture() {
+      return JSON.stringify({ state:FB.state, rng:FB.getRngState(), uid:FB.getUidCounter() });
+    }
+    function frames(until) {
+      let count = 0;
+      while (callbacks.length && g.fastForwarding && count++ < 2000 && !(until && until())) callbacks.shift()();
+    }
+    try {
+      g.auto.all = true;
+      FB.pickDailyEvents = function () { return []; };
+      stage();
+      const whole = [];
+      while (whole.length < 3) whole.push(g.passDay({ liveTick:true, deferUi:true }));
+      const expected = capture(), date = Object.assign({}, FB.state.date);
+
+      Object.defineProperty(performance, 'now', { configurable:true, value:function () { clock += clockStep; return clock; } });
+      window.requestAnimationFrame = function (callback) { callbacks.push(callback); return callbacks.length; };
+      FB.ui.coachmarkOpen = function () { return false; };
+      FB.ui.fastForwardFinished = function () { ended++; };
+      g.passDay = function () {
+        const value = passDay.apply(g, arguments);
+        results.push(value);
+        return value;
+      };
+
+      // Time stands still: only the seasonal work asks for a frame of its own.
+      stage(); clockStep = 0; g.skipAhead(); frames();
+      const still = { results:results, same:capture() === expected, ended:ended, running:g.fastForwarding };
+
+      // Every phase uses up its frame.
+      stage(); clockStep = 50; g.skipAhead(); frames();
+      const slow = { days:results.filter(function (value) { return value !== 'open'; }),
+        open:results.length - 3 > 60, same:capture() === expected, ended:ended, running:g.fastForwarding };
+
+      // A pause in the middle of a day completes that day and ends the skip.
+      stage(); g.skipAhead();
+      frames(function () { return FB.state.turn === 358 && g.dayOpen(); });
+      const half = g.dayOpen();
+      g.setPaused(true);
+      const completed = !g.dayOpen();
+      frames();
+      const pause = { half:half, completed:completed, turn:FB.state.turn, ended:ended,
+        days:results.filter(function (value) { return value !== 'open'; }),
+        running:g.fastForwarding, paused:g.paused };
+      return { whole:whole, date:date, still:still, slow:slow, pause:pause };
+    } finally {
+      g.passDay = passDay; window.requestAnimationFrame = frame; FB.pickDailyEvents = pick;
+      FB.ui.fastForwardFinished = finished; FB.ui.coachmarkOpen = coachmark;
+      if (originalNow) Object.defineProperty(performance, 'now', originalNow); else delete performance.now;
+      g.auto.all = automation; g.fastForwarding = false; g.paused = true;
+    }
+  });
+  const days = ['day', 'day', 'season'];
+  expect(result.whole).toEqual(days);
+  expect(result.date).toEqual({ year:868, season:0, day:1 });
+  expect(result.still).toEqual({ results:['day', 'day', 'open', 'season'], same:true, ended:1, running:false });
+  expect(result.slow).toEqual({ days:days, open:true, same:true, ended:1, running:false });
+  expect(result.pause).toEqual({ half:true, completed:true, turn:358, ended:1, days:['day'],
+    running:false, paused:true });
 });
 
 
@@ -106,7 +189,7 @@ test('regular days and fast-forward never activate the profiler by default', asy
       g.passDay({ liveTick:true });
       g.skipAhead();
       let frames = 0;
-      while (callbacks.length && g.fastForwarding && frames++ < 200) callbacks.shift()();
+      while (callbacks.length && g.fastForwarding && frames++ < 3000) callbacks.shift()();
       return { defaults:defaults, normalCalls:normalCalls, burstCalls:burstCalls,
         completed:!g.fastForwarding, activeRecorder:activeRecorder, wrapped:wrapped,
         enabled:timing.isEnabled(), report:timing.last, reports:reports,

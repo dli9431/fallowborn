@@ -152,13 +152,22 @@ test('a day done phase by phase matches a whole day and names one read token onl
 
         begin({ registerLate:true });
         const day = D.start(), idle = trace.length === 0 && FB.dayRead === null, steps = [];
+        // Whether the next phase in line is seasonal, asked without its condition.
+        let asked = false;
+        function seasonalNext() {
+          const before = reads.length, answer = D.seasonalNext(day);
+          asked = asked || reads.length !== before;
+          return answer;
+        }
+        const seasonal = [seasonalNext()];
         let more = true, restored = true;
         while (more) {
           more = D.step(day);
           restored = restored && FB.dayRead === null;
           steps.push(trace.length);
+          seasonal.push(seasonalNext());
         }
-        const stepped = { idle:idle, steps:steps, restored:restored, oneToken:oneToken(),
+        const stepped = { idle:idle, steps:steps, seasonal:seasonal, asked:asked, restored:restored, oneToken:oneToken(),
           ownToken:reads[0] !== runToken, again:D.step(day), result:D.finish(day), trace:trace };
         return { run:run, rest:rest, failed:failed, stepped:stepped };
       } finally { FB.state = state; FB.dayRead = outer; }
@@ -167,7 +176,7 @@ test('a day done phase by phase matches a whole day and names one read token onl
       rest:{ before:['open'], result:'done', trace:['open', 'prepare', 'ready', 'stop'] },
       failed:{ thrown:true, restored:true, more:false, trace:['open', 'prepare', 'ready'] },
       // The late phase joins only the nested day, which starts after it registers.
-      stepped:{ idle:true, steps:[1, 2, 3, 9, 10], restored:true, oneToken:true, ownToken:true,
+      stepped:{ idle:true, steps:[1, 2, 3, 9, 10], seasonal:[false, false, true, false, false, false], asked:false, restored:true, oneToken:true, ownToken:true,
         again:false, result:'done',
         trace:['open', 'prepare', 'ready', 'open', 'prepare', 'late', 'ready', 'stop', 'nested', 'stop'] }
     });

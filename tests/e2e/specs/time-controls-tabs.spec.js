@@ -162,9 +162,11 @@ test('fast-forward matches individual days and avoids invariant repair loops',
     const yieldedMidSkip = await page.evaluate(function () {
       return new Promise(function (resolve) {
         document.getElementById('btn-skip').click();
-        requestAnimationFrame(function () {
+        // A slow first day may need more than one frame to turn the date.
+        requestAnimationFrame(function look() {
           const stored = window.__fastForwardSpec;
           const progressed = FB.state.turn - stored.startTurn;
+          if (FB.game.fastForwarding && progressed === 0) { requestAnimationFrame(look); return; }
           resolve(FB.game.fastForwarding && progressed > 0 && progressed < 90);
         });
       });
