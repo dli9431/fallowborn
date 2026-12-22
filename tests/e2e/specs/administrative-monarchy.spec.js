@@ -444,6 +444,31 @@ test('AI uses its own purse, one commission per season and canonical authority o
   expect(result).toEqual({offices:1,payer:5,player:true,source:true,land:true});
 });
 
+test('a court reviews nobody for a filled post and still fills the next one', async function ({page},testInfo) {
+  await start(page,testInfo); await prepare(page,'abbasid');
+  const result = await page.evaluate(function () {
+    const s = FB.state, a = ADMIN;
+    const c = FB.makeCharacter(s,{id:'admin_ai_applicant',name:'Local clerk',sex:'m',culture:'arabic',religion:'sunni',born:s.date.year-24,station:1});
+    c.homeProvinceId = a.pid; s.chars[c.id] = c;
+    FB.SKILLS.forEach(function (skill) { c.skills[skill]=20; });
+    FB.publicAdministrationAI(s,a.rid);
+    const first = s.authority.appointments.filter(function (r) { return r.publicTerms && r.institutionId === a.rid; })[0];
+    // The post dates from an earlier season, so the court may decide again.
+    first.startTurn -= 90;
+    const quote = FB.publicAppointmentQuote, asked = {filled:0,open:0};
+    FB.publicAppointmentQuote = function (state,actor,input) {
+      const filled = input.officeId === first.officeId && input.scope.kind === first.scope.kind && input.scope.id === first.scope.id;
+      asked[filled ? 'filled' : 'open']++;
+      return quote.apply(this,arguments);
+    };
+    try { FB.publicAdministrationAI(s,a.rid); } finally { FB.publicAppointmentQuote = quote; }
+    const refused = quote(s,FB.political.realmReference(a.rid),{institutionId:a.rid,officeId:first.officeId,
+      holderId:c.id,scope:first.scope,provinceId:first.publicTerms.source.provinceId});
+    return {filled:asked.filled,open:asked.open > 0,refused:!refused.allowed,offices:FB.publicOfficeRows(s,a.rid).length};
+  });
+  expect(result).toEqual({filled:0,open:true,refused:true,offices:2});
+});
+
 test('save records round trip without payment, malformed terms fail before adoption, and old 800 forms stay stored', async function ({page},testInfo) {
   await start(page,testInfo); await prepare(page,'abbasid');
   const result = await page.evaluate(function () {

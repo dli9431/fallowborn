@@ -68,6 +68,53 @@ for (const kind of ['faith', 'culture']) {
   });
 }
 
+test('daily maternal discovery lists the family once until it changes and still finds every relative', async function ({ page }) {
+  const result = await page.evaluate(function () {
+    const s = FB.state, p = s.player, me = s.chars[p.charId], kin = FB.kinOf, turn = s.turn, outer = FB.dayRead;
+    me.culture = 'german';
+    const ids = ['child', 'spouse', 'housemate'].map(function (name) {
+      return FB.createCulture(s, { name:'Maternal ' + name, parent:'nubian' });
+    });
+    function person(culture, sex) {
+      return FB.makeCharacter(s, { sex:sex, born:s.date.year - 25, culture:culture, religion:me.religion, traitsN:0 });
+    }
+    function day() { s.turn++; FB.dayRead = {}; FB.learnMaternalCustoms(s); }
+    function source(i) { const row = s.maternalCustomKnowledge && s.maternalCustomKnowledge[ids[i]]; return row ? row.source : null; }
+    const child = person(ids[0], 'f'), wife = person(ids[1], me.sex === 'f' ? 'm' : 'f'), housemate = person(ids[2], 'm');
+    let lists = 0;
+    FB.kinOf = function () { lists++; return kin.apply(this, arguments); };
+    const out = {};
+    try {
+      day(); lists = 0;
+      day(); day();
+      out.quiet = lists; out.before = [source(0), source(1), source(2)];
+      me.childrenIds = (me.childrenIds || []).concat(child.id);
+      child[me.sex === 'f' ? 'motherId' : 'fatherId'] = me.id;
+      child.dead = true;
+      FB.touchFamily();
+      day();
+      out.deadChild = source(0);
+      child.dead = false;
+      day();
+      out.child = source(0);
+      // A further spouse is found through that spouse's own link.
+      wife.spouseId = me.id;
+      FB.touchFamily();
+      day();
+      out.spouse = source(1);
+      // An inherited housemate is found without any new family link.
+      p.inheritedHouseholdIds = (p.inheritedHouseholdIds || []).concat(housemate.id);
+      delete s.maternalCustomKnowledge[ids[2]];
+      const joins = FB.householdMembers(s).some(function (c) { return c.id === housemate.id; });
+      day();
+      out.housemate = (source(2) === 'household') === joins;
+      return out;
+    } finally { FB.kinOf = kin; FB.dayRead = outer; s.turn = turn; }
+  });
+  expect(result).toEqual({ quiet:0, before:[null, null, null], deadChild:null, child:'family_contact',
+    spouse:'household', housemate:true });
+});
+
 test('maternal discovery shares contact reads and learns fresh same-day contacts without rerolling', async function ({ page }) {
   const result = await page.evaluate(function () {
     const s = FB.state, p = s.player, me = s.chars[p.charId];
@@ -112,9 +159,10 @@ test('maternal discovery shares contact reads and learns fresh same-day contacts
   expect(result.first[1]).toMatchObject({ source:'network' });
   expect(result.first[2]).toBeNull();
   expect(result.calls).toEqual([1, 1, 1]);
-  // Household projection itself can consult Kin once in addition to the contact list.
+  // The household is listed only when a housemate could have the culture; that
+  // listing can itself consult Kin once in addition to the contact list.
   expect(result.counts.kin).toBeLessThanOrEqual(2);
-  expect(result.counts.household).toBe(1);
+  expect(result.counts.household).toBeLessThanOrEqual(1);
   expect(result.counts.lieges).toBeLessThanOrEqual(1);
   expect(result.later).toMatchObject({ source:'network' });
   expect(result).toMatchObject({ retained:true, pure:true, rngSame:true });

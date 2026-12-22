@@ -959,6 +959,28 @@ test('AI justice resolves at most two new actions and does not repeat within a s
   expect(result).toEqual({ remaining:1, unchanged:true, closed:2 });
 });
 
+test('the seasonal search for arbitrary arrests reads the jurisdiction of cruel people only', async function ({ page }) {
+  const result = await page.evaluate(function () {
+    const s = FB.state, f = window.justiceFixture, actor = FB.materializeRealmRuler(s, f.enemy);
+    Object.keys(s.chars).forEach(function (id) { s.chars[id].traits = []; });
+    const eligible = FB.justiceRulerEligible, chance = FB.chance;
+    let asked = [], rolls = 0;
+    FB.justiceRulerEligible = function (state, id) { asked.push(id); return eligible.apply(this, arguments); };
+    FB.chance = function (n) { if (n === 0.10) rolls++; return false; };
+    function season() { asked = []; rolls = 0; s.justice.offenses = []; delete s.justice.lastSeason; FB.justiceSeason(s);
+      return { asked:asked.indexOf(actor.id) >= 0, rolls:rolls }; }
+    try {
+      FB.justiceSeason(s);
+      const mild = season();
+      actor.traits = ['cruel'];
+      const cruel = season();
+      s.justice.arbitrary[actor.id] = s.turn + 1;
+      return { mild:mild, cruel:cruel, waiting:season() };
+    } finally { FB.justiceRulerEligible = eligible; FB.chance = chance; }
+  });
+  expect(result).toEqual({ mild:{ asked:false, rolls:0 }, cruel:{ asked:true, rolls:1 }, waiting:{ asked:false, rolls:0 } });
+});
+
 test('the player heir inherits judicial prisoners and the old court cases', async function ({ page }) {
   const result = await page.evaluate(function () {
     const s = FB.state, f = window.justiceFixture, oldChance = FB.chance;

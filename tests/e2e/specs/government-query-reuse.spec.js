@@ -944,6 +944,36 @@ test('resolver cache matches fallback stamps, same-turn changes and existing in-
   expect(result.early).toEqual({problems:0,strategyIds:0,profiles:0});
 });
 
+test('realms of one form share a single validation only inside a simulated day', async function ({page},info) {
+  await openGame(page,info); await injectResolver(page);
+  const result=await page.evaluate(function () {
+    const H=GOV_RESOLVER,R=GOV_RESOLVER_REFERENCE,G=FB.governments,forms=FBDATA.governmentForms,outer=FB.dayRead;
+    const s={turn:0,realms:{},authority:{governments:{}}};
+    ['a','b','c','bad','worse'].forEach(function (rid) {
+      s.realms[rid]={alive:true};
+      s.authority.governments[rid]={formId:rid==='bad' || rid==='worse' ? 'resolver_bad' : 'regnum'};
+    });
+    FBDATA.governmentForms=Object.assign({},forms,{resolver_bad:Object.assign({},H.copy(forms.regnum),{holders:'absent'})});
+    function counted() {
+      G.invalidate(); R.invalidate();
+      return H.measure(function () { return Object.keys(s.realms).map(function (rid) { return G.forRealm(s,rid); }); });
+    }
+    function problems() { const m=counted(); Object.keys(s.realms).forEach(function (rid) { H.compare(s,rid); }); return m.counts.problems; }
+    try {
+      const outside=problems();
+      FB.dayRead={}; const inside=problems();
+      // A replaced definition and an explicit invalidation are both seen the same day.
+      G.forRealm(s,'a');
+      FBDATA.governmentForms.regnum=Object.assign({},forms.regnum);
+      const replaced=H.measure(function () { return G.forRealm(s,'a') && G.forRealm(s,'b'); }).counts.problems;
+      FB.dayRead={}; s.turn=1;
+      const nextDay=H.measure(function () { return G.forRealm(s,'a') && G.forRealm(s,'c'); }).counts.problems;
+      return {outside:outside,inside:inside,replaced:replaced,nextDay:nextDay,invalid:G.forRealm(s,'worse')};
+    } finally { FB.dayRead=outer; FBDATA.governmentForms=forms; G.invalidate(); R.invalidate(); }
+  });
+  expect(result).toEqual({outside:5,inside:2,replaced:1,nextDay:1,invalid:null});
+});
+
 test('resolver keeps delegated references, registry contracts, callback order and exception recovery', async function ({page},info) {
   await openGame(page,info); await injectResolver(page);
   const result=await page.evaluate(function () {

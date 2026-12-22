@@ -15,20 +15,21 @@
     var form = FB.governments.forRealm(s, rid);
     return !!(form && form.use.succession.delegatedLeadership);
   };
+  function sitting(s, r, m) {
+    if (m.principal.kind === 'character') return !!person(s, m.principal.id);
+    return r.scopes.indexOf(m.principal.id) >= 0;
+  }
   C.members = function (s, rid) {
     var r = C.row(s, rid);
-    return r ? r.members.filter(function (m) {
-      if (m.principal.kind === 'character') return !!person(s, m.principal.id);
-      return r.scopes.indexOf(m.principal.id) >= 0;
-    }).map(copy) : [];
+    return r ? r.members.filter(function (m) { return sitting(s, r, m); }).map(copy) : [];
   };
   C.delegate = function (s, rid) {
     var r = C.row(s, rid), p = C.profile(s, rid), m = r && r.mandate;
-    return C.isDelegated(s, rid) && p && m && C.members(s, rid).length === r.members.length && m.status === 'active' && (m.endTurn === null || s.turn < m.endTurn) &&
+    return C.isDelegated(s, rid) && p && m && r.members.every(function (seat) { return sitting(s, r, seat); }) && m.status === 'active' && (m.endTurn === null || s.turn < m.endTurn) &&
       C.eligible(s, rid, m.delegateId).allowed ? person(s, m.delegateId) : null;
   };
-  C.eligible = function (s, rid, cid) {
-    var r = C.row(s, rid), p = C.profile(s, rid), c = person(s, cid), reason = null;
+  function ineligible(s, r, p, c, cid) {
+    var reason = null;
     if (!r || !p || !c) reason = 'missing_person';
     else if (r.scopes.indexOf(cid === s.player.charId ? s.player.provinceId : c.homeProvinceId) < 0) reason = 'not_local';
     else if (s.date.year - c.born < p.eligibility.minAge) reason = 'minor';
@@ -37,6 +38,10 @@
     else if (Object.keys(p.eligibility.skills).some(function (k) {
       return (FB.skillSnapshot ? FB.skillSnapshot(s, c, k) : Number(c.skills && c.skills[k]) || 0) < p.eligibility.skills[k];
     })) reason = 'skills';
+    return reason;
+  }
+  C.eligible = function (s, rid, cid) {
+    var p = C.profile(s, rid), c = person(s, cid), reason = ineligible(s, C.row(s, rid), p, c, cid);
     return { allowed:!reason, reason:reason, facts:c && p ? {
       born:c.born, home:cid === s.player.charId ? s.player.provinceId : c.homeProvinceId,
       unfree:!!c.unfree, service:Number(c.career && c.career.experience) || 0,
@@ -44,7 +49,9 @@
     } : null };
   };
   C.candidates = function (s, rid) {
-    return Object.keys(s.chars || {}).filter(function (id) { return C.eligible(s, rid, id).allowed; }).sort().slice(0, MAX_CANDIDATES);
+    // Everyone is asked and nearly all refused, so only the reason is worked out.
+    var r = C.row(s, rid), p = C.profile(s, rid);
+    return Object.keys(s.chars || {}).filter(function (id) { return !ineligible(s, r, p, person(s, id), id); }).sort().slice(0, MAX_CANDIDATES);
   };
   function treasury(s, rid, cid) {
     return cid === s.player.charId ? Math.max(0, Number(s.player.gold) || 0) : FB.treasuryAvailable(s, rid);

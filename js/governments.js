@@ -199,7 +199,18 @@ window.FB = window.FB || {};
     lastRealmState = state; lastRealmCache = cache;
     var row = cache.realms[rid], definition = FBDATA.governmentForms[id];
     if (!row || row.id !== id || row.definition !== definition) {
-      var resolved = !G.problems(id).length ? resolvedForm(id) : null;
+      var day = FB.dayRead, shared = null, resolved;
+      // No definition can change inside one simulated day, so the realms of one
+      // form share its rules there instead of each checking the form again.
+      if (day) {
+        if (cache.day !== day) { cache.day = day; cache.resolved = Object.create(null); }
+        shared = cache.resolved[id];
+      }
+      if (shared && shared.definition === definition) resolved = shared.rules;
+      else {
+        resolved = !G.problems(id).length ? resolvedForm(id) : null;
+        if (day) cache.resolved[id] = { definition:definition, rules:resolved };
+      }
       row = cache.realms[rid] = { id:id, definition:definition, resolved:resolved };
       if (FB.game && FB.game._fastForwardTiming)
         FB.game._fastForwardTiming.count('Government strategy resolutions');

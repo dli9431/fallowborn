@@ -995,6 +995,12 @@
       s.mobilePastures || null,t.countyId && [s.realms[s.holder[t.countyId]],
         FB.treasuryAvailable(s,s.holder[t.countyId])]]);
   }
+  /* The signature tells a later commit that the campaign has changed since its
+     review. enact commits at once or drops the review, so there a refusal goes
+     without one ('allowed'), and so does a decision that M.apply takes as it was
+     reviewed ('none'). Every other review is signed ('all'). */
+  var signing = 'all';
+  function takenAsReviewed(action) { return action === 'pledge' || action === 'assent' || action === 'propose'; }
   /* All requests, including AI requests, carry an actual acting principal.
      Refused and stale reviews have no side effects, UID use or RNG draws. */
   M.quote = function (s, request) {
@@ -1027,8 +1033,13 @@
     // An explicit command query identifies its own institution. General
     // character-to-realm lookup deliberately retains a landed home office.
     var leader=!!commander && !!request.actor && (request.actor.kind==='character' ? request.actor.id===commander.id : ar===rid);
-    q.signature = stamp(s, rid, t, request.actor);
+    if (signing === 'all') q.signature = stamp(s, rid, t, request.actor);
     function no(reason) { q.reason = reason; return q; }
+    function yes() {
+      q.allowed = true; q.reason = null;
+      if (signing === 'allowed') q.signature = stamp(s, rid, t, request.actor);
+      return q;
+    }
     var m = member(s, rid, t.memberId), moving = M.migration(s, rid), army = M.host(s, rid);
     if (action === 'round') {
       if (!leader || !p.seasonalRound || r.camps || r.columns) return no('principal');
@@ -1159,7 +1170,7 @@
           !FB.expeditionPrograms.corridorResponseAllowed(s,rid,a))) return no('partner');
       if (action==='decline') {
         if (!a.accessOrigin && !a.extraction && a.kind!=='access') return no('operation');
-        q.allowed=true;q.reason=null;return q;
+        return yes();
       }
       var partnerTerms = Object.assign({},a,{externalRealmId:rid,
         agreementPrice:a.price,price:a.kind === 'protection' || a.extraction ? a.price : 0});
@@ -1272,7 +1283,7 @@
       if (!leader || !service || !q.war || !army || army.men<service.levy || FB.isRealmAtWar(s,rid) ||
           [q.war.attacker,q.war.defender].indexOf(service.partnerId)<0) return no('commitment');
     } else return no('operation');
-    q.allowed = true; q.reason = null; return q;
+    return yes();
   };
   function next(r, prefix) {
     var id;
@@ -1333,10 +1344,11 @@
     FB.publishEventMoment(s,'coalition_member_departed',{realmId:rid,memberId:m.id,characterId:m.principal.id});
     return true;
   }
-  /* A pledge or an assent reads only its reviewed terms, and members give them
-     daily, so a quote that S.commitSource has just made is not made again. */
+  /* A pledge, an assent or a proposal reads only its reviewed terms, and they
+     are given daily, so a quote that S.commitSource has just made is not made
+     again. */
   M.apply = function (s, request, reviewed, current) {
-    var made = current === true && (reviewed.action === 'pledge' || reviewed.action === 'assent');
+    var made = current === true && takenAsReviewed(reviewed.action);
     var q = made ? reviewed : M.quote(s, request);
     if (!q.allowed || !made && JSON.stringify(q) !== JSON.stringify(reviewed)) return false;
     var rid = q.realmId, r = M.row(s, rid), t = q.terms, m = member(s, rid, t.memberId), moving = M.migration(s, rid), army = M.host(s, rid);
@@ -1725,8 +1737,15 @@
     M.initialize(s,defs.filter(function (d) {return d.mobile && d.mobile.opening!==undefined;}));
   };
   function enact(s, rid, action, terms, actor) {
-    var review = M.review(s, {realmId:rid,action:action,terms:terms || {},actor:actor || Q.realmReference(rid)});
-    if (!review || !review.review.allowed) return false;
+    return enactReview(s, takenAsReviewed(action) ? 'none' : 'allowed', function () {
+      return M.review(s, {realmId:rid,action:action,terms:terms || {},actor:actor || Q.realmReference(rid)});
+    });
+  }
+  function enactReview(s, signed, make) {
+    var review, before = signing;
+    signing = signed;
+    try { review = make(); } finally { signing = before; }
+    if (!review || !review.review || !review.review.allowed) return false;
     S.markCurrent(review);
     try { return M.commit(s, review); } finally { S.markCurrent(null); }
   }
@@ -1980,9 +1999,9 @@
       }
       var leader=M.leader(s,rid);
       if (p.supplyPolicy && leader && leader.id!==s.player.charId && !r.expeditionProgram) {
-        M.commit(s,M.supplyReview(s,rid,'trade'));
+        enactReview(s,'allowed',function () {return M.supplyReview(s,rid,'trade');});
         if (r.columns) M.columnSupplyDay(s,rid);
-        else M.commit(s,M.supplyReview(s,rid,'recruit'));
+        else enactReview(s,'allowed',function () {return M.supplyReview(s,rid,'recruit');});
       }
       var need = campRation(civilians(r) + reserve(r),p);
       cohesionDay(s,rid,r.food<need);

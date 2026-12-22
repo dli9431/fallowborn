@@ -31,6 +31,44 @@ async function start(page, testInfo, bookmark, revision) {
   expect(await page.evaluate(function () { return FB.state.start.id; })).toBe(bookmark);
 }
 
+test('command of a host agrees with the complete power check whatever could grant it', async function ({ page }, testInfo) {
+  await start(page, testInfo, '1066');
+  const result = await page.evaluate(function () {
+    const s = FB.state, q = FB.political, pid = s.player.provinceId, rid = FB.settlementCountyHolder(s, pid);
+    const me = { kind:'character', id:s.player.charId }, patron = { kind:'realm', id:rid }, rows = {};
+    ['first', 'second'].forEach(function (name) {
+      s.armies.push({ id:'command-' + name, realm:rid, at:pid, men:100, units:{ levy:100 }, path:[], supply:100 });
+    });
+    const host = s.armies[s.armies.length - 1];
+    function read(name) {
+      const agree = s.armies.every(function (a) {
+        const at = { hostId:a.id };
+        const full = a.realm === 'player' || q.permission(s, me, 'command_host', at).allowed ||
+          !!(s.realms.player && s.realms.player.alive && q.permission(s, { kind:'realm', id:'player' }, 'command_host', at).allowed);
+        return FB.playerControlsHost(s, a) === full;
+      });
+      rows[name] = [agree, FB.playerControlsHost(s, host)];
+    }
+    // Another person's office opens the check without naming the protagonist.
+    const other = FB.makeCharacter(s, { sex:'m', born:s.date.year - 30, traitsN:0 });
+    const theirs = FB.authorityAppoint(s, { officeId:'field_command', institutionId:rid, appointer:patron,
+      holder:{ kind:'character', id:other.id }, scope:{ kind:'host', id:'command-first' } });
+    read('theirs');
+    s.authority.rights = s.authority.rights || [];
+    s.authority.rights.push({ id:'command-right', status:'active', strength:100, power:'ban', basis:'recognition',
+      beneficiary:me, scope:{ kind:'host', id:host.id } });
+    read('right');
+    s.authority.rights.pop(); read('withdrawn');
+    const mine = FB.authorityAppoint(s, { officeId:'field_command', institutionId:rid, appointer:patron,
+      holder:me, scope:{ kind:'host', id:host.id } });
+    read('office');
+    FB.authorityAppointmentTransition(s, mine.id, 'remove'); read('removed');
+    return { appointed:!!theirs && !!mine, rows:rows };
+  });
+  expect(result).toEqual({ appointed:true, rows:{ theirs:[true, false], right:[true, true], withdrawn:[true, false],
+    office:[true, true], removed:[true, false] } });
+});
+
 for (const bookmark of ['867', '1066']) {
   test(bookmark + ' keeps legacy power and Council consent without authority records', async function ({ page }, testInfo) {
     await start(page, testInfo, bookmark, 'baseline');

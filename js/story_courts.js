@@ -169,6 +169,7 @@
         var parent = s.chars[w[d.family.parentField]], child = s.chars[w[d.family.childField]];
         child.fatherId = parent.id;
         if (parent.childrenIds.indexOf(child.id) < 0) parent.childrenIds.push(child.id);
+        FB.touchFamily();
       }
       d.hosts.forEach(function (army) { army = JSON.parse(JSON.stringify(army)); FB.hostUnits(army); s.armies.push(army); });
       for (var service of (FBDATA.federateServiceStarts || {})[WORLD] || []) {

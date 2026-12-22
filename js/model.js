@@ -3625,19 +3625,10 @@ window.FB = window.FB || {};
           child.fatherId === parent.id || child.motherId === parent.id));
     }
     if (directChildOf(me, c)) return 'child';
-    const parents = [], seen = {};
-    function addParent(parent) {
-      if (!parent || seen[parent.id]) return;
-      seen[parent.id] = 1;
-      parents.push(parent);
-    }
-    for (const id of (me.childrenIds || [])) addParent(state.chars[id]);
-    addParent(c.fatherId && state.chars[c.fatherId]);
-    addParent(c.motherId && state.chars[c.motherId]);
-    for (const parent of parents) {
-      if (directChildOf(me, parent) && directChildOf(parent, c)) return 'grandchild';
-    }
-    return null;
+    function through(parent) { return directChildOf(me, parent) && directChildOf(parent, c); }
+    for (const id of (me.childrenIds || [])) if (through(state.chars[id])) return 'grandchild';
+    return through(c.fatherId && state.chars[c.fatherId]) ||
+      through(c.motherId && state.chars[c.motherId]) ? 'grandchild' : null;
   };
 
   /* Sibling of the protagonist by recorded parentage, with the same fallback

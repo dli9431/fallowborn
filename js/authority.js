@@ -1277,20 +1277,20 @@
   };
   function officeCatalogue(s, rid) {
     if (s.realms[rid] && s.realms[rid].rebelFaction) return [];
-    var government = Q.government(s, Q.realmReference(rid));
+    // the living realm's form itself, read in place: no caller changes the list
+    var formId = Q.governmentFormId(s, Q.realmReference(rid));
+    var offices = formId && FBDATA.governmentForms[formId].officeCatalogue;
+    if (!offices || !offices.length) return [];
     // Profile-owned commissions use publicAppointmentQuote/publicAppoint,
     // including their dated catalogue, source, remuneration and continuity.
     // The legacy petition path cannot grant a commission without those terms.
     if (FB.administrationProfile && FB.administrationProfile(s, rid)) return [];
-    return government && FB.courtOfficeSystemEnabled(s,rid)
-      ? government.rules.officeCatalogue || [] : [];
+    return FB.courtOfficeSystemEnabled(s,rid) ? offices : [];
   }
   FB.officeCourts = function (s) {
-    return Object.keys(s.realms).filter(function (rid) {
-      return Q.actor(s, Q.realmReference(rid)) && officeCatalogue(s, rid).length;
-    }).sort().map(function (rid) {
+    return Object.keys(s.realms).sort().map(function (rid) {
       return { id:rid, offices:officeCatalogue(s, rid).slice() };
-    });
+    }).filter(function (court) { return court.offices.length; });
   };
   FB.officeScopes = function (s, rid, officeId) {
     var def = FBDATA.authorityOffices[officeId];
@@ -1324,6 +1324,25 @@
   }
   function sameQuote(a, b) { return !!a && !!b && JSON.stringify(a) === JSON.stringify(b); }
   function officeStatus(s, row) { return Q.appointmentStatus(s, row); }
+  /* The parts of an appointment review that one side settles alone: who already
+     fills the post, whether the court may grant it, and who may hold any. */
+  function officeOccupants(s, rid, officeId, at) {
+    var def = FBDATA.authorityOffices[officeId];
+    return list(s, 'appointments').filter(function (row) {
+      return row.institutionId === rid && same(row.scope, at) &&
+        (row.officeId === officeId || def && def.powers.indexOf('ban') >= 0 &&
+          FBDATA.authorityOffices[row.officeId].powers.indexOf('ban') >= 0) &&
+        ['active','contested','suspended'].indexOf(officeStatus(s, row)) >= 0;
+    });
+  }
+  function officeImperialMandate(s, ruler, requirement) {
+    return !requirement || !requirement.imperialOnly || ruler && FB.officeClaimants(s).some(function (claim) {
+      return same(claim.holder, { kind:'character', id:ruler.id }) && claim.legitimacy.length > 0;
+    });
+  }
+  function officeUnfit(s, c) {
+    return c.dead || FB.ageOf(c, s.date.year) < 16 || c.unfree || FB.justiceCustodyOf(s, c.id);
+  }
   FB.officeAppointmentQuote = function (s, actor, terms) {
     terms = terms || {};
     var rid = terms.institutionId, def = FBDATA.authorityOffices[terms.officeId],
@@ -1335,18 +1354,11 @@
     var c = applicant && applicant.kind === 'character' && s.chars[applicant.id];
     var patron = issuer && courtActor(s, issuer, rid);
     var requesting = issuer && same(issuer, applicant) && c && c.id === s.player.charId;
-    var imperialMandate = !requirement || !requirement.imperialOnly || ruler && FB.officeClaimants(s).some(function (claim) {
-      return same(claim.holder, { kind:'character', id:ruler.id }) && claim.legitimacy.length > 0;
-    });
+    var imperialMandate = officeImperialMandate(s, ruler, requirement);
     /* Registration is an applicant's expense. A court nominating its own
        officer pays no petition fee, for player and AI courts alike. */
     if (patron) q.cost = 0;
-    var occupied = list(s, 'appointments').filter(function (row) {
-      return row.institutionId === rid && same(row.scope, at) &&
-        (row.officeId === terms.officeId || def && def.powers.indexOf('ban') >= 0 &&
-          FBDATA.authorityOffices[row.officeId].powers.indexOf('ban') >= 0) &&
-        ['active','contested','suspended'].indexOf(officeStatus(s, row)) >= 0;
-    });
+    var occupied = officeOccupants(s, rid, terms.officeId, at);
     q.signature = JSON.stringify([ruler && ruler.id, c && [c.id,c.dead,c.born,c.unfree,FB.justiceCustodyOf(s, c.id)],
       at, at && within(s, rid, at), occupied, requirement, issuer && officeFunds(s, issuer),
       c && FB.skillSnapshot(s, c, requirement && requirement.skill || 'dip'), s.player.prestige,
@@ -1359,7 +1371,7 @@
         def.scopes.indexOf(at.kind) < 0 || !within(s, rid, at) || !c)
       q.reason = FB.T('A living court, applicant and valid office scope are required.');
     else if (!patron && !requesting) q.reason = FB.T('Only the applicant or the appointing court can make this decision.');
-    else if (c.dead || FB.ageOf(c, s.date.year) < 16 || c.unfree || FB.justiceCustodyOf(s, c.id) ||
+    else if (officeUnfit(s, c) ||
         c.id === s.player.charId && !FB.station.isFree(s.player, s) ||
         c.id === s.player.charId && s.player.flags && s.player.flags.in_prison)
       q.reason = FB.T('An officeholder must be a free, living adult.');
@@ -1641,16 +1653,38 @@
       return row.institutionId === rid && FBDATA.authorityOffices[row.officeId].appointment &&
         Math.floor(row.startTurn / 90) === period;
     })) return;
-    var candidates = Object.keys(s.chars).filter(function (id) {
+    /* A review refuses a filled post, an honor beyond this court, an unfit
+       person or too little skill whatever its other terms, so those are settled
+       before anyone's residence is looked up or a full review is made. */
+    var people = null, territory = null, member = Object.create(null), fit = Object.create(null);
+    function belongs(id) {
+      if (member[id] !== undefined) return member[id];
       var c = s.chars[id];
-      return id !== s.player.charId && !c.dead && (id === ruler.id ||
-        c.royalLine && c.royalLine.realmId === rid ||
-        c.role === 'notable' && FB.realmTerritory(s, rid).indexOf(FB.characterResidence(s, c)) >= 0);
-    }).sort(function (a, b) {
-      return (a === ruler.id ? 1 : 0) - (b === ruler.id ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0);
-    });
+      if (id === ruler.id || c.royalLine && c.royalLine.realmId === rid) return member[id] = true;
+      if (!territory) {
+        territory = Object.create(null);
+        FB.realmTerritory(s, rid).forEach(function (pid) { territory[pid] = true; });
+      }
+      return member[id] = !!territory[FB.characterResidence(s, c)];
+    }
+    function able(officeId, requirement) {
+      if (fit[officeId]) return fit[officeId];
+      if (!people) people = Object.keys(s.chars).filter(function (id) {
+        var c = s.chars[id];
+        return id !== s.player.charId && !officeUnfit(s, c) && (id === ruler.id ||
+          c.royalLine && c.royalLine.realmId === rid || c.role === 'notable');
+      }).sort(function (a, b) {
+        return (a === ruler.id ? 1 : 0) - (b === ruler.id ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0);
+      });
+      return fit[officeId] = people.filter(function (id) {
+        return FB.skillSnapshot(s, s.chars[id], requirement.skill) >= requirement.minimum && belongs(id);
+      });
+    }
     for (var officeId of officeCatalogue(s, rid)) for (var at of FB.officeScopes(s, rid, officeId)) {
-      for (var id of candidates) {
+      var requirement = FBDATA.authorityOffices[officeId].appointment;
+      if (!requirement || officeOccupants(s, rid, officeId, at).length ||
+          !officeImperialMandate(s, courtRuler(s, rid), requirement)) continue;
+      for (var id of able(officeId, requirement)) {
         var review = FB.officeAppointmentQuote(s, actor, { institutionId:rid,
           officeId:officeId, holder:{ kind:'character', id:id }, scope:at });
         if (review.allowed && FB.officeSeekAppointment(s, review)) return;

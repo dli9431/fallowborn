@@ -239,7 +239,7 @@
   C.delegate = function (s,rid) { return form(s,rid) ? V.chief(s,rid) : delegate(s,rid); };
   C.tick = function (s,rid) { return form(s,rid) ? V.tick(s,rid) : tick(s,rid); };
   C.day = function (s) { day(s); Object.keys(s.authority && s.authority.governments || {}).forEach(function (rid) {
-    var r = V.row(s,rid); if (form(s,rid) && r) {
+    var r = V.row(s,rid); if (r && form(s,rid)) {
       r.offices.forEach(function (o) {
         if (o.incumbentId && !V.incumbent(s,rid,o.id)) V.openVacancy(s,rid,o.id,!person(s,o.incumbentId) ? 'death' :
           o.endTurn !== null && s.turn >= o.endTurn ? 'term_end' : 'ineligible');

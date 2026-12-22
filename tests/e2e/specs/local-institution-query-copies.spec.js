@@ -31,15 +31,11 @@ async function routeProbe(page) {
   });
 }
 async function inject(page) { await page.addScriptTag({path:path.join(fixture, 'probe.js')}); }
-// The seasonal pass builds the roster list once and reuses it for settlement,
-// while the unchanged reference lists the same roster a second time after the
-// period stamp. A pass that settles therefore does exactly one list of the first
-// list's length (two copies per item) fewer; a pass that returns early is equal.
+// The unchanged reference makes detached lists of the roster, and one more of the
+// churches for every city of another faith. The seasonal pass reads the same
+// records in place, so its own part makes no list; the callbacks' lists are equal.
 function expectedCounts(reference) {
-  if (reference.lists < 2) return reference;
-  const items = reference.items.slice(), repeated = items.splice(1, 1)[0];
-  expect(repeated).toBe(reference.items[0]);
-  return Object.assign({}, reference, {lists:reference.lists - 1, copies:reference.copies - 2 * repeated, items:items});
+  return Object.assign({}, reference, {lists:0, copies:0, items:[]});
 }
 
 for (const bookmark of ['476','1096','1204']) {
@@ -65,7 +61,7 @@ for (const bookmark of ['476','1096','1204']) {
       } else {
         expect(r.candidate).toEqual(expectedCounts(r.reference));
         expect(r.period).toBe(Math.floor(row.turn / 90));
-        expect(r.reference.lists).toBeGreaterThanOrEqual(2); expect(r.candidate.lists).toBeGreaterThanOrEqual(1);
+        expect(r.reference.lists).toBeGreaterThanOrEqual(2);
       }
     }
     if (bookmark === '476') expect(rows.find(function (r) { return r.turn === 90; }).result.settlements).toBeGreaterThan(0);
@@ -90,8 +86,6 @@ test('empty and absent rosters retain callback order and do not stamp an unsettl
   });
   for (const row of results) {
     expect(row.result.candidate).toEqual(expectedCounts(row.result.reference));
-    if (row.kind === 'absent' || row.kind === 'remove') expect(row.result.candidate.lists).toBe(0);
-    if (row.kind === 'empty') expect(row.result.candidate.lists).toBe(1);
     expect(row.result.period).toBe(row.kind === 'create' ? 1 : undefined);
   }
 });

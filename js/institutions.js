@@ -3283,12 +3283,13 @@ window.FB = window.FB || {};
     });
     return s.localInstitutions || null;
   };
+  function listed(s, id, def) {
+    return !def.profileId && !!row(s, id) && enabled(s, def) && present(s, def);
+  }
   FB.localInstitutionList = function (s, kind) {
     var defs = FB.localInstitutionDefinitions(s);
     return Object.keys(defs).filter(function (id) {
-      var def = defs[id];
-      return !def.profileId && row(s, id) && enabled(s, def) && present(s, def) &&
-        (!kind || (kind === 'church') === church(def));
+      return (!kind || (kind === 'church') === church(defs[id])) && listed(s, id, defs[id]);
     }).map(function (id) { return { id:id, def:copy(defs[id]), record:copy(row(s, id)) }; });
   };
   FB.playerChurchInstitutions = function (s) {
@@ -3450,6 +3451,10 @@ window.FB = window.FB || {};
     if (!reviewed || !reviewed.subject) return false;
     var fresh = FB.localInstitutionQuote(s, reviewed.institutionId, reviewed.subject, reviewed.action, reviewed.terms);
     if (!fresh.allowed || fresh.stamp !== reviewed.stamp) return false;
+    return applyFresh(s, fresh);
+  };
+  // An allowed quote, made with nothing changed since.
+  function applyFresh(s, fresh) {
     var id = fresh.institutionId, def = FB.localInstitutionDefinitions(s)[id], r = row(s, id);
     var key = subjectKey(fresh.subject), f = fresh.facts, p = r.petitions[key];
     if (fresh.action === 'petition') {
@@ -3491,7 +3496,7 @@ window.FB = window.FB || {};
         { city:def.city, result:p.stage }));
     }
     return copy(r.petitions[key]);
-  };
+  }
   FB.localInstitutionSettle = function (s, id, subject, terms) {
     if (FB.localInstitutionConsent(s, id, subject)) return copy(row(s, id).petitions[subjectKey(subject)]);
     var actions = ['petition','bargain','ratify'];
@@ -3500,7 +3505,7 @@ window.FB = window.FB || {};
       var q = FB.localInstitutionQuote(s, id, subject, actions[i], terms);
       if (actions[i] === 'petition' && !q.allowed && p && ['petition','bargain'].indexOf(p.stage) >= 0 &&
           FB.localInstitutionQuote(s, id, subject, 'bargain', terms).allowed) continue;
-      if (!q.allowed || !FB.localInstitutionApply(s, q)) return null;
+      if (!q.allowed || !applyFresh(s, q)) return null;
     }
     return FB.localInstitutionConsent(s, id, subject) ? copy(row(s, id).petitions[subjectKey(subject)]) : null;
   };
@@ -3534,7 +3539,8 @@ window.FB = window.FB || {};
     var period = Math.floor(s.turn / 90);
     if (period < 1) return;
     if (s.localInstitutionPeriod === period) return;
-    var items = FB.localInstitutionList(s);
+    // Read in place: a detached list would copy every record and its history.
+    var defs = FB.localInstitutionDefinitions(s), items = Object.keys(defs).filter(function (id) { return listed(s, id, defs[id]); });
     var candidacies = Object.keys(s.localInstitutions).filter(function (id) {
       var p = s.localInstitutions[id].officePetition;
       return p && p.status === 'pending';
@@ -3542,8 +3548,8 @@ window.FB = window.FB || {};
     if (!items.length && !candidacies.length) return;
     s.localInstitutionPeriod = period;
     FB.ensureLocalInstitutions(s);
-    items.forEach(function (item) {
-      var def = item.def, r = row(s, item.id), owner = controller(s, def);
+    items.forEach(function (id) {
+      var def = defs[id], r = row(s, id), owner = controller(s, def);
       if (!owner || !FB.political.actor(s, { kind:'realm', id:owner })) return;
       var subject = { kind:'realm', id:owner }, key = subjectKey(subject);
       var p = r.petitions[key];
@@ -3559,14 +3565,15 @@ window.FB = window.FB || {};
       if (FB.isRealmAtWar(s, owner)) r.demands.push('protection');
       if (!FB.hasModifier(s, 'civic_provisioning', def.provinceId)) r.demands.push('provision');
       if (policy.extraction) r.demands.push('taxRelief');
-      if (owner === 'player' || p && (FB.localInstitutionConsent(s, item.id, subject) || s.turn < p.retryTurn)) return;
+      if (owner === 'player' || p && (s.turn < p.retryTurn || FB.localInstitutionConsent(s, id, subject))) return;
       if (!church(def) && FB.political.actor(s, subject).realmReligionId !== def.religion) {
-        FB.localInstitutionList(s, 'church').some(function (see) {
-          if (see.def.provinceId !== def.provinceId || see.def.religion !== def.religion) return false;
-          return !!FB.localInstitutionMediate(s, see.id, subject, def.provinceId);
+        Object.keys(defs).some(function (seeId) {
+          var see = defs[seeId];
+          return see.provinceId === def.provinceId && see.religion === def.religion && church(see) && listed(s, seeId, see) &&
+            !!FB.localInstitutionMediate(s, seeId, subject, def.provinceId);
         });
       }
-      FB.localInstitutionSettle(s, item.id, subject, { provision:FB.treasuryAvailable(s, owner) >= 5,
+      FB.localInstitutionSettle(s, id, subject, { provision:FB.treasuryAvailable(s, owner) >= 5,
         protection:true, courts:true, tolerance:!policy.persecution, taxRelief:!policy.extraction });
     });
     candidacies.forEach(function (id) { FB.localOfficePetitionSeason(s,id); });

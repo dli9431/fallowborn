@@ -114,17 +114,22 @@
   };
   FB.publicCountyIncome = function (s, rid, pid, context) {
     if (!pid || !FB.world.byId[pid] || (s.holder[pid] || s.owner[pid]) !== rid) return 0;
-    var total = 0;
     context = context || {};
-    for (var slot = 0, n = FB.settlementVisibleCount(s, pid); slot < n; slot++) {
-      var fiscal = FB.settlementFiscalProjection(s, pid, slot, context);
-      if (!fiscal) continue;
-      var holder = fiscal.holder;
-      var belongs = holder.kind === 'realm' && holder.id === rid || holder.kind === 'character' &&
-        (rid === 'player' && holder.id === s.player.charId || FB.realmIdForRulerCharacter(s, holder.id) === rid);
-      total += belongs ? fiscal.amounts.tax + fiscal.amounts.tolls + fiscal.amounts.national : fiscal.amounts.dues;
+    function read() {
+      var total = 0;
+      for (var slot = 0, n = FB.settlementVisibleCount(s, pid); slot < n; slot++) {
+        var fiscal = FB.settlementFiscalProjection(s, pid, slot, context);
+        if (!fiscal) continue;
+        var holder = fiscal.holder;
+        var belongs = holder.kind === 'realm' && holder.id === rid || holder.kind === 'character' &&
+          (rid === 'player' && holder.id === s.player.charId || FB.realmIdForRulerCharacter(s, holder.id) === rid);
+        total += belongs ? fiscal.amounts.tax + fiscal.amounts.tolls + fiscal.amounts.national : fiscal.amounts.dues;
+      }
+      return Math.max(0, total);
     }
-    return Math.max(0, total);
+    // One read of the county: its settlements share the list of provincial interests.
+    var row = saved(s, rid);
+    return FB.aristocracy && row && row.aristocracy ? FB.aristocracy.withFiscalRead(s, context, read) : read();
   };
   FB.publicOfficeAssessment = function (s, row, context) {
     var t = row.publicTerms, gross = FB.publicCountyIncome(s, row.institutionId, t.source.provinceId, context);
@@ -176,6 +181,7 @@
       cost:profile && profile.appointmentCost || 0, endTurn:profile ? s.turn + profile.termDays : null,
       publicTerms:termsFor(s, rid, input), generation:FB.realmRulerGeneration(s, rid), reason:null };
     var qualification = c && def && def.appointment && FB.skillSnapshot(s, c, def.appointment.skill);
+    var income = FB.publicCountyIncome(s, rid, pid);
     q.reason = !profile || !def || profile.offices.indexOf(input.officeId) < 0 || !county || !scopeValid
       ? FB.T('A public court, listed office and productive source within its direct jurisdiction are required.') :
       !readiness.allowed ? FB.T('A minor court requires a capable adult hereditary steward for public decisions.') :
@@ -189,7 +195,7 @@
         { skill:FB.T(FB.SKILL_NAMES[def.appointment.skill]), minimum:def.appointment.minimum }) :
       !patron && s.player.prestige < def.appointment.prestige ? FB.T('This office needs {prestige} retained prestige.', { prestige:def.appointment.prestige }) :
       shares + profile.finance.share > 1 + 0.000001 ? FB.T('The productive source is already fully assigned.') :
-      FB.publicCountyIncome(s, rid, pid) <= 0 ? FB.T('This source has no collectible public receipts.') :
+      income <= 0 ? FB.T('This source has no collectible public receipts.') :
       !FB.treasuryCounterparty(s,rid) || funds < q.cost ? FB.T('The court needs {money:cost} in an active treasury for appointment.', { cost:q.cost }) : null;
     q.allowed = !q.reason;
     var mandateFavor = def && def.mandate && FB.officeMandates.favor(s,{holder:{kind:'character',id:input.holderId},institutionId:rid});
@@ -201,7 +207,7 @@
     }
     q.stamp = JSON.stringify([q.generation, profile, c && [c.id,c.dead,c.born,c.unfree,qualification,FB.characterResidence(s,c)],
       existing, funds, scopeValid, county, readiness, def && def.mandate, mandateFavor, c && FB.justiceCustodyOf(s,c.id), s.player.prestige,
-      s.player.travel, s.player.provinceId, FB.publicCountyIncome(s, rid, pid),
+      s.player.travel, s.player.provinceId, income,
       s.player.charId, ruler(s, rid) && ruler(s, rid).id]);
     return q;
   };
@@ -542,6 +548,11 @@
         if (!army) continue;
         scope = {kind:'host',id:army.id};
       }
+      // A post already filled, or one the court cannot pay for, refuses everyone.
+      if (!people.length || FB.treasuryAvailable(s,rid) < profile.appointmentCost || rows(s).some(function (row) {
+        return row.institutionId === rid && row.publicTerms && row.officeId === officeId && same(row.scope,scope) &&
+          ['active','contested','suspended'].indexOf(stateName(s,row)) >= 0;
+      })) continue;
       for (var cid of people) {
         var q = FB.publicAppointmentQuote(s,actor,{institutionId:rid,officeId:officeId,holderId:cid,scope:scope,provinceId:pid});
         if (q.allowed && FB.publicAppoint(s,q)) { FB.publicRecognitionAI(s,rid); return; }

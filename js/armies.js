@@ -841,6 +841,29 @@ window.FB = window.FB || {};
     return record;
   };
 
+  /* Asked for every host several times a day. Another realm's host can answer
+     to the protagonist only through a record that names them or their realm, a
+     public office of the host's own realm, or the elective crown. Without any
+     of these every layer of the power check refuses, so it need not run. */
+  function mayCommandHost(state, host) {
+    const authority = state.authority || {}, me = state.player.charId;
+    if (state.player.militaryCommand) return true;
+    const offices = authority.appointments || [], contracts = authority.contracts || [], rights = authority.rights || [];
+    for (let i = 0; i < offices.length; i++) {
+      const holder = offices[i].holder;
+      if (holder && (holder.id === me || holder.id === 'player')) return true;
+    }
+    for (let i = 0; i < contracts.length; i++) if (contracts[i].patronRealmId === 'player') return true;
+    for (let i = 0; i < rights.length; i++) {
+      const holder = rights[i].power === 'ban' && rights[i].beneficiary;
+      if (holder && (holder.id === me || holder.id === 'player')) return true;
+    }
+    const government = authority.governments && authority.governments[host.realm];
+    const polities = state.governmentSupport && state.governmentSupport.polities;
+    return !!(government && government.civic) || !!(polities && polities[host.realm]) ||
+      FB.electiveCrown(state, 'player');
+  }
+
   /* A field-command host still belongs to its sovereign realm, but map
      interaction belongs to the protagonist for as long as that command is
      valid. Keep ownership and control separate: economy, muster, losses,
@@ -853,6 +876,7 @@ window.FB = window.FB || {};
           state.authority.appointments.length) &&
         !(state.authority && state.authority.contracts &&
           state.authority.contracts.length)) return false;
+    if (!mayCommandHost(state, host)) return false;
     const context = { hostId:host.id };
     return FB.political.permission(state,
       { kind:'character', id:state.player.charId }, 'command_host', context).allowed ||

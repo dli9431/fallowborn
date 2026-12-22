@@ -78,6 +78,27 @@ test('income uses four recurring samples and excludes focus, cash gifts and camp
   expect(r.length).toBe(4);
 });
 
+test('a season samples every host as a separate reading would and keeps the player sample already taken', async function ({page},info) {
+  const ids=await startGames(page,info);
+  const r=await page.evaluate(function (ids) {
+    var s=FB.state,T=FB.tournaments,projection=T.projection,book=T.book,repeated=0;
+    s.tournaments.samples={};s.tournaments.lastSeason=-1;
+    T.samplePlayer(s);
+    var taken=JSON.stringify(s.tournaments.samples[ids.id]);
+    T.projection=function (state,id) {if (id===ids.id) repeated++;return projection.apply(this,arguments);};
+    // nothing is booked, so the campaign the samples were read from stays as it was
+    T.book=function () {return null;};
+    try {T.season(s);} finally {T.projection=projection;T.book=book;}
+    var samples=s.tournaments.samples,others=Object.keys(samples).filter(function (id) {return id!==ids.id;});
+    return {others:others.length,kept:taken===JSON.stringify(samples[ids.id]),repeated:repeated,
+      differing:others.filter(function (id) {
+        return samples[id].length!==1 || samples[id][0].net!==T.projection(s,id,FB.treasurySnapshot(s));
+      })};
+  },ids);
+  expect(r.others).toBeGreaterThan(0);
+  expect(r).toMatchObject({kept:true,repeated:0,differing:[]});
+});
+
 test('booking is atomic, freezes promises and refunds reserved funds only once', async function ({page},info) {
   const ids=await startGames(page,info);
   const r=await page.evaluate(function (ids) {

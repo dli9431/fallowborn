@@ -170,12 +170,15 @@
     var id = typeof value === 'string' ? value : value && value.id;
     // A delegated realm's ruler is always its active mandate holder, so
     // compare that id before the full delegate check copies the members.
-    var found = Object.keys(s && s.governmentSupport && s.governmentSupport.polities || {}).filter(function (rid) {
-      var r = C.row(s, rid);
-      if (!r || !r.mandate || r.mandate.delegateId !== id) return false;
-      var c = C.delegate(s, rid); return C.isDelegated(s, rid) && c && c.id === id;
-    })[0];
-    return found || rulerRealm(s, value);
+    // Asked for most living people each season: a plain loop, stopped at the first match.
+    var polities = s && s.governmentSupport && s.governmentSupport.polities;
+    for (var rid in polities) {
+      var r = polities[rid];
+      if (!r || !r.mandate || r.mandate.delegateId !== id) continue;
+      var c = C.delegate(s, rid);
+      if (C.isDelegated(s, rid) && c && c.id === id) return rid;
+    }
+    return rulerRealm(s, value);
   };
   var transfer = FB.transferProvince;
   FB.transferProvince = function (s, pid, toRealm) {
@@ -266,6 +269,8 @@
       var total = 0;
       Object.keys(s.governmentSupport && s.governmentSupport.polities || {}).forEach(function (id) {
         var r = C.row(s, id);
+        // most polities have promised nothing: read their form and wars last
+        if (!r || !r.agreements || !r.agreements.length) return;
         if (!C.isDelegated(s, id) || occupied(s, id) || !FB.isRealmAtWar(s, id)) return;
         r.agreements.forEach(function (a) { if (a.kind === 'protection' && a.externalRealmId === partner && a.endTurn > s.turn) total += a.levy; });
       });
@@ -275,6 +280,7 @@
     base -= Math.min(protectedAmount, Math.floor(base / 4));
     Object.keys(s.governmentSupport && s.governmentSupport.polities || {}).forEach(function (id) {
       var r = C.row(s, id);
+      if (!r || !r.agreements || !r.agreements.length) return;
       if (!C.isDelegated(s, id) || occupied(s, id)) return;
       r.agreements.forEach(function (a) {
         if (a.endTurn <= s.turn || !s.realms[a.externalRealmId] || !s.realms[a.externalRealmId].alive) return;
@@ -289,7 +295,7 @@
   C.day = function (s) {
     Object.keys(s.governmentSupport && s.governmentSupport.polities || {}).forEach(function (rid) {
       var r = C.row(s, rid);
-      if (C.isDelegated(s, rid) && r.mandate && r.mandate.status === 'active' && !C.delegate(s, rid)) C.tick(s, rid);
+      if (r && r.mandate && r.mandate.status === 'active' && C.isDelegated(s, rid) && !C.delegate(s, rid)) C.tick(s, rid);
     });
   };
 })();

@@ -317,11 +317,16 @@ test('daily member decisions review once and leave the same campaign as a fully 
       FB.save.restore(JSON.parse(base));
       const s=FB.state,r=M.row(s,rid);let reviews=0;
       r.members[1].pledge=0;
-      if (repeat) S.markCurrent=function () {};
+      // Signed like any review kept for later, so its commit makes and compares it again.
+      if (repeat) S.markCurrent=function (q) {if (q) q.review.signature=M.quote(s,q.request).signature;};
       S.reviewSource=function () {reviews++;return review.apply(this,arguments);};
       try {
         M.memberResponses(s,rid);
         const pledges=r.members.slice(1).map(function (m) {return m.pledge;}),pledged=reviews;
+        // Unlike an enacted one, a kept review is signed even when it is refused.
+        r.decision=null;
+        const refusal=M.review(s,X.request('assent',{assent:true},r.members[1].principal)).review;
+        if (refusal.allowed || typeof refusal.signature!=='string') throw new Error('A kept refusal lost its signature.');
         X.act('propose',{operation:'extraction',proposal:{kind:'raid',countyId:'dune_well'}});
         reviews=0;M.memberResponses(s,rid);
         return {state:X.checkpoint(),pledges:pledges,pledged:pledged,assented:reviews,

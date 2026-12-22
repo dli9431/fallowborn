@@ -598,7 +598,8 @@ window.FB = window.FB || {};
     }
     return status(true);
   };
-  T.projection = function (s, id, fiscal) {
+  // context: the settlement reads the caller's fiscal snapshot was made with.
+  T.projection = function (s, id, fiscal, context) {
     // These established economic readers normalize old records. Work on a detached
     // snapshot at the quote boundary so browsing cannot rewrite an old save.
     var a = actor(s, id), shadow;
@@ -611,7 +612,7 @@ window.FB = window.FB || {};
       var row = fiscal && fiscal.rows[a.id] || FB.treasurySnapshot(copy(s)).rows[a.id];
       return row ? num(row.income) + num(row.duesIn) - num(row.duesOut) - num(row.upkeep) - num(row.government) : 0;
     }
-    var local = FB.settlementActorFiscal(s, a);
+    var local = FB.settlementActorFiscal(s, a, context);
     return num(local.tax) + num(local.tolls) + num(local.duesIn) - num(local.duesOut) - num(local.upkeep);
   };
   T.income = function (s, id, fiscal) {
@@ -1235,7 +1236,7 @@ window.FB = window.FB || {};
     var r = T.ensure(s), period = Math.floor(s.turn / 90);
     if (r.lastSeason === period) return;
     r.lastSeason = period;
-    var ids = [s.player.charId], seen = Object.create(null), fiscal = FB.treasurySnapshot(s);
+    var ids = [s.player.charId], seen = Object.create(null), reads = {}, fiscal = FB.treasurySnapshot(s, reads);
     seen[s.player.charId] = true;
     Object.keys(s.realms).sort().forEach(function (rid) {
       var c = FB.realmRulerCharacterSnapshot(s, rid);
@@ -1252,9 +1253,10 @@ window.FB = window.FB || {};
     });
     var nets = {};
     ids.forEach(function (id) {
-      nets[id] = T.projection(s, id, fiscal);
-      var rows = r.samples[id] || (r.samples[id] = []);
-      if (!rows.length || rows[rows.length - 1].season !== period) rows.push({ season:period, net:nets[id] });
+      var rows = r.samples[id] || (r.samples[id] = []), sampled = rows.length && rows[rows.length - 1].season === period;
+      // The player is never picked as a host below, so a season T.samplePlayer has recorded is settled.
+      if (!sampled || id !== s.player.charId) nets[id] = T.projection(s, id, fiscal, reads);
+      if (!sampled) rows.push({ season:period, net:nets[id] });
       r.samples[id] = rows.slice(-4);
     });
     Object.keys(r.samples).forEach(function (id) { if (!enabled[id] && !T.referencesCharacter(s, id)) { delete r.samples[id]; delete r.starts[id]; } });

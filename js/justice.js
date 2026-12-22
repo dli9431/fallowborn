@@ -1563,8 +1563,9 @@
     Object.keys(s.chars).sort().some(function (id) {
       if (used >= 1) return true;
       var c = person(s, id);
-      if (id === s.player.charId || !FB.justiceRulerEligible(s, id) || !cruel(c) ||
-          j.arbitrary[id] > s.turn || !FB.chance(0.10)) return false;
+      // few people are cruel; their jurisdiction is the costly question
+      if (id === s.player.charId || !live(s, id) || !cruel(c) || j.arbitrary[id] > s.turn ||
+          !FB.justiceRulerEligible(s, id) || !FB.chance(0.10)) return false;
       var target = c.rivalId || (s.roles.rival === id ? s.player.charId : null);
       if (!target || target === s.player.charId && (playerFacing || j.pending)) return false;
       var result = FB.justiceAttemptArrest(s, id, target);

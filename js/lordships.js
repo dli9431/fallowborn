@@ -135,7 +135,8 @@ window.FB = window.FB || {};
     return actor;
   }
   FB.settlementActor = actorRef;
-  FB.directSettlements = function (state, actor) {
+  /* wanted(pid), when given, limits the answer to the counties it accepts. */
+  FB.directSettlements = function (state, actor, wanted) {
     actor = actorRef(state, actor);
     const out = [], candidates = Object.create(null);
     let cid = actor.kind === 'character' ? actor.id : null;
@@ -151,6 +152,7 @@ window.FB = window.FB || {};
     if (rid) for (const pid of FB.realmHeldCounties(state, rid)) candidates[pid] = true;
     if (cid) for (const site of entriesFor(state, cid)) candidates[site.provinceId] = true;
     Object.keys(candidates).sort().forEach(function (pid) {
+      if (wanted && !wanted(pid)) return;
       profileCount('direct holding counties scanned');
       const count = FB.settlementVisibleCount(state, pid);
       for (let slot = 0; slot < count; slot++) {

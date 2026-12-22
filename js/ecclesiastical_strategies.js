@@ -73,7 +73,8 @@
   C.delegate = function (s,rid) { return E.active(s,rid) ? E.incumbent(s,rid) : delegate(s,rid); };
   C.tick = function (s,rid) { return E.active(s,rid) ? E.tick(s,rid) : tick(s,rid); };
   C.day = function (s) { day(s); Object.keys(s.authority && s.authority.governments || {}).forEach(function (rid) {
-    if (E.active(s,rid)) E.sync(s,rid);
+    // E.sync changes nothing without a record
+    if (E.row(s,rid) && E.active(s,rid)) E.sync(s,rid);
   }); };
   var snapshot = FB.realmRulerCharacterSnapshot, materialize = FB.materializeRealmRuler, rulerRealm = FB.realmIdForRulerCharacter;
   var boundRealms = new WeakMap(), invalidate = G.invalidate;

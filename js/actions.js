@@ -693,6 +693,33 @@ window.FB = window.FB || {};
       ? province.religion === targetId : province.culture === targetId));
   }
 
+  /* The protagonist's relatives and those wed to them, by id. The daily
+     discovery pass asks every day while the family changes a few times a year,
+     so inside the day loop the lists last until a family link moves. Other
+     readers list them afresh. Callers read life and culture from the person. */
+  let familyList = null;
+  function familyIds(state) {
+    const revision = FB.familyRevision(), me = state.player.charId;
+    if (!FB.dayRead || !familyList || familyList.state !== state || familyList.revision !== revision || familyList.me !== me) {
+      familyList = { state:state, revision:revision, me:me, kin:Object.keys(FB.kinOf(state).byId || {}),
+        spouses:FB.spouseLinksTo(state, me).slice() };
+    }
+    return familyList;
+  }
+  /* Whether listing the household could still find a culture that neither the
+     protagonist, their first spouse nor any living relative has. Only another
+     spouse or an inherited housemate is left to have it. */
+  function housemateHas(state, c, cultureId, reads) {
+    if (!reads.housemates) {
+      FB.spouseOf(state, c); // the household listing also clears a dead spouse's link
+      reads.housemates = familyIds(state).spouses.concat(state.player.inheritedHouseholdIds || []);
+    }
+    return reads.housemates.some(function (id) {
+      const person = state.chars[id];
+      return !!person && !person.dead && person.culture === cultureId;
+    });
+  }
+
   FB.conversionTargetPresence = function (state, kind, targetId, strictInteraction, reads) {
     if (!state || !targetId) return null;
     const p = state.player;
@@ -710,7 +737,7 @@ window.FB = window.FB || {};
       }
       if (!reads.contacts) {
         reads.contacts = [c.fatherId, c.motherId, c.betrothedId].concat(c.childrenIds || [],
-          Object.keys(p.friendContacts || {}), FB.kinOf ? Object.keys(FB.kinOf(state).byId || {}) : []);
+          Object.keys(p.friendContacts || {}), familyIds(state).kin);
         for (const id of Object.keys(p.socialAttention || {})) {
           const contact = state.chars[id];
           if (contact && FB.socialAttentionPresence(state, contact).status === 'active') reads.contacts.push(id);
@@ -748,7 +775,7 @@ window.FB = window.FB || {};
         return { kind:'realm', label:FB.T('Realm') };
       }
     }
-    if (FB.householdMembers) {
+    if (FB.householdMembers && (!strictInteraction || kind !== 'culture' || housemateHas(state, c, targetId, reads))) {
       const household = reads.household || (reads.household = FB.householdMembers(state));
       for (let i = 0; i < household.length; i++) {
         const hm = household[i];
@@ -12163,7 +12190,13 @@ window.FB = window.FB || {};
     const out = { piety:0, prestige:0, battle:0, edu:0, health:0 };
     if (!state || !rulerBonusCatalogue()) return out;
     const seen = Object.create(null);
-    for (const site of FB.directSettlements(state, actor)) {
+    // Few counties hold such a building; the sites of the others are not listed.
+    function pays(pid) {
+      const sites = buildingIndexFor(state, pid).bySettlement;
+      for (const slot in sites) if (sites[slot] && sites[slot].ruler) return true;
+      return false;
+    }
+    for (const site of FB.directSettlements(state, actor, pays)) {
       const local = buildingIndexFor(state, site.provinceId).bySettlement[site.settlement];
       const rows = local && local.ruler;
       if (!rows) continue;

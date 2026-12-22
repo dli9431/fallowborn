@@ -817,6 +817,8 @@
   S.markCurrent = function (review) { current = review; };
   S.commitSource = function (s, review) {
     if (!review || !sources[review.source]) return false;
+    // a refused review stays refused: made again it is refused, or it has changed
+    if (!review.review || !review.review.allowed) return false;
     var fresh = review;
     if (review === current) current = null;
     else {

@@ -293,6 +293,45 @@ test('a completed office season remains settled across restore', async function 
   expect(result).toMatchObject({ pure:true, restoredPure:true, period:1, identity:true });
 });
 
+test('a court season reviews only posts and people that can match and misses none of them', async function ({ page }, testInfo) {
+  await start(page, testInfo);
+  const result = await page.evaluate(function () {
+    const s = FB.state, rid = 'byzantium', scopes = FB.officeScopes, seek = FB.officeSeekAppointment, quote = FB.officeAppointmentQuote;
+    s.turn = 90;
+    const ruler = FB.realmRulerCharacterSnapshot(s, rid) || FB.materializeRealmRuler(s, rid);
+    FB.SKILLS.forEach(function (key) { ruler.skills[key] = 25; });
+    // two places of each office keep the complete comparison short
+    FB.officeScopes = function () { return scopes.apply(this, arguments).slice(0, 2); };
+    const offered = [], every = [];
+    let quotes = 0, reviewed = 0;
+    FB.officeAppointmentQuote = function () { quotes++; return quote.apply(this, arguments); };
+    // refused without a write, so the pass goes on through every match
+    FB.officeSeekAppointment = function (state, review) { offered.push(JSON.stringify(review)); return false; };
+    try {
+      FB.officeCourtAI(s, rid);
+      reviewed = quotes; quotes = 0;
+      const people = Object.keys(s.chars).filter(function (id) {
+        const c = s.chars[id];
+        return id !== s.player.charId && !c.dead && (id === ruler.id || c.royalLine && c.royalLine.realmId === rid ||
+          c.role === 'notable' && FB.realmTerritory(s, rid).indexOf(FB.characterResidence(s, c)) >= 0);
+      }).sort(function (a, b) {
+        return (a === ruler.id ? 1 : 0) - (b === ruler.id ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0);
+      });
+      FB.officeCourts(s).filter(function (court) { return court.id === rid; })[0].offices.forEach(function (officeId) {
+        FB.officeScopes(s, rid, officeId).forEach(function (at) {
+          people.forEach(function (id) {
+            const review = FB.officeAppointmentQuote(s, FB.political.realmReference(rid), { institutionId:rid,
+              officeId:officeId, holder:{ kind:'character', id:id }, scope:at });
+            if (review.allowed) every.push(JSON.stringify(review));
+          });
+        });
+      });
+    } finally { FB.officeScopes = scopes; FB.officeSeekAppointment = seek; FB.officeAppointmentQuote = quote; }
+    return { matches:every.length > 0, same:JSON.stringify(offered) === JSON.stringify(every), fewer:reviewed < quotes };
+  });
+  expect(result).toEqual({ matches:true, same:true, fewer:true });
+});
+
 for (const ended of ['death','removal']) {
   test('imperial succession after every prior claimant ends by ' + ended, async function ({ page }, testInfo) {
     await start(page, testInfo);
