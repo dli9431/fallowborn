@@ -4305,6 +4305,20 @@ window.FB = window.FB || {};
     return false;
   }
 
+  /* The sovereigns for whom realmControlsClaimCounties is true: whoever owns
+     every county of at least one set. */
+  function claimCountyOwners(state, sets) {
+    var owners = Object.create(null);
+    if (!Array.isArray(sets)) return owners;
+    for (var i = 0; i < sets.length; i++) {
+      var set = sets[i], owner = Array.isArray(set) && set.length ? state.owner[set[0]] : null;
+      if (owner && !owners[owner] && set.every(function (pid) {
+        return FB.world.byId[pid] && state.owner[pid] === owner;
+      })) owners[owner] = true;
+    }
+    return owners;
+  }
+
   FB.controlsReligiousHeadClaim = function (state, religionId, rid) {
     const rel = FB.religionOf(religionId, state);
     return !!(rel && rel.head &&
@@ -4480,17 +4494,18 @@ window.FB = window.FB || {};
     const religionIds = FB.religionIds(state, false);
     for (let religionIndex = 0; religionIndex < religionIds.length; religionIndex++) {
       const religionId = religionIds[religionIndex];
-      const source = FB.faithValue(state, religionId, 'head.officeId').sourceId;
-      if (source && source !== religionId) continue;
       /* read the vacancy straight from the heads map: ensureReligiousHeads
          already ran above, and FB.religiousHeadVacancy would re-run the whole
          office-table repair once per religion per day */
       const officeId = FB.faithOfficeId(religionId, state);
       const vacancy = officeId && state.religiousHeads[officeId] === null
         ? (state.religiousHeadVacancies[officeId] || null) : null;
+      if (!vacancy || state.turn - vacancy.turn < wait) continue;
       const rel = FB.religionOf(religionId, state);
       const meta = rel && rel.head;
-      if (!vacancy || !meta || state.turn - vacancy.turn < wait) continue;
+      if (!meta) continue;
+      const source = FB.faithValue(state, religionId, 'head.officeId').sourceId;
+      if (source && source !== religionId) continue;
       const strategy = FB.religiousHeads.forFaith(state, religionId);
       const recovery = strategy && strategy.recover || meta.recovery;
       if (recovery === 'grant_seat') {
@@ -4500,8 +4515,9 @@ window.FB = window.FB || {};
           FB.restoreReligiousHead(state, religionId, controllerId);
         }
       } else if (recovery === 'claim') {
-        const candidates = [];
-        for (const rid in state.realms) {
+        // Hardly any realm holds the counties of the claim, so ask that first.
+        const candidates = [], owners = claimCountyOwners(state, meta.claimCounties);
+        for (const rid in owners) {
           if (rid !== 'player' && state.realms[rid] && state.realms[rid].alive &&
               !state.realms[rid].liege && FB.realmRank.isRoyal(state.realms[rid], state) &&
               FB.faithInFold(state, FB.realmReligionId(state, rid), religionId) &&

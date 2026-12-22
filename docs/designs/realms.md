@@ -1804,9 +1804,11 @@ endpoints rather than discarding unrelated commitments. See [war.md](war.md).
 Technology impact: none for concurrent campaigns, war laws and enforcement.
 
 Daily religious-head recovery normalizes the office table once, then uses its
-known vacancy for candidate checks. Dead realms, vassals, insufficient rank and
-unrelated faiths are rejected before expensive office eligibility reads. The
-selected claimant still uses the canonical committing API and revalidates live
+known vacancy for candidate checks. A vacancy that is due but has no claimant is
+asked about every day, so for a claimed office only the sovereigns who own every
+county of one of its claimCounties sets are considered at all. Dead realms,
+vassals, insufficient rank and unrelated faiths are rejected before expensive
+office eligibility reads. The selected claimant still uses the canonical committing API and revalidates live
 eligibility; candidate ranking and RNG behavior are unchanged. Candidates remain
 checked daily, so a newly eligible ruler is not delayed by a polling interval.
 

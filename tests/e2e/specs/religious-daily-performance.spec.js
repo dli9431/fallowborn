@@ -1,10 +1,12 @@
 
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, ['js/world.js', 'js/model.js', 'js/holywar.js', 'data/cultures.js']);
+dependsOnRuntime(__filename, ['js/world.js', 'js/model.js', 'js/holywar.js', 'data/cultures.js',
+  'data/bookmark_711.js', 'data/bookmark_711_identities.js']);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
+const { beginBookmark } = require('../support/game/bookmark-acceptance');
 
 test('head recovery repairs once and skips realms below claim rank', async function ({ page }, testInfo) {
   await openGame(page, testInfo); await startDeterministicGame(page);
@@ -33,6 +35,44 @@ test('head recovery repairs once and skips realms below claim rank', async funct
   });
   expect(result.repairs).toBe(1); expect(result.candidates).toBe(0);
   expect(result.vacant).toBe(true); expect(result.rngStable).toBe(true);
+});
+
+test('a due claim asks only the sovereigns who hold its counties', async function ({ page }, testInfo) {
+  await beginBookmark(page, testInfo, '711');
+  const result = await page.evaluate(function () {
+    const s = FB.state, faith = 'umayyad_sunni_711', office = FB.faithOfficeId(faith, s);
+    FB.ensureReligiousHeads(s);
+    const eligible = FB.religiousHeadHolderEligible, owner = Object.assign({}, s.owner);
+    const stranger = Object.keys(s.realms).filter(function (rid) {
+      return rid !== 'player' && s.realms[rid].alive && !s.realms[rid].liege &&
+        !FB.faithInFold(s, FB.realmReligionId(s, rid), faith);
+    })[0];
+    if (!stranger) throw new Error('Missing a sovereign of another faith');
+    function recover(lost) {
+      const asked = {};
+      s.owner = Object.assign({}, owner);
+      lost.forEach(function (pid) { s.owner[pid] = stranger; });
+      FB.invalidateRealmCache();
+      s.religiousHeads[office] = null;
+      s.religiousHeadVacancies[office] = { turn:s.turn - 1000 };
+      const claimants = Object.keys(s.realms).filter(function (rid) {
+        return rid !== 'player' && FB.canClaimReligiousHead(s, faith, rid);
+      });
+      FB.religiousHeadHolderEligible = function (state, religionId, rid) {
+        if (religionId === faith) asked[rid] = true;
+        return eligible.apply(this, arguments);
+      };
+      try { FB.religiousHeadRecoveryTick(s); }
+      finally { FB.religiousHeadHolderEligible = eligible; }
+      return { claimants:claimants, asked:Object.keys(asked), holder:s.religiousHeads[office] };
+    }
+    const rng = FB.getRngState();
+    return { whole:recover([]), firstSetLost:recover(['damascus']), bothSetsLost:recover(['damascus', 'mecca']),
+      rngStable:rng === FB.getRngState() };
+  });
+  const held = { claimants:['umayyad_711'], asked:['umayyad_711'], holder:'umayyad_711' };
+  expect(result).toEqual({ whole:held, firstSetLost:held,
+    bothSetsLost:{ claimants:[], asked:[], holder:null }, rngStable:true });
 });
 
 test('restored heads before holy-war unlock do not scan target kingdoms', async function ({ page }, testInfo) {

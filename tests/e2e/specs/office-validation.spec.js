@@ -382,6 +382,46 @@ test('office input records preserve reentrant validation and reader or catalogue
   expect(result.pure).toBe(true);
 });
 
+test('a clock moved within a simulated day rebuilds the office table without serializing its definitions', async function ({page}, info) {
+  await route(page, false, true);
+  await beginBookmark(page, info, '476');
+  await page.evaluate(installCounts);
+  const result = await page.evaluate(function () {
+    const s = FB.state, before = JSON.stringify(s), date = Object.assign({}, s.date), turn = s.turn;
+    const outer = FB.dayRead, local = FB.localInstitutionDefinitions(s), steps = [];
+    const id = Object.keys(local).find(function (id) { return !!local[id].officeId; }), officeId = local[id].officeId;
+    function read(name) {
+      let table;
+      const builds = measureOfficeKeys(function () { table = FB.religiousOffices(s); }).counts.builds;
+      const same = JSON.stringify(table) === JSON.stringify(FB.officeValidationReference(s));
+      steps.push([name, builds, same]);
+      return table;
+    }
+    try {
+      FB.dayRead = {};
+      const first = read('new day');
+      s.turn++; s.date.day++;
+      const second = read('clock');
+      // Far enough for dated systems and profiles to begin or end.
+      s.turn += 360 * 700; s.date.year += 700;
+      const later = read('later era');
+      const kept = later === FB.religiousOffices(s);
+      // Outside the day every definition is compared with the moved record.
+      FB.dayRead = null;
+      const checked = read('outside') === later;
+      local[id].officeId = officeId + '_edited';
+      const edited = read('edited') !== later;
+      return {steps:steps, rebuilt:first !== second && second !== later, kept:kept, checked:checked, edited:edited};
+    } finally {
+      local[id].officeId = officeId; FB.dayRead = outer; s.turn = turn; s.date = date;
+      if (JSON.stringify(s) !== before) throw new Error('The clock test changed the state');
+    }
+  });
+  expect(result.steps.slice(1)).toEqual([['clock', 0, true], ['later era', 0, true], ['outside', 0, true], ['edited', 1, true]]);
+  expect(result.steps[0][2]).toBe(true);
+  expect(result).toMatchObject({rebuilt:true, kept:true, checked:true, edited:true});
+});
+
 for (const config of ['estuary', 'southern']) {
   test('office validation preserves ordinary JSON import, rejection and restore for ' + config, async function ({page}, info) {
     const mod = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/political-religious-head/' + config + '.json'), 'utf8'));

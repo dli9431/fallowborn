@@ -1747,15 +1747,28 @@ window.FB = window.FB || {};
     record.fresh = fresh; record.freshHeld = freshHeld;
     return record;
   }
-  function sameOfficeState(state, old) {
-    const date = state.date, held = state.localInstitutions, fresh = old.fresh;
-    if (state.turn !== old.turn || !!date !== old.dated ||
-        date && (date.year !== old.year || date.season !== old.season || date.day !== old.dateDay) ||
-        stateFaithRevision(requestedFaithState(state)) !== old.revision) return false;
+  function sameOfficeClock(state, old) {
+    const date = state.date;
+    return state.turn === old.turn && !!date === old.dated &&
+      (!date || date.year === old.year && date.season === old.season && date.day === old.dateDay);
+  }
+  // Every saved-state input except the clock.
+  function sameOfficeSeeds(state, old) {
+    const held = state.localInstitutions, fresh = old.fresh;
+    if (stateFaithRevision(requestedFaithState(state)) !== old.revision) return false;
     for (let i = 0; i < fresh.length; i++) {
       if (!!(held && held[fresh[i]]) !== old.freshHeld[i]) return false;
     }
     return true;
+  }
+  /* The key begins with the turn and the date. When only they moved, the rest
+     of the key and of its snapshot stays as it was compared. */
+  function officeClock(state) {
+    return JSON.stringify([state && state.turn, state && state.date]).slice(0, -1);
+  }
+  function officeSnapshotAt(snapshot, clock) {
+    const moved = officeInputSnapshot(JSON.parse(clock + ']'));
+    return { array:true, keys:snapshot.keys, values:moved.values.concat(snapshot.values.slice(2)) };
   }
   function localOfficeInputs(state, graph) {
     const world = FB.localInstitutionOfficeInputs(state), local = world.local, bookmark = world.bookmark;
@@ -1767,12 +1780,17 @@ window.FB = window.FB || {};
       old.bookmark === bookmark && old.local === local && old.systemEnabled === FB.systemEnabled;
     // The catalogue was already compared during this simulated day, and no
     // definition edit can interleave with it. Only saved state can differ.
-    const trusted = identical && !!state && !!day && old.day === day && old.era === era && old.form === form &&
-      sameOfficeState(state, old);
-    const unchanged = trusted || identical && sameOfficeInputs(state, local, bookmark, era, form, old.snapshot);
+    const known = identical && !!state && !!day && old.day === day && old.era === era && old.form === form &&
+      sameOfficeSeeds(state, old);
+    const trusted = known && sameOfficeClock(state, old);
+    const unchanged = trusted || !known && identical && sameOfficeInputs(state, local, bookmark, era, form, old.snapshot);
     if (unchanged && !trusted) stampOfficeDay(old, day, state, local, era, form);
-    let key = unchanged && old.key;
-    if (!unchanged) {
+    /* The date advances in the middle of a day. The table must be built again
+       for the new date, but not from definitions read and serialized again. */
+    const moved = known && !trusted;
+    const clock = unchanged ? old.clock : officeClock(state);
+    let key = unchanged ? old.key : moved && clock + old.key.slice(old.clock.length);
+    if (!unchanged && !moved) {
       // Compare only definition inputs, never growing membership/history ledgers.
       // Resolved worlds alias nested authoring records, so identity alone cannot
       // detect an in-place edit to an institution or a bookmark system override.
@@ -1796,8 +1814,9 @@ window.FB = window.FB || {};
     // reentrant read or an authoring getter did not replace its live inputs.
     if (unchanged && localOfficeCache === old && old.data === data && old.systemEnabled === systemEnabled) return old;
     return { state:state, data:data, graph:graph, bookmark:bookmark, local:local,
-      systemEnabled:systemEnabled, key:key, era:era, form:form, day:null,
-      snapshot:old && old.key === key ? old.snapshot : officeInputSnapshot(JSON.parse(key)) };
+      systemEnabled:systemEnabled, key:key, clock:clock, era:era, form:form, day:null,
+      snapshot:old && old.key === key ? old.snapshot :
+        moved ? officeSnapshotAt(old.snapshot, clock) : officeInputSnapshot(JSON.parse(key)) };
   }
   function localOfficeTable(state, graph, definitions) {
     const inputs = localOfficeInputs(state, graph), old = localOfficeCache;
