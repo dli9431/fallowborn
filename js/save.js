@@ -725,7 +725,12 @@ window.FB = window.FB || {};
       '"entries":[' + parts.join(',') + ']}';
   }
 
+  // Only whole days are stored: one that is open between two frames ends first.
+  function finishOpenDay() {
+    if (FB.game && FB.game.finishOpenDay) FB.game.finishOpenDay();
+  }
   S.serialize = function () {
+    finishOpenDay();
     const s = FB.state;
     if (!s.start || typeof s.start.revision !== 'string')
       throw new Error(FB.T('This campaign has no saved world revision.'));
@@ -1146,6 +1151,7 @@ window.FB = window.FB || {};
   /* an observe session is never saved — it must not bury a real life */
   S.autosave = function (options) {
     if (deletionBusy) return;
+    finishOpenDay(); // before the checks below: that day may end the life
     if (options && options.background && deletedAutoState === FB.state &&
         FB.state && deletedAutoTurn === FB.state.turn) return;
     if (!FB.state || FB.state.player.dead || (FB.game && FB.game.observe)) return;

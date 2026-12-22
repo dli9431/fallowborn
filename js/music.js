@@ -1143,6 +1143,8 @@ window.FB = window.FB || {};
   }
 
   M.sync = function (state, force) {
+    // The bank follows rank and war: the refresh that ends the skip asks again.
+    if (state && FB.game && FB.game.dayOpen && FB.game.dayOpen()) return;
     if (!initialized) M.init();
     if (state && titlePaused) {
       titlePaused = false;

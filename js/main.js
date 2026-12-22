@@ -2032,6 +2032,7 @@ FB.CHANGELOG = [
     };
     telemetryResumeReported = entryType === 'resumed-campaign';
     telemetryTimer = setInterval(function () {
+      if (G.dayOpen()) return; // the next tick counts this time as well
       const seconds = telemetryPulse();
       if (telemetrySession && seconds - telemetrySession.lastCheckpointSeconds >=
           TELEMETRY_PERIODIC_SECONDS) {
@@ -2864,6 +2865,7 @@ FB.CHANGELOG = [
     if (campaignPreparing) { done(new Error(FB.T('Content preparation is already in progress.'))); return; }
     contentWaiters.push(done);
     if (contentPreparing) return;
+    G.finishOpenDay();
     contentPreparing = true;
     const priorState = FB.state, priorPaused = G.paused;
     const priorMapView = priorState ? mapViewCheckpoint() : null;
@@ -2942,6 +2944,7 @@ FB.CHANGELOG = [
     if (G.campaignReady(id)) { done(null,null); return; }
     if (FB.mods.count() || FB.bookmarkSources.hasPublished()) { G.prepareContent(done); return; }
     if (campaignPreparing || contentPreparing) { done(new Error(FB.T('Content preparation is already in progress.'))); return; }
+    G.finishOpenDay();
     const rollback = contentCheckpoint(), phase = loadTiming.phase('Prepare campaign content ' + id);
     campaignPreparing = true;
     // Keep a running life intact in the rollback closure while a different
@@ -5262,13 +5265,74 @@ FB.CHANGELOG = [
   /* Advance one day. opts.skipFocus: an instant deed filled this day instead;
      opts.liveTick: the natural clock may leave heavy panel DOM mounted;
      opts.deferUi: an active fast-forward owns the completion refresh.
-     Returns 'event' | 'dead' | 'season' | 'day' (or undefined if blocked). */
-  G.passDay = function (opts) {
-    return FB.dayPhases.run(opts, {
+     Returns 'event' | 'dead' | 'season' | 'day' (or undefined if blocked).
+     pauseDay: asked after each phase while more may follow. When it says true
+     the day stays open and the result is 'open'; the next such call goes on
+     with that day. Without pauseDay the whole day is done at once. */
+  G.passDay = function (opts, pauseDay) {
+    const helpers = {
       noteCampaignActivation:noteCampaignActivation, scheduleSlots:scheduleSlots,
       yearlyLife:yearlyLife, birthTick:birthTick
-    });
+    };
+    if (!pauseDay || openDayRunning) {
+      G.finishOpenDay();
+      return FB.dayPhases.run(opts, helpers);
+    }
+    if (dayHolds) return 'open';
+    if (openDay && openDay.state !== FB.state) openDay = null;
+    if (!openDay) openDay = FB.dayPhases.start(opts, helpers);
+    // A day that something else finished still owes its result to this caller.
+    const result = openDay.done ? openDay.context.result : runOpenDay(pauseDay);
+    if (result !== 'open') openDay = null;
+    return result;
   };
+
+  /* ---------- a day left open between two frames ----------
+     Nothing outside may see or change half a day. Whatever acts on the
+     campaign or stores it finishes the open day first, in one go; a reader
+     that runs on a timer or a frame waits while G.dayOpen() is true, because
+     a lookup made in the middle of a day could fill a cache of that turn. */
+  let openDay = null;
+  let openDayRunning = false; // one of its phases is running now
+  let dayHolds = 0; // inputs whose own zero-delay timers have not run yet
+  function runOpenDay(pauseDay) {
+    const day = openDay;
+    openDayRunning = true;
+    try {
+      while (FB.dayPhases.step(day)) {
+        if (pauseDay && pauseDay(day)) return 'open';
+      }
+      return day.context.result;
+    } catch (error) {
+      // A day whose phase failed cannot go on, and no other may follow by itself.
+      openDay = null;
+      G.paused = true;
+      throw error;
+    } finally { openDayRunning = false; }
+  }
+  G.dayOpen = function () {
+    return !!openDay && !openDay.done && !openDayRunning && openDay.state === FB.state;
+  };
+  G.finishOpenDay = function () {
+    if (G.dayOpen()) runOpenDay();
+  };
+  /* Input reaches this listener before any control. The day it interrupts is
+     finished, and no new one opens until the timers its handlers start have
+     run: those reopen sheets and read the campaign too. */
+  function finishDayForInput(event) {
+    if (!G.fastForwarding && !G.dayOpen()) return;
+    // Holding F down only asks for the skip that is already running.
+    if (event.type === 'keydown' && event.repeat && (event.key === 'f' || event.key === 'F')) return;
+    G.finishOpenDay();
+    dayHolds++;
+    setTimeout(function () {
+      setTimeout(function () { dayHolds--; }, 0);
+    }, 0);
+  }
+  ['pointerdown', 'pointerup', 'click', 'keydown', 'input', 'change',
+    'popstate', 'visibilitychange'].forEach(function (type) {
+    window.addEventListener(type, finishDayForInput, { capture:true, passive:true });
+  });
 
   /* Fast-forward until something happens: an event, a new season, or death.
      The simulation remains one authoritative day at a time, but a whole
@@ -5958,6 +6022,7 @@ FB.CHANGELOG = [
   };
 
   G.setPaused = function (v, options) {
+    if (v) G.finishOpenDay();
     G.paused = !!v;
     if (!v) notePlayerTimeStarted(); // First steps: let the days flow
     if (FB.state && FB.ui && FB.ui.refresh) FB.ui.refresh(options);
@@ -7742,6 +7807,9 @@ FB.CHANGELOG = [
       loadTiming.finish('rejected',preflightError);
       return false;
     }
+    // No day of the old life may run while its world is being replaced.
+    G.finishOpenDay();
+    G.paused = true;
     FB.ui.showScreen('loading');
     preparationProgress(0,FB.T('Drawing the known world…'));
     const savedWorldPhase = loadTiming.phase('Activate saved world ' + bookmarkId);
@@ -7869,6 +7937,7 @@ FB.CHANGELOG = [
   };
 
   G.toTitle = function () {
+    G.finishOpenDay();
     // an observe session is never saved — it must not bury a real life
     if (FB.state && !FB.state.player.dead && !G.observe) FB.save.autosave();
     if (FB.state && !G.observe && FB.save.rememberChronicle) {

@@ -293,7 +293,8 @@ window.FB = window.FB || {};
   }
   document.addEventListener('visibilitychange', refreshFocusArtClock);
   window.addEventListener('resize', function () {
-    if (focusArtFitKey) refreshFocusArt(FB.state);
+    // In the middle of a day the refresh that ends the skip fits it instead.
+    if (focusArtFitKey && !(FB.game && FB.game.dayOpen && FB.game.dayOpen())) refreshFocusArt(FB.state);
   });
 
   /* ===== the current goal (docs/designs/guidance.md) =====

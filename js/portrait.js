@@ -5882,7 +5882,10 @@ window.FB = window.FB || {};
     return true;
   }
   function flushPortraitQueue(all) {
-    queueFrame=0;var start=window.performance&&performance.now?performance.now():Date.now();
+    queueFrame=0;
+    // Dress follows rank and faith: wait until no day is half done.
+    if(!all&&FB.game&&FB.game.dayOpen&&FB.game.dayOpen()){schedulePortraitQueue();return;}
+    var start=window.performance&&performance.now?performance.now():Date.now();
     var painted=0,key,group,now;
     while(pendingOrder.length){
       key=pendingOrder.shift();group=pendingKeys[key];delete pendingKeys[key];

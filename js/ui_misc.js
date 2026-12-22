@@ -2444,7 +2444,9 @@ window.FB = window.FB || {};
       }
     }
     if (coachEl || !coachQueue.length) return false;
-    if (coachmarkBlocked(coachQueue[0])) return false;
+    // a day open between two frames ends first: it may raise an event itself
+    if (FB.game && FB.game.finishOpenDay) FB.game.finishOpenDay();
+    if (coachEl || !coachQueue.length || coachmarkBlocked(coachQueue[0])) return false;
     // a lesson stills the days while it is read, so a running game cannot
     // bury it under a fresh event modal
     if (FB.game && !FB.game.paused && !FB.game.observe && FB.game.setPaused) {
@@ -3609,6 +3611,7 @@ window.FB = window.FB || {};
      on the next frame (before the render: rAF callbacks run in queue order). */
   let mapDirtyQueued = false;
   let mapDirtyDeferredForFastForward = false;
+  let showWaitingTip = null; // set where the tooltips are wired
   UI.mapDirty = function () {
     if (FB.game && FB.game.fastForwarding) {
       mapDirtyDeferredForFastForward = true;
@@ -3644,6 +3647,7 @@ window.FB = window.FB || {};
       fastForwardReceipt = null;
       UI.eventReceiptToast(receipt);
     }
+    if (showWaitingTip) showWaitingTip();
   };
   function mapDirtyNow() {
     const s = FB.state;
@@ -5033,7 +5037,25 @@ window.FB = window.FB || {};
           showHoverTip(e);
         }
       });
+      /* A tooltip reads the campaign, so one asked for in the middle of a day
+         waits: the end of the skip shows whatever is then under the pointer. */
+      let hoverWaits = false;
+      function tipMustWait() {
+        return !!(FB.game && FB.game.dayOpen && FB.game.dayOpen());
+      }
+      showWaitingTip = function () {
+        if (!hoverWaits) return;
+        hoverWaits = false;
+        const under = document.elementFromPoint(tipPointerX, tipPointerY);
+        if (under) showHoverTip({ target:under, clientX:tipPointerX, clientY:tipPointerY });
+      };
       function showHoverTip(e) {
+        hoverWaits = tipMustWait();
+        if (hoverWaits) {
+          tipPointerX = e.clientX; tipPointerY = e.clientY;
+          scheduleHideTip();
+          return;
+        }
         if (coachEl && !coachmarkBlocked(coachItem)) {
           hideTipImmediately();
           return;
@@ -5224,7 +5246,7 @@ window.FB = window.FB || {};
         }
       });
       document.addEventListener('focusin', function (e) {
-        if (coachEl && !coachmarkBlocked(coachItem)) {
+        if (tipMustWait() || (coachEl && !coachmarkBlocked(coachItem))) {
           hideTipImmediately();
           return;
         }

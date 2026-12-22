@@ -119,7 +119,28 @@ because it owns its own local-season rules.
 A day can also be done phase by phase: `start` fixes the campaign, the phase list
 and the day's read token without running anything, `step` runs the next phase that
 applies and says whether more may follow, and `finish` runs the rest and returns the
-day's result. `run`, which `G.passDay` uses, does all three at once.
+day's result. `run`, which `G.passDay(opts)` uses, does all three at once.
+
+`G.passDay(opts, pauseDay)` may leave a day open: `pauseDay` is asked after each
+phase, and when it says true the call returns `open` and the next such call goes on
+with the same day. There is at most one open day. Nothing outside may see or change
+half a day, so `G.finishOpenDay()` runs the rest of it in one go before anything
+that acts on the campaign or stores it: another `passDay`, a pause, a save, autosave
+or export, a load, the content preparation of another date, the return to the title,
+a lesson, and every press, click, key, field change, Back step or hidden tab, which
+one listener on the window catches before the controls do. After such an input no day
+opens until the timers its handlers started have run. A repeated F key is exempt,
+since it only asks for the skip in progress. Called from inside a phase of the open
+day it does nothing, so the seasonal autosave stores the same moment as before. A
+phase that throws ends its day and pauses the game. A day that something else
+finished still returns its result to the caller that left it open.
+
+Readers that run on a timer, a frame or a hover must not look at half a day either,
+since a lookup could fill a cache of that turn too early. They wait while
+`G.dayOpen()` is true (tooltips, music, queued portraits, the focus scene, the
+telemetry timer) or while a skip runs (map, panels, realm names). A new reader of
+that kind needs the same check. A load also pauses the game before the saved world
+is prepared.
 
 Dispatch preserves the existing sequence and seeded RNG order. Preflight gates
 run before any work or calendar change. Rejected production/household actions

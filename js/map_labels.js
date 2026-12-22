@@ -324,7 +324,9 @@ window.FB = window.FB || {};
       if (!refreshTimer) {
         L.stats.deferred++;
         refreshTimer = setTimeout(function () {
-          refreshStale();
+          // During a skip the frame that ends it finds the band stale again.
+          if (FB.game && FB.game.fastForwarding) refreshTimer = null;
+          else refreshStale();
           if (FB.map && FB.map.request) FB.map.request();
         }, 0);
       }

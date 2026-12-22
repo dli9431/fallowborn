@@ -11,7 +11,8 @@ const { scanSource } = require('../support/source-literals');
 dependsOnRuntime(__filename, [
   'js/place_names.js',
   'index.html', 'js/main.js', 'js/day_phases.js', 'js/systems.js', 'js/util.js',
-  'js/events.js', 'js/intrigue.js', 'js/world.js', 'js/fiscal.js', 'js/save.js', 'js/save_v4.js'
+  'js/events.js', 'js/intrigue.js', 'js/world.js', 'js/fiscal.js', 'js/save.js', 'js/save_v4.js',
+  'js/ui_misc.js', 'js/music.js'
 ]);
 const root = path.resolve(__dirname, '../../..');
 
@@ -169,6 +170,107 @@ test('a day done phase by phase matches a whole day and names one read token onl
       stepped:{ idle:true, steps:[1, 2, 3, 9, 10], restored:true, oneToken:true, ownToken:true,
         again:false, result:'done',
         trace:['open', 'prepare', 'ready', 'open', 'prepare', 'late', 'ready', 'stop', 'nested', 'stop'] }
+    });
+  });
+
+test('a day left open is finished before anything outside acts on the campaign or stores it',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const result = await page.evaluate(async function () {
+      const G = FB.game, s = FB.state, D = FB.dayPhases;
+      const opts = { liveTick:true, deferUi:true }, always = function () { return true; };
+      const rows = {}, seen = [];
+      G.auto.all = true;
+      s.eventQueue = []; s.slotDays = [];
+      G.setPaused(true); FB.ui.closeModal();
+      // Late in every day, before its events can end it: counts the days completed.
+      let ended = 0, fail = false;
+      D.register({ id:'test.ended', order:1165, cadence:'daily', mode:'play', condition:null,
+        run:function () {
+          seen.push(G.dayOpen());
+          if (fail) { fail = false; throw new Error('Phase failed.'); }
+          G.finishOpenDay(); // no effect from inside a phase
+          ended++;
+        } });
+      function leaveOpen() {
+        // Past calendar.advance, so that half a day is visible in the date.
+        const turn = s.turn;
+        let calls = 0;
+        while (s.turn === turn && calls++ < 200) {
+          if (G.passDay(opts, always) !== 'open') throw new Error('The day did not stay open.');
+        }
+        if (!G.dayOpen()) throw new Error('No open day.');
+        return { turn:s.turn, ended:ended };
+      }
+      function settled(name, before, days) {
+        rows[name] = !G.dayOpen() && ended === before.ended + days && s.turn === before.turn + days - 1;
+      }
+      function freeOfInput() {
+        return new Promise(function (resolve) { setTimeout(function () { setTimeout(function () {
+          setTimeout(resolve, 20); }, 20); }, 20); });
+      }
+
+      const stepped = leaveOpen();
+      let calls = 0, last = 'open';
+      while (last === 'open' && calls++ < 200) last = G.passDay(opts, always);
+      settled('goes on', stepped, 1);
+      rows.result = last;
+
+      const actions = {
+        pause:function () { G.setPaused(true); },
+        serialize:function () { FB.save.serialize(); },
+        autosave:function () { FB.save.autosave(); }
+      };
+      for (const name of Object.keys(actions)) {
+        const before = leaveOpen();
+        actions[name]();
+        settled(name, before, 1);
+        // The result still reaches the caller that left the day open.
+        rows[name + ' result'] = G.passDay(opts, always) === 'day' && ended === before.ended + 1;
+      }
+      const other = leaveOpen();
+      G.passDay({ skipFocus:true, deferUi:true });
+      settled('another day', other, 2);
+      G.passDay(opts, always);
+
+      const inputs = { pointerdown:new Event('pointerdown', { bubbles:true }),
+        keydown:new KeyboardEvent('keydown', { key:'Shift', bubbles:true }) };
+      for (const name of Object.keys(inputs)) {
+        const before = leaveOpen();
+        document.body.dispatchEvent(inputs[name]);
+        settled(name, before, 1);
+        const held = G.passDay(opts, always) === 'open' && !G.dayOpen() && ended === before.ended + 1;
+        await freeOfInput();
+        rows[name + ' holds'] = held && G.passDay(opts, always) === 'day' && ended === before.ended + 1;
+      }
+      const repeated = leaveOpen();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key:'f', repeat:true, bubbles:true }));
+      rows['repeated F'] = G.dayOpen();
+      G.finishOpenDay();
+      settled('finish', repeated, 1);
+      G.passDay(opts, always);
+
+      leaveOpen();
+      fail = true; G.paused = false;
+      let thrown = '';
+      try { FB.save.autosave(); } catch (error) { thrown = error.message; }
+      rows.failure = thrown === 'Phase failed.' && !G.dayOpen() && G.paused;
+
+      leaveOpen();
+      FB.state = null;
+      rows['other campaign'] = !G.dayOpen();
+      FB.state = s;
+      G.finishOpenDay();
+      rows['closed to its own phases'] = seen.every(function (open) { return !open; });
+      return rows;
+    });
+    expect(result).toEqual({
+      'goes on':true, result:'day', pause:true, 'pause result':true, serialize:true,
+      'serialize result':true, autosave:true, 'autosave result':true, 'another day':true,
+      pointerdown:true, 'pointerdown holds':true, keydown:true, 'keydown holds':true,
+      'repeated F':true, finish:true, failure:true, 'other campaign':true,
+      'closed to its own phases':true
     });
   });
 
