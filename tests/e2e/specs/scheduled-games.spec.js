@@ -2,7 +2,8 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['index.html','data/tournaments.js','data/events_tournament.js','data/travel.js',
   'data/technology.js','js/tournaments.js','js/travel.js','js/actions.js','js/events.js','js/main.js',
-  'js/lordships.js','js/treasury.js','js/holywar.js','js/wars.js','js/rebellions.js','js/save.js','js/model.js','js/world.js']);
+  'js/lordships.js','js/treasury.js','js/holywar.js','js/wars.js','js/rebellions.js','js/save.js','js/model.js','js/world.js',
+  'js/economy.js','js/fiscal.js','js/authority.js','js/institutions.js','js/government_support.js','js/government_administration.js']);
 const { test, expect } = require('../support/fixture');
 const tournaments = require('../support/game/tournaments');
 const { bookGames } = tournaments;
@@ -97,6 +98,30 @@ test('a season samples every host as a separate reading would and keeps the play
   },ids);
   expect(r.others).toBeGreaterThan(0);
   expect(r).toMatchObject({kept:true,repeated:0,differing:[]});
+});
+
+test('a player projection reads the large ledgers in place and repairs old records only in its own copy', async function ({page},info) {
+  const ids=await startGames(page,info);
+  const r=await page.evaluate(function (ids) {
+    var s=FB.state,T=FB.tournaments,p=s.player,budget=FB.playerCivilianBudget,seen=null;
+    // Records the budget repairs while it reads them.
+    p.retainers=[{charId:'missing_character',office:'missing_office'}];
+    delete p.holdings;delete p.landPlots;
+    var whole=JSON.parse(JSON.stringify(s)),before=JSON.stringify(s);
+    var full=budget(whole,undefined,false,{excludeFocus:true}).surplus;
+    full-=FB.fiscalAssignedIncome(whole,full);
+    FB.playerCivilianBudget=function (state) {seen=state;return budget.apply(this,arguments);};
+    var net;
+    try {net=T.projection(s,ids.id);} finally {FB.playerCivilianBudget=budget;}
+    return {same:net===full,unchanged:before===JSON.stringify(s),
+      repaired:seen.player.retainers.length===0 && Array.isArray(seen.player.holdings) && Array.isArray(seen.player.landPlots),
+      ledger:!!s.authority && seen.authority===s.authority,
+      missing:Object.keys(s).filter(function (key) {return s[key]!==undefined && !(key in seen);}),
+      shared:Object.keys(s).filter(function (key) {return s[key] && typeof s[key]==='object' && seen[key]===s[key];})};
+  },ids);
+  expect(r).toMatchObject({same:true,unchanged:true,repaired:true,ledger:true,missing:[]});
+  expect(['authority','localInstitutions','governmentSupport','settlementLordships','tournaments'])
+    .toEqual(expect.arrayContaining(r.shared));
 });
 
 test('booking is atomic, freezes promises and refunds reserved funds only once', async function ({page},info) {

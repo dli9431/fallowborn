@@ -598,13 +598,25 @@ window.FB = window.FB || {};
     }
     return status(true);
   };
+  /* The large ledgers the household budget only reads. Every other part of the
+     campaign can be repaired while the budget reads it, news included, so it is
+     copied. Add a name here only when no reader below playerCivilianBudget or
+     fiscalAssignedIncome writes to that ledger. */
+  var READ_IN_PLACE = ['authority', 'localInstitutions', 'governmentSupport', 'settlementLordships', 'tournaments'];
+  function budgetState(s) {
+    var rest = {}, out;
+    Object.keys(s).forEach(function (key) { if (READ_IN_PLACE.indexOf(key) < 0) rest[key] = s[key]; });
+    out = copy(rest);
+    READ_IN_PLACE.forEach(function (key) { if (own(s, key)) out[key] = s[key]; });
+    return out;
+  }
   // context: the settlement reads the caller's fiscal snapshot was made with.
   T.projection = function (s, id, fiscal, context) {
     // These established economic readers normalize old records. Work on a detached
     // snapshot at the quote boundary so browsing cannot rewrite an old save.
     var a = actor(s, id), shadow;
     if (player(s, id)) {
-      shadow = copy(s);
+      shadow = budgetState(s);
       var b = FB.playerCivilianBudget(shadow, undefined, false, { excludeFocus:true });
       return b.surplus - (FB.fiscalAssignedIncome ? FB.fiscalAssignedIncome(shadow, b.surplus) : 0);
     }
