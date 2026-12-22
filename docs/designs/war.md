@@ -295,7 +295,10 @@ weighted search and tie ordering. Searches skip allocating strictly worse candid
 paths, but retain equal-cost tie comparisons and fort fallback records. Directed
 leg caching was removed after the owner profile showed low reuse and higher search
 time. Holy-war objective results are shared by realm and starting county only
-within the orders phase; per-host supply and danger checks still run. Memos never
+within the orders phase; per-host supply and danger checks still run. So are an AI
+realm's battle bonuses from technology and its ruler's buildings, and whether any
+command, office, contract or right names the player at all: a step of the orders
+phase must not change these. Memos never
 survive into another plan or orders phase. Muster phases share the active-ambition scan across county
 validation; live county signatures and recruitment capacity checks remain daily.
 

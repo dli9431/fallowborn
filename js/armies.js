@@ -846,6 +846,23 @@ window.FB = window.FB || {};
      public office of the host's own realm, or the elective crown. Without any
      of these every layer of the power check refuses, so it need not run. */
   function mayCommandHost(state, host) {
+    if (protagonistNamed(state)) return true;
+    const authority = state.authority || {};
+    const government = authority.governments && authority.governments[host.realm];
+    const polities = state.governmentSupport && state.governmentSupport.polities;
+    return !!(government && government.civic) || !!(polities && polities[host.realm]) ||
+      FB.electiveCrown(state, 'player');
+  }
+  /* Whether any record names the protagonist or their realm. The answer is the
+     same for every host, and choosing orders changes no such record, so the
+     orders phase reads the records once. Any other caller reads them afresh. */
+  function protagonistNamed(state) {
+    const queries = orderQueries && orderQueries.state === state ? orderQueries : null;
+    if (!queries) return protagonistNamedUncached(state);
+    if (queries.protagonistNamed === undefined) queries.protagonistNamed = protagonistNamedUncached(state);
+    return queries.protagonistNamed;
+  }
+  function protagonistNamedUncached(state) {
     const authority = state.authority || {}, me = state.player.charId;
     if (state.player.militaryCommand) return true;
     const offices = authority.appointments || [], contracts = authority.contracts || [], rights = authority.rights || [];
@@ -858,10 +875,7 @@ window.FB = window.FB || {};
       const holder = rights[i].power === 'ban' && rights[i].beneficiary;
       if (holder && (holder.id === me || holder.id === 'player')) return true;
     }
-    const government = authority.governments && authority.governments[host.realm];
-    const polities = state.governmentSupport && state.governmentSupport.polities;
-    return !!(government && government.civic) || !!(polities && polities[host.realm]) ||
-      FB.electiveCrown(state, 'player');
+    return false;
   }
 
   /* A field-command host still belongs to its sovereign realm, but map
@@ -3794,6 +3808,22 @@ window.FB = window.FB || {};
     else if (FB.game._fastForwardTiming) FB.game._fastForwardTiming.count('Army order battle power cache hits');
     return cache[key];
   }
+  /* What an AI realm's technology and its ruler's affinity buildings add to
+     every host of the realm, wherever it fights. Orders change neither, so the
+     orders phase works them out once a realm; battles read them afresh. */
+  function realmBattleBonuses(state, realmId) {
+    const queries = orderQueries && orderQueries.state === state ? orderQueries : null;
+    const shared = queries && (queries.realmBonuses || (queries.realmBonuses = Object.create(null)));
+    if (shared && shared[realmId]) return shared[realmId];
+    const r = state.realms[realmId];
+    const bonuses = {
+      tech:FB.techBonus ? FB.techBonus(state, 'battle', realmId) : 0,
+      // The ruler's personal bonus from matching affinity buildings it holds.
+      buildings:r && r.alive && FB.buildingRulerBonuses ? FB.buildingRulerBonuses(state, realmId).battle : 0
+    };
+    if (shared) shared[realmId] = bonuses;
+    return bonuses;
+  }
   function battlePowerUncached(state, army, pid, role) {
     let pw;
     const bal = B();
@@ -3838,9 +3868,8 @@ window.FB = window.FB || {};
         martial = Math.max(martial, commander ? FB.skillOf(commander, 'mar') : 0);
       }
       pw = army.men * q * (1 + martial / (B().battleMarAI || 22));
-      pw *= 1 + (FB.techBonus ? FB.techBonus(state, 'battle', army.realm) : 0) +
-        // The ruler's personal bonus from matching affinity buildings it holds.
-        (r && r.alive && FB.buildingRulerBonuses ? FB.buildingRulerBonuses(state, army.realm).battle : 0);
+      const bonuses = realmBattleBonuses(state, army.realm);
+      pw *= 1 + bonuses.tech + bonuses.buildings;
       pw *= followingReadinessFactor(state, army);
     }
     if (pid && FB.fortBattleBonus) {
@@ -4815,11 +4844,11 @@ window.FB = window.FB || {};
         const r = state.realms[id];
         const hosts = hostsByRealm[id];
         if (!warring[id] || !hosts || hosts.length !== 1 ||
-            hosts.length >= aiMaxHosts ||
-            FB.playerControlsHost(state, hosts[0])) continue;
+            hosts.length >= aiMaxHosts) continue;
         const offensive = !!(r.war && r.war.enemy) ||
           (FB.greatHolyWarCamp && FB.greatHolyWarCamp(state, id) === 'attackers');
-        if (!offensive) continue;
+        // Only an attacker's host is asked who commands it: that reads more.
+        if (!offensive || FB.playerControlsHost(state, hosts[0])) continue;
         if (FB.treasuryRetrenching && FB.treasuryRetrenching(state, id)) continue;
         if (FB.treasuryRetryReady && !FB.treasuryRetryReady(state, id, 'detachment')) continue;
         const detachDown = (state.armyDetachmentDown || {})[id];

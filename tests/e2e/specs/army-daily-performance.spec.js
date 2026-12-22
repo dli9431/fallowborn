@@ -2,7 +2,7 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'js/logistics.js', 'js/market.js', 'js/main.js', 'js/armies.js', 'js/wars.js', 'js/fortifications.js', 'js/world.js',
-  'js/technology.js', 'js/rebellions.js', 'js/modifiers.js', 'js/population.js', 'js/ambitions.js',
+  'js/technology.js', 'js/rebellions.js', 'js/modifiers.js', 'js/population.js', 'js/ambitions.js', 'js/actions.js',
   'data/map_data.js', 'data/units.js', 'data/modifiers.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -558,4 +558,71 @@ test('order battle power shares repeated reads and expires before external previ
   expect(result.repeated).toBe(0);
   expect(result.firstReads).toBeGreaterThan(0);
   expect(result.secondReads).toBeGreaterThan(0);
+});
+
+test('orders read a realm’s battle bonuses and the command records once, and later callers read them afresh', async function ({ page }, testInfo) {
+  const ids = await startWarSafety(page, testInfo);
+  const result = await page.evaluate(function (ids) {
+    const s = FB.state, pursue = FB.armyCanPursue, tech = FB.techBonus, buildings = FB.buildingRulerBonuses;
+    const player = FB.playerHost(s);
+    player.at = ids.home; player.path = []; player.moveLeft = 0;
+    player.men = player.size = 200; player.units = { levy:200 }; player.supply = 100;
+    const enemy = { id:'realm-bonus-probe', realm:ids.enemy, warId:s.player.war.id, at:ids.second,
+      men:100, size:100, units:{ levy:100 }, supply:100, path:[], moveLeft:0 };
+    // A second host of the same realm, kept off the map so nothing changes it.
+    const twin = Object.assign({}, enemy, { id:'realm-bonus-twin', units:{ levy:100 } });
+    s.armies = [player, enemy];
+    for (const rid in s.realms) s.armyDown[rid] = s.turn;
+    let extra = 0, realmReads = 0, probes = 0, repeated = 0, named = 0, during = null;
+    FB.techBonus = function (state, key, rid) {
+      const own = tech.apply(this, arguments);
+      if (key !== 'battle' || rid !== ids.enemy) return own;
+      realmReads++; return own + 0.05 + extra;
+    };
+    FB.buildingRulerBonuses = function (state, rid) {
+      const own = buildings.apply(this, arguments);
+      if (rid !== ids.enemy) return own;
+      realmReads++; return Object.assign({}, own, { battle:own.battle + 0.03 + extra });
+    };
+    function powers() {
+      return [[ids.home, 'attack'], [ids.home, 'defense'], [ids.second, 'attack'], [ids.second, 'defense']]
+        .map(function (at) { return FB.armyBattlePower(s, twin, at[0], at[1]); });
+    }
+    // Asks twice who commands the host, with records that name nobody here.
+    function recordReads() {
+      const authority = s.authority, support = s.governmentSupport;
+      let reads = 0;
+      s.authority = Object.assign({}, authority, { contracts:[],
+        appointments:[{ holder:{ kind:'character', id:'nobody' } }],
+        rights:[{ get power() { reads++; return 'peace'; } }] });
+      s.governmentSupport = undefined;
+      try {
+        if (FB.playerControlsHost(s, enemy) || FB.playerControlsHost(s, enemy)) throw new Error('Unexpected command');
+      } finally { s.authority = authority; s.governmentSupport = support; }
+      return reads;
+    }
+    FB.armyCanPursue = function (state, host, pid) {
+      FB.armyBattlePower(s, enemy, ids.home, 'attack');
+      const before = realmReads;
+      during = powers();
+      repeated += realmReads - before; named += recordReads(); probes++;
+      return pursue(state, host, pid);
+    };
+    try {
+      FB.armyTick(s);
+      FB.armyCanPursue = pursue;
+      const before = realmReads, after = powers(), fresh = realmReads - before;
+      extra = 0.5;
+      const raised = powers();
+      return { probes:probes, repeated:repeated, named:named, same:JSON.stringify(during) === JSON.stringify(after),
+        fresh:fresh, raised:raised.every(function (power, i) { return power > after[i]; }), later:recordReads() };
+    } finally { FB.armyCanPursue = pursue; FB.techBonus = tech; FB.buildingRulerBonuses = buildings; }
+  }, ids);
+  expect(result.probes).toBeGreaterThan(0);
+  expect(result.repeated).toBe(0);
+  expect(result.named).toBeLessThanOrEqual(1);
+  expect(result.same).toBe(true);
+  expect(result.fresh).toBe(8);
+  expect(result.raised).toBe(true);
+  expect(result.later).toBe(2);
 });
