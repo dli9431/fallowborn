@@ -15,6 +15,10 @@
          milliseconds; at a fast game speed it takes only as long as the
          weather lasts */
       fadeMs:900,
+      /* how much of the wash stays over the realm of the selected county (or
+         whatever group of counties the map view lights up with it) and over
+         that county itself, so that their names are easy to read */
+      selected:{ realm:0.5, county:0.15 },
       /* By weather kind of the season, in the order the legend lists them. sign
          puts its picture (the one of the same id in js/map_icons.js) on its
          fronts in the Weather view. The other views show the days, whose wash

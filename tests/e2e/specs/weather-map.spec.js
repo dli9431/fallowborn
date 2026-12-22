@@ -365,6 +365,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         const kindAt = FB.weatherKindAt, dayAt = FB.dayWeatherKindAt, liesAt = FB.snowLiesAt;
         const pr = FB.world.provs.filter(function (row) { return !row.wasteland; })
           .sort(function (a, b) { return b.area - a.area || a.idx - b.idx; })[0];
+        FB.map.select(null); // the wash at its full strength
         function color(season, day, lies) {
           FB.weatherKindAt = function () { return season; };
           FB.dayWeatherKindAt = function () { return day; };
@@ -399,6 +400,58 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       });
       expect(result).toEqual({ drought:true, droughtRain:true, fair:null, wetClear:null, lying:true, frost:true,
         storm:true });
+    });
+
+  test('the wash is thinner over the realm of the selected county and thinnest over the county',
+    async function ({ page }) {
+      const result = await page.evaluate(async function () {
+        const O = FB.mapOverlays, M = FB.map, dayAt = FB.dayWeatherKindAt, out = {};
+        const land = FB.world.provs.filter(function (pr) { return !pr.wasteland; })
+          .sort(function (a, b) { return b.area - a.area || a.idx - b.idx; });
+        // the largest county of a realm that has another large one, and one outside
+        const home = land.filter(function (pr) {
+          return land.some(function (q) { return q !== pr && q.area > 400 && M.ownerOf(q.id) === M.ownerOf(pr.id); });
+        })[0];
+        const near = land.filter(function (q) { return q !== home && M.ownerOf(q.id) === M.ownerOf(home.id); })[0];
+        const away = land.filter(function (q) { return M.ownerOf(q.id) !== M.ownerOf(home.id); })[0];
+        function strengths() {
+          const el = Array.from(document.querySelectorAll('#map-weather canvas')).filter(function (canvas) {
+            return canvas.style.opacity === '1';
+          })[0], c = el.getContext('2d');
+          return [home, near, away].map(function (pr) {
+            return c.getImageData(Math.floor(pr.cx / 4), Math.floor(pr.cy / 4), 1, 1).data[3];
+          });
+        }
+        FB.dayWeatherKindAt = function () { return 'snow'; };
+        try {
+          M.select(null);
+          O.reset();
+          O.finish();
+          const full = strengths(), changes = O.stats.changes, paints = O.stats.paints;
+          M.select(home.id, M.ownerOf);
+          M.render();
+          // the wash follows in a task of its own
+          await new Promise(function (done) { setTimeout(done, 50); });
+          out.shares = strengths().map(function (a, i) { return Math.round(a / full[i] * 100) / 100; });
+          out.prepared = [O.stats.changes - changes, O.stats.paints - paints];
+          M.select(null);
+          O.finish();
+          out.back = strengths().join() === full.join();
+        } finally {
+          FB.dayWeatherKindAt = dayAt;
+          O.reset();
+          O.finish();
+        }
+        out.kept = FBDATA.mapOverlays.weather.selected;
+        return out;
+      });
+      expect(result.kept.county).toBeLessThan(result.kept.realm);
+      expect(result.kept.realm).toBeLessThan(1);
+      expect(Math.abs(result.shares[0] - result.kept.county), 'the county').toBeLessThan(0.05);
+      expect(Math.abs(result.shares[1] - result.kept.realm), 'its realm').toBeLessThan(0.05);
+      expect(result.shares[2], 'elsewhere').toBe(1);
+      expect(result.prepared, 'nothing is prepared again').toEqual([0, 0]);
+      expect(result.back).toBe(true);
     });
 
   test('a change of weather paints no tile and no world image',
@@ -683,6 +736,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
           faults(function (t) { t.weather.kinds.wet.strokes = 'rain'; }),
           faults(function (t) { t.weather.kinds.wet.sign = 'yes'; }),
           faults(function (t) { t.weather.fadeMs = -1; }),
+          faults(function (t) { t.weather.selected.realm = 2; }),
           faults(function (t) { t.resources.strength = [1]; }),
           faults(function (t) { t.resources.rarity.push('mithril'); })
         ];
@@ -702,7 +756,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         }
         return out;
       });
-      expect(result).toEqual({ shipped:[], faults:[1, 1, 1, 1, 1, 1, 1, 1, 1], view:true, layer:true, refused:false,
+      expect(result).toEqual({ shipped:[], faults:[1, 1, 1, 1, 1, 1, 1, 1, 1, 1], view:true, layer:true, refused:false,
         drawn:0 });
     });
 });

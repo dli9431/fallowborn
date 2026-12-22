@@ -73,6 +73,7 @@ window.FB = window.FB || {};
     (resources.rarity || []).forEach(function (id, i) { rank[id] = i; });
     compiled = { source:source, dayKinds:dayKinds, kinds:kinds, days:dayLooks(dayKinds, kinds),
       weatherStrength:weather.strength, fadeMs:weather.fadeMs || 0,
+      selected:plain(weather.selected) ? weather.selected : { realm:1, county:1 },
       strength:resources.strength || [], none:FB.hexToRgb(resources.none || '#a39d90'),
       noneStrength:resources.noneStrength, rank:rank };
     return compiled;
@@ -147,6 +148,10 @@ window.FB = window.FB || {};
     if (typeof fade !== 'number' || !(fade >= 0) || fade > 5000) {
       errors.push('mapOverlays weather fadeMs must be a number from 0 to 5000.');
     }
+    if (!plain(table.weather.selected)) errors.push('mapOverlays weather needs selected with realm and county.');
+    else ['realm', 'county'].forEach(function (field) {
+      share(table.weather.selected[field], 'mapOverlays weather selected ' + field);
+    });
     const res = table.resources;
     if (!Array.isArray(res.strength) || res.strength.length !== 3) {
       errors.push('mapOverlays resources strength must list levels 1 to 3.');
@@ -539,6 +544,7 @@ window.FB = window.FB || {};
       slice();
     }
     if (timer !== null) { clearTimeout(timer); timer = null; }
+    thinNow();
     syncLayers();
   };
   /* Called at the start of every frame: notices a new season, a new day and
@@ -549,6 +555,8 @@ window.FB = window.FB || {};
     if (FB.game && FB.game.fastForwarding) return;
     drawing = true;
     try { keepUp(); } finally { drawing = false; }
+    // a new selection: the wash follows in a task of its own, after this frame
+    if (thinTimer === null && washStale()) thinTimer = setTimeout(thinNow, 0);
     syncLayers();
     if (O.view === 'resources') {
       const before = rows;
@@ -582,7 +590,7 @@ window.FB = window.FB || {};
     if (map.parentNode) map.parentNode.insertBefore(wash.layer, map.nextSibling); // below the signs
   }
   function dropWash() {
-    shown = ready = null;
+    shown = ready = thinned = null;
     if (!wash) return;
     if (wash.layer.parentNode) wash.layer.parentNode.removeChild(wash.layer);
     wash.canvases.forEach(function (canvas) { canvas.width = 0; canvas.height = 0; });
@@ -607,14 +615,59 @@ window.FB = window.FB || {};
     const game = FB.game, dayMs = game && game.SPEEDS ? game.SPEEDS[game.speedIdx] : 0;
     return Math.min(look().fadeMs, dayMs * Math.max(1, Math.floor(90 / FBDATA.dayWeather.steps)));
   }
+  /* The wash gives way to the selection: it is thinner over the realm of the
+     selected county and thinnest over that county. A field keeps its picture
+     at full strength, so a new selection only puts it up again. thinned is
+     the share of the wash each cell keeps, with softened edges, and what it
+     was worked out for; washFor the selection the wash on the map shows. */
+  let thinned = null, washFor = null, thinTimer = null;
+  function selection() {
+    const M = FB.map;
+    return { id:M.selected || null, members:M.selected && M.focusGroupActive ? M.focusMembers : null };
+  }
+  function sameSelection(a, b) { return !!a && a.id === b.id && a.members === b.members; }
+  function thinning(now) {
+    const pr = now.id && FB.world.byId[now.id], g = gridOf(FB.world), kept = look().selected;
+    if (!pr) return null;
+    if (thinned && thinned.grid === g && thinned.kept === kept && sameSelection(thinned.on, now)) return thinned.field;
+    const field = thinned && thinned.grid === g ? thinned.field : new Float32Array(g.county.length);
+    // by the number of the county, 0 being water
+    const shares = [1].concat(FB.world.provs.map(function (p, i) {
+      return p === pr ? kept.county : now.members && now.members[i] ? kept.realm : 1;
+    }));
+    for (let k = 0; k < field.length; k++) field[k] = shares[g.county[k]];
+    blur(field, g.line, g.W, g.H, 1);
+    blur(field, g.line, g.W, g.H, 1);
+    thinned = { grid:g, kept:kept, on:now, field:field };
+    return field;
+  }
+  function putWash(canvas, image) {
+    const ctx = canvas.getContext('2d'), now = selection(), field = thinning(now);
+    let picture = image;
+    if (field) {
+      picture = ctx.createImageData(image.width, image.height);
+      const data = picture.data;
+      data.set(image.data);
+      for (let k = 0, i = 3; k < field.length; k++, i += 4) if (data[i]) data[i] *= field[k];
+    }
+    ctx.putImageData(picture, 0, 0);
+    washFor = now;
+  }
+  function washStale() {
+    return !!wash && sameWorld(shown) && !!shown.image && !sameSelection(washFor, selection());
+  }
+  function thinNow() {
+    if (thinTimer !== null) { clearTimeout(thinTimer); thinTimer = null; }
+    // the frame that ends a skip looks again
+    if (live() && washStale() && !(FB.game && FB.game.fastForwarding)) putWash(wash.canvases[wash.front], shown.image);
+  }
   function showDay(s) {
     if (!wash || wash.canvases[0].width !== s.W || wash.canvases[0].height !== s.H) {
       dropWash();
       makeWash();
     }
     const ms = fadeTime(s), old = wash.canvases[wash.front], next = wash.canvases[1 - wash.front];
-    next.getContext('2d').putImageData(s.image, 0, 0);
-    s.image = null;
+    putWash(next, s.image);
     /* Each canvas comes in and goes out in turn, so the name of its animation
        changes every time and starts it, without a layout of the page. */
     next.style.opacity = '1';

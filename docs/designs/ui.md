@@ -618,7 +618,11 @@ above the borders, names and hosts, which it tints slightly. It reaches a little
 storms and leaves clear land untouched, except that snow lies on for some days after it fell and a
 drought shows on its clear days. When the weather of the day changes, the old wash fades into the
 new one in at most 900 ms, less at a fast game speed, and weather that stays keeps its strength
-meanwhile. With reduced motion, and after a skip, it changes at once. In the Weather, Resources and
+meanwhile. With reduced motion, and after a skip, it changes at once. The wash lies over the names,
+so it gives way to the selection: thinner over the realm of the selected county (or the group the
+map view lights up with it), thinnest over the county itself, at the shares in
+`FBDATA.mapOverlays.weather.selected`. The finished picture is kept at full strength, so a new
+selection only puts it up again, in a task after the frame. In the Weather, Resources and
 Market views, where color is the key, the wash is left out. Each front of the day has one sign
 where there is room (rain, storm, snow, frost or drought; lying snow has none). In the Weather view,
 whose colors are the season's, the signs are those of the season too. Signs come last: settlements,

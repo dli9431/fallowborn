@@ -195,11 +195,11 @@ FBDATA.dayWeatherKinds = {
   storm:{ name:'Storm', icon:'storms', marchMult:1.2, thaw:{ steps:1 },
     battleFactors:{ horse_archer:0.85, missile:0.7 },
     wash:'#26283e', land:0.36, sea:0.42 },
-  snow:{ name:'Snow', icon:'snow', marchMult:1.41, drainMult:1.08, lying:{ land:0.4, sea:0 },
+  snow:{ name:'Snow', icon:'snow', marchMult:1.41, drainMult:1.08, lying:{ land:0.32, sea:0 },
     battleFactors:{ cavalry:0.85, horse_archer:0.85, missile:0.9 },
-    wash:'#f2f8fb', land:0.52, sea:0.06 },
+    wash:'#f2f8fb', land:0.42, sea:0.06 },
   frost:{ name:'Frost', icon:'hard_frost', marchMult:0.9, drainMult:1.3,
-    wash:'#dbe9f1', land:0.3, sea:0 }
+    wash:'#dbe9f1', land:0.25, sea:0 }
 };
 
 /* Timing of the weather of the day.

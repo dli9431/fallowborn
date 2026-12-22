@@ -2661,7 +2661,8 @@ top-level key.
 `data/map_overlays.js` holds `FBDATA.mapOverlays`, the look of the season's weather and the
 county resources on the map. `weather` has `strength` (0-1, the weight of the county color in
 the Weather view), `fadeMs` (0-5000, the longest a change of the day's weather takes to fade
-in) and `kinds`, one entry per weather kind in the order the key lists them: `sign` (true: its
+in), `selected` (`realm` and `county`, 0-1, the share of the wash that stays over the realm of
+the selected county and over the county itself) and `kinds`, one entry per weather kind in the order the key lists them: `sign` (true: its
 picture stands on its fronts in the Weather view) and an optional `wash` (a `#rrggbb` color) with
 `land` (0-1, its strength), which lies on the days of such a season whose own kind has no wash.
 The wash and picture of the other days are those of `dayWeatherKinds`.
