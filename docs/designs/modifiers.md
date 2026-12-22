@@ -51,6 +51,16 @@ storage identities and nearest timed expiry in memory, so quiet days before that
 not rescan every county record. Modifier mutations invalidate that snapshot; loads and
 campaign replacement also miss it by identity and repair normally.
 
+A tick after such a mutation still does the whole repair in the same order, but reads
+only the lists it can change. Each county, realm and character store keeps a clock with
+the next turn at which a record of each list ends or recovers. `FB.addModifier` and
+`FB.removeModifier` take their list off the clock, so the next tick repairs and reads it
+again; a change of support or of fiscal support touches no list. The clock is derived,
+never saved, and dropped when the store, the catalogue or the world is replaced and by
+every `FB.ensureModifiers` call. Code that edits a stored record must do so right after
+the `FB.addModifier` call that granted it, before the next tick. Liveness of realms and
+characters is still asked for every record holder in each repair.
+
 When `js/institutions.js` is present, adding or refreshing a recognized county effect
 also upserts its legal `state.privileges` provenance; removing or naturally expiring the
 effect removes that wrapper. This does not change modifier storage or arithmetic. The

@@ -161,6 +161,92 @@ test('institution repair asks which systems are in use only for records that nee
     healed:{ level:'confessional_preference', setTurn:0, setYear:0 }, openingAsked:true });
 });
 
+test('the modifier tick reads only changed and due lists and matches a full repair', async function ({ page }) {
+  const result = await page.evaluate(function () {
+    const s = FB.state, start = s.turn, news = FB.news;
+    const pids = Object.keys(FB.world.byId).filter(function (pid) { return !FB.world.byId[pid].wasteland; }).sort();
+    const near = pids[0], far = pids[1], slow = pids[2], still = pids[3];
+    const rid = Object.keys(s.realms).sort().filter(function (id) { return id !== 'player' && s.realms[id].alive; })[0];
+    FBDATA.modifiers.probe_timed = { name:'Timed probe', scope:'county', days:10, fx:{} };
+    FBDATA.modifiers.probe_lasting = { name:'Lasting probe', scope:'county', fx:{} };
+    FBDATA.modifiers.probe_recovering = { name:'Recovering probe', scope:'county', days:720,
+      recoverSupport:true, supportPerStack:-10, fx:{ commonVoice:-10 } };
+    FBDATA.modifiers.probe_realm = { name:'Realm probe', scope:'realm', days:7, fx:{} };
+    FB.invalidateModifierCatalogue();
+    s.greatHolyWar = null;
+    // Off the season boundary, so that no conditional row is evaluated.
+    s.date.day = 2;
+
+    function run(full) {
+      const out = { rows:[], notices:[], bumps:[], reads:[] };
+      let reads = 0;
+      s.turn = start;
+      s.modifiers = { county:{} };
+      s.countySupport = {};
+      FB.news = function (state, message) { out.notices.push(JSON.stringify(message)); };
+      function watch() {
+        const list = s.modifiers.county[still];
+        let value = list;
+        Object.defineProperty(s.modifiers.county, still, { configurable:true, enumerable:true,
+          get:function () { reads++; return value; }, set:function (next) { value = next; } });
+      }
+      function advance(days) {
+        s.turn += days;
+        if (full) s.modifiers = JSON.parse(JSON.stringify(s.modifiers));
+        const before = FB.modifierStateRevision();
+        reads = 0;
+        FB.modifierTick(s);
+        out.reads.push(reads);
+        out.bumps.push(FB.modifierStateRevision() - before);
+        out.rows.push(JSON.stringify([s.modifiers, s.countySupport]));
+      }
+      const silent = { silent:true };
+      FB.addModifier(s, 'probe_lasting', still, silent);
+      FB.addModifier(s, 'probe_lasting', far, silent);
+      FB.addModifier(s, 'probe_timed', near, silent);
+      FB.addModifier(s, 'probe_recovering', slow, { silent:true, supportDebt:24 });
+      FB.addModifier(s, 'probe_realm', rid, silent);
+      advance(1);
+      if (!full) watch();
+      // Support changes make the tick look again, but touch no record.
+      FB.setCountySupport(s, near, 5);
+      advance(1);
+      // A caller may shorten the record it has just granted.
+      FB.addModifier(s, 'probe_timed', far, silent);
+      FB.countyModifierRecords(s, far).filter(function (r) { return r.id === 'probe_timed'; })[0].endTurn = s.turn + 3;
+      advance(2);
+      advance(1);
+      out.shortened = FB.hasModifier(s, 'probe_timed', far);
+      advance(5);
+      out.expired = FB.hasModifier(s, 'probe_timed', near);
+      // A fallen realm loses its records at the next repair.
+      FB.addModifier(s, 'probe_realm', rid, silent);
+      advance(1);
+      s.realms[rid].alive = false;
+      FB.removeModifier(s, 'probe_lasting', far);
+      advance(1);
+      s.realms[rid].alive = true;
+      out.fallen = Object.prototype.hasOwnProperty.call(s.modifiers, 'realm');
+      // The first year of recovery, then the end of the record.
+      advance(360);
+      advance(360);
+      return out;
+    }
+    try {
+      const kept = run(false), full = run(true);
+      return { kept:kept, full:full };
+    } finally { FB.news = news; }
+  });
+  const kept = result.kept, full = result.full;
+  expect(kept.rows).toEqual(full.rows);
+  expect(kept.notices).toEqual(full.notices);
+  expect(kept.notices).toHaveLength(3);
+  expect([kept.shortened, kept.expired, kept.fallen]).toEqual([false, false, false]);
+  expect(kept.reads).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  // Only an expiry or a completed year of recovery counts as a change.
+  expect(kept.bumps).toEqual([0, 0, 0, 1, 1, 0, 0, 1, 1]);
+});
+
 test('simple event receipts match full snapshots without enumerating world characters', async function ({ page }) {
   const result = await page.evaluate(function () {
     const saved = JSON.stringify(FB.state), rng = FB.getRngState();

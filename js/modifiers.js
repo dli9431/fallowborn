@@ -16,6 +16,9 @@ window.FB = window.FB || {};
   let tickTargetRealm = null;
   let tickTargetChar = null;
   let modifierRevision = 0;
+  let recordClocks = Object.create(null);
+  let checkedSupport = null;
+  let checkedSupportWorld = null;
 
   function own(obj, key) {
     return Object.prototype.hasOwnProperty.call(obj, key);
@@ -121,20 +124,55 @@ window.FB = window.FB || {};
     return out;
   }
 
+  /* The county, realm and character stores each keep a clock: for every key,
+     the next turn at which one of its records ends or recovers. A list on the
+     clock was repaired and changes only through FB.addModifier and
+     FB.removeModifier, which take its key off the clock until the next tick.
+     That tick also sees what a caller edited in the record it just granted.
+     The clock belongs to one store object, one catalogue and one world, so a
+     load or a replaced table is repaired in full. It is never saved. */
+  function storeClock(state, name) {
+    const clock = recordClocks[name];
+    const store = state.modifiers && state.modifiers[name];
+    return clock && store && clock.store === store &&
+      clock.defs === FBDATA.modifiers && clock.revision === catalogueRevision &&
+      clock.world === FB.world && state.turn >= clock.turn ? clock : null;
+  }
+
+  // No list of the store changed and none has a record that ends or recovers.
+  function storeQuiet(clock, turn) {
+    return !!clock && !clock.touched && turn < clock.first;
+  }
+
+  // A key off the clock has no turn, which also makes it due.
+  function listDue(clock, key, turn) {
+    return !clock || !(turn < clock.next[key]);
+  }
+
+  function touchList(state, name, key) {
+    const clock = recordClocks[name];
+    if (!clock || !state.modifiers || clock.store !== state.modifiers[name]) return;
+    delete clock.next[key];
+    clock.touched = true;
+  }
+
   function repairStorage(state) {
     if (!state.modifiers || typeof state.modifiers !== 'object' ||
         Array.isArray(state.modifiers)) state.modifiers = {};
     if (!state.modifiers.county || typeof state.modifiers.county !== 'object' ||
         Array.isArray(state.modifiers.county)) state.modifiers.county = {};
     const county = state.modifiers.county;
-    for (const pid in county) {
-      if (!own(county, pid)) continue;
-      if (!FB.world || !FB.world.byId || !FB.world.byId[pid]) {
-        delete county[pid];
-        continue;
+    const clock = storeClock(state, 'county');
+    if (!storeQuiet(clock, state.turn)) {
+      for (const pid in county) {
+        if (!own(county, pid) || !listDue(clock, pid, state.turn)) continue;
+        if (!FB.world || !FB.world.byId || !FB.world.byId[pid]) {
+          delete county[pid];
+          continue;
+        }
+        county[pid] = repairList(county[pid], 'county');
+        if (!county[pid].length) delete county[pid];
       }
-      county[pid] = repairList(county[pid], 'county');
-      if (!county[pid].length) delete county[pid];
     }
     const campaign = state.greatHolyWar;
     if (campaign && typeof campaign === 'object') {
@@ -146,7 +184,7 @@ window.FB = window.FB || {};
 
   /* A realm or character store exists only while it holds a record, so a
      campaign without them saves exactly as before. Records of a fallen realm
-     or a dead character are dropped. */
+     or a dead character are dropped, so every key is asked in every repair. */
   function repairTargetStore(state, scope) {
     if (!own(state.modifiers, scope.name)) return;
     const store = state.modifiers[scope.name];
@@ -154,12 +192,15 @@ window.FB = window.FB || {};
       delete state.modifiers[scope.name];
       return;
     }
+    const clock = storeClock(state, scope.name);
     for (const key in store) {
       if (!own(store, key)) continue;
       if (!scope.live(state, key)) {
         delete store[key];
+        touchList(state, scope.name, key);
         continue;
       }
+      if (!listDue(clock, key, state.turn)) continue;
       store[key] = repairList(store[key], scope.name);
       if (!store[key].length) delete store[key];
     }
@@ -212,8 +253,10 @@ window.FB = window.FB || {};
     for (const name in TARGET_SCOPES) {
       const store = state.modifiers[name];
       if (!store || typeof store !== 'object') continue;
+      const clock = storeClock(state, name);
+      if (storeQuiet(clock, state.turn)) continue;
       for (const key in store) {
-        if (!own(store, key)) continue;
+        if (!own(store, key) || !listDue(clock, key, state.turn)) continue;
         const list = store[key];
         for (let i = list.length - 1; i >= 0; i--) {
           if (active(list[i], state)) continue;
@@ -251,28 +294,59 @@ window.FB = window.FB || {};
   FB.modifierStateRevision = function () { return modifierRevision; };
   FB.invalidateFiscalSupport = noteModifierMutation;
 
+  /* The turn stays right until it is reached: the running year of recovery
+     ends at the same turn on every day before that. */
+  function nextRecordTurn(list, name, turn) {
+    let next = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const record = list[i];
+      if (!own(record, 'endTurn')) continue;
+      if (record.endTurn < next) next = record.endTurn;
+      if (name !== 'county') continue;
+      const def = FBDATA.modifiers && FBDATA.modifiers[record.id];
+      if (def && def.recoverSupport && turn < record.endTurn) {
+        const since = record.supportSince === undefined ? record.endTurn - def.days : record.supportSince;
+        const nextYear = since + (Math.max(0, Math.floor((turn - since) / 360)) + 1) * 360;
+        next = Math.min(next, nextYear);
+      }
+    }
+    return next;
+  }
+
+  // Reads the lists that are due and returns the first turn of the whole store.
+  function rememberStore(state, name) {
+    const store = state.modifiers[name];
+    if (!store) return Infinity;
+    let clock = storeClock(state, name);
+    if (storeQuiet(clock, state.turn)) return clock.first;
+    const known = clock;
+    if (!clock) {
+      clock = recordClocks[name] = {
+        store:store, defs:FBDATA.modifiers, revision:catalogueRevision, world:FB.world,
+        turn:state.turn, next:Object.create(null), first:Infinity, touched:false
+      };
+    }
+    let first = Infinity;
+    for (const key in store) {
+      if (!own(store, key)) continue;
+      if (listDue(known, key, state.turn)) {
+        clock.next[key] = nextRecordTurn(Array.isArray(store[key]) ? store[key] : [], name, state.turn);
+      }
+      first = Math.min(first, clock.next[key]);
+    }
+    clock.turn = state.turn;
+    clock.first = first;
+    clock.touched = false;
+    return first;
+  }
+
   function rememberTickState(state) {
     tickState = state;
     tickStorage = state.modifiers;
     tickCounty = state.modifiers.county;
     tickCampaign = state.greatHolyWar || null;
     tickCampaignModifiers = tickCampaign && tickCampaign.modifiers || null;
-    tickNextExpiry = Infinity;
-    for (const pid in tickCounty) {
-      if (!own(tickCounty, pid)) continue;
-      const list = tickCounty[pid];
-      for (let i = 0; i < list.length; i++) {
-        if (own(list[i], 'endTurn') && list[i].endTurn < tickNextExpiry) {
-          tickNextExpiry = list[i].endTurn;
-        }
-        const def = FBDATA.modifiers && FBDATA.modifiers[list[i].id];
-        if (def && def.recoverSupport && own(list[i], 'endTurn') && state.turn < list[i].endTurn) {
-          const since = list[i].supportSince === undefined ? list[i].endTurn - def.days : list[i].supportSince;
-          const nextYear = since + (Math.max(0, Math.floor((state.turn - since) / 360)) + 1) * 360;
-          tickNextExpiry = Math.min(tickNextExpiry, nextYear);
-        }
-      }
-    }
+    tickNextExpiry = rememberStore(state, 'county');
     const campaign = tickCampaignModifiers || [];
     for (let i = 0; i < campaign.length; i++) {
       if (own(campaign[i], 'endTurn') &&
@@ -283,14 +357,7 @@ window.FB = window.FB || {};
     tickTargetRealm = state.modifiers.realm || null;
     tickTargetChar = state.modifiers.character || null;
     for (const name in TARGET_SCOPES) {
-      const store = state.modifiers[name] || null;
-      if (!store) continue;
-      for (const key in store) {
-        const list = own(store, key) && Array.isArray(store[key]) ? store[key] : [];
-        for (let i = 0; i < list.length; i++) {
-          if (own(list[i], 'endTurn') && list[i].endTurn < tickNextExpiry) tickNextExpiry = list[i].endTurn;
-        }
-      }
+      tickNextExpiry = Math.min(tickNextExpiry, rememberStore(state, name));
     }
   }
 
@@ -454,6 +521,7 @@ window.FB = window.FB || {};
       ? FB.serfHomeAuthority(state) : null;
     const list = listFor(state, def.scope, pid, true);
     if (!list) return false;
+    touchList(state, def.scope, pid);
     let record = null;
     for (let i = 0; i < list.length; i++) {
       if (list[i].id === id) { record = list[i]; break; }
@@ -521,6 +589,7 @@ window.FB = window.FB || {};
       list.splice(i, 1);
       removed = true;
     }
+    if (removed) touchList(state, def.scope, pid);
     if (def.scope === 'county' && !list.length) delete state.modifiers.county[pid];
     else if (own(TARGET_SCOPES, def.scope)) dropEmptyTargetList(state, TARGET_SCOPES[def.scope], pid);
     if (removed && def.scope === 'county' && FB.removePrivilegeForModifier) {
@@ -770,6 +839,8 @@ window.FB = window.FB || {};
       }
       delete state.player.pop;
     }
+    checkedSupport = state.countySupport;
+    checkedSupportWorld = FB.world;
   };
   /* Each New Year every county keeps balance countySupportYearlyRetention
      of its base support, rounded toward zero. */
@@ -842,6 +913,8 @@ window.FB = window.FB || {};
 
   FB.ensureModifiers = function (state) {
     if (!state) return null;
+    // Asked for by name, this repairs every list; only the tick trusts the clocks.
+    recordClocks = Object.create(null);
     FB.ensureCountySupport(state);
     const storage = repairStorage(state);
     FB.syncGreatHolyWarModifiers(state, null, true);
@@ -1775,23 +1848,34 @@ window.FB = window.FB || {};
     if (FB.conditionalModifierDay && state && state.date) FB.conditionalModifierDay(state);
     if (tickCacheCurrent(state) && state.turn < tickNextExpiry) return;
     const recoveryDue = tickCacheCurrent(state) && state.turn >= tickNextExpiry;
-    FB.ensureModifiers(state);
+    /* The repair of FB.ensureModifiers, without the lists whose clock says that
+       nothing changed and nothing is due. Every writer of a support value
+       keeps it valid, so a checked table needs no second check. */
+    if (!state.countySupport || checkedSupport !== state.countySupport ||
+        checkedSupportWorld !== FB.world || own(state.player, 'pop')) {
+      FB.ensureCountySupport(state);
+    }
+    repairStorage(state);
+    FB.syncGreatHolyWarModifiers(state, null, true);
     const county = state.modifiers.county;
+    const clock = storeClock(state, 'county');
     let changed = recoveryDue;
-    for (const pid in county) {
-      if (!own(county, pid)) continue;
-      const list = county[pid];
-      for (let i = list.length - 1; i >= 0; i--) {
-        if (!active(list[i], state)) {
-          const id = list[i].id;
-          // A conditional record expiring in someone else's county is quiet.
-          const quiet = !!list[i].sourceCondition && FB.modifierCounties(state).indexOf(pid) < 0;
-          list.splice(i, 1);
-          changed = true;
-          if (!quiet) notice(state, id, 'county', pid, false);
+    if (!storeQuiet(clock, state.turn)) {
+      for (const pid in county) {
+        if (!own(county, pid) || !listDue(clock, pid, state.turn)) continue;
+        const list = county[pid];
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (!active(list[i], state)) {
+            const id = list[i].id;
+            // A conditional record expiring in someone else's county is quiet.
+            const quiet = !!list[i].sourceCondition && FB.modifierCounties(state).indexOf(pid) < 0;
+            list.splice(i, 1);
+            changed = true;
+            if (!quiet) notice(state, id, 'county', pid, false);
+          }
         }
+        if (!list.length) delete county[pid];
       }
-      if (!list.length) delete county[pid];
     }
     if (expireTargetRecords(state)) changed = true;
     const campaign = state.greatHolyWar;
