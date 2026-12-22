@@ -5,9 +5,9 @@ const { test, expect } = require('../support/fixture');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { CAMPAIGN_CODE } = require('../support/game/map-performance');
 
-/* The moving ground (js/mapview.js): while the view pans, the backdrop, the
-   pen strokes and the county borders are kept in one picture and only what the
-   pan uncovered is drawn. A frame drawn from it shows what a frame drawn whole
+/* The moving ground (js/mapview.js): while the view pans, the backdrop and
+   the county borders are kept in one picture and only what the pan uncovered
+   is drawn. A frame drawn from it shows what a frame drawn whole
    shows, whatever changed since the picture was begun. */
 test.skip(function ({ browserName }) { return browserName !== 'chromium'; }, 'Compares canvas pixels; Chromium only.');
 test.use({ viewport:{ width:900, height:640 }, deviceScaleFactor:1 });
@@ -86,7 +86,7 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
       let most = 0;
       await pan(true, function (i) { most = Math.max(most, H.differing(H.pixels(), frames[i], true)); });
       rows.push({ view:row.join(' '), kept:g.frames - before[0], whole:g.whole - before[1], ahead:g.ahead - before[2], most:most,
-        strokes:FB.mapOverlays.stats.strokes, margin:M.groundBytes() > M.canvas.width * M.canvas.height * 4, spare:T.capBytes() - T.usedBytes() });
+        margin:M.groundBytes() > M.canvas.width * M.canvas.height * 4, spare:T.capBytes() - T.usedBytes() });
     }
     return rows;
   });
@@ -98,19 +98,16 @@ test('a pan drawn from the kept ground shows what whole frames show', async func
     expect(row.most, row.view + ': largest share of differing pixels').toBeLessThan(0.004);
     expect(row.spare, row.view + ': bytes left under the cap').toBeGreaterThanOrEqual(0);
   });
-  expect(result[1].strokes, 'strokes were part of the comparison').toBeGreaterThan(0);
 });
 
 test('changes between two frames of a pan reach the kept ground', async function ({ page }, testInfo) {
   await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
   await page.evaluate(prepare);
   const result = await page.evaluate(function () {
-    const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, H = window.groundCheck, d = FB.state.date;
-    const season = d.season, owner = M.ownerOf, holder = M.holderOf;
+    const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, H = window.groundCheck;
+    const owner = M.ownerOf, holder = M.holderOf;
     const changes = {
-      'weather off':[function () { O.setWeatherOn(false); }, function () { O.setWeatherOn(true); }],
       'weather view':[function () { O.setView('weather'); }, function () { O.setView(null); }],
-      'next season':[function () { d.season = (season + 1) % 4; }, function () { d.season = season; }],
       'new owner':[function () {
         M.ownerOf = function () { return 'player'; };
         M.holderOf = M.ownerOf;
@@ -122,7 +119,7 @@ test('changes between two frames of a pan reach the kept ground', async function
       }, function () {}]
     };
     const rows = [];
-    [[false, 8, ['weather off', 'new owner']], [false, 14, ['next season', 'new owner', 'lost canvases']],
+    [[false, 8, ['weather view', 'new owner']], [false, 14, ['weather view', 'new owner', 'lost canvases']],
       [true, 14, Object.keys(changes)]].forEach(function (view) {
       H.show(view[0], view[1]);
       view[2].forEach(function (name) {
@@ -155,7 +152,7 @@ test('a resting view keeps its ground exactly and repaints what changed', async 
   await page.evaluate(prepare);
   const result = await page.evaluate(function () {
     const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, H = window.groundCheck, g = M.groundStats;
-    const d = FB.state.date, season = d.season, rows = [];
+    const rows = [];
     function compare(name) {
       H.frame(true);
       const kept = H.pixels();
@@ -170,12 +167,12 @@ test('a resting view keeps its ground exactly and repaints what changed', async 
       for (let i = 0; i < 4; i++) H.frame(true);
       rows.push({ name:name, kept:g.frames - before[0], whole:g.whole - before[1] });
       compare(name + ' unchanged');
-      d.season = (season + 1) % 4;
+      O.setView('weather');
       O.frame(); O.finish();
       if (!view[0]) T.flush();
       for (let i = 0; i < 12; i++) H.frame(true); // the changed tiles come in over a few frames
-      compare(name + ' in another season');
-      d.season = season;
+      compare(name + ' in the colors of the weather');
+      O.setView(null);
       O.frame(); O.finish();
       if (!view[0]) T.flush();
     });
@@ -190,13 +187,13 @@ test('a resting view keeps its ground exactly and repaints what changed', async 
   });
 });
 
-test('a new season comes into a resting Full view without a frame drawn whole', async function ({ page }, testInfo) {
+test('a new season comes into a resting Weather view without a frame drawn whole', async function ({ page }, testInfo) {
   await startHistoricalGame(page, testInfo, { bookmark:'476', code:CAMPAIGN_CODE });
   await page.evaluate(prepare);
   const result = await page.evaluate(function () {
     const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, H = window.groundCheck, g = M.groundStats;
     const d = FB.state.date, season = d.season;
-    return [null, 'weather'].map(function (view) {
+    return ['weather'].map(function (view) {
       O.setView(view);
       H.show(false, 14);
       for (let i = 0; i < 4; i++) H.frame(true);
@@ -215,8 +212,8 @@ test('a new season comes into a resting Full view without a frame drawn whole', 
     });
   });
   result.forEach(function (row) {
-    expect([row.kept, row.whole, row.changed], (row.view || 'realm') + ' view').toEqual([6, 0, true]);
-    expect(row.off, (row.view || 'realm') + ' view in the new season').toBeLessThan(0.0005);
+    expect([row.kept, row.whole, row.changed], row.view + ' view').toEqual([6, 0, true]);
+    expect(row.off, row.view + ' view in the new season').toBeLessThan(0.0005);
   });
 });
 
@@ -362,6 +359,7 @@ test('a repaint of the resting ground is pending until it is painted', async fun
     const M = FB.map, T = FB.mapTiles, O = FB.mapOverlays, H = window.groundCheck, g = M.groundStats, rows = [];
     const finish = M.finishGround, d = FB.state.date;
     function note(name) { rows.push([name, M.groundPending()]); }
+    O.setView('weather'); // whose colors change with the season
     H.show(false, 14);
     for (let i = 0; i < 4; i++) H.frame(true);
     note('at rest');

@@ -84,14 +84,16 @@ async function startCampaign(page, testInfo) {
           expect(arm.bytes.rows.reduce(function (total, row) { return total + row.bytes; }, 0), key)
             .toBe(arm.bytes.overlays);
         });
-        expect([raw.arms.off.drawn.strokes, raw.arms.off.drawn.signs]).toEqual([0, 0]);
+        expect(raw.arms.off.drawn.signs).toBe(0);
         expect(raw.arms.resources.drawn.icons).toBeGreaterThan(0);
-        expect(raw.seasons.map(function (row) { return [row.view, row.paints]; }), 'one paint for each season')
-          .toEqual([['on', 1], ['weather', 1], ['off', 0]]);
-        // with map tiles the resting view keeps its ground, so its repaint belongs to the season
+        expect(raw.seasons.map(function (row) { return [row.view, row.paints]; }), 'today and the next step, or the season')
+          .toEqual([['on', 2], ['weather', 1], ['off', 0]]);
+        // with map tiles the resting view keeps its ground: only new county colors are painted into it
         if (detail === 'full') {
-          raw.seasons.slice(0, 2).forEach(function (row) {
-            expect(row.ground.late + row.ground.whole, row.view + ': the ground painted for the new season').toBeGreaterThan(0);
+          raw.seasons.forEach(function (row) {
+            const painted = row.ground.late + row.ground.whole;
+            if (row.view === 'weather') expect(painted, 'the ground painted for the new season').toBeGreaterThan(0);
+            else expect([painted, row.tiles], row.view + ': no ground and no tile').toEqual([0, 0]);
           });
         }
       });

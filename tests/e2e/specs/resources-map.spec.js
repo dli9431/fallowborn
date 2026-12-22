@@ -289,7 +289,9 @@ describeSharedPage('county resources on the map', sharedBoot, function () {
           return total + row.canvas.width * row.canvas.height * 4;
         }, 0);
         const icons = rows.filter(function (row) { return /^mapIcons\.(resource|weather)\./.test(row.name); }).length;
-        const out = { listed:listed, bytes:O.bytes(), icons:icons, others:rows.length - icons };
+        const signs = rows.filter(function (row) { return row.name === 'mapOverlays.sign'; });
+        const out = { listed:listed, bytes:O.bytes(), icons:icons, others:rows.length - icons - signs.length,
+          large:signs.filter(function (row) { return row.canvas.width > 64 * M.dpr; }).length };
         O.reset();
         out.reset = O.bytes();
         O.finish(); M.render();
@@ -301,8 +303,9 @@ describeSharedPage('county resources on the map', sharedBoot, function () {
       expect(result.bytes).toBeGreaterThan(0);
       expect(result.bytes).toBeLessThan(2500000);
       expect(result.icons, 'icon sheets, one for each size drawn lately').toBeLessThanOrEqual(8);
-      // four kinds of pen strokes, the level marks and the two of the wash
-      expect(result.others, 'other canvases').toBeLessThanOrEqual(7);
+      // the level marks and the two of the wash
+      expect(result.others, 'other canvases').toBeLessThanOrEqual(3);
+      expect(result.large, 'each weather sign is a small canvas').toBe(0);
       expect(result.reset).toBe(0);
       expect(result.again).toBe(true);
       expect(result.within).toBe(true);

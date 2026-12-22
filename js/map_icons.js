@@ -1,9 +1,9 @@
-/* Fallowborn: map icons and pen strokes.
+/* Fallowborn: map icons.
    Small pictures for the weather and resources shown on the map
-   (js/map_overlays.js) and in their legend: the weather signs, the county
-   resource icons with their level marks, and loose groups of pen strokes for
-   rain, frost and cracked ground. Everything is drawn in code on a 64 unit
-   square and gets one ink line and one parchment edge from its own outline.
+   (js/map_overlays.js) and in their legend: the weather signs and the county
+   resource icons with their level marks. Everything is drawn in code on a 64
+   unit square and gets one ink line and one parchment edge from its own
+   outline.
 
    Each picture is painted once per size into a sheet, one canvas per group
    and size, and copied from there. Painted art can replace the drawings by
@@ -14,12 +14,9 @@ window.FB = window.FB || {};
   'use strict';
 
   const INK = '#2c1d12', EDGE = '#f6ecd0', GOLD = '#f0c04a';
-  /* the width of one group of pen strokes in CSS pixels, how many different
-     groups each style has, and the finest device ratio they are painted at */
-  const STROKE_SIZE = 72, STROKE_VARIANTS = 3, STROKE_RATIO = 3;
   const MAX_SHEETS = 8;
 
-  const I = { STROKE_SIZE:STROKE_SIZE, STROKE_VARIANTS:STROKE_VARIANTS };
+  const I = {};
   FB.mapIcons = I;
 
   /* ---------- drawing helpers ---------- */
@@ -157,7 +154,21 @@ window.FB = window.FB || {};
     c.restore();
     line(c, 'M18 24 Q24 18 30 23 M34 21 Q42 18 45 26 M22 32 Q30 28 36 33', INK, 1.5);
   }
+  function flake(c, x, y, r) {
+    let arms = '';
+    for (let i = 0; i < 3; i++) {
+      const dx = Math.sin(i * Math.PI / 3) * r, dy = Math.cos(i * Math.PI / 3) * r;
+      arms += 'M' + (x - dx) + ' ' + (y - dy) + ' L' + (x + dx) + ' ' + (y + dy) + ' ';
+    }
+    line(c, arms, '#355f7d', 5.4);
+    line(c, arms, '#ffffff', 2.8);
+  }
   const SIGNS = {
+    // flakes under a pale cloud
+    snow:function (c) {
+      for (const f of [[17, 50], [32, 55], [47, 50]]) flake(c, f[0], f[1], 5);
+      cloud(c, '#d5dfe5', '#fbfdfe', '#a8bcc9');
+    },
     wet:function (c) {
       const drops = 'M20 44 L15 57 M33 46 L28 59 M46 44 L41 57';
       line(c, drops, INK, 6);
@@ -219,17 +230,16 @@ window.FB = window.FB || {};
   I.has = function (group, id) { return own(GROUPS[group].art, id); };
 
   /* ---------- the sheets ---------- */
-  let sheets = {}, sheetOrder = [], marks = null, strokes = {}, strokeStrength = 1, ratio = 0;
+  let sheets = {}, sheetOrder = [], marks = null, ratio = 0;
 
   function release(canvas) { if (canvas) { canvas.width = 0; canvas.height = 0; } }
   /* Free every sheet; they are painted again when next needed. */
   I.reset = function () {
     Object.keys(sheets).forEach(function (key) { release(sheets[key].canvas); });
-    Object.keys(strokes).forEach(function (key) { release(strokes[key].canvas); });
     if (marks) release(marks.canvas);
-    sheets = {}; sheetOrder = []; strokes = {}; marks = null; ratio = 0;
+    sheets = {}; sheetOrder = []; marks = null; ratio = 0;
   };
-  /* Free the weather signs and pen strokes, for a map that shows no weather. */
+  /* Free the weather signs, for a map that shows no weather. */
   I.freeWeather = function () {
     sheetOrder = sheetOrder.filter(function (key) {
       if (key.indexOf('weather.') !== 0) return true;
@@ -237,8 +247,6 @@ window.FB = window.FB || {};
       delete sheets[key];
       return false;
     });
-    Object.keys(strokes).forEach(function (key) { release(strokes[key].canvas); });
-    strokes = {};
   };
   // another device ratio needs every size again
   function atRatio(dpr) { if (ratio && ratio !== dpr) I.reset(); ratio = dpr; }
@@ -248,21 +256,19 @@ window.FB = window.FB || {};
     Object.keys(sheets).sort().forEach(function (key) {
       rows.push({ name:'mapIcons.' + key, canvas:sheets[key].canvas });
     });
-    Object.keys(strokes).sort().forEach(function (key) {
-      rows.push({ name:'mapIcons.strokes.' + key, canvas:strokes[key].canvas });
-    });
     if (marks) rows.push({ name:'mapIcons.levels', canvas:marks.canvas });
     return rows;
   };
   I.bytes = function () {
     let total = 0;
     for (const key in sheets) total += sheets[key].canvas.width * sheets[key].canvas.height * 4;
-    for (const key in strokes) total += strokes[key].canvas.width * strokes[key].canvas.height * 4;
     if (marks) total += marks.canvas.width * marks.canvas.height * 4;
     return total;
   };
 
   function padOf(px) { return Math.ceil(px * 0.13) + 1; }
+  /* The width of a picture with its edges, px device pixels being its own. */
+  I.cellSize = function (px) { return px + padOf(px) * 2; };
   function canvasOf(width, height) {
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
@@ -352,145 +358,6 @@ window.FB = window.FB || {};
     }
     const n = Math.max(1, Math.min(3, level));
     ctx.drawImage(marks.canvas, (n - 1) * w, 0, w, h, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
-  };
-
-  /* ---------- pen strokes ---------- */
-  /* A fixed sequence per style and variant, so the strokes never change. */
-  function sequence(seed) {
-    let s = seed * 7919 + 13;
-    return function () { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; };
-  }
-  function spots(next, count, gap) {
-    const list = [];
-    for (let tries = 0; list.length < count && tries < 300; tries++) {
-      const x = 8 + next() * 56, y = 8 + next() * 56;
-      const open = Math.hypot(x - 36, y - 36) < 33 && list.every(function (p) {
-        return Math.hypot(p[0] - x, p[1] - y) > gap;
-      });
-      if (open) list.push([x, y]);
-    }
-    return list;
-  }
-  /* Where the marks of one group stand, from its top left corner in CSS pixels. */
-  function markSpots(style, variant) {
-    const def = STROKES[style];
-    return spots(sequence(def.seed + variant + 1), def.spots[0], def.spots[1]);
-  }
-  /* The box [x, y, width, height] of the ink of some marks of a style, in
-     pixels of a group size pixels wide. */
-  function inkBox(style, list, size) {
-    const def = STROKES[style], k = size / STROKE_SIZE;
-    const box = [size, size, 0, 0];
-    list.forEach(function (p) {
-      for (let a = 0; a < 2; a++) {
-        box[a] = Math.max(0, Math.min(box[a], Math.floor((p[a] - def.reach[a]) * k) - 1));
-        box[a + 2] = Math.min(size, Math.max(box[a + 2], Math.ceil((p[a] + def.reach[a]) * k) + 1));
-      }
-    });
-    return [box[0], box[1], box[2] - box[0], box[3] - box[1]];
-  }
-  // each stroke is laid twice: a pale edge first, then the ink
-  function rain(c, next, count, gap, long, passes) {
-    for (const p of spots(next, count, gap)) {
-      const len = long + next() * 3;
-      for (const pass of passes) {
-        c.strokeStyle = pass[0]; c.lineWidth = pass[1];
-        c.beginPath();
-        c.moveTo(p[0] + len * 0.2, p[1] - len * 0.5);
-        c.lineTo(p[0] - len * 0.2, p[1] + len * 0.5);
-        c.stroke();
-      }
-    }
-  }
-  const STROKES = {
-    /* spots: how many marks a group has, and how far apart; reach: how far the
-       ink of one goes from its spot at most, to each side and up and down */
-    rain:{ seed:30, spots:[9, 14], reach:[4, 7], paint:function (c, next) {
-      rain(c, next, this.spots[0], this.spots[1], 7.5, [['rgba(240,247,248,0.55)', 2.3], ['rgba(28,74,104,0.78)', 1.25]]);
-    } },
-    heavy_rain:{ seed:60, spots:[12, 12], reach:[4, 8], paint:function (c, next) {
-      rain(c, next, this.spots[0], this.spots[1], 10, [['rgba(226,236,242,0.5)', 2.5], ['rgba(24,28,48,0.82)', 1.5]]);
-    } },
-    flakes:{ seed:100, spots:[8, 15], reach:[6, 6], paint:function (c, next) {
-      for (const p of spots(next, this.spots[0], this.spots[1])) {
-        const r = 2 + next() * 2.2, turn = next();
-        for (const pass of [['rgba(64,104,130,0.6)', 2.5], ['rgba(255,255,255,0.98)', 1.25]]) {
-          c.strokeStyle = pass[0]; c.lineWidth = pass[1];
-          c.beginPath();
-          for (let i = 0; i < 3; i++) {
-            const a = turn + i * Math.PI / 3, dx = Math.cos(a) * r, dy = Math.sin(a) * r;
-            c.moveTo(p[0] - dx, p[1] - dy); c.lineTo(p[0] + dx, p[1] + dy);
-          }
-          c.stroke();
-        }
-      }
-    } },
-    cracks:{ seed:70, spots:[4, 24], reach:[10, 11], paint:function (c, next) {
-      for (const p of spots(next, this.spots[0], this.spots[1])) {
-        const turn = next() * 6.28;
-        for (const pass of [['rgba(255,232,180,0.6)', 1.4, 1], ['rgba(92,48,18,0.78)', 1.2, 0]]) {
-          c.strokeStyle = pass[0]; c.lineWidth = pass[1];
-          c.beginPath();
-          for (let i = 0; i < 3; i++) {
-            const b = turn + i * 2.1, mx = p[0] + Math.cos(b) * 5, my = p[1] + Math.sin(b) * 5 + pass[2];
-            c.moveTo(p[0], p[1] + pass[2]); c.lineTo(mx, my);
-            c.lineTo(mx + Math.cos(b + 0.7) * 4.5, my + Math.sin(b + 0.7) * 4.5);
-            if (i < 2) { c.moveTo(mx, my); c.lineTo(mx + Math.cos(b - 0.8) * 3.4, my + Math.sin(b - 0.8) * 3.4); }
-          }
-          c.stroke();
-        }
-      }
-    } }
-  };
-  I.strokeStyles = function () { return Object.keys(STROKES); };
-  /* The marks of one group: { spots, reach }, each spot [x, y] from the middle
-     of the group and how far its ink goes from there at most, in CSS pixels. */
-  I.strokeMarks = function (style, variant) {
-    const key = style + variant;
-    if (!strokeMarks[key]) {
-      strokeMarks[key] = { reach:Math.max(STROKES[style].reach[0], STROKES[style].reach[1]),
-        spots:markSpots(style, variant).map(function (p) { return [p[0] - STROKE_SIZE / 2, p[1] - STROKE_SIZE / 2]; }) };
-    }
-    return strokeMarks[key];
-  };
-  const strokeMarks = {};
-  /* The sheet of one stroke style, its variants side by side:
-     { canvas, size, ink, marks }, size being one group's width in the sheet,
-     ink the box of each variant that is not empty and marks the boxes of its
-     single marks. Those of cracks hold no ink of another mark; the finer
-     styles stand too close for that. The strength
-     (an opacity) is painted in, and the sheet has the size it is copied at: a
-     copy that is neither faded nor scaled costs a frame far less. Sheets of
-     one strength are kept at a time. */
-  I.strokes = function (style, dpr, strength) {
-    if (!own(STROKES, style)) return null;
-    atRatio(dpr);
-    if (strokeStrength !== strength) {
-      Object.keys(strokes).forEach(function (key) { release(strokes[key].canvas); });
-      strokes = {}; strokeStrength = strength;
-    }
-    if (!strokes[style]) {
-      const scale = Math.min(dpr, STROKE_RATIO), size = Math.round(STROKE_SIZE * scale);
-      const canvas = canvasOf(size * STROKE_VARIANTS, size), c = canvas.getContext('2d');
-      for (let v = 0; v < STROKE_VARIANTS; v++) {
-        c.save();
-        c.translate(v * size, 0); c.scale(size / STROKE_SIZE, size / STROKE_SIZE);
-        c.lineCap = 'round'; c.lineJoin = 'round';
-        STROKES[style].paint(c, sequence(STROKES[style].seed + v + 1));
-        c.restore();
-      }
-      c.globalCompositeOperation = 'destination-in';
-      c.fillStyle = 'rgba(0,0,0,' + strength + ')';
-      c.fillRect(0, 0, canvas.width, canvas.height);
-      const ink = [], marksOf = [];
-      for (let v = 0; v < STROKE_VARIANTS; v++) {
-        const list = markSpots(style, v);
-        ink.push(inkBox(style, list, size));
-        marksOf.push(list.map(function (p) { return inkBox(style, [p], size); }));
-      }
-      strokes[style] = { canvas:canvas, size:size, ink:ink, marks:marksOf };
-    }
-    return strokes[style];
   };
 
   /* ---------- pictures for the legend ---------- */

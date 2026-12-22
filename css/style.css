@@ -674,6 +674,10 @@ body.war-picking #timebtns { visibility: hidden; }
 #map-weather { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; isolation: isolate; pointer-events: none; }
 /* Added up, two washes on their way in and out keep the strength of weather that stays. */
 #map-weather canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform, opacity; mix-blend-mode: plus-lighter; }
+/* the weather signs above it: a small canvas each, placed from the corner of the world */
+#map-weather-signs { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+#map-weather-signs > div { position: absolute; left: 0; top: 0; will-change: transform; }
+#map-weather-signs canvas { position: absolute; left: 0; top: 0; }
 @keyframes map-weather-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes map-weather-out { from { opacity: 1; } to { opacity: 0; } }
 #maphud { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 6px; z-index: 4; }

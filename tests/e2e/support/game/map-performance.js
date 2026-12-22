@@ -645,7 +645,7 @@ function installOverlayMeasure(input) {
       arm.paints += O.stats.paints - before.paints;
       arm.slices += O.stats.slices - before.slices;
       arm.recolors += O.stats.recolors - before.recolors;
-      arm.drawn = { strokes:O.stats.strokes, signs:O.stats.signs, icons:O.stats.icons };
+      arm.drawn = { signs:O.stats.signs, icons:O.stats.icons };
       const rows = O.canvases().map(function (row) {
         return { name:row.name, bytes:row.canvas.width * row.canvas.height * 4 };
       });

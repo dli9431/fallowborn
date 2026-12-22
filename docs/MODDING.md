@@ -2660,12 +2660,10 @@ top-level key.
 `data/map_overlays.js` holds `FBDATA.mapOverlays`, the look of the season's weather and the
 county resources on the map. `weather` has `strength` (0-1, the weight of the county color in
 the Weather view), `fadeMs` (0-5000, the longest a change of the day's weather takes to fade
-in) and `kinds`, one entry per weather kind in the order the key lists them: an
-empty entry for fair weather, else `wash` (a `#rrggbb` color), `land` and `sea` (0-1, its
-strength over each) and optional `strokes` (`rain`, `heavy_rain`, `flakes` or `cracks`) and
-`calm` (true: its wash lies on the days of such a season whose own kind has none; the wash of
-the other days is that of `dayWeatherKinds`). With
-`sea` 0 the strokes keep to the land; otherwise they may reach over the water at a coast.
+in) and `kinds`, one entry per weather kind in the order the key lists them: `sign` (true: its
+picture stands on its fronts in the Weather view) and an optional `wash` (a `#rrggbb` color) with
+`land` (0-1, its strength), which lies on the days of such a season whose own kind has no wash.
+The wash and picture of the other days are those of `dayWeatherKinds`.
 `resources` has `strength` (three numbers 0-1 for levels 1 to 3), `none` and `noneStrength`
 for a county without resources, and `rarity`, the resource ids from rarest to most common.
 `FB.mapOverlays.catalogFaults` checks it. The county color of a weather or resource kind is its

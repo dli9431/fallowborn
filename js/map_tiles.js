@@ -225,7 +225,7 @@ window.FB = window.FB || {};
       const held = bytesOf(dejure[mode].canvas);
       total += reserveBorders && mode === M.dejureBorderMode ? Math.max(held, bytesOf(M.canvas)) : held;
     });
-    // the weather wash, pen strokes and icon sheets
+    // the weather wash, its signs and the icon sheets
     if (FB.mapOverlays) total += FB.mapOverlays.bytes();
     return total + lookupBytes();
   }
@@ -563,7 +563,7 @@ window.FB = window.FB || {};
   };
   /* Nothing left to paint for the current view: no wanted tile, no band
      job, no worker layer, no lookup tables on their way, no county bounds
-     still to read, no season's weather on its way and no tile in view that
+     still to read, no weather on its way and no tile in view that
      the next frame has to ask for again. */
   T.idle = function () {
     if (!T.active()) return true;

@@ -23,7 +23,7 @@ const CENTER = 'ravenna';
 const ZOOMS = { far:null, middle:4, close:14 };
 
 /* These cases compare the colors of ground and realms, so the weather layer,
-   whose pen strokes and signs are drawn over them, is off. */
+   whose wash and signs lie over them, is off. */
 async function startHistoricalGame(page, testInfo, journey) {
   const started = await startOnSimpleMap(page, testInfo, journey);
   await page.evaluate(function () { FB.mapOverlays.setWeatherOn(false); });

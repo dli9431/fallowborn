@@ -1236,15 +1236,15 @@ window.FB = window.FB || {};
 
   /* ---------- the kept ground ----------
      While the view pans at one zoom, or rests, what lies under the selection
-     and the names stands still on the land: the backdrop, the weather's
-     pen strokes and the county borders. It is kept in one picture, and a
-     frame draws only what a pan uncovered and the tiles that changed, then
-     copies it. The picture is anchored to the land at sx, sy: a point lies x,
-     y whole pixels from there, at x, y modulo the size of its sheet, so what
-     leaves on one side makes room on the other and nothing is moved. have is
-     the box painted so far, seen the one on the screen. At rest the picture is
-     exact. A pan goes on with it, follows the view in whole pixels and adds
-     tiles copied without smoothing.
+     and the names stands still on the land: the backdrop and the county
+     borders. It is kept in one picture, and a frame draws only what a pan
+     uncovered and the tiles that changed, then copies it. The picture is
+     anchored to the land at sx, sy: a point lies x, y whole pixels from there,
+     at x, y modulo the size of its sheet, so what leaves on one side makes
+     room on the other and nothing is moved. have is the box painted so far,
+     seen the one on the screen. At rest the picture is exact. A pan goes on
+     with it, follows the view in whole pixels and adds tiles copied without
+     smoothing.
      The browser copies a whole canvas that was shown before it is drawn on
      again. So the sheet is made of pieces, of which a strip touches few, and
      where the memory cap has room it has a margin: what a pan is about to
@@ -1313,7 +1313,7 @@ window.FB = window.FB || {};
         last.width !== M.canvas.width || last.height !== M.canvas.height) return null;
     if (!moved && restFrames < 2) return null;
     const T = FB.mapTiles;
-    if (!T || (FB.mapOverlays && FB.mapOverlays.motionRuns())) return null;
+    if (!T) return null;
     if (tiled && T.zooming()) return null;
     // a phone copies the one world image in less time than the pieces of a sheet
     if (!tiled && flatA <= 0 && T.isPhone()) return null;
@@ -1342,13 +1342,9 @@ window.FB = window.FB || {};
   /* Everything a kept ground shows beside the finished tiles, to compare. */
   function groundKeys(z, tiled, borders) {
     return [z, M.canvas.width, M.canvas.height, tiled, M.dpr, FB.world, FB.world.grid, mapLook.current().seaVoid,
-      borders && borders.keys].concat(FB.mapOverlays ? FB.mapOverlays.groundKeys(z) : [], tiled ? 0 : basePaints);
+      borders && borders.keys, tiled ? 0 : basePaints];
   }
   function keysDiffer(a, b) { return a.some(function (key, i) { return key !== b[i]; }); }
-  const SEASON_KEY = 9; // the first of FB.mapOverlays.groundKeys
-  function anotherSeason(a, b) {
-    return a.every(function (key, i) { return key === b[i] || (i === SEASON_KEY && key && b[i]); });
-  }
   /* A browser paints a canvas when it is first copied after a change. This
      makes it do so now, in the task that drew on it, not in the next frame. */
   let settling = null;
@@ -1436,7 +1432,7 @@ window.FB = window.FB || {};
   M.groundPending = function () {
     return !!(building || buildTimer || lateTimer || aheadTimer || restTimer || marginTimer || (ground && ground.late.length));
   };
-  /* What changed under a resting view, a tile or the season, is painted into
+  /* What changed under a resting view, a tile in new colors, is painted into
      its kept ground in the same short tasks. The frames show the picture as it
      is meanwhile, and one more frame the finished one. g.late holds the boxes
      that wait, each on one piece. */
@@ -1489,7 +1485,7 @@ window.FB = window.FB || {};
     const seen = g || building ? seenBox(g || building, sx, sy, z) : null;
     function serves(q) { // whether a picture can show this frame, or will
       return q.sheet === sheet && (resting ? q.use === 'rest' && q.sx === sx && q.sy === sy : meets(seen, q.have)) &&
-        (!keysDiffer(q.keys, keys) || (resting && tiled && q === g && anotherSeason(q.keys, keys)));
+        !keysDiffer(q.keys, keys);
     }
     if (!g || !serves(g)) {
       if (resting && tiled && FB.mapTiles.stats.frame.missing) {
@@ -1505,11 +1501,6 @@ window.FB = window.FB || {};
     const was = g.seen;
     g.seen = seen; g.use = use;
     let parts = uncovered(g, seen);
-    if (keysDiffer(g.keys, keys)) { // a new season over a resting view
-      g.keys = keys;
-      g.late = [];
-      lateBox(g, g.have);
-    }
     if (tiled) {
       const changed = FB.mapTiles.changedBoxes(g, g.sx, g.sy, z, g.have, seen, resting);
       // what still waits when the picture moves on is painted now, unless it is much
@@ -1632,7 +1623,6 @@ window.FB = window.FB || {};
         c.fillRect(x0, y0, x1 - x0, y1 - y0);
         drawSimpleBackdrop(c, sx, sy, z, flatA);
       }
-      if (FB.mapOverlays) FB.mapOverlays.under(c, sx, sy, z, part);
       if (borders) {
         c.globalAlpha = flatA;
         strokeBorderPart(c, borderPart(borders, sx, sy, z, part), sx, sy, z);
@@ -2702,11 +2692,7 @@ window.FB = window.FB || {};
       ctx.fillRect(0, 0, el.width, el.height);
       drawSimpleBackdrop(ctx, sx, sy, z, flatA);
     }
-    if (!kept) {
-      // pen strokes stand on the land, beneath borders, the selection and names
-      if (FB.mapOverlays) FB.mapOverlays.under(ctx, sx, sy, z);
-      if (flatA > 0) drawCloseBorders(ctx, sx, sy, z, flatA);
-    }
+    if (!kept && flatA > 0) drawCloseBorders(ctx, sx, sy, z, flatA);
     if (flatA > 0) drawMarketOverlay(ctx, sx, sy, z);
     // the hilite canvas is fully transparent with nothing selected — skip
     // the world-sized blit on the common (pan/march) frames

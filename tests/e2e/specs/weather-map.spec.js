@@ -10,7 +10,7 @@ const { startDeterministicGame } = require('../support/game/start');
 const { describeSharedPage, isSharedPage, activateBookmark } = require('../support/shared-page');
 
 /* Weather on the map (js/map_overlays.js): the layer is prepared once for a
-   season and never by a moving view, the Weather view colors counties by
+   step of the days and never by a moving view, the Weather view colors counties by
    their weather, and neither touches the campaign. The cases share one page
    booted with the 867 world; each begins its own campaign, and the view and
    switches they change are put back before each. */
@@ -27,13 +27,12 @@ test.beforeEach(async function ({ page }, testInfo) {
     FB.ui.setMapMode('realm');
     FB.ui.setMapFilterOverlay(false);
     FB.mapOverlays.setWeatherOn(true);
-    FB.mapOverlays.setMotion(false);
     FB.mapOverlays.finish();
   });
 });
 
 describeSharedPage('weather on the map', sharedBoot, function () {
-  test('the weather layer is painted once for a season, never by a moving view or a fast-forward',
+  test('the weather is prepared once for the day and the next step, never by a moving view or a fast-forward',
     async function ({ page }) {
       const result = await page.evaluate(function () {
         const M = FB.map, O = FB.mapOverlays, s = FB.state, stats = O.stats;
@@ -66,7 +65,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         return out;
       });
       expect(result).toEqual({ moving:[0, 0, 0], movingPending:false, fastForward:false, after:true,
-        beforeSlices:0, newSeason:[1, false], pure:true });
+        beforeSlices:0, newSeason:[2, false], pure:true });
     });
 
   test('the Weather view colors every county by its weather and the Realm view keeps realm colors',
@@ -101,90 +100,148 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       expect(result.tints).toBe(true);
     });
 
-  test('the switch hides and shows strokes over any view, and the Weather view always shows them',
+  test('the switch hides and shows the signs of the day over any view, and the Weather view always shows the season',
     async function ({ page }) {
       const result = await page.evaluate(function () {
-        const M = FB.map, O = FB.mapOverlays, s = FB.state, kinds = FBDATA.mapOverlays.weather.kinds;
-        function strokes() { M.render(); return O.stats.strokes; }
-        // the first place whose weather is drawn, in this season or the next
-        let found = null;
-        for (let turn = 0; turn < 4 && !found; turn++) {
-          O.finish();
-          const counties = FB.world.provs.filter(function (pr) {
-            const look = pr.wasteland ? null : kinds[FB.weatherAt(s, pr.id)];
-            return !!(look && look.strokes);
-          }).sort(function (a, b) { return b.area - a.area || a.idx - b.idx; });
-          for (let i = 0; i < counties.length && i < 12 && !found; i++) {
-            M.centerOn(counties[i].id, 4, true);
-            if (strokes() > 0) found = counties[i].id;
-          }
-          if (!found) s.date.season = (s.date.season + 1) % 4;
+        const M = FB.map, O = FB.mapOverlays, dayAt = FB.dayWeatherKindAt, weatherAt = FB.weatherAt, out = {};
+        // the pictures on the map
+        function signs() {
+          M.render();
+          const ids = {};
+          O.signList().forEach(function (sign) { ids[sign.id] = true; });
+          return Object.keys(ids).join();
         }
-        const out = { found:!!found, on:strokes() > 0 };
-        O.setWeatherOn(false);
-        out.off = [strokes(), O.stats.signs];
-        // switched off, no canvas of the weather is kept, nor one prepared
-        out.kept = O.canvases().map(function (row) { return row.name; }).filter(function (name) {
-          return /wash|backdrop|strokes|weather/.test(name);
-        });
-        out.pending = O.pending();
-        FB.ui.setMapMode('weather');
-        O.finish();
-        out.view = strokes() > 0;
-        FB.ui.setMapMode('resources');
-        out.resourcesOff = strokes();
-        O.setWeatherOn(true);
-        O.finish();
-        out.resourcesOn = strokes() > 0;
+        FB.dayWeatherKindAt = function () { return 'rain'; };
+        FB.weatherAt = function () { return 'storms'; };
+        try {
+          O.reset();
+          O.finish();
+          M.centerOn(FB.state.player.provinceId, 1.5 * M.dpr, true);
+          out.on = signs();
+          out.shown = O.stats.signs > 0;
+          O.setWeatherOn(false);
+          out.off = [signs(), O.stats.signs, document.querySelectorAll('#map-weather, #map-weather-signs').length];
+          // switched off, no canvas of the weather is kept, nor one prepared
+          out.kept = O.canvases().map(function (row) { return row.name; }).filter(function (name) {
+            return /wash|sign|weather/.test(name);
+          });
+          out.pending = O.pending();
+          FB.ui.setMapMode('weather');
+          O.finish();
+          out.view = signs();
+          out.viewWash = document.querySelectorAll('#map-weather').length;
+          FB.ui.setMapMode('resources');
+          out.resourcesOff = signs();
+          O.setWeatherOn(true);
+          O.finish();
+          out.resourcesOn = signs();
+        } finally {
+          FB.dayWeatherKindAt = dayAt; FB.weatherAt = weatherAt;
+          O.reset();
+        }
         return out;
       });
-      expect(result).toEqual({ found:true, on:true, off:[0, 0], kept:[], pending:false, view:true,
-        resourcesOff:0, resourcesOn:true });
+      expect(result).toEqual({ on:'wet', shown:true, off:['', 0, 0], kept:[], pending:false, view:'storms', viewWash:0,
+        resourcesOff:'', resourcesOn:'wet' });
     });
 
-  test('cracked ground stays on the drawn land at a coast, with and without map tiles, while rain falls past it',
+  test('a sign keeps its place and its picture through days that do not change its weather',
     async function ({ page }) {
       const result = await page.evaluate(function () {
-        const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, weatherAt = FB.weatherAt, enabled = T.enabled;
-        const el = document.createElement('canvas'), out = {};
-        // the ink of the strokes alone, and how much of it lies over water
-        function ink(zoom) {
-          M.centerOn('ajaccio', zoom, true);
-          M.render();
-          const w = el.width = M.canvas.width, h = el.height = M.canvas.height, c = el.getContext('2d');
-          O.under(c, M.viewX, M.viewY, M.zoom);
-          const data = c.getImageData(0, 0, w, h).data, found = { ink:0, sea:0 };
-          for (let i = 0; i < w * h; i++) {
-            if (data[i * 4 + 3] < 40) continue;
-            found.ink++;
-            if (!M.countyAt(M.viewX + (i % w + 0.5) / M.zoom, M.viewY + (Math.floor(i / w) + 0.5) / M.zoom)) found.sea++;
-          }
-          return found;
-        }
+        const M = FB.map, O = FB.mapOverlays, s = FB.state, dayAt = FB.dayWeatherKindAt, liesAt = FB.snowLiesAt;
+        const day = s.date.day, home = FB.world.byId[s.player.provinceId], out = { days:[] };
+        // rain that stays west of the home county, and weather that changes with every step east of it
+        FB.dayWeatherKindAt = function (state, id, step) {
+          return FB.world.byId[id].cx < home.cx ? 'rain' : step % 2 ? 'storm' : 'snow';
+        };
+        FB.snowLiesAt = function () { return null; };
+        function standing(id) { return O.signList().filter(function (sign) { return sign.id === id; }); }
         try {
-          ['drought', 'wet'].forEach(function (kind) {
-            FB.weatherAt = function () { return kind; };
-            O.reset();
-            out[kind] = [];
-            [true, false].forEach(function (tiles) {
-              T.setEnabled(tiles);
-              O.finish();
-              [4 * M.dpr, 5.5 * M.dpr].forEach(function (zoom) { out[kind].push(ink(zoom)); });
-            });
-          });
-        } finally {
-          FB.weatherAt = weatherAt;
+          s.date.day = 1;
           O.reset();
-          T.setEnabled(enabled);
+          O.finish();
+          M.centerOn(home.id, 1.5 * M.dpr, true);
+          M.render();
+          const rain = standing('wet'), canvases = Array.from(document.querySelectorAll('#map-weather-signs canvas'));
+          out.found = rain.length > 0;
+          let before = FB.dayWeatherStep(s.date);
+          for (let step = 1; step <= 4; step++) {
+            s.date.day = Math.ceil(step * 90 / FBDATA.dayWeather.steps) + 1;
+            O.day();
+            O.finish();
+            const now = standing('wet'), due = FB.dayWeatherStep(s.date), odd = due % 2;
+            out.days.push([due - before, rain.every(function (sign) {
+              return now.some(function (other) { return other.x === sign.x && other.y === sign.y; });
+            }), standing(odd ? 'storms' : 'snow').length > 0, standing(odd ? 'snow' : 'storms').length]);
+            before = due;
+          }
+          const left = Array.from(document.querySelectorAll('#map-weather-signs canvas'));
+          out.sameCanvases = canvases.filter(function (el) { return left.indexOf(el) >= 0; }).length >= rain.length;
+          // and through a pan
+          M.panBy(20, 10);
+          M.render();
+          out.panned = rain.filter(function (sign) {
+            return standing('wet').some(function (other) { return other.x === sign.x && other.y === sign.y; });
+          }).length > 0;
+        } finally {
+          s.date.day = day;
+          FB.dayWeatherKindAt = dayAt; FB.snowLiesAt = liesAt;
+          O.reset();
         }
         return out;
       });
-      expect(result.drought).toHaveLength(4);
-      result.drought.forEach(function (row) {
-        expect(row.ink).toBeGreaterThan(0);
-        expect(row.sea).toBe(0);
+      expect(result.found).toBe(true);
+      expect(result.days).toEqual([1, 2, 3, 4].map(function () { return [1, true, true, 0]; }));
+      expect(result.sameCanvases).toBe(true);
+      expect(result.panned).toBe(true);
+    });
+
+  test('signs keep clear of names, hosts, the home flag, the map buttons, panels and each other',
+    async function ({ page }) {
+      const result = await page.evaluate(function () {
+        const M = FB.map, O = FB.mapOverlays, s = FB.state, dayAt = FB.dayWeatherKindAt, armies = s.armies;
+        const home = FB.world.byId[s.player.provinceId], out = [];
+        function meet(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
+        FB.dayWeatherKindAt = function () { return 'rain'; };
+        try {
+          O.reset();
+          O.finish();
+          FB.ui.setMapFilterOverlay(true);
+          [1.5, 4, 14].forEach(function (zoom) {
+            M.centerOn(home.id, zoom * M.dpr, true);
+            M.render(); FB.mapLabels.flush(); M.render();
+            const base = M.canvas.getBoundingClientRect(), r = M.canvas.width / base.width, taken = [];
+            Array.from(M.canvas.parentNode.children).forEach(function (el) {
+              const b = el.getBoundingClientRect();
+              if (el === M.canvas || el.id === 'toasts' || !b.width || b.width * b.height > base.width * base.height * 0.6) return;
+              taken.push([(b.left - base.left) * r, (b.top - base.top) * r, (b.right - base.left) * r, (b.bottom - base.top) * r]);
+            });
+            const at = M.markPoint(home.cx, home.cy);
+            taken.push(M.homeFlagBox((at[0] - M.viewX) * M.zoom, (at[1] - M.viewY) * M.zoom, M.dpr));
+            (armies || []).forEach(function (a) {
+              const pos = FB.armyWorldPos(s, a);
+              if (!pos) return;
+              const p = M.markPoint(pos[0], pos[1]), x = (p[0] - M.viewX) * M.zoom, y = (p[1] - M.viewY) * M.zoom;
+              taken.push([x - 8 * M.dpr, y - 8 * M.dpr, x + 8 * M.dpr, y + 8 * M.dpr]);
+            });
+            const signs = O.signList();
+            out.push({ zoom:zoom, some:signs.length > 0,
+              names:signs.filter(function (q) { return !FB.mapLabels.free(q.box[0], q.box[1], q.box[2], q.box[3]); }).length,
+              marks:signs.filter(function (q) { return taken.some(function (b) { return meet(q.box, b); }); }).length,
+              others:signs.filter(function (q) {
+                return signs.some(function (other) { return other !== q && meet(q.box, other.box); });
+              }).length });
+          });
+        } finally {
+          FB.dayWeatherKindAt = dayAt;
+          FB.ui.setMapFilterOverlay(false);
+          O.reset();
+        }
+        return out;
       });
-      result.wet.forEach(function (row) { expect(row.sea).toBeGreaterThan(0); });
+      expect(result.map(function (row) { return [row.zoom, row.names, row.marks, row.others]; }))
+        .toEqual([[1.5, 0, 0, 0], [4, 0, 0, 0], [14, 0, 0, 0]]);
+      expect(result[0].some, 'far out there is room for a sign').toBe(true);
     });
 
   test('the wash lies in a layer of its own that moves with the map and asks for no map draw',
@@ -255,14 +312,15 @@ describeSharedPage('weather on the map', sharedBoot, function () {
             FB.game.speedIdx = 0;
             s.date.day = 1;
             O.finish();
+            M.render();
             requests = 0;
-            const first = top(), washes = stats.washes, changes = stats.changes;
+            const first = top(), paints = stats.paints, changes = stats.changes;
             // the next step was prepared ahead, so its day only swaps the canvases
             s.date.day = dayOf(1);
             O.day();
             const second = top();
             out.swapped = first.length === 1 && second.length === 1 && first[0] !== second[0];
-            out.ahead = [stats.washes - washes, stats.changes - changes];
+            out.ahead = [stats.paints - paints, stats.changes - changes];
             out.fade = [/\bmap-weather-in\b/.test(second[0].style.animation),
               /\bmap-weather-out\b/.test(first[0].style.animation)];
             // two steps on at once: the old picture stays until the newest is ready
@@ -382,7 +440,6 @@ describeSharedPage('weather on the map', sharedBoot, function () {
           }
           out.found = !!county;
           if (!county) return out;
-          // far enough out that no pen strokes are drawn
           M.centerOn(county.id, 1.5 * M.dpr, true);
           const plainOn = frame();
           O.setWeatherOn(false);
@@ -491,21 +548,6 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       await expect(page.locator('#btn-mapmode')).toHaveAttribute('title', 'Map filters: Realm (R)');
     });
 
-  test('motion is off by default and never runs when the system asks for reduced motion',
-    async function ({ page }) {
-      expect(await page.evaluate(function () { return FB.mapOverlays.motionRuns(); })).toBe(false);
-      await page.emulateMedia({ reducedMotion:'reduce' });
-      try {
-        expect(await page.evaluate(function () {
-          FB.mapOverlays.setMotion(true);
-          FB.map.render();
-          const runs = FB.mapOverlays.motionRuns();
-          FB.mapOverlays.setMotion(false);
-          return { runs:runs, stored:JSON.stringify(FB.game.uiPrefs).toLowerCase().indexOf('motion') >= 0 };
-        })).toEqual({ runs:false, stored:false });
-      } finally { await page.emulateMedia({ reducedMotion:null }); }
-    });
-
   test('a world without weather offers neither the view nor the layer, and a faulty look table is named',
     async function ({ page }) {
       const result = await page.evaluate(function () {
@@ -518,10 +560,11 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         }
         out.faults = [
           faults(function (t) { t.weather.kinds.hail = {}; }),
-          faults(function (t) { t.weather.kinds.wet.wash = 'blue'; }),
-          faults(function (t) { t.weather.kinds.wet.land = 2; }),
-          faults(function (t) { t.weather.kinds.wet.strokes = 'confetti'; }),
-          faults(function (t) { t.weather.kinds.drought.calm = 'yes'; }),
+          faults(function (t) { t.weather.kinds.drought.wash = 'blue'; }),
+          faults(function (t) { t.weather.kinds.drought.land = 2; }),
+          faults(function (t) { t.weather.kinds.wet.land = 0.2; }),
+          faults(function (t) { t.weather.kinds.wet.strokes = 'rain'; }),
+          faults(function (t) { t.weather.kinds.wet.sign = 'yes'; }),
           faults(function (t) { t.weather.fadeMs = -1; }),
           faults(function (t) { t.resources.strength = [1]; }),
           faults(function (t) { t.resources.rarity.push('mithril'); })
@@ -534,7 +577,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
           out.layer = panel.querySelector('[data-map-layer="weather"]').disabled;
           out.refused = FB.ui.setMapMode('weather');
           FB.map.render();
-          out.drawn = [O.stats.strokes, O.stats.signs];
+          out.drawn = O.signList().length;
         } finally {
           FB.weatherAt = weatherAt;
           O.reset();
@@ -542,7 +585,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         }
         return out;
       });
-      expect(result).toEqual({ shipped:[], faults:[1, 1, 1, 1, 1, 1, 1, 1], view:true, layer:true, refused:false,
-        drawn:[0, 0] });
+      expect(result).toEqual({ shipped:[], faults:[1, 1, 1, 1, 1, 1, 1, 1, 1], view:true, layer:true, refused:false,
+        drawn:0 });
     });
 });

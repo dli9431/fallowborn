@@ -6,16 +6,16 @@
    same as an ownership change.
 
    The weather overlay lies on top of any view: a wash for the weather of the
-   day, pen strokes at fixed places in the world, and a sign for each front of
-   the season's weather. The wash is an element of its own above the map, two
-   canvases at a quarter of the world grid that the browser stretches and
-   fades, so a frame only says where they stand (placeWash) and a change of
-   weather draws no frame at all.
+   day and a sign for each of its fronts. Both are elements of their own above
+   the map. The wash is two canvases at a quarter of the world grid that the
+   browser stretches and fades, and each sign a small canvas; a frame only
+   says where they stand, and a change of weather draws no frame at all. The
+   Weather view shows the signs of the season instead, and no wash.
    Resource icons stand in the Resources view, and on every view at close
    zoom. Panning copies finished pictures and paints nothing.
 
-   A new season, and the wash of the next step of the day's weather, are
-   prepared in short slices between frames while the old ones stay up. Nothing
+   The next step of the day's weather, or a new season in the Weather view, is
+   prepared in short slices between frames while the old one stays up. Nothing
    is prepared while the game fast-forwards: what comes first after it finds
    the day that is then current.
 
@@ -31,15 +31,11 @@ window.FB = window.FB || {};
 
   const CELL = 4;              // world cells per wash pixel, each way
   const SITE_Z_DETAIL = 12;    // zoom of the close map (js/mapview.js)
-  const STROKE_FROM = 2;       // CSS pixels per world cell where strokes begin
-  const STROKE_STEP = 58;      // least CSS pixels between stroke groups
-  const STEP_BAND = 1.4;       // and how far a zoom may grow before the step does not fit it
-  const BLOCK = 8;             // stroke groups per cached block, each way
-  const MAX_BLOCKS = 300;
   /* by zoom class (far, middle, close): sign size, the square of the world
      that may hold one sign of a kind, and the least distance between two
      signs of a kind, in CSS pixels */
   const SIGN_PX = [23, 28, 32], SIGN_STEP = [110, 170, 270], SIGN_REACH = [70, 165, 210];
+  const SIGN_SCALES = [1, 0.75]; // the smaller one for a narrow place, but not far out
   const SIGN_PLACES = 80;      // other places a sign may move to
   const ICON_PX = [19, 22, 24];
   const ICON_REACH = [62, 50]; // far and middle: one icon per resource within this
@@ -47,20 +43,18 @@ window.FB = window.FB || {};
   // icon places tried per animation frame while the view moves, and once it rests
   const MOVING_TRIES = 100, RESTING_TRIES = 1500, RESTING_MS = 150;
   const SHIFT_MOST = 1;        // more world cells than the edge shift moves a point (js/map_paint.js)
-  const MOTION_MS = 50, MOTION_SPRITES = 36;
 
-  const O = { view:null, motion:false,
-    stats:{ paints:0, washes:0, changes:0, slices:0,slowestSlice:0, recolors:0, strokes:0, signs:0, icons:0, tries:0 } };
+  /* paints: how many days or seasons of weather were prepared; changes: how
+     often another day was put on the map */
+  const O = { view:null,
+    stats:{ paints:0, changes:0, slices:0, slowestSlice:0, recolors:0, signs:0, icons:0, tries:0 } };
   FB.mapOverlays = O;
+  const calm = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   function now() { return window.performance && performance.now ? performance.now() : Date.now(); }
   function plain(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
   function own(object, key) { return !!object && Object.prototype.hasOwnProperty.call(object, key); }
-  function hash(x, y, n) {
-    let h = (x * 374761393 + y * 668265263 + n * 974634) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  }
 
   /* ---------- the look ---------- */
   const COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -68,16 +62,14 @@ window.FB = window.FB || {};
   function look() {
     const source = FBDATA.mapOverlays || {}, dayKinds = FBDATA.dayWeatherKinds;
     if (compiled && compiled.source === source && compiled.dayKinds === dayKinds) return compiled;
-    const weather = plain(source.weather) ? source.weather : {}, kinds = {}, calm = [];
+    const weather = plain(source.weather) ? source.weather : {}, kinds = {};
     Object.keys(weather.kinds || {}).forEach(function (id) {
       const def = weather.kinds[id];
-      kinds[id] = { wash:def.wash ? FB.hexToRgb(def.wash) : null, land:def.land || 0, sea:def.sea || 0,
-        strokes:def.strokes || null };
-      if (def.calm && kinds[id].wash) calm.push(id);
+      kinds[id] = { sign:!!def.sign, wash:def.wash ? FB.hexToRgb(def.wash) : null, land:def.land || 0 };
     });
     const resources = plain(source.resources) ? source.resources : {}, rank = {};
     (resources.rarity || []).forEach(function (id, i) { rank[id] = i; });
-    compiled = { source:source, dayKinds:dayKinds, kinds:kinds, days:dayLooks(dayKinds, kinds, calm),
+    compiled = { source:source, dayKinds:dayKinds, kinds:kinds, days:dayLooks(dayKinds, kinds),
       weatherStrength:weather.strength, fadeMs:weather.fadeMs || 0,
       strength:resources.strength || [], none:FB.hexToRgb(resources.none || '#a39d90'),
       noneStrength:resources.noneStrength, rank:rank };
@@ -87,16 +79,17 @@ window.FB = window.FB || {};
      the day hold: grain picks the unevenness, so that what lies keeps the one
      it fell with. A kind that lies shows through a day that is only on the
      ground too (no wash over the sea) and weaker there. A calm day shows
-     nothing, except in a season whose look says calm. of(day, lies, season)
-     gives the place, from 1, or 0. */
-  function dayLooks(dayKinds, kinds, calm) {
+     nothing, except in a season whose look has a wash for it. sign is the
+     picture that stands in it, if any. of(day, lies, season) gives the place,
+     from 1, or 0. */
+  function dayLooks(dayKinds, kinds) {
     const list = [], places = {}, ids = plain(dayKinds) ? Object.keys(dayKinds) : [];
-    function add(key, id, rgb, land, sea, grain) {
-      places[key] = list.push({ id:id, wash:rgb, land:land || 0, sea:sea || 0, grain:grain });
+    function add(key, sign, rgb, land, sea, grain) {
+      places[key] = list.push({ sign:sign, wash:rgb, land:land || 0, sea:sea || 0, grain:grain });
     }
     ids.forEach(function (id, n) {
       const def = dayKinds[id];
-      if (def.wash) add(id, id, FB.hexToRgb(def.wash), def.land, def.sea, n);
+      if (def.wash) add(id, def.icon, FB.hexToRgb(def.wash), def.land, def.sea, n);
     });
     ids.forEach(function (id, n) {
       const def = dayKinds[id];
@@ -104,12 +97,12 @@ window.FB = window.FB || {};
       ids.forEach(function (day) {
         const own = dayKinds[day].wash ? dayKinds[day].land || 0 : 0;
         if (day !== id && !dayKinds[day].sea && (def.lying.land || 0) > own) {
-          add(day + ' ' + id, own ? day : null, FB.hexToRgb(def.wash), def.lying.land, def.lying.sea, n);
+          add(day + ' ' + id, own ? dayKinds[day].icon : null, FB.hexToRgb(def.wash), def.lying.land, def.lying.sea, n);
         }
       });
     });
-    calm.forEach(function (id, n) {
-      add('calm ' + id, id, kinds[id].wash, kinds[id].land, kinds[id].sea, ids.length + n);
+    Object.keys(kinds).forEach(function (id, n) {
+      if (kinds[id].wash) add('calm ' + id, kinds[id].sign ? id : null, kinds[id].wash, kinds[id].land, 0, ids.length + n);
     });
     return { list:list, of:function (day, lies, season) {
       return (lies && places[day + ' ' + lies]) || places[day] || places['calm ' + season] || 0;
@@ -133,27 +126,20 @@ window.FB = window.FB || {};
       }
     }
     share(table.weather.strength, 'mapOverlays weather strength');
-    const styles = FB.mapIcons.strokeStyles();
     Object.keys(table.weather.kinds).forEach(function (id) {
       const def = table.weather.kinds[id], label = 'mapOverlays weather ' + id;
       if (!own(FBDATA.weatherKinds, id)) errors.push(label + ' is not a weather kind.');
       if (!plain(def)) { errors.push(label + ' must be an object.'); return; }
       Object.keys(def).forEach(function (field) {
-        if (['wash', 'land', 'sea', 'strokes', 'calm'].indexOf(field) < 0) {
-          errors.push(label + ' has unknown field ' + field + '.');
-        }
+        if (['sign', 'wash', 'land'].indexOf(field) < 0) errors.push(label + ' has unknown field ' + field + '.');
       });
+      if (def.sign !== undefined && typeof def.sign !== 'boolean') errors.push(label + ' sign must be true or false.');
       if (def.wash === undefined) {
-        if (Object.keys(def).length) errors.push(label + ' needs a wash color for its other fields.');
+        if (def.land !== undefined) errors.push(label + ' needs a wash color for its land.');
         return;
       }
       if (!COLOR.test(def.wash)) errors.push(label + ' wash must be a #rrggbb color.');
       share(def.land, label + ' land');
-      share(def.sea, label + ' sea');
-      if (def.strokes !== undefined && styles.indexOf(def.strokes) < 0) {
-        errors.push(label + ' strokes must be one of ' + styles.join(', ') + '.');
-      }
-      if (def.calm !== undefined && typeof def.calm !== 'boolean') errors.push(label + ' calm must be true or false.');
     });
     const fade = table.weather.fadeMs;
     if (typeof fade !== 'number' || !(fade >= 0) || fade > 5000) {
@@ -186,12 +172,12 @@ window.FB = window.FB || {};
     if (!game || !game.uiPrefs) return;
     game.uiPrefs.weatherOverlay = !!on;
     if (game.saveUiPrefs) game.saveUiPrefs();
-    if (live()) syncWash();
+    if (live()) syncLayers();
     if (FB.map) FB.map.request();
   };
   function weatherShown() { return O.view === 'weather' || O.weatherOn(); }
   /* A view whose colors are a key of their own (weather, resources, market
-     prices) keeps them clean: no wash, and the strokes are fainter. */
+     prices) keeps them clean: no wash. */
   function keyedView() { return !!O.view || !!FB.map.marketGood; }
 
   /* Choose the county colors: 'weather', 'resources' or null for realms. */
@@ -199,7 +185,7 @@ window.FB = window.FB || {};
     view = view === 'weather' || view === 'resources' ? view : null;
     if (view === O.view) return;
     O.view = view;
-    if (live()) syncWash();
+    if (live()) syncLayers();
     recolor();
   };
   function recolor(late) {
@@ -211,6 +197,7 @@ window.FB = window.FB || {};
      place of the realm colors and weights. */
   O.colorCounties = function (realms, weights) {
     if (!O.view || !live()) return;
+    if (O.view === 'weather') colored = dueKey();
     const provs = FB.world.provs, shown = look(), tints = {};
     const leads = O.view === 'resources' ? resourceRows().leads : null;
     for (let i = 0; i < provs.length; i++) {
@@ -239,20 +226,27 @@ window.FB = window.FB || {};
     return anyWeather.found;
   };
 
-  /* ---------- what is prepared: the season and the days ----------
-     The season's field holds the weather and front depth behind the strokes
-     and signs. The wash shows the weather of the day: shown is the one on the
-     map, ready the next one, worked out ahead of its day. One of them is
-     prepared at a time (job), in slices of a few milliseconds. */
-  // later: what follows a finished season, each step a task of its own
-  let season = null, shown = null, ready = null, job = null, timer = null, later = [], serials = 0;
+  /* ---------- what is prepared: the days and the season ----------
+     A field holds the weather of one step of the days: its wash, and which
+     sign belongs where. shown is the one on the map, ready the next one,
+     worked out ahead of its day. The Weather view colors the counties by the
+     season, so its signs have a field of the season instead (season). One
+     field is prepared at a time (job), in slices of a few milliseconds. */
+  // later: the new colors of a new season, each step a task of its own; colored: the season painted
+  let season = null, shown = null, ready = null, job = null, timer = null, later = [], colored = null;
 
   function sameWorld(s) { return !!s && s.world === FB.world && s.state === FB.state; }
-  function isCurrent(s) {
-    return sameWorld(s) && s.year === FB.state.date.year && s.season === FB.state.date.season;
+  /* The key of the field due now: the number of a step of the day's weather,
+     the name of a season, or null for none. */
+  function dueKey() {
+    const d = FB.state.date;
+    return O.view === 'weather' ? 'season ' + (d.year * 4 + d.season) : O.weatherOn() ? FB.dayWeatherStep(d) : null;
   }
-  // whether anything on the map follows the day
-  function dayWanted() { return O.weatherOn() && O.view !== 'weather'; }
+  // the field on the map
+  function fieldShown() {
+    const s = O.view === 'weather' ? season : O.weatherOn() ? shown : null;
+    return sameWorld(s) ? s : null;
+  }
   function stopJob() {
     job = null; later = [];
     if (timer !== null) { clearTimeout(timer); timer = null; }
@@ -261,8 +255,9 @@ window.FB = window.FB || {};
      dropped. The next frame starts again. */
   O.reset = function () {
     stopJob();
-    season = null; rows = null; anyWeather = null; compiled = null; picked = null; spots = {}; grid = null;
+    season = colored = null; rows = null; anyWeather = null; compiled = null; picked = null; spots = {}; grid = null;
     dropWash();
+    dropSigns();
     if (FB.mapIcons) FB.mapIcons.reset();
   };
 
@@ -298,7 +293,7 @@ window.FB = window.FB || {};
     if (grid && grid.world === w) return grid;
     const W = Math.ceil(w.W / CELL), H = Math.ceil(w.H / CELL), N = W * H;
     grid = { world:w, W:W, H:H, county:new Uint16Array(N), soft:new Float32Array(N), line:new Float32Array(N),
-      near:new Float32Array(N), wide:new Float32Array(N), sum:new Float32Array(N * 4) };
+      look:new Uint8Array(N), near:new Float32Array(N), wide:new Float32Array(N), sum:new Float32Array(N * 4) };
     for (let y = 0; y < H; y++) {
       const row = Math.min(w.H - 1, y * CELL + 2) * w.W;
       for (let x = 0; x < W; x++) {
@@ -312,35 +307,53 @@ window.FB = window.FB || {};
     blur(grid.soft, grid.line, W, H, 1);
     return grid;
   }
-  /* Give every cell the value of its county; the values that came up. */
-  function spread(s, valueOf) {
-    const county = gridOf(s.world).county, found = [];
-    const of = s.world.provs.map(function (pr) { return pr.wasteland ? 0 : valueOf(pr); });
+  /* Give every cell its county's place in a list of looks, from 1, and the
+     number of its sign; the places that came up. */
+  function spread(s, list, placeOf) {
+    const g = gridOf(s.world), county = g.county, found = [];
+    const of = s.world.provs.map(function (pr) { return pr.wasteland ? 0 : placeOf(pr); });
+    const signs = [0].concat(list.map(function (def) {
+      if (!def.sign || !FB.mapIcons.has('weather', def.sign)) return 0;
+      const at = s.ids.indexOf(def.sign);
+      return at < 0 ? s.ids.push(def.sign) : at + 1;
+    }));
     for (let k = 0; k < county.length; k++) {
-      if (!county[k]) continue;
-      const value = s.kind[k] = of[county[k] - 1];
+      const value = g.look[k] = county[k] ? of[county[k] - 1] : 0;
+      s.kind[k] = signs[value];
       if (value) found[value] = true;
     }
     return found;
   }
 
-  /* The slices that prepare the wash of one step of the day's weather. They
-     end with a picture that is painted into its canvas when its day comes. */
+  /* The slices that prepare one field. */
+  function fieldSteps(s) {
+    const steps = [function () { gridOf(s.world); }];
+    return steps.concat(typeof s.key === 'number' ? daySteps(s) : seasonSteps(s), signSteps(s));
+  }
+  function seasonSteps(s) {
+    return [function () {
+      const kinds = look().kinds, ids = Object.keys(kinds).filter(function (id) { return kinds[id].sign; });
+      spread(s, ids.map(function (id) { return { sign:id }; }), function (pr) {
+        return ids.indexOf(FB.weatherAt(s.state, pr.id)) + 1;
+      });
+    }];
+  }
+  /* The slices of a day end with a picture of the wash that is painted into
+     its canvas when its day comes. */
   function daySteps(s) {
     const looks = look().days, steps = [];
-    const seasons = s.step / FBDATA.dayWeather.steps, year = Math.floor(seasons / 4);
+    const seasons = s.key / FBDATA.dayWeather.steps, year = Math.floor(seasons / 4);
     const inYear = Math.floor(seasons) - year * 4;
-    steps.push(function () { gridOf(s.world); });
     steps.push(function () {
-      const found = spread(s, function (pr) {
-        const day = FB.dayWeatherKindAt(s.state, pr.id, s.step);
-        return day ? looks.of(day, FB.snowLiesAt(s.state, pr.id, s.step),
+      const found = spread(s, looks.list, function (pr) {
+        const day = FB.dayWeatherKindAt(s.state, pr.id, s.key);
+        return day ? looks.of(day, FB.snowLiesAt(s.state, pr.id, s.key),
           FB.weatherKindAt(s.state, pr.id, year, inYear)) : 0;
       });
       gridOf(s.world).sum.fill(0);
       const more = [];
       found.forEach(function (yes, value) { more.push.apply(more, washSteps(s, value, looks.list[value - 1])); });
-      steps.unshift.apply(steps, more);
+      s.steps.unshift.apply(s.steps, more);
     });
     steps.push(function () {
       if (!wash) makeWash();
@@ -361,7 +374,7 @@ window.FB = window.FB || {};
   /* The slices that add the wash of one look to the sum. */
   function washSteps(s, value, def) {
     const g = gridOf(s.world), W = g.W, H = g.H, N = W * H, near = g.near, wide = g.wide, sum = g.sum;
-    function mark(field) { for (let k = 0; k < N; k++) field[k] = s.kind[k] === value ? 1 : 0; }
+    function mark(field) { for (let k = 0; k < N; k++) field[k] = g.look[k] === value ? 1 : 0; }
     const steps = [function () {
       mark(near);
       blur(near, g.line, W, H, 1);
@@ -391,13 +404,9 @@ window.FB = window.FB || {};
     return steps;
   }
 
-  /* The slices that prepare one season. */
-  function seasonSteps(s) {
+  /* The slices that find the places of the signs. */
+  function signSteps(s) {
     const W = s.W, H = s.H, N = W * H, steps = [];
-    steps.push(function () { gridOf(s.world); });
-    steps.push(function () {
-      spread(s, function (pr) { return s.ids.indexOf(FB.weatherAt(s.state, pr.id)) + 1; });
-    });
     // how deep each cell lies inside its own weather, for placing signs
     steps.push(function () {
       const depth = s.depth, kind = s.kind;
@@ -420,48 +429,33 @@ window.FB = window.FB || {};
           reach(k, x, y, -1, 1));
       }
     });
-    // the strokes and signs of the view as it stands, so the first frame only draws them
-    steps.push(function () { strokesAround(s); });
+    // the signs of the view as it stands, so that a change only has to put them up
     steps.push(function () {
-      const M = FB.map, k = M.zoom / M.dpr, cls = signClass(k), fronts = signFronts(s, cls, k), ready = {}, more = [];
+      const M = FB.map, k = M.zoom / M.dpr, cls = signClass(k), fronts = signFronts(s, cls, k), made = {}, more = [];
       const margin = fronts.step / 2, right = M.viewX + M.canvas.width / M.zoom, below = M.viewY + M.canvas.height / M.zoom;
       fronts.list.forEach(function (front) {
-        // a front too narrow for the full sign gets the smaller one
-        const scale = front.depth < signDepth(cls, 0, k) ? 0.75 : 1, name = front.id + scale;
-        if (!ready[name] && (scale === 1 || (cls && front.depth >= signDepth(cls, 1, k)))) {
-          ready[name] = true;
+        const n = signScale(cls, front.depth, k), name = front.id + n;
+        if (!made[name] && n >= 0) {
+          made[name] = true;
           more.push(function () {
-            FB.mapIcons.draw(null, 'weather', front.id, 0, 0, SIGN_PX[cls] * scale * M.dpr, M.dpr);
+            FB.mapIcons.draw(null, 'weather', front.id, 0, 0, SIGN_PX[cls] * SIGN_SCALES[n] * M.dpr, M.dpr);
           });
         }
         if (front.x > M.viewX - margin && front.x < right + margin && front.y > M.viewY - margin && front.y < below + margin) {
           more.push(function () { signPlaces(s, front, fronts.step, SIGN_PX[cls] * 0.35 / k); });
         }
       });
-      steps.unshift.apply(steps, more);
+      s.steps.unshift.apply(s.steps, more);
     });
     return steps;
   }
-  function fieldOf(W, H) {
-    return { world:FB.world, state:FB.state, W:W, H:H, kind:new Uint8Array(W * H) };
-  }
-  function startSeason() {
-    stopJob();
-    if (!sameWorld(season)) season = null;
-    const w = FB.world, d = FB.state.date;
-    job = fieldOf(Math.ceil(w.W / CELL), Math.ceil(w.H / CELL));
-    job.year = d.year; job.season = d.season;
-    job.ids = Object.keys(FBDATA.weatherKinds || {});
-    job.depth = new Float32Array(job.W * job.H);
-    job.serial = ++serials; job.strokes = null; job.signs = {};
-    job.steps = seasonSteps(job);
-    runSlices();
-  }
-  function startDay(step) {
-    const w = FB.world;
-    job = fieldOf(Math.ceil(w.W / CELL), Math.ceil(w.H / CELL));
-    job.step = step; job.image = null;
-    job.steps = daySteps(job);
+  /* kind holds the number of each cell's sign, from 1, its picture being
+     ids[number - 1]; signs the fronts by zoom band. */
+  function startField(key) {
+    const w = FB.world, W = Math.ceil(w.W / CELL), H = Math.ceil(w.H / CELL);
+    job = { world:w, state:FB.state, key:key, W:W, H:H, ids:[], kind:new Uint8Array(W * H),
+      depth:new Float32Array(W * H), signs:{}, image:null };
+    job.steps = fieldSteps(job);
     runSlices();
   }
   function runSlices() { if (timer === null) timer = setTimeout(slice, 0); }
@@ -488,50 +482,46 @@ window.FB = window.FB || {};
     if (job.steps.length) { runSlices(); return; }
     const done = job;
     job = null;
-    if (done.step !== undefined) {
-      ready = done;
-      O.stats.washes++;
-    } else {
+    O.stats.paints++;
+    if (typeof done.key === 'number') ready = done;
+    else {
       season = done;
-      O.stats.paints++;
-      later = afterSeason();
+      if (O.view === 'weather' && colored !== dueKey()) later = seasonColors();
       if (later.length) runSlices(); else FB.map.request();
     }
     keepUp();
-    syncWash();
+    syncLayers();
   }
-  /* Show the wash of today once it is ready, and prepare what comes next: the
-     season, then today, then the next step. A preparation whose day has passed
-     is given up for the newest. Paints no map and asks for no frame of it. */
+  /* Show the weather of today once it is ready, and prepare what comes next:
+     today, then the next step, or the season in the Weather view. A
+     preparation whose day has passed is given up for the newest. A day asks
+     for no frame of the map. */
   function keepUp() {
     if (!live() || (FB.game && FB.game.fastForwarding)) return;
     if (!sameWorld(shown)) shown = null;
     if (!sameWorld(ready)) ready = null;
-    const step = dayWanted() ? FB.dayWeatherStep(FB.state.date) : null;
-    if (step !== null && ready && ready.step === step) { showDay(ready); ready = null; }
-    if (weatherShown() && !isCurrent(season)) {
-      if (!isCurrent(job)) startSeason();
-      return;
+    const due = dueKey();
+    if (due === null) return;
+    if (ready && ready.key === due) { const s = ready; ready = null; showDay(s); }
+    const up = fieldShown();
+    let next = due;
+    if (up && up.key === due) {
+      if (up === season) return;
+      next = due + 1;
+      if (ready && ready.key === next) return;
     }
-    if (step === null) return;
-    let next = step;
-    if (shown && shown.step === step) {
-      next = step + 1;
-      if (ready && ready.step === next) return;
-    }
-    if (job && sameWorld(job) && job.step === next) return;
-    startDay(next);
+    if (job && sameWorld(job) && job.key === next) return;
+    startField(next);
   }
   /* The date may have moved on (js/ui_topbar.js, with the date it shows). The
      map may draw no frame for a day, so the wash does not wait for one. */
   O.day = function () {
     keepUp();
-    syncWash();
+    syncLayers();
   };
   /* The new county colors of the Weather view, painted before the frame that
      shows them, so that the frame stays short. */
-  function afterSeason() {
-    if (O.view !== 'weather') return [];
+  function seasonColors() {
     const steps = FB.map.ownerOf ? FB.map.recolorSteps() : null;
     if (!steps) return [function () { recolor(true); }];
     O.stats.recolors++;
@@ -547,16 +537,17 @@ window.FB = window.FB || {};
       slice();
     }
     if (timer !== null) { clearTimeout(timer); timer = null; }
-    syncWash();
+    syncLayers();
   };
   /* Called at the start of every frame: notices a new season, a new day and
      changed resources. Paints nothing. */
   O.frame = function () {
     marks = null;
-    if (!live()) { showLayer(); return; }
+    if (!live()) { showLayers(); return; }
     if (FB.game && FB.game.fastForwarding) return;
-    keepUp();
-    syncWash();
+    drawing = true;
+    try { keepUp(); } finally { drawing = false; }
+    syncLayers();
     if (O.view === 'resources') {
       const before = rows;
       if (before && resourceRows() !== before && before.world === FB.world) recolor();
@@ -586,7 +577,7 @@ window.FB = window.FB || {};
     wash.layer.id = 'map-weather';
     wash.layer.setAttribute('aria-hidden', 'true');
     wash.layer.style.display = 'none';
-    if (map.parentNode) map.parentNode.insertBefore(wash.layer, map.nextSibling);
+    if (map.parentNode) map.parentNode.insertBefore(wash.layer, map.nextSibling); // below the signs
   }
   function dropWash() {
     shown = ready = null;
@@ -595,16 +586,20 @@ window.FB = window.FB || {};
     wash.canvases.forEach(function (canvas) { canvas.width = 0; canvas.height = 0; });
     wash = null;
   }
-  function showLayer() {
-    if (!wash) return;
-    const how = live() && dayWanted() && !keyedView() && sameWorld(shown) ? 'block' : 'none';
-    if (wash.layer.style.display !== how) wash.layer.style.display = how;
+  function showLayers() {
+    const s = live() ? fieldShown() : null;
+    function show(layer, on) {
+      const how = on ? 'block' : 'none';
+      if (layer.style.display !== how) layer.style.display = how;
+    }
+    if (wash) show(wash.layer, !!s && s === shown && !keyedView());
+    if (signLayer) show(signLayer.box, !!s);
   }
   /* How long the change to a step takes: as long as the shorter steps last at
      the game's speed, so that one fade ends before the next begins. None after
      a skip or a load, on a hidden page, or with reduced motion. */
   function fadeTime(s) {
-    if (!shown || s.step !== shown.step + 1 || document.hidden || (calm && calm.matches)) return 0;
+    if (!shown || s.key !== shown.key + 1 || document.hidden || (calm && calm.matches)) return 0;
     const game = FB.game, dayMs = game && game.SPEEDS ? game.SPEEDS[game.speedIdx] : 0;
     return Math.min(look().fadeMs, dayMs * Math.max(1, Math.floor(90 / FBDATA.dayWeather.steps)));
   }
@@ -625,6 +620,7 @@ window.FB = window.FB || {};
     wash.front = 1 - wash.front;
     shown = s;
     O.stats.changes++;
+    signsNow(ms);
   }
   /* Called by every frame with its view: the corner of the world on the canvas
      and the canvas pixels of a world cell. */
@@ -638,208 +634,21 @@ window.FB = window.FB || {};
   /* Switched off, the weather holds no canvases: on a phone their bytes can
      decide how sharp the map tiles are. Switched on, it is prepared again. */
   function freeWeather() {
-    if (!season && !job && !wash) return;
+    if (!season && !job && !wash && !signLayer) return;
     stopJob();
-    season = null; grid = null;
+    season = colored = null; grid = null;
     dropWash();
+    dropSigns();
     FB.mapIcons.freeWeather();
   }
-  function syncWash() {
+  function syncLayers() {
     if (!weatherShown()) freeWeather();
     else if (!O.weatherOn()) {
       // the Weather view alone, which shows the season
-      if (job && job.step !== undefined) job = null;
+      if (job && typeof job.key === 'number') job = null;
       dropWash();
     }
-    showLayer();
-  }
-
-  /* ---------- beneath borders and names: pen strokes ---------- */
-  function kindAt(s, wx, wy) {
-    const x = Math.floor(wx / CELL), y = Math.floor(wy / CELL);
-    return x < 0 || y < 0 || x >= s.W || y >= s.H ? 0 : s.kind[y * s.W + x];
-  }
-  // a point, and points at half its reach and at its full reach around it
-  const AROUND = [[0, 0], [0.5, 0], [0, 0.5], [-0.5, 0], [0, -0.5], [1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71],
-    [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]];
-  /* Whether the drawn map shows land from a world point to r cells around it.
-     Most points lie so far inland that the plain grid tells. */
-  function onLand(wx, wy, r) {
-    const w = FB.world, wide = r + SHIFT_MOST;
-    if (AROUND.every(function (p) {
-      const x = Math.floor(wx + p[0] * wide), y = Math.floor(wy + p[1] * wide);
-      return x >= 0 && y >= 0 && x < w.W && y < w.H && w.grid[y * w.W + x] > 0;
-    })) return true;
-    return AROUND.every(function (p) { return !!FB.map.countyAt(wx + p[0] * r, wy + p[1] * r); });
-  }
-  /* Which marks of a group stand on land at every zoom that shares its step
-     (see eachStroke): their numbers, or null for all of them. */
-  function landMarks(style, variant, wx, wy, step) {
-    const all = FB.mapIcons.strokeMarks(style, variant), least = STROKE_STEP / step, kept = [];
-    all.spots.forEach(function (p, n) {
-      for (const k of [least, least * STEP_BAND]) {
-        if (!onLand(wx + p[0] / k, wy + p[1] / k, all.reach / k)) return;
-      }
-      kept.push(n);
-    });
-    return kept.length === all.spots.length ? null : kept;
-  }
-  /* The stroke groups of one block of the world: [x, y, style, variant, marks,
-     ...], marks as from landMarks. A group stays inside its own weather, and
-     one whose weather does not reach over the sea keeps its marks on land. */
-  function strokeBlock(s, step, bx, by) {
-    const list = [], r = 0.36 * step, kinds = look().kinds;
-    for (let j = by * BLOCK; j < (by + 1) * BLOCK; j++) {
-      for (let i = bx * BLOCK; i < (bx + 1) * BLOCK; i++) {
-        const wx = (i + 0.2 + hash(i, j, 1) * 0.6) * step, wy = (j + 0.2 + hash(i, j, 2) * 0.6) * step;
-        const kind = kindAt(s, wx, wy), def = kind ? kinds[s.ids[kind - 1]] : null;
-        if (!def || !def.strokes) continue;
-        const inside = (kindAt(s, wx + r, wy) === kind ? 1 : 0) + (kindAt(s, wx - r, wy) === kind ? 1 : 0) +
-          (kindAt(s, wx, wy + r) === kind ? 1 : 0) + (kindAt(s, wx, wy - r) === kind ? 1 : 0);
-        if (inside < 3) continue;
-        const variant = Math.floor(hash(i, j, 3) * FB.mapIcons.STROKE_VARIANTS);
-        const marks = def.sea ? null : landMarks(def.strokes, variant, wx, wy, step);
-        if (!marks || marks.length) list.push(wx, wy, def.strokes, variant, marks);
-      }
-    }
-    return list;
-  }
-  /* Calls visit(x, y, style, variant, wx, wy, marks) for every stroke group in
-     view, in canvas pixels, or in one box of them. The step between groups
-     follows the zoom in bands. */
-  function eachStroke(s, sx, sy, z, box, visit) {
-    const M = FB.map, el = M.canvas, k = z / M.dpr, half = FB.mapIcons.STROKE_SIZE * M.dpr / 2;
-    let step = 1;
-    while (step * k < STROKE_STEP) step *= STEP_BAND;
-    // the drawn coast, which some marks keep to, differs with and without map tiles
-    const shifted = M.shifted();
-    let cache = s.strokes;
-    if (!cache || cache.step !== step || cache.shifted !== shifted || cache.count > MAX_BLOCKS) {
-      cache = s.strokes = { step:step, shifted:shifted, count:0, blocks:{} };
-    }
-    const x0 = box ? box[0] : 0, y0 = box ? box[1] : 0, x1 = box ? box[2] : el.width, y1 = box ? box[3] : el.height;
-    const span = BLOCK * step, m = half / z;
-    const bx1 = Math.floor((sx + x1 / z + m) / span), by1 = Math.floor((sy + y1 / z + m) / span);
-    for (let by = Math.floor((sy + y0 / z - m) / span); by <= by1; by++) {
-      for (let bx = Math.floor((sx + x0 / z - m) / span); bx <= bx1; bx++) {
-        const key = bx + ':' + by;
-        let list = cache.blocks[key];
-        if (!list) { list = cache.blocks[key] = strokeBlock(s, step, bx, by); cache.count++; }
-        for (let i = 0; i < list.length; i += 5) {
-          const x = (list[i] - sx) * z, y = (list[i + 1] - sy) * z;
-          if (x < x0 - half || y < y0 - half || x > x1 + half || y > y1 + half) continue;
-          visit(x, y, list[i + 2], list[i + 3], list[i], list[i + 1], list[i + 4]);
-        }
-      }
-    }
-  }
-  /* Find the strokes of the view and half a screen around it, so that a pan
-     meets none it has to look for, and make their sheets ready. */
-  function strokesAround(s) {
-    const M = FB.map, w = M.canvas.width, h = M.canvas.height, dpr = M.dpr, styles = {};
-    if (M.zoom / dpr < STROKE_FROM) return;
-    eachStroke(s, M.viewX, M.viewY, M.zoom, [-w / 2, -h / 2, w * 1.5, h * 1.5], function (x, y, style) {
-      if (!styles[style]) { styles[style] = true; strokeSheet(style, dpr); }
-    });
-  }
-  let aroundTimer = null, aroundView = '';
-  function lookAround() {
-    const M = FB.map;
-    if (!season || M.viewMoved || !M.inFrame || aroundTimer !== null) return;
-    const view = [season.serial, M.zoom, Math.round(M.viewX), Math.round(M.viewY)].join(':');
-    if (view === aroundView) return;
-    aroundTimer = setTimeout(function () {
-      aroundTimer = null;
-      if (!live() || !weatherShown() || !sameWorld(season) || (FB.game && FB.game.fastForwarding)) return;
-      aroundView = view;
-      strokesAround(season);
-    }, 0);
-  }
-  function strokeSheet(style, dpr) { return FB.mapIcons.strokes(style, dpr, keyedView() ? 0.5 : 0.85); }
-  function stampStroke(ctx, x, y, sheet, variant, dpr, marks) {
-    const full = Math.round(FB.mapIcons.STROKE_SIZE * dpr), left = Math.round(x - full / 2), top = Math.round(y - full / 2);
-    if (marks) {
-      const k = full / sheet.size;
-      for (const n of marks) {
-        const b = sheet.marks[variant][n];
-        ctx.drawImage(sheet.canvas, variant * sheet.size + b[0], b[1], b[2], b[3], left + b[0] * k, top + b[1] * k, b[2] * k, b[3] * k);
-      }
-      return;
-    }
-    if (full !== sheet.size) {
-      ctx.drawImage(sheet.canvas, variant * sheet.size, 0, sheet.size, sheet.size, left, top, full, full);
-      return;
-    }
-    // only the part that has ink: an empty pixel costs as much to copy
-    const q = sheet.ink[variant];
-    ctx.drawImage(sheet.canvas, variant * sheet.size + q[0], q[1], q[2], q[3], left + q[0], top + q[1], q[2], q[3]);
-  }
-  /* With a box only the groups that reach into it are drawn; O.stats.strokes
-     counts the last whole drawing. */
-  O.under = function (ctx, sx, sy, z, box) {
-    if (!box) O.stats.strokes = 0;
-    if (!live() || !weatherShown() || !season) return;
-    const dpr = FB.map.dpr;
-    if (z / dpr >= STROKE_FROM) {
-      let count = 0, last = null, sheet = null;
-      eachStroke(season, sx, sy, z, box, function (x, y, style, variant, wx, wy, marks) {
-        if (style !== last) { last = style; sheet = strokeSheet(style, dpr); }
-        stampStroke(ctx, x, y, sheet, variant, dpr, marks);
-        count++;
-      });
-      if (!box) O.stats.strokes = count;
-    }
-    if (motionRuns()) drawMotion(ctx, sx, sy, z);
-  };
-  /* What O.under draws from, as values to compare: a kept picture of it is out
-     of date once any of these changed. */
-  O.groundKeys = function (z) {
-    const strokes = z / FB.map.dpr >= STROKE_FROM && live() && weatherShown() && !!season;
-    return [strokes ? season : null, strokes && keyedView()];
-  };
-
-  /* ---------- motion ----------
-     Rain and snow drifting in the fronts in view. No setting turns it on yet:
-     FB.mapOverlays.setMotion(true) shows it for a look. Desktop and the Full
-     map only, never while fast-forwarding, on a hidden page or when the
-     system asks for reduced motion. */
-  let motionTimer = null;
-  const calm = typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-  function motionRuns() {
-    return O.motion && live() && weatherShown() && !(calm && calm.matches) && !document.hidden &&
-      !FB.mapTiles.isPhone() && FB.mapTiles.active() && !(FB.game && FB.game.fastForwarding);
-  }
-  O.motionRuns = motionRuns;
-  O.setMotion = function (on) {
-    O.motion = !!on;
-    if (FB.map) FB.map.request();
-  };
-  function drawMotion(ctx, sx, sy, z) {
-    const dpr = FB.map.dpr, at = now(), places = [];
-    if (z / dpr >= STROKE_FROM) {
-      eachStroke(season, sx, sy, z, null, function (x, y, style, variant, wx, wy) {
-        if (style !== 'cracks') places.push([x, y, style, variant, hash(Math.round(wx * 16), Math.round(wy * 16), 7)]);
-      });
-    }
-    // the same places every frame, spread over the view
-    places.sort(function (a, b) { return a[4] - b[4]; });
-    const alpha = ctx.globalAlpha, count = Math.min(MOTION_SPRITES, places.length);
-    for (let i = 0; i < count; i++) {
-      const p = places[i], snow = p[2] === 'flakes', life = snow ? 5200 : p[2] === 'rain' ? 1500 : 1050;
-      const t = (at / life + p[4] * 13) % 1, fall = (t - 0.5) * 64 * dpr;
-      const side = snow ? Math.sin(t * 6.28 + p[4] * 40) * 7 * dpr : -fall * 0.4;
-      ctx.globalAlpha = Math.sin(t * Math.PI) * 0.95;
-      stampStroke(ctx, p[0] + side, p[1] + fall, strokeSheet(p[2], dpr), (p[3] + 1) % FB.mapIcons.STROKE_VARIANTS, dpr);
-    }
-    ctx.globalAlpha = alpha;
-    O.stats.sprites = count;
-    if (count && motionTimer === null) {
-      motionTimer = setTimeout(function () {
-        motionTimer = null;
-        if (motionRuns()) FB.map.request();
-      }, MOTION_MS);
-    }
+    showLayers();
   }
 
   /* ---------- room taken by the map's own marks ---------- */
@@ -1147,7 +956,12 @@ window.FB = window.FB || {};
   /* ---------- weather signs ----------
      One sign for each front, at its deepest place, chosen over the whole
      world for a band of zooms. Everything else on the map comes first: a
-     sign moves to a free place nearby or is left out. */
+     sign moves to a free place nearby or is left out. One that stands keeps
+     its place, in a moving view and through changes of the weather, as long
+     as its own weather still covers it and nothing takes the room.
+
+     Each sign is a small canvas of its own in a layer above the wash, placed
+     from the corner of the world, so a pan only moves the layer. */
   function signClass(k) { return k < 2 ? 0 : k < 6 ? 1 : 2; }
   function signFronts(s, cls, k) {
     let step = 8;
@@ -1155,11 +969,9 @@ window.FB = window.FB || {};
     const key = cls + ':' + step;
     if (s.signs[key]) return s.signs[key];
     // smaller squares nearer, so a small front beside a deep one is not missed
-    const kinds = look().kinds, side = cls ? step / 2 : step;
+    const side = cls ? step / 2 : step;
     const W = s.W, H = s.H, kindOf = s.kind, depth = s.depth, count = s.ids.length + 1;
-    const cols = Math.ceil(W * CELL / side), signed = [false];
-    s.ids.forEach(function (id) { signed.push(!!(kinds[id] && kinds[id].wash)); });
-    const colOf = new Int32Array(W);
+    const cols = Math.ceil(W * CELL / side), colOf = new Int32Array(W);
     for (let x = 0; x < W; x++) colOf[x] = Math.floor(x * CELL / side) * count;
     // the deepest cell of each kind in each square, as its index + 1
     const best = new Int32Array(cols * Math.ceil(H * CELL / side) * count);
@@ -1167,7 +979,7 @@ window.FB = window.FB || {};
       const row = Math.floor(y * CELL / side) * cols * count;
       for (let x = 0; x < W; x++, i++) {
         const kind = kindOf[i];
-        if (!kind || !signed[kind]) continue;
+        if (!kind) continue;
         const square = row + colOf[x] + kind, held = best[square];
         if (!held || depth[i] > depth[held - 1]) best[square] = i + 1;
       }
@@ -1190,6 +1002,10 @@ window.FB = window.FB || {};
   function signDepth(cls, small, k) {
     return (SIGN_PX[cls] * (small ? 0.75 * 0.36 : 0.5) + (small || !cls ? 0 : 5)) / (CELL * k);
   }
+  // the largest of SIGN_SCALES a place has the depth for, or -1
+  function signScale(cls, depth, k) {
+    return depth >= signDepth(cls, 0, k) ? 0 : cls && depth >= signDepth(cls, 1, k) ? 1 : -1;
+  }
   // other deep places near a front's sign, deepest first
   function signPlaces(s, front, step, apart) {
     if (front.places) return front.places;
@@ -1211,66 +1027,189 @@ window.FB = window.FB || {};
     }
     return list;
   }
-  function paintSigns(ctx, sx, sy, z) {
-    O.stats.signs = 0;
-    if (!season || !weatherShown()) return;
-    const M = FB.map, dpr = M.dpr, k = z / dpr, cls = signClass(k);
+  /* signs: what stands on the map, each { id, x, y, scale, cls, el, ... }, x and
+     y being its place in the world and scale a place in SIGN_SCALES. leaving:
+     the canvases of those that fade out. */
+  let signs = [], signLayer = null, signView = null, leaving = [], leavingTimer = null;
+  function dropLeaving() {
+    if (leavingTimer !== null) { clearTimeout(leavingTimer); leavingTimer = null; }
+    leaving.forEach(freeSign);
+    leaving = [];
+  }
+  function freeSign(el) {
+    if (el.parentNode) el.parentNode.removeChild(el);
+    el.width = 0; el.height = 0;
+  }
+  function dropSigns() {
+    dropLeaving();
+    signs.forEach(function (sign) { freeSign(sign.el); });
+    signs = []; signView = null; O.stats.signs = 0;
+    if (signLayer && signLayer.box.parentNode) signLayer.box.parentNode.removeChild(signLayer.box);
+    signLayer = null;
+  }
+  /* The weather changed while the map draws no frame: its signs change in the
+     view of the last one. Without one, or in a frame that is being drawn, that
+     frame places them, with the fade left in signFade. */
+  let signFade = 0, drawing = false;
+  function signsNow(ms) {
+    const M = FB.map, v = signView;
+    signFade = ms;
+    if (drawing) return;
+    if (!v || v.x !== M.viewX || v.y !== M.viewY || v.z !== M.zoom || v.width !== M.canvas.width ||
+        v.height !== M.canvas.height) { M.request(); return; }
+    signFade = 0;
+    marks = null;
+    placeSigns(v.x, v.y, v.z, ms);
+    marks = null;
+  }
+  function placeSigns(sx, sy, z, ms) {
+    const s = fieldShown(), M = FB.map;
+    if (!s) { if (signs.length || leaving.length) putSigns([], sx, sy, z, 0); return; }
+    const dpr = M.dpr, k = z / dpr, cls = signClass(k);
     const width = M.canvas.width, height = M.canvas.height, size = SIGN_PX[cls] * dpr;
-    const fronts = signFronts(season, cls, k), busy = markBoxes(sx, sy, z).concat(coverBoxes());
+    const fronts = signFronts(s, cls, k), busy = markBoxes(sx, sy, z).concat(coverBoxes());
     // full size well inside its weather, else a smaller sign in a narrow place
-    const sizes = cls ? [1, 0.75] : [1], margin = fronts.step * z / 2, placedAt = [];
-    const crowded = function (kind, place) {
-      return placedAt.some(function (q) {
-        return q.kind === kind && (q.x - place.x) * (q.x - place.x) + (q.y - place.y) * (q.y - place.y) < fronts.reach;
+    const scales = cls ? SIGN_SCALES.length : 1, margin = fronts.step * z / 2, next = [], served = [];
+    const crowded = function (id, place) {
+      return next.some(function (q) {
+        return q.id === id && (q.x - place.x) * (q.x - place.x) + (q.y - place.y) * (q.y - place.y) < fronts.reach;
       });
     };
+    const taken = function (x, y, h) {
+      return hits(busy, x - h, y - h, x + h, y + h) || !FB.mapLabels.free(x - h, y - h, x + h, y + h);
+    };
+    const stand = function (sign, x, y, h) {
+      next.push(sign);
+      busy.push([x - h, y - h, x + h, y + h]);
+    };
+    const reachOf = Math.pow(fronts.step * 0.75, 2);
+    signs.forEach(function (sign) {
+      const at = Math.floor(sign.y / CELL) * s.W + Math.floor(sign.x / CELL), kind = s.kind[at];
+      if (!kind || s.ids[kind - 1] !== sign.id) return;
+      const x = (sign.x - sx) * z, y = (sign.y - sy) * z;
+      if (x < -margin || y < -margin || x > width + margin || y > height + margin) return;
+      const scale = sign.cls === cls ? sign.scale : cls && signScale(cls, s.depth[at], k) !== 0 ? 1 : 0;
+      const h = size * SIGN_SCALES[scale] / 2 + 1.5 * dpr;
+      if (taken(x, y, h) || crowded(sign.id, sign)) return;
+      sign.scale = scale; sign.cls = cls;
+      stand(sign, x, y, h);
+      // it stands for the nearest front of its weather, which then gets no other
+      let nearest = -1, least = reachOf;
+      fronts.list.forEach(function (front, i) {
+        const d = (front.x - sign.x) * (front.x - sign.x) + (front.y - sign.y) * (front.y - sign.y);
+        if (front.kind === kind && !served[i] && d < least) { least = d; nearest = i; }
+      });
+      if (nearest >= 0) served[nearest] = true;
+    });
     for (let i = 0; i < fronts.list.length; i++) {
       const front = fronts.list[i], X = (front.x - sx) * z, Y = (front.y - sy) * z;
-      if (X < -margin || Y < -margin || X > width + margin || Y > height + margin) continue;
+      if (served[i] || X < -margin || Y < -margin || X > width + margin || Y > height + margin) continue;
       let placed = false;
-      for (let n = 0; n < sizes.length && !placed; n++) {
-        const px = size * sizes[n], h = px / 2 + 1.5 * dpr;
+      for (let n = 0; n < scales && !placed; n++) {
+        const h = size * SIGN_SCALES[n] / 2 + 1.5 * dpr;
         const need = signDepth(cls, n, k);
         if (front.depth < need) continue;
         // its own place first; the others are only looked for once that one is taken
         let places = front.places || [front];
         for (let p = 0; p < places.length || !front.places; p++) {
           if (p === places.length) {
-            places = signPlaces(season, front, fronts.step, SIGN_PX[cls] * 0.35 / k);
+            places = signPlaces(s, front, fronts.step, SIGN_PX[cls] * 0.35 / k);
             if (p === places.length) break;
           }
           if (places[p].depth < need) break;
           const x = (places[p].x - sx) * z, y = (places[p].y - sy) * z;
           // a sign that has to move stays on the screen
           if (p && (x < h || y < h || x > width - h || y > height - h)) continue;
-          if (hits(busy, x - h, y - h, x + h, y + h) || !FB.mapLabels.free(x - h, y - h, x + h, y + h) ||
-              crowded(front.kind, places[p])) continue;
+          if (taken(x, y, h) || crowded(front.id, places[p])) continue;
           placed = true;
-          placedAt.push({ kind:front.kind, x:places[p].x, y:places[p].y });
-          busy.push([x - h, y - h, x + h, y + h]);
-          if (x + h > 0 && y + h > 0 && x - h < width && y - h < height) {
-            FB.mapIcons.draw(ctx, 'weather', front.id, x, y, px, dpr);
-            O.stats.signs++;
-          }
+          stand({ id:front.id, x:places[p].x, y:places[p].y, scale:n, cls:cls, el:null, px:0, dpr:0, at:'' }, x, y, h);
           break;
         }
       }
     }
+    putSigns(next, sx, sy, z, ms);
   }
+  /* Bring the layer to a list of signs: the new ones fade in and those that
+     went fade out in ms milliseconds, or at once with 0. */
+  function putSigns(next, sx, sy, z, ms) {
+    const M = FB.map, dpr = M.dpr, width = M.canvas.width, height = M.canvas.height;
+    if (!signLayer) {
+      if (!next.length) return;
+      const box = document.createElement('div'), world = document.createElement('div');
+      box.id = 'map-weather-signs';
+      box.setAttribute('aria-hidden', 'true');
+      box.appendChild(world);
+      const below = wash ? wash.layer : M.canvas;
+      if (below.parentNode) below.parentNode.insertBefore(box, below.nextSibling);
+      signLayer = { box:box, world:world, at:'', z:z };
+    }
+    // the places of those that fade out belong to one zoom
+    if (ms || signLayer.z !== z) dropLeaving();
+    signLayer.z = z;
+    signs.forEach(function (sign) {
+      if (next.indexOf(sign) >= 0) return;
+      if (!ms) { freeSign(sign.el); return; }
+      sign.el.style.opacity = '0';
+      sign.el.style.animation = 'map-weather-out ' + ms + 'ms linear';
+      leaving.push(sign.el);
+    });
+    if (ms && leaving.length) leavingTimer = setTimeout(dropLeaving, ms);
+    signs = next;
+    const at = 'translate(' + Math.round(-sx * z) / dpr + 'px,' + Math.round(-sy * z) / dpr + 'px)';
+    if (at !== signLayer.at) { signLayer.at = at; signLayer.world.style.transform = at; }
+    let count = 0;
+    signs.forEach(function (sign) {
+      const px = Math.round(SIGN_PX[sign.cls] * SIGN_SCALES[sign.scale] * dpr), full = FB.mapIcons.cellSize(px);
+      const x = Math.round(sign.x * z - full / 2), y = Math.round(sign.y * z - full / 2), isNew = !sign.el;
+      if (isNew) sign.el = document.createElement('canvas');
+      if (sign.px !== px || sign.dpr !== dpr) {
+        sign.px = px; sign.dpr = dpr;
+        sign.el.width = sign.el.height = full; // clears it
+        sign.el.style.width = sign.el.style.height = full / dpr + 'px';
+        FB.mapIcons.draw(sign.el.getContext('2d'), 'weather', sign.id, full / 2, full / 2, px, dpr);
+      }
+      const place = 'translate(' + x / dpr + 'px,' + y / dpr + 'px)';
+      if (place !== sign.at) { sign.at = place; sign.el.style.transform = place; }
+      if (isNew) {
+        if (ms) sign.el.style.animation = 'map-weather-in ' + ms + 'ms linear';
+        signLayer.world.appendChild(sign.el);
+      }
+      if (x + full > sx * z && y + full > sy * z && x < sx * z + width && y < sy * z + height) count++;
+    });
+    O.stats.signs = count;
+    showLayers();
+  }
+  /* The signs on the map, for tests: where each stands in the world, and its
+     box in canvas pixels of the last view. */
+  O.signList = function () {
+    const v = signView;
+    return !v ? [] : signs.map(function (sign) {
+      const x = (sign.x - v.x) * v.z, y = (sign.y - v.y) * v.z, h = sign.px / 2;
+      return { id:sign.id, x:sign.x, y:sign.y, box:[x - h, y - h, x + h, y + h] };
+    });
+  };
   /* Above names and below hosts: icons, then signs in the room left. */
   O.over = function (ctx, sx, sy, z) {
     if (!live()) { O.stats.icons = O.stats.signs = 0; return; }
     paintIcons(ctx);
-    paintSigns(ctx, sx, sy, z);
-    if (weatherShown()) lookAround();
+    signView = { x:sx, y:sy, z:z, width:FB.map.canvas.width, height:FB.map.canvas.height };
+    placeSigns(sx, sy, z, signFade);
+    signFade = 0;
   };
 
   /* ---------- memory ---------- */
   O.canvases = function () {
     const list = !wash ? [] : wash.canvases.map(function (canvas) { return { name:'mapOverlays.wash', canvas:canvas }; });
+    signs.map(function (sign) { return sign.el; }).concat(leaving).forEach(function (canvas) {
+      list.push({ name:'mapOverlays.sign', canvas:canvas });
+    });
     return list.concat(FB.mapIcons.canvases());
   };
   O.bytes = function () {
-    return (wash ? wash.canvases[0].width * wash.canvases[0].height * 4 * 2 : 0) + FB.mapIcons.bytes();
+    let total = FB.mapIcons.bytes();
+    if (wash) total += wash.canvases[0].width * wash.canvases[0].height * 4 * 2;
+    for (let i = 0; i < signs.length; i++) total += signs[i].el.width * signs[i].el.height * 4;
+    for (let i = 0; i < leaving.length; i++) total += leaving[i].width * leaving[i].height * 4;
+    return total;
   };
 })();

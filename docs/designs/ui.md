@@ -613,14 +613,14 @@ above the borders, names and hosts, which it tints slightly. It reaches a little
 storms and leaves clear land untouched, except that snow lies on for some days after it fell and a
 drought shows on its clear days. When the weather of the day changes, the old wash fades into the
 new one in at most 900 ms, less at a fast game speed, and weather that stays keeps its strength
-meanwhile. With reduced motion, and after a skip, it changes at once. From a scale of 2 CSS pixels per world cell, pen strokes (rain, heavier rain, flakes or
-cracked ground) stand under the borders at fixed places of the world inside it. Rain and snow also fall over the water along the coast;
-the strokes of a kind with no strength over the sea (cracked ground) are left out wherever they
-would not stand wholly on the drawn land. In the Weather, Resources and Market views, where color
-is the key, the wash is left out and the strokes are fainter. Each front of the season has one sign where
-there is room. Signs come last: settlements, hosts, march orders, names, the home flag, map
-buttons and open panels keep their places, and a sign moves to a free place in its front,
-shrinks to three quarters in a narrow one, or is left out.
+meanwhile. With reduced motion, and after a skip, it changes at once. In the Weather, Resources and
+Market views, where color is the key, the wash is left out. Each front of the day has one sign
+where there is room (rain, storm, snow, frost or drought; lying snow has none). In the Weather view,
+whose colors are the season's, the signs are those of the season too. Signs come last: settlements,
+hosts, march orders, names, the home flag, map buttons and open panels keep their places, and a sign
+moves to a free place in its front, shrinks to three quarters in a narrow one, or is left out. A
+sign keeps its place, through a pan and from one weather to the next, while its own weather covers
+that place and nothing else takes the room. New signs fade in and old ones out with the wash.
 
 **Resource icons** stand on the map in the Resources view, and in every view at close zoom
 (zoom 12 and up). Farther out, nearby counties with the same resource share one icon; the
@@ -637,10 +637,12 @@ comes after it finds the day that is then current. The canvases
 lie in an element of its own right above the map canvas (`#map-weather`, which takes no pointer
 input) and the browser stretches them: a frame only sets their transform from the view it draws
 (`FB.mapOverlays.placeWash`), so both move together, and a change of weather draws no frame of the
-map, no map tile and no world image. The element is hidden in the views where color is the key and exists only while the
-overlay is switched on. The new colors of the Weather view are computed in bands in the same way, and the
-signs are painted and their places looked for before the frame that shows the new season. Panning copies finished pictures. Icon sheets are painted once per size, at most eight at a time. Pen strokes are painted
-at the size and strength they are copied at, because a faded or scaled copy costs far more. The
+map, no map tile and no world image. The element is hidden in the views where color is the key and
+exists only while the overlay is switched on. Each sign is a small canvas of its own in a second
+element above it (`#map-weather-signs`), placed from the corner of the world, so a pan moves only
+their common parent. The pictures of the signs and the places they may move to are worked out in the
+same slices as the wash. The new colors of the Weather view are computed in bands in the same way.
+Panning copies finished pictures. Icon sheets are painted once per size, at most eight at a time. The
 search for free icon places at close zoom tries a limited number of places in one animation
 frame, fewer while the view pans and none while it zooms, and goes on in the next, or once a moving
 view rests. Which hosts the player commands (`FB.commandedHosts`), a search through offices and
@@ -803,8 +805,8 @@ border strength again and repaints the same canvas, so the new strengths show in
 without reading the grid. With tiles off the borders are traced again after every change.
 
 With either Map detail setting, while the view pans at one zoom or rests, the **kept ground**
-(`js/mapview.js`) holds one picture of everything that stands still on the land: the backdrop,
-the weather's pen strokes and the county borders. A frame paints only the strip a pan uncovered
+(`js/mapview.js`) holds one picture of everything that stands still on the land: the backdrop
+and the county borders. A frame paints only the strip a pan uncovered
 and the tiles that changed, then copies the picture. It wraps around on a sheet of separate
 pieces (512 pixels wide, 256 on phones), because a browser copies a whole canvas that was shown
 before it is drawn on again. Where the memory cap has room without a coarser tile level, the sheet
