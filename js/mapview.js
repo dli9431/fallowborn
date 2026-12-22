@@ -2701,6 +2701,8 @@ window.FB = window.FB || {};
        blocks; ordinary zooms keep the crisp pixel raster */
     const z = M.zoom;
     const sx = M.viewX, sy = M.viewY;
+    // the weather wash lies above this canvas and moves with it in the same frame
+    if (FB.mapOverlays) FB.mapOverlays.placeWash(sx, sy, z);
     const flatA = flatShare(z);
     ctx.imageSmoothingEnabled = flatA > 0 ? true : z < 2;
     /* a frame whose view differs from the last one strokes its border

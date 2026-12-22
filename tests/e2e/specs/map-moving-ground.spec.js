@@ -146,7 +146,7 @@ test('changes between two frames of a pan reach the kept ground', async function
   });
   result.forEach(function (row) {
     expect(row.off, row.name + ': share of pixels still showing the old ground').toBeLessThan(0.004);
-    if (!/^lost/.test(row.name)) expect(row.changed, row.name + ' changes the map').toBeGreaterThan(0.004);
+    if (!/^lost/.test(row.name)) expect(row.changed, row.name + ' changes the map').toBeGreaterThan(0);
   });
 });
 
@@ -211,7 +211,7 @@ test('a new season comes into a resting Full view without a frame drawn whole', 
       const all = H.pixels();
       d.season = season;
       O.frame(); O.finish(); T.flush();
-      return { view:view, kept:kept, whole:whole, changed:H.differing(old, all) > 0.004, off:H.differing(now, all) };
+      return { view:view, kept:kept, whole:whole, changed:H.differing(old, all) > 0, off:H.differing(now, all) };
     });
   });
   result.forEach(function (row) {
@@ -255,50 +255,34 @@ test('counties that change hands show at once in the Simple picture', async func
   await page.evaluate(prepare);
   const result = await page.evaluate(function () {
     const M = FB.map, O = FB.mapOverlays, H = window.groundCheck, owner = M.ownerOf, holder = M.holderOf;
-    const center = FB.world.byId.ravenna, painted = O.basePainted, rows = [];
-    let cells = 0, parts = true;
-    O.basePainted = function (rects) {
-      if (rects) rects.forEach(function (q) { cells += q[2] * q[3]; }); else parts = false;
-      painted(rects);
-    };
+    const center = FB.world.byId.ravenna, rows = [];
     [1.2, 14].forEach(function (zoom) {
-      [false, true].forEach(function (many) {
+      [0, 200].forEach(function (reach) {
         H.show(true, zoom);
         H.frame(false);
-        const old = H.pixels(), copies = O.stats.backdrops;
-        let reach = 0;
+        const old = H.pixels();
         const taken = function (id) {
           const p = FB.world.byId[id];
           return id === 'ravenna' || (!!p && Math.hypot(p.cx - center.cx, p.cy - center.cy) < reach);
         };
         M.ownerOf = function (id) { return taken(id) ? 'player' : owner(id); };
         M.holderOf = function (id) { return taken(id) ? 'player' : holder(id); };
-        cells = 0; parts = true;
         M.buildBase();
-        // more and more counties, until they are more than a frame paints into the copy
-        while (many && parts && cells < 300000 && reach < 1000) { reach += 40; M.buildBase(); }
-        const inParts = parts;
         H.frame(false);
-        const first = H.pixels(), waited = O.stats.backdrops === copies, pending = O.pending();
-        M.render(); // outside an animation frame the copy is brought up to date
-        const done = H.pixels(), copied = O.stats.backdrops - copies;
-        O.finish();
+        const first = H.pixels(), pending = O.pending();
         M.forgetPainted(); M.buildBase(); M.render(); // the same picture painted whole
         const whole = H.pixels();
         M.ownerOf = owner; M.holderOf = holder;
         M.buildBase(); M.render();
-        rows.push({ few:!many, parts:inParts, waited:waited, pending:pending, copied:copied, changed:H.differing(old, done) > 0,
-          off:H.differing(first, done), whole:H.differing(first, whole) });
+        rows.push({ reach:reach, pending:pending, changed:H.differing(old, first) > 0, whole:H.differing(first, whole) });
       });
     });
-    O.basePainted = painted;
     return rows;
   });
+  expect(result).toHaveLength(4);
   result.forEach(function (row) {
-    // a few counties are painted into the copy by the frame that shows them, and nothing is left to do
-    expect(row).toEqual({ few:row.few, parts:true, waited:!row.few, pending:!row.few, copied:1, changed:true,
-      off:expect.any(Number), whole:expect.any(Number) });
-    expect(row.off).toBeLessThan(0.0005);
+    // the first frame shows them all, and nothing is left to do
+    expect(row).toEqual({ reach:row.reach, pending:false, changed:true, whole:expect.any(Number) });
     expect(row.whole).toBeLessThan(0.0005);
   });
 });

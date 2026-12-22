@@ -7,10 +7,9 @@
 
    The weather overlay lies on top of any view: a wash painted once a season
    on one canvas at a quarter of the world grid, pen strokes at fixed places
-   in the world, and a sign for each weather front. Stretching the wash over
-   the screen in every frame would double the cost of a frame, so it is laid
-   into the finished pictures a frame copies: the views of the map tiles
-   (washTile), or one copy of the world image without them (backdrop).
+   in the world, and a sign for each weather front. The wash canvas is an
+   element of its own above the map, stretched by the browser, so a frame only
+   says where it stands (placeWash).
    Resource icons stand in the Resources view, and on every view at close
    zoom. Panning copies finished pictures and paints nothing.
 
@@ -215,7 +214,7 @@ window.FB = window.FB || {};
   O.reset = function () {
     stopJob();
     season = null; rows = null; anyWeather = null; compiled = null; picked = null; spots = {};
-    if (wash) { wash.width = 0; wash.height = 0; wash = null; }
+    dropWash();
     dropSimple();
     if (FB.mapIcons) FB.mapIcons.reset();
   };
@@ -337,7 +336,7 @@ window.FB = window.FB || {};
     });
     // the one paint of the season; the previous wash stays up until here
     steps.push(function () {
-      if (!wash) wash = document.createElement('canvas');
+      if (!wash) makeWash();
       if (wash.width !== W) wash.width = W;
       if (wash.height !== H) wash.height = H;
       const ctx = wash.getContext('2d'), img = ctx.createImageData(W, H), data = img.data;
@@ -423,7 +422,7 @@ window.FB = window.FB || {};
     marks = null;
     // the tiles carry the wash themselves
     if (simple && FB.mapTiles && FB.mapTiles.active()) dropSimple();
-    if (!live()) { showWash(0); return; }
+    if (!live()) { showLayer(); return; }
     if (FB.game && FB.game.fastForwarding) return;
     if (weatherShown() && !isCurrent(season) && !isCurrent(job)) startSeason();
     syncWash();
@@ -431,6 +430,44 @@ window.FB = window.FB || {};
       const before = rows;
       if (before && resourceRows() !== before && before.world === FB.world) recolor();
     }
+  };
+
+  /* ---------- the wash over the map ----------
+     The wash lies in an element of its own right above the map canvas, and
+     the browser stretches it: a frame says where the world stands (placeWash)
+     and draws nothing for it. The element exists as long as the wash does. The
+     layer blends within itself, so that two pictures of it can cross-fade. */
+  let washLayer = null, washPlace = '';
+  function makeWash() {
+    const canvas = FB.map.canvas;
+    wash = document.createElement('canvas');
+    wash.style.transform = washPlace;
+    washLayer = document.createElement('div');
+    washLayer.id = 'map-weather';
+    washLayer.setAttribute('aria-hidden', 'true');
+    washLayer.style.display = 'none';
+    washLayer.appendChild(wash);
+    if (canvas.parentNode) canvas.parentNode.insertBefore(washLayer, canvas.nextSibling);
+  }
+  function dropWash() {
+    if (!wash) return;
+    if (washLayer.parentNode) washLayer.parentNode.removeChild(washLayer);
+    wash.width = 0; wash.height = 0;
+    wash = washLayer = null;
+  }
+  function showLayer() {
+    if (!wash) return;
+    const how = live() && weatherShown() && !keyedView() && sameWorld(season) ? 'block' : 'none';
+    if (washLayer.style.display !== how) washLayer.style.display = how;
+  }
+  /* Called by every frame with its view: the corner of the world on the canvas
+     and the canvas pixels of a world cell. */
+  O.placeWash = function (sx, sy, z) {
+    const k = z / FB.map.dpr;
+    const place = 'matrix(' + [k * CELL, 0, 0, k * CELL, -sx * k, -sy * k].join(',') + ')';
+    if (place === washPlace) return;
+    washPlace = place;
+    if (wash) wash.style.transform = place;
   };
 
   /* ---------- the wash in the finished pictures ----------
@@ -449,14 +486,12 @@ window.FB = window.FB || {};
     if (!season && !job && !wash) return;
     stopJob();
     season = null;
-    if (wash) { wash.width = 0; wash.height = 0; wash = null; }
+    dropWash();
     FB.mapIcons.freeWeather();
   }
   function syncWash() {
-    if (!weatherShown()) { showWash(0); freeWeather(); }
-    else if (keyedView()) showWash(0);
-    else if (sameWorld(season)) showWash(season.serial);
-    else if (!job) showWash(0);
+    if (!weatherShown()) freeWeather();
+    showLayer();
   }
   function washed() {
     return !!washId && sameWorld(season) && season.serial === washId && !!wash && !!wash.width;

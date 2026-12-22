@@ -187,17 +187,67 @@ describeSharedPage('weather on the map', sharedBoot, function () {
       result.wet.forEach(function (row) { expect(row.sea).toBeGreaterThan(0); });
     });
 
-  test('the wash is laid into the map tiles or one copy of the world image, not into every frame',
+  test('the wash lies in a layer of its own that moves with the map and asks for no map draw',
+    async function ({ page }) {
+      const result = await page.evaluate(async function () {
+        const M = FB.map, O = FB.mapOverlays, out = {};
+        const canvas = document.querySelector('#map-weather canvas'), layer = canvas.parentNode;
+        // the largest distance in CSS pixels between an edge of the wash and its place in the world
+        function off() {
+          const a = canvas.getBoundingClientRect(), b = M.canvas.getBoundingClientRect(), k = M.zoom / M.dpr;
+          return Math.max(Math.abs(a.left - b.left + M.viewX * k), Math.abs(a.top - b.top + M.viewY * k),
+            Math.abs(a.width - canvas.width * 4 * k), Math.abs(a.height - canvas.height * 4 * k));
+        }
+        function shown() { return getComputedStyle(layer).display !== 'none'; }
+        function frame() { return new Promise(function (resolve) { requestAnimationFrame(resolve); }); }
+        const views = {
+          centered:function () { M.centerOn('ravenna', 4, true); },
+          panned:function () { M.panBy(-130, 70); },
+          zoomed:function () { M.zoomIn(); },
+          close:function () { M.centerOn('ravenna', 14, true); },
+          whole:function () { M.fitView(); },
+          resized:function () { M.canvas.style.width = '60%'; M.resize(); }
+        };
+        try {
+          Object.keys(views).forEach(function (name) { views[name](); M.render(); out[name] = off() < 1; });
+        } finally { M.canvas.style.width = ''; M.resize(); M.render(); }
+        out.above = layer.previousElementSibling === M.canvas && getComputedStyle(layer).pointerEvents === 'none';
+        out.shown = shown();
+        FB.ui.setMapMode('weather'); M.render();
+        out.weatherView = shown();
+        FB.ui.setMapMode('realm'); O.finish(); M.render();
+        out.back = shown();
+        // with everything finished, a layer that is up draws no frame of the map
+        for (let i = 0; i < 200 && (M._raf || O.pending() || !FB.mapTiles.idle() || M.groundPending()); i++) await frame();
+        const frames = M.frameCount;
+        for (let i = 0; i < 5; i++) await frame();
+        out.frames = M.frameCount - frames;
+        O.setWeatherOn(false);
+        out.left = document.querySelectorAll('#map-weather').length;
+        O.setWeatherOn(true);
+        O.finish();
+        out.again = document.querySelectorAll('#map-weather canvas').length;
+        M.render();
+        out.replaced = getComputedStyle(document.getElementById('map-weather')).display !== 'none' &&
+          document.querySelector('#map-weather canvas').style.transform !== '';
+        return out;
+      });
+      expect(result).toEqual({ centered:true, panned:true, zoomed:true, close:true, whole:true, resized:true,
+        above:true, shown:true, weatherView:false, back:true, frames:0, left:0, again:1, replaced:true });
+    });
+
+  test('a change of weather paints no tile and no world image',
     async function ({ page }) {
       const result = await page.evaluate(function () {
-        const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, s = FB.state, enabled = T.enabled;
+        const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, s = FB.state, enabled = T.enabled, over = O.over;
         // a season with a wash somewhere
         const year = s.date.year, season = s.date.season;
         const kinds = FBDATA.mapOverlays.weather.kinds;
         function washedCounty() {
+          const canvas = document.querySelector('#map-weather canvas'), c = canvas.getContext('2d');
           return FB.world.provs.filter(function (pr) {
             const def = !pr.wasteland && kinds[FB.weatherAt(s, pr.id)];
-            return def && def.wash && O.washTouches(pr.cx, pr.cy, 1, 1);
+            return def && def.wash && c.getImageData(Math.floor(pr.cx / 4), Math.floor(pr.cy / 4), 1, 1).data[3] > 0;
           })[0];
         }
         function hash() {
@@ -209,12 +259,8 @@ describeSharedPage('weather on the map', sharedBoot, function () {
           return h >>> 0;
         }
         function frame() { M.render(); FB.mapLabels.flush(); M.render(); return hash(); }
-        function pan(read) {
-          const was = read();
-          for (let i = 0; i < 6; i++) { M.panBy(i % 2 ? -40 : 40, i % 2 ? -20 : 20); M.render(); }
-          return read() - was;
-        }
         const out = {};
+        O.over = function () {}; // the map without the signs
         try {
           T.setEnabled(false);
           O.finish();
@@ -227,74 +273,34 @@ describeSharedPage('weather on the map', sharedBoot, function () {
           }
           out.found = !!county;
           if (!county) return out;
-          M.centerOn(county.id, 4, true);
+          // far enough out that no pen strokes are drawn
+          M.centerOn(county.id, 1.5 * M.dpr, true);
           const plainOn = frame();
-          out.simplePans = pan(function () { return O.stats.backdrops; });
-          out.copy = O.canvases().some(function (row) { return row.name === 'mapOverlays.backdrop'; });
           O.setWeatherOn(false);
-          out.simpleChanged = frame() !== plainOn;
-          out.copyFreed = !O.canvases().some(function (row) { return row.name === 'mapOverlays.backdrop'; });
+          out.simpleSame = frame() === plainOn;
 
           T.setEnabled(true);
           M.render();
           T.flush();
           const tilesOff = frame();
+          const painted = T.stats.groundPaints + T.stats.realmPaints;
           O.setWeatherOn(true);
           O.finish();
-          // the finished layers stay as they are: only the wash is laid
-          const layers = T.stats.groundPaints + T.stats.realmPaints;
-          out.relaid = T.flush() > 0;
-          out.layersKept = T.stats.groundPaints + T.stats.realmPaints === layers;
-          const tilesOn = frame();
-          out.tilesChanged = tilesOn !== tilesOff;
-          out.tilePans = pan(function () { return T.stats.groundPaints + T.stats.realmPaints; });
-          out.again = T.flush();
-          // tiles painted whole in this season look the same
-          T.visibleKeys().forEach(function (key) { T.drop(key); });
-          M.render();
-          T.flush();
-          out.sameWhole = frame() === tilesOn;
-          const painted = T.stats.groundPaints + T.stats.realmPaints;
-          O.setWeatherOn(false);
-          T.flush();
-          out.restored = frame() === tilesOff;
-          out.layersKeptOff = T.stats.groundPaints + T.stats.realmPaints === painted;
+          out.toPaint = T.flush();
+          out.tilesSame = frame() === tilesOff;
+          s.date.season = (s.date.season + 1) % 4;
+          O.finish();
+          out.nextSeason = T.flush();
+          out.painted = T.stats.groundPaints + T.stats.realmPaints - painted;
           return out;
         } finally {
+          O.over = over;
           s.date.year = year; s.date.season = season;
           T.setEnabled(enabled);
           O.setWeatherOn(true);
         }
       });
-      expect(result).toEqual({ found:true, simplePans:0, copy:true, simpleChanged:true, copyFreed:true,
-        relaid:true, layersKept:true, tilesChanged:true, tilePans:0, again:0, sameWhole:true, restored:true,
-        layersKeptOff:true });
-    });
-
-  test('switching to the tiled map while the plain picture is painted in steps leaves nothing unfinished',
-    async function ({ page }) {
-      const left = await page.evaluate(async function () {
-        const M = FB.map, O = FB.mapOverlays, T = FB.mapTiles, enabled = T.enabled, out = [];
-        function wait() { return new Promise(function (resolve) { setTimeout(resolve, 0); }); }
-        try {
-          for (let turns = 1; turns < 6; turns++) {
-            T.setEnabled(false);
-            M.centerOn('ravenna', 4, true);
-            O.finish();
-            M.forgetPainted();
-            M.buildBase(); // the whole world image again, so its copy is painted again
-            M.inFrame = true;
-            try { M.render(); } finally { M.inFrame = false; }
-            const begun = O.pending();
-            for (let i = 0; i < turns; i++) await wait();
-            T.setEnabled(true);
-            for (let i = 0; i < 100 && O.pending(); i++) await wait();
-            out.push([begun, O.pending()]);
-          }
-          return out;
-        } finally { T.setEnabled(enabled); }
-      });
-      expect(left).toEqual([1, 2, 3, 4, 5].map(function () { return [true, false]; }));
+      expect(result).toEqual({ found:true, simpleSame:true, toPaint:0, tilesSame:true, nextSeason:0, painted:0 });
     });
 
   test('the open Map filters panel owns the letter grid and gives it back to Deeds when closed',

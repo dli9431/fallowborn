@@ -608,10 +608,10 @@ its × returns to the Realm view. On small screens the key starts folded to one 
 that keeps colors and pictures and drops the names; a tap opens it. The same facts are text on
 the county sheet (its Weather this season, Forecast and Resources rows).
 
-The **weather overlay** lies under the borders and names. A soft, uneven wash covers each
-front, reaches a little over the sea near storms, and leaves fair land untouched; from a scale
-of 2 CSS pixels per world cell, pen strokes (rain, heavier rain, flakes or cracked ground) stand
-at fixed places of the world inside it. Rain and snow also fall over the water along the coast;
+The **weather overlay** is a soft, uneven wash over each front, above the borders, names and
+hosts, which it tints slightly. It reaches a little over the sea near storms and leaves fair land
+untouched. From a scale of 2 CSS pixels per world cell, pen strokes (rain, heavier rain, flakes or
+cracked ground) stand under the borders at fixed places of the world inside it. Rain and snow also fall over the water along the coast;
 the strokes of a kind with no strength over the sea (cracked ground) are left out wherever they
 would not stand wholly on the drawn land. In the Weather, Resources and Market views, where color
 is the key, the wash is left out and the strokes are fainter. Each front has one sign where
@@ -628,16 +628,12 @@ Other names step aside for icons, and icons give way to hosts and orders.
 
 Cost. The wash is one canvas at a quarter of the world grid each way, painted once a season in
 slices of a few milliseconds between frames while the old one stays up. Nothing is prepared
-during a fast-forward; the next frame after it finds the season that is then current. Stretching
-the wash over the screen in every frame would double the cost of a frame, so it is laid into the
-pictures a frame copies: into the finished view of each map tile, which gets the new wash when the
-season's weather there changes (shown at once when every tile in view has it), or, without tiles,
-into one kept copy of the world image. On desktop a tile with weather also keeps its view without
-any while the memory cap has room, so that a new season copies that and paints no realm layer;
-phones, and tiles without that second view, lay the realm layer again. The copy of the world image
-is painted in bands of rows in tasks of its own (the wash is drawn in the frame only until that copy is ready and while the two world images
-cross-fade; a few counties that changed hands are painted into the copy by the frame that shows them,
-and more than one such task paints are drawn over it until it has them). The new colors of the Weather view are computed in bands in the same way, and the
+during a fast-forward; the next frame after it finds the season that is then current. The canvas
+lies in an element of its own right above the map canvas (`#map-weather`, which takes no pointer
+input) and the browser stretches it: a frame only sets its transform from the view it draws
+(`FB.mapOverlays.placeWash`), so both move together, and a change of weather paints no map tile and
+no world image. The element is hidden in the views where color is the key and exists only while the
+overlay is switched on. The new colors of the Weather view are computed in bands in the same way, and the
 signs are painted and their places looked for before the frame that shows the new season. Panning copies finished pictures. Icon sheets are painted once per size, at most eight at a time. Pen strokes are painted
 at the size and strength they are copied at, because a faded or scaled copy costs far more. The
 search for free icon places at close zoom tries a limited number of places in one animation
