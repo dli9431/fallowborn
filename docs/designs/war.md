@@ -1693,6 +1693,16 @@ kingdom still requires the de jure majority; otherwise a complete duchy makes a 
 and the fallback is a county. A duchy package excludes the seat and is split into
 counties if any member has an intact local-confirmation claim.
 
+A captured county held by a local community or city republic
+(`FB.governments.support.keepsCounty`) is never a seat or a land award, and splits a
+duchy package the same way. It still counts toward the crown's rank and may carry sacred
+custody. At settlement the crown's sovereign becomes its owner while the local government
+stays holder and survives, even one of the calling faith. When every captured county is
+of this kind no realm is founded: the attackers' military leader takes control (a
+religious head only when no other sovereign attacker remains), and a pledged player who
+is not that leader receives the ordinary honor reward. Loading an open council that still
+offers such a county rebuilds its case.
+
 Claims use the balance weights contribution `.25`, vow `.20`, occupation `.20`, right
 `.15`, support `.10`, and office `.10`. Contribution is normalized within the attacker
 camp. A fulfilled exact desire scores 1, a county inside the desired duchy `.75`,
