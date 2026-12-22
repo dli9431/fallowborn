@@ -3024,6 +3024,7 @@ Climate zones:
 - name (required): the display name shown on province sheets.
 - seasons (required): four season kind ids, for calendar seasons 0 (Spring) to 3 (Winter) in order.
 - weather (optional): four objects, for calendar seasons 0 (Spring) to 3 (Winter) in order, each mapping weather kind ids to relative chances (numbers from 0 to 1000000 with a total above 0). A zone without weather has no weather, and its counties show no Weather row.
+- snowShare (optional): four numbers from 0 to 1, for calendar seasons 0 (Spring) to 3 (Winter) in order: the share of rain days that bring snow instead (Kinds of day, below). A zone without snowShare has a share of 0 in every season.
 
 The shipped zones are northern_temperate (today's seasons), mediterranean (dry summer, mild winter), arid (hot dry summer, cool season), continental (cold winter), and steppe (the four calendar seasons), and southern_temperate, which turns the calendar half a year around (calendar Spring is local autumn). FBDATA.defaultClimateZone (northern_temperate) is the zone of any county no base assigns. europe_regional assigns northern_temperate everywhere, so 867 and 1066 keep their long-standing seasons. The 476 bookmark overrides those assignments regionally.
 
@@ -3056,8 +3057,22 @@ Weather kinds:
 - siteCapacity: water, grazing or launching to a multiplier from 0 to 4 of the renewing capacity of the county's flow and access site resources (siteResourceProfiles). A period's capacity is the profile capacity times the multiplier of the weather on the period's first day, rounded down, and stays fixed for that period; storage keeps its declared size. A unit the kind leaves out keeps its capacity.
 - seaRisk: 0 to 1. Only county resources whose weather is sea read it (County resources).
 - tint: the kind's #rrggbb color in the Weather map view and its key.
+- days: kinds of day (below) to relative chances (numbers from 0 to 1000000, at least one above 0): how often each comes up in a season of this kind. A kind without days has no weather of the day.
 
 Any other field is rejected. March, battle and supply read today's weather in the county concerned; scheduled games read the weather of the season their start date falls in. The shipped effects: wet (march 1.35, cavalry, horse archers and missile troops 0.9, harvest 0.85, water 1.2), storms (march 1.15, missile troops 0.85, horse archers 0.9, clears fairWeather), drought (supply use 1.1, harvest 0.75, water and grazing 0.6), fair (harvest 1.05) and hard_frost (sets hardship, clears fairWeather, supply use 1.15, harvest 0.9, water 0.7, grazing 0.5). balance.supplyWinterDrainMult, a number from 1 to 4, is 1.4 so that hard frosts do not count winter twice. The shipped kinds are drought, fair, wet, storms and hard_frost, and every shipped zone has weather chances (southern_temperate uses the northern chances half a year around). Mods change chances through climateZones, naming the shipped weather kinds; weatherKinds is not yet a top-level mod key. A zone's weather rows are checked with the rest of the climate tables, and a row that names an unknown kind, lacks a season or has no chance above 0 is rejected. The county sheet shows a Weather row with today's kind and a Forecast row with next season's local season and kind.
+
+Kinds of day (data/climate.js, FBDATA.dayWeatherKinds) describe weather that changes every few days on top of the season's: clear, rain, storm, snow and frost. No rule and no map picture reads them yet; the tables are defined and checked. They stand in the order a front's value picks them. Fields:
+- name (required): the display name.
+- asSnow: the kind this one becomes on the share of days the zone's snowShare gives. It names another kind that has no asSnow of its own. Shipped rain becomes snow.
+- lying: land and sea, two numbers from 0 to 1. The kind lies on the ground after it fell, until a thaw, and the wash has these strengths while it lies.
+- thaw: steps, a whole number from 1 to 36, and optionally belowSnowShare, a number from 0 to 1. That many steps in a row of this kind clear what lies, with belowSnowShare only in a zone and season whose snowShare is below it. Shipped rain and storm thaw at once, two clear steps thaw where the share is below 0.35.
+- wash, land, sea: the #rrggbb color laid over the map where the kind holds and its strength, 0 to 1, over land and over the water near it. land, sea and lying need a wash. A kind without a wash is calm and gets no sign on the map.
+- icon: the snake_case id of the kind's picture.
+- marchMult, drainMult, battleFactors: as in a weather kind, with the same ranges. No shipped kind of day sets them.
+
+FBDATA.dayWeather holds the timing: steps (1 to 90, whole), how many times a season the weather of the day is worked out, shipped 36; frontDegrees (0.5 to 90), the seed-grid degrees between fronts, shipped 3; frontSteps (0.5 to 90), how many steps a front lasts, shipped 1.5; driftDegrees (-90 to 90), how far a front moves east each step, shipped 1.5; and snowLiesSteps (1 to 36, whole), how many steps back a fall of snow is remembered, shipped 6. All five are required.
+
+These tables are checked with the climate tables (FB.dayWeatherFaults), and an unknown field, kind or value out of range is rejected with its path, for example climateZones.tropical_savanna.snowShare[3]. dayWeatherKinds and dayWeather are not yet top-level mod keys, like weatherKinds; a mod sets snowShare through climateZones.
 
 Long climate episodes (data/climate.js, FBDATA.climateEpisodes) change a zone's weather chances for a run of years. An episode is keyed by a snake_case id and has exactly years and zones:
 

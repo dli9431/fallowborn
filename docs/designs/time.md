@@ -1041,6 +1041,8 @@ Seasons also vary from year to year. js/weather.js gives every county one weathe
 
 Weather is derived and never saved, and it draws nothing from any random stream. One byte per county holds a season's kinds; the array is built on the first read after a load or a season change (only the current and next season are kept) and dropped when the campaign, world, bookmark or tables change. FB.weatherReset() drops it after an in-place table change. No rule reads weather or its declared effect fields yet, so no simulation result depends on it. This is presentation only and adds no technology-impact entry.
 
+data/climate.js also defines the tables of a weather of the day, which changes every few days on top of the season's: the kinds of day (FBDATA.dayWeatherKinds: clear, rain, storm, snow, frost), their chances in each weather kind (days), the share of rain that falls as snow in each climate zone (snowShare) and the timing (FBDATA.dayWeather). FB.dayWeatherFaults checks them with the climate tables. Nothing reads them yet, so they change no result. The chances are set so that one factor per kind of day can keep the average march factor of every weather kind within 5 percent of the kind's own marchMult. See MODDING.md, Climate zones and season kinds.
+
 Presentation: the Land panel's County section adds a Weather row (today's kind, data-county-weather) and a Forecast row (next season's local season and kind, for example Autumn: Wet, data-county-forecast) below Local season. Both are plain text and are omitted for a county whose zone has no weather.
 
 ## County support recovery

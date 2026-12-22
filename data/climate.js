@@ -44,10 +44,13 @@ FBDATA.seasonKinds = {
 
 /* seasons lists the season kind of calendar seasons 0 (Spring) to 3
    (Winter) in order. weather (optional) lists, in the same order, the
-   relative chance of each weather kind; a zone without it has no weather. */
+   relative chance of each weather kind; a zone without it has no weather.
+   snowShare (optional) lists, in the same order, the share of rain days,
+   0 to 1, that bring snow instead; a zone without it has no snow. */
 FBDATA.climateZones = {
   northern_temperate:{ name:'Northern temperate',
     seasons:['spring', 'summer', 'autumn', 'winter'],
+    snowShare:[0.15, 0, 0.1, 0.6],
     weather:[
       { drought:5, fair:55, wet:30, storms:5, hard_frost:5 },
       { drought:10, fair:60, wet:20, storms:10 },
@@ -56,6 +59,7 @@ FBDATA.climateZones = {
     ] },
   mediterranean:{ name:'Mediterranean',
     seasons:['spring', 'dry_summer', 'autumn', 'mild_winter'],
+    snowShare:[0.05, 0, 0, 0.15],
     weather:[
       { drought:10, fair:65, wet:20, storms:5 },
       { drought:25, fair:70, storms:5 },
@@ -64,6 +68,7 @@ FBDATA.climateZones = {
     ] },
   arid:{ name:'Arid',
     seasons:['spring', 'hot_dry', 'autumn', 'cool_season'],
+    snowShare:[0, 0, 0, 0.05],
     weather:[
       { drought:25, fair:65, wet:10 },
       { drought:35, fair:60, storms:5 },
@@ -72,6 +77,7 @@ FBDATA.climateZones = {
     ] },
   continental:{ name:'Continental',
     seasons:['spring', 'summer', 'autumn', 'winter'],
+    snowShare:[0.25, 0, 0.2, 0.85],
     weather:[
       { drought:5, fair:50, wet:30, storms:5, hard_frost:10 },
       { drought:15, fair:60, wet:15, storms:10 },
@@ -80,6 +86,7 @@ FBDATA.climateZones = {
     ] },
   steppe:{ name:'Steppe',
     seasons:['spring', 'summer', 'autumn', 'winter'],
+    snowShare:[0.25, 0, 0.25, 0.9],
     weather:[
       { drought:15, fair:55, wet:20, storms:5, hard_frost:5 },
       { drought:30, fair:55, wet:5, storms:10 },
@@ -88,6 +95,7 @@ FBDATA.climateZones = {
     ] },
   southern_temperate:{ name:'Southern temperate',
     seasons:['autumn', 'winter', 'spring', 'summer'],
+    snowShare:[0.1, 0.6, 0.15, 0],
     weather:[
       { drought:5, fair:45, wet:35, storms:15 },
       { fair:45, wet:20, storms:15, hard_frost:20 },
@@ -123,20 +131,65 @@ FBDATA.climateZones = {
      (data/county_resources.js).
    - tint (#rrggbb) is the kind's color in the Weather map view and its key;
      data/map_overlays.js holds the look of the weather overlay.
+   - days maps kinds of day (FBDATA.dayWeatherKinds below) to relative
+     chances: how often each comes up in a season of this kind, before the
+     zone's snowShare turns rain into snow. A kind without days has no
+     weather of the day.
    A hard frost carries hardship on its own, so its drainMult stays small
    and the hardship multiplier sits below its value before weather. */
 FBDATA.weatherKinds = {
   drought:{ name:'Drought', harvestMult:0.75, drainMult:1.1,
-    siteCapacity:{ water:0.6, grazing:0.6 }, tint:'#cf8d48' },
-  fair:{ name:'Fair', harvestMult:1.05, tint:'#cdd0a4' },
+    siteCapacity:{ water:0.6, grazing:0.6 }, tint:'#cf8d48',
+    days:{ clear:92, rain:6, storm:2 } },
+  fair:{ name:'Fair', harvestMult:1.05, tint:'#cdd0a4',
+    days:{ clear:74, rain:21, storm:5 } },
   wet:{ name:'Wet', harvestMult:0.85, marchMult:1.35,
     battleFactors:{ cavalry:0.9, horse_archer:0.9, missile:0.9 },
-    siteCapacity:{ water:1.2 }, tint:'#5d9ab8' },
+    siteCapacity:{ water:1.2 }, tint:'#5d9ab8',
+    days:{ clear:20, rain:66, storm:14 } },
   storms:{ name:'Storms', fairWeather:false, marchMult:1.15, seaRisk:0.2,
-    battleFactors:{ missile:0.85, horse_archer:0.9 }, tint:'#605c84' },
+    battleFactors:{ missile:0.85, horse_archer:0.9 }, tint:'#605c84',
+    days:{ clear:30, rain:28, storm:42 } },
   hard_frost:{ name:'Hard frost', hardship:true, fairWeather:false, harvestMult:0.9,
-    drainMult:1.15, siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#e8f1f5' }
+    drainMult:1.15, siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#e8f1f5',
+    days:{ clear:32, rain:22, storm:2, frost:44 } }
 };
+
+/* Kinds of day: the weather that changes every few days on top of the
+   season's. No rule reads this table yet. The kinds stand in the order a
+   front's value picks them, like the weather kinds. Fields besides name are
+   optional:
+   - asSnow names the kind this one becomes on the share of days the zone's
+     snowShare gives.
+   - lying makes the kind lie on the ground after it fell, until a thaw. Its
+     land and sea are the strength of the wash while it lies.
+   - thaw clears what lies after steps steps in a row of this kind; with
+     belowSnowShare only where the zone's snowShare is below that number.
+   - wash is the color laid over the map where the kind holds, at the
+     strength land over land and sea over the water near it. A kind without a
+     wash is calm and gets no sign on the map.
+   - icon names the kind's picture.
+   - marchMult, drainMult and battleFactors have the meaning and ranges they
+     have in a weather kind. No shipped kind of day sets them yet. */
+FBDATA.dayWeatherKinds = {
+  clear:{ name:'Clear', icon:'fair', thaw:{ steps:2, belowSnowShare:0.35 } },
+  rain:{ name:'Rain', icon:'wet', asSnow:'snow', thaw:{ steps:1 },
+    wash:'#346c8e', land:0.25, sea:0.1 },
+  storm:{ name:'Storm', icon:'storms', thaw:{ steps:1 },
+    wash:'#26283e', land:0.36, sea:0.42 },
+  snow:{ name:'Snow', icon:'snow', lying:{ land:0.4, sea:0 },
+    wash:'#f2f8fb', land:0.52, sea:0.06 },
+  frost:{ name:'Frost', icon:'hard_frost',
+    wash:'#dbe9f1', land:0.3, sea:0 }
+};
+
+/* Timing of the weather of the day.
+   - steps: how many times a season it is worked out (36 is every 2.5 days).
+   - frontDegrees: seed-grid degrees between the centres of its fronts.
+   - frontSteps: how many steps a front lasts.
+   - driftDegrees: how far a front moves east each step.
+   - snowLiesSteps: how many steps back a fall of snow is remembered. */
+FBDATA.dayWeather = { steps:36, frontDegrees:3, frontSteps:1.5, driftDegrees:1.5, snowLiesSteps:6 };
 
 /* Long climate episodes, keyed by id (dust_veil_cold is the cold after the
    536 eruptions; late_antique_cold is the Late Antique Little Ice Age that

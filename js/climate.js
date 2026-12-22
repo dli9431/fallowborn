@@ -117,7 +117,8 @@ window.FB = window.FB || {};
 
   const WEATHER_FIELDS = {
     name:true, hardship:true, fairWeather:true, harvestMult:true, marchMult:true,
-    drainMult:true, battleFactors:true, siteCapacity:true, seaRisk:true, tint:true
+    drainMult:true, battleFactors:true, siteCapacity:true, seaRisk:true, tint:true,
+    days:true
   };
   const WEATHER_MULTS = ['harvestMult', 'marchMult', 'drainMult'];
   const SITE_UNITS = { water:true, grazing:true, launching:true };
@@ -127,8 +128,9 @@ window.FB = window.FB || {};
   }
 
   /* The schema gate for weather kinds and the zones' weather chances
-     (data/climate.js), with the ranges of their effect fields. Returns a
-     list of faults; empty when valid. */
+     (data/climate.js), with the ranges of their effect fields. A kind's days
+     are checked by FB.dayWeatherFaults. Returns a list of faults; empty when
+     valid. */
   FB.weatherDataFaults = function (weatherKinds, zones, episodes) {
     const errors = [];
     weatherKinds = weatherKinds === undefined ? FBDATA.weatherKinds : weatherKinds;
@@ -207,6 +209,78 @@ window.FB = window.FB || {};
     return errors.concat(episodeFaults(episodes, kinds, zones));
   };
 
+  /* Specs (js/schema.js) of the weather of the day: the timing, the kinds of
+     day, a weather kind's chances of them and a zone's snowShare. */
+  const ID = { type:'string', pattern:'^[a-z][a-z0-9_]*$' };
+  const DAY_KIND = { type:'string', ref:{ table:'dayWeatherKinds' } };
+  const SHARE = { type:'number', min:0, max:1 };
+  const OPTIONAL_SHARE = { type:'number', min:0, max:1, optional:true };
+  const OPTIONAL_MULT = { type:'number', exclusiveMin:0, max:4, optional:true };
+  const DAY_TIMING = { type:'object', fields:{
+    steps:{ type:'integer', min:1, max:90 },
+    frontDegrees:{ type:'number', min:0.5, max:90 },
+    frontSteps:{ type:'number', min:0.5, max:90 },
+    driftDegrees:{ type:'number', min:-90, max:90 },
+    snowLiesSteps:{ type:'integer', min:1, max:36 }
+  } };
+  const DAY_KINDS = { type:'object', minProperties:1, maxProperties:250, keys:ID, values:{
+    type:'object',
+    fields:{
+      name:{ type:'string', nonblank:true },
+      icon:{ type:'string', pattern:ID.pattern, optional:true },
+      asSnow:{ type:'string', ref:DAY_KIND.ref, optional:true,
+        // the kind it becomes is another one, and becomes nothing else itself
+        test:function (id, c) {
+          const other = c.data.dayWeatherKinds[id];
+          return other !== c.parent && plain(other) && other.asSnow === undefined;
+        } },
+      lying:{ type:'object', optional:true, fields:{ land:SHARE, sea:SHARE } },
+      thaw:{ type:'object', optional:true, fields:{
+        steps:{ type:'integer', min:1, max:36 }, belowSnowShare:OPTIONAL_SHARE } },
+      wash:{ type:'string', pattern:'^#[0-9a-fA-F]{6}$', optional:true },
+      land:OPTIONAL_SHARE, sea:OPTIONAL_SHARE,
+      marchMult:OPTIONAL_MULT, drainMult:OPTIONAL_MULT,
+      battleFactors:{ type:'object', optional:true, keys:ID,
+        values:{ type:'number', exclusiveMin:0, max:4 } }
+    },
+    // a strength without a color would lay nothing over the map
+    test:function (kind) {
+      return kind.wash !== undefined ||
+        (kind.land === undefined && kind.sea === undefined && kind.lying === undefined);
+    } } };
+  const DAY_CHANCES = { type:'object', optional:true, keys:DAY_KIND,
+    values:{ type:'number', min:0, max:1000000 },
+    test:function (days) {
+      return Object.keys(days).some(function (id) { return days[id] > 0; });
+    } };
+  const SNOW_SHARES = { type:'array', optional:true, minItems:4, maxItems:4, items:SHARE };
+
+  /* The schema gate for the weather of the day (data/climate.js): its kinds
+     and timing, the days of the weather kinds and the snowShare of the
+     climate zones. Every fault names the path of the bad value. A weather
+     kind without days and a zone without snowShare are valid. Returns a list
+     of faults; empty when valid. */
+  FB.dayWeatherFaults = function (dayKinds, timing, weatherKinds, zones) {
+    dayKinds = dayKinds === undefined ? FBDATA.dayWeatherKinds : dayKinds;
+    timing = timing === undefined ? FBDATA.dayWeather : timing;
+    weatherKinds = weatherKinds === undefined ? FBDATA.weatherKinds : weatherKinds;
+    zones = zones === undefined ? FBDATA.climateZones : zones;
+    const context = { data:{ dayWeatherKinds:dayKinds } };
+    let errors = FB.schema.faults(timing, DAY_TIMING, 'dayWeather')
+      .concat(FB.schema.faults(dayKinds, DAY_KINDS, 'dayWeatherKinds', context));
+    function rows(table, name, field, spec) {
+      if (!plain(table)) return; // the older checks report the table itself
+      Object.keys(table).forEach(function (id) {
+        if (!plain(table[id])) return;
+        errors = errors.concat(FB.schema.faults(table[id][field], spec,
+          name + '.' + id + '.' + field, context));
+      });
+    }
+    rows(weatherKinds, 'weatherKinds', 'days', DAY_CHANCES);
+    rows(zones, 'climateZones', 'snowShare', SNOW_SHARES);
+    return errors;
+  };
+
   /* Faults of the long climate episodes (FBDATA.climateEpisodes): each has a
      years [first, last] (whole years, first not after last, at most
      2000 apart) and zones, a map from a known climate zone to four objects,
@@ -269,7 +343,8 @@ window.FB = window.FB || {};
   }
 
   /* The schema gate for the season-kind and zone tables, with the zones'
-     weather chances. Returns a list of faults; empty when valid. */
+     weather chances and the weather of the day. Returns a list of faults;
+     empty when valid. */
   FB.validateClimateData = function (kinds, zones, defaultZone, weatherKinds) {
     const errors = [];
     kinds = kinds === undefined ? FBDATA.seasonKinds : kinds;
@@ -311,7 +386,8 @@ window.FB = window.FB || {};
     if (typeof defaultZone !== 'string' || !own(zones, defaultZone)) {
       errors.push('defaultClimateZone must name a climate zone.');
     }
-    return errors.concat(FB.weatherDataFaults(weatherKinds, zones, FBDATA.climateEpisodes));
+    return errors.concat(FB.weatherDataFaults(weatherKinds, zones, FBDATA.climateEpisodes),
+      FB.dayWeatherFaults(undefined, undefined, weatherKinds, zones));
   };
 
   /* Faults of a geography base's climate assignment. seedIds, when given

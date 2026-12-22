@@ -2,7 +2,7 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'data/climate.js', 'data/geographies.js', 'data/counties.js',
-  'js/climate.js', 'js/weather.js', 'js/util.js', 'js/world.js',
+  'js/climate.js', 'js/schema.js', 'js/weather.js', 'js/util.js', 'js/world.js',
   'js/mods.js', 'js/save.js', 'js/ui_panels.js', 'index.html'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -96,6 +96,77 @@ test('shipped weather data is valid and the schema rejects bad rows',
     expect(result.modFault).toContain('unknown weather kind monsoon');
     expect(result.applied).toContain('needs four seasons of chances');
     expect(result.pure).toBe(true);
+  });
+
+test('the tables of the weather of the day are valid, bad rows are refused with their path, and a zone needs no snow share',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      function copy(value) { return JSON.parse(JSON.stringify(value)); }
+      function faults(edit) {
+        const t = { kinds:copy(FBDATA.dayWeatherKinds), timing:copy(FBDATA.dayWeather),
+          weather:copy(FBDATA.weatherKinds), zones:copy(FBDATA.climateZones) };
+        edit(t);
+        return FB.dayWeatherFaults(t.kinds, t.timing, t.weather, t.zones);
+      }
+      function zone(name, snowShare) {
+        const row = { name:name, seasons:['spring', 'summer', 'autumn', 'winter'],
+          weather:[{ fair:1 }, { fair:1 }, { fair:1 }, { wet:1 }] };
+        if (snowShare) row.snowShare = snowShare;
+        return row;
+      }
+      const before = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
+      const refused = {
+        'dayWeather.steps':faults(function (t) { t.timing.steps = 2.5; }),
+        'dayWeather.frontDegrees':faults(function (t) { t.timing.frontDegrees = 0; }),
+        'dayWeather.snowLiesSteps':faults(function (t) { delete t.timing.snowLiesSteps; }),
+        'dayWeather.fronts':faults(function (t) { t.timing.fronts = 3; }),
+        'dayWeatherKinds.rain.name':faults(function (t) { t.kinds.rain.name = ''; }),
+        'dayWeatherKinds.rain.wash':faults(function (t) { t.kinds.rain.wash = 'blue'; }),
+        'dayWeatherKinds.rain.land':faults(function (t) { t.kinds.rain.land = 2; }),
+        'dayWeatherKinds.clear':faults(function (t) { t.kinds.clear.land = 0.2; }),
+        'dayWeatherKinds.rain.asSnow':faults(function (t) { t.kinds.rain.asSnow = 'hail'; }),
+        'dayWeatherKinds.frost.asSnow':faults(function (t) { t.kinds.frost.asSnow = 'frost'; }),
+        'dayWeatherKinds.storm.asSnow':faults(function (t) { t.kinds.storm.asSnow = 'rain'; }),
+        'dayWeatherKinds.snow.lying.sea':faults(function (t) { delete t.kinds.snow.lying.sea; }),
+        'dayWeatherKinds.clear.thaw.steps':faults(function (t) { t.kinds.clear.thaw.steps = 0; }),
+        'dayWeatherKinds.storm.marchMult':faults(function (t) { t.kinds.storm.marchMult = 0; }),
+        'dayWeatherKinds.storm.battleFactors.missile':faults(function (t) {
+          t.kinds.storm.battleFactors = { missile:5 };
+        }),
+        'dayWeatherKinds.storm.harvestMult':faults(function (t) { t.kinds.storm.harvestMult = 1; }),
+        'weatherKinds.wet.days.hail':faults(function (t) { t.weather.wet.days.hail = 1; }),
+        'weatherKinds.wet.days.rain':faults(function (t) { t.weather.wet.days.rain = -1; }),
+        'weatherKinds.wet.days':faults(function (t) { t.weather.wet.days = { rain:0 }; }),
+        'climateZones.steppe.snowShare':faults(function (t) { t.zones.steppe.snowShare = [0, 0, 1]; }),
+        'climateZones.steppe.snowShare[3]':faults(function (t) { t.zones.steppe.snowShare[3] = 1.5; })
+      };
+      const accepted = {
+        shipped:faults(function () {}),
+        effects:faults(function (t) {
+          t.kinds.rain.marchMult = 1.4; t.kinds.frost.drainMult = 1.2;
+          t.kinds.storm.battleFactors = { missile:0.8 };
+        }),
+        noSnowShare:faults(function (t) { delete t.zones.steppe.snowShare; }),
+        noDays:faults(function (t) { delete t.weather.wet.days; })
+      };
+      const badMod = FB.mods.validate(copy({ climateZones:{ e2e_cold:zone('Cold', [0, 0, 0, 2]) } })).join(' | ');
+      const pure = JSON.stringify(FBDATA) === before && FB.getRngState() === rng && FB.getUidCounter() === uid;
+      // real JSON imports: a zone that names no snow share and one that does
+      FB.mods.apply(copy({ climateZones:{ e2e_plain:zone('Plain'), e2e_snowy:zone('Snowy', [0, 0, 0, 1]) } }));
+      return { refused:refused, accepted:accepted, badMod:badMod, pure:pure,
+        plain:FBDATA.climateZones.e2e_plain.snowShare === undefined,
+        snowy:FBDATA.climateZones.e2e_snowy.snowShare, after:FB.validateClimateData() };
+    });
+    Object.keys(result.refused).forEach(function (path) {
+      expect(result.refused[path], path).toEqual(['Invalid data at ' + path + '.']);
+    });
+    expect(result.accepted).toEqual({ shipped:[], effects:[], noSnowShare:[], noDays:[] });
+    expect(result.badMod).toContain('climateZones.e2e_cold.snowShare[3]');
+    expect(result.pure).toBe(true);
+    expect(result.plain).toBe(true);
+    expect(result.snowy).toEqual([0, 0, 0, 1]);
+    expect(result.after).toEqual([]);
   });
 
 test('weather is derived from the seed, survives save and load, and adds nothing to the save',
