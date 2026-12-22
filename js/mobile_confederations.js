@@ -2628,7 +2628,8 @@
             !edge || !moving || j.hostId!==moving.hostId || !s.chars[j.actorId] || !whole(j.generation) || j.generation<1 ||
             j.generation>FB.realmRulerGeneration(s,rid) || !whole(j.departureTurn) || j.departureTurn>s.turn ||
             ['moving','arrived','interrupted'].indexOf(j.status)<0 ||
-            (j.status==='arrived' ? !whole(j.arrivalTurn) || j.arrivalTurn-j.departureTurn<edge.distanceDays || j.arrivalTurn>s.turn : j.arrivalTurn!==null))) fault(rid,'round.journey');
+            // good weather on the road can end a journey before the ground's distanceDays
+            (j.status==='arrived' ? !whole(j.arrivalTurn) || j.arrivalTurn<j.departureTurn || j.arrivalTurn>s.turn : j.arrivalTurn!==null))) fault(rid,'round.journey');
       } else if (r.round!==undefined) fault(rid,'round');
       if (!keys(r,['schema','profileId','migrationId','status','serial','revision','leaderId','selection','decision','food','lastDay','lastAI',
           'worked','agreements','accounting','members','defeatKey','openingBindings','openingReserves','command','openingAccess','columns','openingCampaigns','expeditionProgram','guardedParty','camps','lastRaid','lastRaidTurn','cohesion','round','lastSettlement']) || [1,2,3].indexOf(r.schema)<0 || !p || !moving || moving.realmId !== rid ||

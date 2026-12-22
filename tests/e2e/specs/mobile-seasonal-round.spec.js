@@ -137,6 +137,45 @@ test('a refused ground leaves a real alternative with paid access, exact travel 
   expect(arrival.days).toBe(departure.days);
 });
 
+test('a journey that good weather shortens is saved and restored, and an impossible arrival is still refused',async function ({page},info) {
+  await start(page,info,'glassroad');
+  const result=await page.evaluate(function () {
+    const X=roundCase,M=FB.mobile,s=FB.state,rid=X.rid,host=M.host(s,rid);
+    function marching(factor) {
+      Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {FBDATA.dayWeatherKinds[id].marchMult=factor;});FB.weatherReset();
+    }
+    // The journey is quoted in ordinary weather and every day on the road is then a good one.
+    marching(1);
+    const terms=M.roundAccessTerms(s,rid,'flats_ground'),offer=X.approve(terms);
+    const accepted=X.act('accept',{agreementId:offer.id},{kind:'realm',id:offer.partnerId});
+    const q=X.review('round',{groundId:'flats_ground'}),committed=M.commit(s,q);
+    marching(0.8);
+    let days=0;
+    while ((host.moveLeft>0 || host.path.length) && days<60) {
+      X.day();FB.federatePrepareDay(s);FB.armyTick(s);FB.federateDay(s);days++;
+    }
+    X.day();
+    const before=JSON.stringify(M.row(s,rid).round.journey);
+    FB.save.restore(JSON.parse(FB.save.serialize()));
+    const v=FB.state,j=M.row(v,rid).round.journey;
+    function refused(departure,arrival) {
+      const real=[j.departureTurn,j.arrivalTurn];let message='';
+      j.departureTurn=departure;j.arrivalTurn=arrival;
+      try {M.validate(v);} catch (error) {message=error.message;}
+      j.departureTurn=real[0];j.arrivalTurn=real[1];
+      return message.indexOf('round.journey')>=0;
+    }
+    return {accepted:accepted,committed:committed,quoted:q.review.days,taken:j.arrivalTurn-j.departureTurn,status:j.status,
+      same:before===JSON.stringify(j),valid:M.validate(v),
+      beforeDeparture:refused(v.turn,v.turn-1),afterToday:refused(j.departureTurn,v.turn+1),intact:M.validate(v)};
+  });
+  expect(result).toMatchObject({accepted:true,committed:true,status:'arrived',same:true,valid:true,
+    beforeDeparture:true,afterToday:true,intact:true});
+  expect(result.quoted).toBeGreaterThanOrEqual(12);
+  expect(result.taken).toBeGreaterThan(0);
+  expect(result.taken).toBeLessThan(12);
+});
+
 test('season reviews follow the actual calendar and stale access, food or shared-capacity quotes spend nothing',async function ({page},info) {
   await start(page,info,'glassroad');
   const result=await page.evaluate(function () {
@@ -292,6 +331,8 @@ test('an opted-in command program pays for a ground route once and completes onl
   });})).toBe(null);
   const result=await page.evaluate(function () {
     FB.game.pending={seed:'SEASONALPROGRAM'};FB.game.startObserve();FB.game.setPaused(true);
+    // Without weather of the day on the road the journey takes at least the distance of the ground.
+    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {delete FBDATA.dayWeatherKinds[id].marchMult;});FB.weatherReset();
     const s=FB.state,M=FB.mobile,E=FB.expeditionPrograms,rid='dune_coalition',r=M.row(s,rid),host=M.host(s,rid);
     const q=E.review(s,rid,'spring_ground'),before=r.food,committed=E.commit(s,q),paid=before-r.food;
     const pending=r.expeditionProgram.steps[0].status==='pending',ticket=r.expeditionProgram.execution.orders.length===1;
