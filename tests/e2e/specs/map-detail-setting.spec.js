@@ -213,7 +213,10 @@ test.describe('map detail on desktop', function () {
       const T = FB.mapTiles, M = FB.map, H = window.detailProbe;
       const before = H.fullFrame();
       T.canvases().forEach(function (row) {
-        row.canvas.getContext('2d').clearRect(0, 0, row.canvas.width, row.canvas.height);
+        const ctx = row.canvas.getContext('2d');
+        ctx.clearRect(0, 0, row.canvas.width, row.canvas.height);
+        // the browser gives each canvas back at a time of its own, and drawing on it before is lost
+        if (row.name.indexOf('mapTiles.') === 0) ctx.drawImage = ctx.putImageData = function () {};
       });
       M.hilite.dispatchEvent(new Event('contextrestored'));
       M.render();

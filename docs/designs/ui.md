@@ -688,6 +688,8 @@ does not change, and Settings says why Simple is shown. Full is tried again for 
 the player chooses Simple and then Full, after a reload and, if memory was short, when the map
 gets small enough. Short of that, a zoom whose own level does not fit the cap draws the nearest
 coarser level that does, so a very large window gets a softer map and never a partly finished one.
+When the browser drops its canvases, every tile is painted again on a new canvas: drawing on an old
+one that has not come back yet is lost without an error.
 The lowest level has no coarser one: each still frame there adds up the tiles its view really
 touches, cut off at the world's edges, and the map falls back to Simple when they do not fit
 together. The ring of tiles around the view never causes a fallback. Full returns only to a

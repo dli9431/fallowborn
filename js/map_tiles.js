@@ -423,13 +423,16 @@ window.FB = window.FB || {};
     restoreWorld();
     return true;
   };
-  /* The browser dropped its canvases and gives them back blank: paint every
-     tile and the simple base again. */
+  /* The browser dropped its canvases and gives them back blank, each at a time
+     of its own: what is drawn on one before that is lost without an error, and
+     its tile would count as finished with nothing on it. So every tile and the
+     simple base are painted again on new canvases. */
   T.lost = function () {
     if (!T.active() || !ground) return;
+    clearTiles();
+    freeLow();
+    freeScratch();
     groundEpoch++;
-    job = null;
-    if (low) low.width = 0;
     T.ownershipChanged();
     FB.map.request();
   };
