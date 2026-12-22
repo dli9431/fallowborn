@@ -34,6 +34,8 @@ requires a nonempty current list before recording its period, repairing the
 ledger and settling institutions. Both boundary lists and public list results
 remain detached; no roster is retained between queries. Same-period additions
 are visible to public queries immediately and settle at the next due period.
+A skip may wait between two institutions; their list and order are the same
+(`docs/designs/time.md`).
 
 Technology impact: local_institution_bargains and episcopal_institution_mediation are each none. Living offices, existing courts and supplies, resources and political consent govern these baseline capabilities; no research prerequisite belongs here.
 

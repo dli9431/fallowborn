@@ -3115,8 +3115,18 @@ window.FB = window.FB || {};
     return { elections:elections, privileges:state.privileges, demands:demands };
   };
 
-  FB.institutionsDay = function (state) {
-    if (FB.localInstitutionsSeason) FB.localInstitutionsSeason(state);
+  /* With work, an empty object the caller keeps, one call does one piece and
+     work.open stays true until the last. Nothing may act in between. */
+  FB.institutionsDay = function (state, work) {
+    return FB.dayPhases.piece(work, function (whole) { return institutionsDay(state, whole); });
+  };
+  // A quiet day has no yield: it waits only in the seasonal pass and before repairs.
+  function* institutionsDay(state, whole) {
+    if (FB.localInstitutionsSeason) {
+      yield* FB.dayPhases.inPieces(whole, function (work) {
+        return FB.localInstitutionsSeason(state, work);
+      });
+    }
     FB.commonsUprisingDay(state);
     if (FB.rebellionsDay) FB.rebellionsDay(state);
     var signature = institutionInputSignature(state);
@@ -3132,6 +3142,7 @@ window.FB = window.FB || {};
         demands:state.collectiveDemands
       };
     }
+    yield;
     var skipLegacyRepairs = dailyRepairState === state;
     var result = FB.ensureInstitutions(state, {
       skipLegacyRepairs:skipLegacyRepairs
@@ -3141,7 +3152,7 @@ window.FB = window.FB || {};
     dailyRepairStores = institutionStores(state);
     dailyRepairNextDue = institutionNextDueTurn(state);
     return result;
-  };
+  }
 
   FB.institutionsYearly = function (state) {
     FB.ensureInstitutions(state);
@@ -3581,14 +3592,23 @@ window.FB = window.FB || {};
     return recognition(s, 'religious_head', def.officeId ? { kind:'religious-office', id:def.officeId }
       : person(row(s, id).representativeId), subject, scope);
   };
-  FB.localInstitutionsSeason = function (s) {
+  /* Asked every day, it acts once a season. With work, an empty object the caller
+     keeps, one call does one piece and work.open stays true until the last. */
+  FB.localInstitutionsSeason = function (s, work) {
+    return FB.dayPhases.piece(work, function (whole) { return localInstitutionsSeason(s, whole); });
+  };
+  // Each yield is a place where the pass may wait for the next frame.
+  function* localInstitutionsSeason(s, whole) {
     if (FB.religiousInstitutionCompact) FB.religiousInstitutionCompact(s);
-    if (FB.religiousInstitutionAI) FB.religiousInstitutionAI(s);
+    if (FB.religiousInstitutionAI) {
+      yield* FB.dayPhases.inPieces(whole, function (work) { return FB.religiousInstitutionAI(s, work); });
+    }
     if (FB.religiousActivityAI) FB.religiousActivityAI(s);
     if (!s.localInstitutions) return;
     var period = Math.floor(s.turn / 90);
     if (period < 1) return;
     if (s.localInstitutionPeriod === period) return;
+    yield;
     // Read in place: a detached list would copy every record and its history.
     var defs = FB.localInstitutionDefinitions(s), items = Object.keys(defs).filter(function (id) { return listed(s, id, defs[id]); });
     var candidacies = Object.keys(s.localInstitutions).filter(function (id) {
@@ -3598,36 +3618,44 @@ window.FB = window.FB || {};
     if (!items.length && !candidacies.length) return;
     s.localInstitutionPeriod = period;
     FB.ensureLocalInstitutions(s);
-    items.forEach(function (id) {
-      var def = defs[id], r = row(s, id), owner = controller(s, def);
-      if (!owner || !FB.political.actor(s, { kind:'realm', id:owner })) return;
-      var subject = { kind:'realm', id:owner }, key = subjectKey(subject);
-      var p = r.petitions[key];
-      var policy = treatment(s, def.provinceId);
-      if (!def.officeId && !representative(s, def, r)) r.representativeId = makeRepresentative(s, def);
-      var exposure = (FB.isRealmAtWar(s, owner) ? -2 : 1) +
-        (FB.hasModifier(s, 'civic_provisioning', def.provinceId) ? 3 : 0) +
-        (FB.hasModifier(s, 'civic_guarantees', def.provinceId) ? 2 : 0) +
-        (FB.hasModifier(s, 'tax_concession', def.provinceId) ? 2 : 0) -
-        (policy.extraction ? 10 : 0) - (policy.persecution ? 8 : 0);
-      r.standing[key] = FB.clamp((r.standing[key] || 0) + exposure, -100, 100);
-      r.demands = ['courts','tolerance'];
-      if (FB.isRealmAtWar(s, owner)) r.demands.push('protection');
-      if (!FB.hasModifier(s, 'civic_provisioning', def.provinceId)) r.demands.push('provision');
-      if (policy.extraction) r.demands.push('taxRelief');
-      if (owner === 'player' || p && (s.turn < p.retryTurn || FB.localInstitutionConsent(s, id, subject, policy))) return;
-      if (!church(def) && FB.political.actor(s, subject).realmReligionId !== def.religion) {
-        Object.keys(defs).some(function (seeId) {
-          var see = defs[seeId];
-          return see.provinceId === def.provinceId && see.religion === def.religion && church(see) && listed(s, seeId, see) &&
-            !!FB.localInstitutionMediate(s, seeId, subject, def.provinceId);
-        });
-      }
-      FB.localInstitutionSettle(s, id, subject, { provision:FB.treasuryAvailable(s, owner) >= 5,
-        protection:true, courts:true, tolerance:!policy.persecution, taxRelief:!policy.extraction });
-    });
-    candidacies.forEach(function (id) { FB.localOfficePetitionSeason(s,id); });
-  };
+    for (var id of items) {
+      institutionSeason(s, defs, id);
+      yield;
+    }
+    for (var petitioned of candidacies) {
+      FB.localOfficePetitionSeason(s, petitioned);
+      yield;
+    }
+  }
+  // One institution's standing and demands, then its bargain with the county's ruler.
+  function institutionSeason(s, defs, id) {
+    var def = defs[id], r = row(s, id), owner = controller(s, def);
+    if (!owner || !FB.political.actor(s, { kind:'realm', id:owner })) return;
+    var subject = { kind:'realm', id:owner }, key = subjectKey(subject);
+    var p = r.petitions[key];
+    var policy = treatment(s, def.provinceId);
+    if (!def.officeId && !representative(s, def, r)) r.representativeId = makeRepresentative(s, def);
+    var exposure = (FB.isRealmAtWar(s, owner) ? -2 : 1) +
+      (FB.hasModifier(s, 'civic_provisioning', def.provinceId) ? 3 : 0) +
+      (FB.hasModifier(s, 'civic_guarantees', def.provinceId) ? 2 : 0) +
+      (FB.hasModifier(s, 'tax_concession', def.provinceId) ? 2 : 0) -
+      (policy.extraction ? 10 : 0) - (policy.persecution ? 8 : 0);
+    r.standing[key] = FB.clamp((r.standing[key] || 0) + exposure, -100, 100);
+    r.demands = ['courts','tolerance'];
+    if (FB.isRealmAtWar(s, owner)) r.demands.push('protection');
+    if (!FB.hasModifier(s, 'civic_provisioning', def.provinceId)) r.demands.push('provision');
+    if (policy.extraction) r.demands.push('taxRelief');
+    if (owner === 'player' || p && (s.turn < p.retryTurn || FB.localInstitutionConsent(s, id, subject, policy))) return;
+    if (!church(def) && FB.political.actor(s, subject).realmReligionId !== def.religion) {
+      Object.keys(defs).some(function (seeId) {
+        var see = defs[seeId];
+        return see.provinceId === def.provinceId && see.religion === def.religion && church(see) && listed(s, seeId, see) &&
+          !!FB.localInstitutionMediate(s, seeId, subject, def.provinceId);
+      });
+    }
+    FB.localInstitutionSettle(s, id, subject, { provision:FB.treasuryAvailable(s, owner) >= 5,
+      protection:true, courts:true, tolerance:!policy.persecution, taxRelief:!policy.extraction });
+  }
   FB.validateLocalInstitutionState = function (s) {
     function plain(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
     function own(o, key) { return Object.prototype.hasOwnProperty.call(o || {}, key); }

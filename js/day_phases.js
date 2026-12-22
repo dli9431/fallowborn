@@ -122,6 +122,20 @@ window.FB = window.FB || {};
     }
     return result;
   };
+  /* The function such a run(work) calls: begin(whole) makes the generator that
+     does the work. With work one call goes on to its next yield, without it to
+     the end. Only the last piece returns a value. */
+  D.piece = function (work, begin) {
+    const whole = !work;
+    if (whole) work = {};
+    if (!work.steps) work.steps = begin(whole);
+    let step;
+    do {
+      step = work.steps.next();
+      work.open = !step.done;
+    } while (whole && work.open);
+    return step.value;
+  };
   function refresh(s, p, c) {
     if (!(c.opts && c.opts.deferUi)) {
       FB.ui.refresh(c.opts && c.opts.liveTick ? { liveTick:true } : undefined);
@@ -242,7 +256,7 @@ window.FB = window.FB || {};
   add('observe.refresh', 490, 'daily', 'observe', null, refresh);
   add('observe.complete', 500, 'daily', 'observe', null, function (s, p, c) { c.stop(c.seasonBoundary ? 'season' : 'day'); });
 
-  add('play.institutionsDay', 510, 'daily', 'play', function () { return FB.institutionsDay; }, function (s) { FB.institutionsDay(s); });
+  add('play.institutionsDay', 510, 'daily', 'play', function () { return FB.institutionsDay; }, function (s, p, c) { pieces(s, c, FB.institutionsDay); });
   add('play.financeDay', 520, 'daily', 'play', function () { return FB.financeDay; }, function (s) { FB.financeDay(s); });
   add('play.intrigueSeason', 530, 'seasonBoundary', 'play', function () { return FB.intrigueSeason; }, function (s) { FB.intrigueSeason(s); });
   add('play.intrigueDeath', 540, 'seasonBoundary', 'play', null, function (s, p, c) { if (p.dead) c.stop('dead'); });

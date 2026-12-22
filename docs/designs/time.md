@@ -140,9 +140,9 @@ passes `pauseDay`; the ordinary clock and every deed do a whole day at once.
 
 A day that may stay open is started in pieces, and then a long phase may do its work
 in pieces too: it sets `c.unfinished`, keeps its place on the context, and the next
-`step` runs it again without asking its conditions. Four phases do so: the world's year
-and, in play, the season of accounts, the season of offices and contracts and the yearly
-life of the characters.
+`step` runs it again without asking its conditions. Five phases do so: the world's year
+and, in play, the season of accounts, the season of offices and contracts, the yearly
+life of the characters and the day of the institutions.
 
 `FB.worldTick(state)` does all of it; `FB.worldTick(state, year)`, with an
 object the caller keeps, does one piece a call and may wait between its parts and
@@ -179,6 +179,15 @@ weddings and births, after each death, and before the yearly drift of support,
 standing and councils. The family links and the mortality inputs are read once, before
 the first of these deaths, whether the year is done at once or in pieces. When the
 protagonist dies the rest of it is left out, as before.
+
+`FB.institutionsDay(state)` is a daily phase that does a season's work on one day, so its
+pieces run within the smaller budget of an ordinary day. With an object the caller keeps
+as second argument it does one piece a call. It may wait after each religious institution
+that acts, before the local institutions are listed, after each of them and each office
+petition, and before the repair of elections, privileges and demands. The list of
+institutions is made once, before the first one acts. A day without any of this work is a
+single piece. `FB.localInstitutionsSeason` and `FB.religiousInstitutionAI` take the same
+optional last argument. `FB.dayPhases.piece` is the shared way to write such a function.
 
 Readers that run on a timer, a frame or a hover must not look at half a day either,
 since a lookup could fill a cache of that turn too early. They wait while
@@ -1040,8 +1049,8 @@ of work, looked at after every phase, so one day may take several frames. A seas
 or yearly phase never starts in a frame that has already done daily work: it waits for
 the next one, which may then use 40 milliseconds. The larger budget keeps the last day
 of a season from spending most of its time waiting for frames. A single phase is never
-interrupted, except the four that can be done in pieces: the world's year, the season
-of accounts, the season of offices and the yearly life. A phase or a piece of one can exceed either budget. Events, death, pause and season boundaries
+interrupted, except the five that can be done in pieces: the world's year, the season
+of accounts, the season of offices, the yearly life and the day of the institutions. A phase or a piece of one can exceed either budget. Events, death, pause and season boundaries
 are still checked after each whole day: a day that is open goes on to its end even when
 the game was paused meanwhile, and its result is collected before the skip stops. A
 frame in which no day may open, because an input is being handled, counts as no day.

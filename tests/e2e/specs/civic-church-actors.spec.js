@@ -11,7 +11,8 @@ dependsOnRuntime(__filename, [
   'data/political_institutions.js', 'data/technology.js', 'data/systems.js',
   'data/modifiers.js', 'js/institutions.js', 'js/politics.js', 'js/parliament.js',
   'js/model.js', 'js/authority.js', 'js/federates.js', 'js/station.js', 'js/governments.js',
-  'js/treasury.js', 'js/modifiers.js', 'js/population.js',
+  'js/treasury.js', 'js/modifiers.js', 'js/population.js', 'js/day_phases.js',
+  'js/religious_institutions.js', 'js/religious_activities.js', 'js/rebellions.js', 'js/local_office_appointments.js',
   'js/actions.js', 'js/systems.js', 'js/stories.js', 'js/story_courts.js',
   'js/story_track.js', 'js/save.js', 'js/save_v4.js', 'js/main.js',
   'js/ui_modals.js', 'js/ui_misc.js', 'js/ui_panels.js', 'css/style.css'
@@ -412,6 +413,69 @@ test('seasonal agreements that share their facts end in the same campaign as sep
       settled:shared.settled > 0, fewer:shared.reads < separate.reads };
   });
   expect(result).toEqual({ state:true, rng:true, uid:true, settled:true, fewer:true });
+});
+
+/* A skip may wait between two institutions. The registered phase is run as the
+   day dispatcher runs it, first whole and then piece by piece. */
+test('an institutions day done one institution at a time ends like one done at once', async function ({ page }, testInfo) {
+  await start476(page, testInfo);
+  const result = await page.evaluate(function () {
+    const saved = FB.save.serialize(), settle = FB.localInstitutionSettle, repair = FB.ensureInstitutions;
+    const hear = FB.localOfficePetitionSeason;
+    const phase = FB.dayPhases.list().find(function (row) { return row.id === 'play.institutionsDay'; });
+    function unwrap() {
+      FB.localInstitutionSettle = settle; FB.ensureInstitutions = repair; FB.localOfficePetitionSeason = hear;
+    }
+    function run(inPieces) {
+      unwrap(); // the load repairs too, and must not count in the run before
+      FB.save.restore(JSON.parse(saved));
+      const s = FB.state, order = [], context = { inPieces:inPieces, unfinished:false };
+      let repairs = 0, most = 0;
+      s.turn = 90;
+      const listed = FB.localInstitutionList(s).length;
+      const petitioned = Object.keys(s.localInstitutions).filter(function (id) {
+        return FB.localInstitutionDefinitions(s)[id].officeId;
+      })[0];
+      s.localInstitutions[petitioned].officePetition = { status:'pending' };
+      FB.localInstitutionSettle = function (state, id) { order.push(id); return settle.apply(FB, arguments); };
+      FB.localOfficePetitionSeason = function (state, id) { order.push('petition:' + id); };
+      FB.ensureInstitutions = function () { repairs++; order.push('repair'); return repair.apply(FB, arguments); };
+      function day() {
+        let calls = 0;
+        do {
+          const before = order.length;
+          context.unfinished = false;
+          phase.run(s, s.player, context);
+          calls++; most = Math.max(most, order.length - before);
+        } while (context.unfinished && calls < 5000);
+        return calls;
+      }
+      const season = day(), afterSeason = repairs;
+      s.turn = 91;
+      const quiet = day();
+      return { season:season, quiet:quiet, quietRepairs:repairs - afterSeason, listed:listed, most:most, order:order,
+        petition:'petition:' + petitioned, period:s.localInstitutionPeriod,
+        state:JSON.stringify(s), rng:FB.getRngState(), uid:FB.getUidCounter() };
+    }
+    try {
+      const whole = run(false), pieces = run(true);
+      return { whole:[whole.season, whole.quiet], season:pieces.season, listed:pieces.listed, most:pieces.most,
+        quiet:pieces.quiet, quietRepairs:pieces.quietRepairs, settled:pieces.order.indexOf(pieces.petition),
+        then:pieces.order.slice(pieces.order.indexOf(pieces.petition), pieces.order.indexOf(pieces.petition) + 2),
+        petition:pieces.petition, sameOrder:JSON.stringify(whole.order) === JSON.stringify(pieces.order),
+        periods:[whole.period, pieces.period],
+        same:whole.state === pieces.state && whole.rng === pieces.rng && whole.uid === pieces.uid };
+    } finally { unwrap(); }
+  });
+  expect(result.whole).toEqual([1, 1]);
+  expect(result.listed).toBeGreaterThan(1);
+  expect(result.season).toBeGreaterThan(result.listed);
+  expect(result.settled).toBeGreaterThan(1);
+  // Petitions are heard after every institution, and the repairs come last.
+  expect(result.then).toEqual([result.petition, 'repair']);
+  expect(result).toMatchObject({ most:1, sameOrder:true, periods:[1, 1], same:true });
+  // A day without seasonal work waits at most before a repair.
+  expect(result.quiet).toBe(1 + result.quietRepairs);
 });
 
 test('pending and ratified records round trip, legacy cast is reused, and malformed records fail closed', async function ({ page }, testInfo) {

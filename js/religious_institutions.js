@@ -356,8 +356,13 @@
     return playerInstitutions(s,null,true);
   };
 
-  /* Explicit AI policy, bounded proposals, and the same atomic transaction. */
-  FB.religiousInstitutionAI = function (s) {
+  /* Explicit AI policy, bounded proposals, and the same atomic transaction. With
+     work, an empty object the caller keeps, one call does one institution and
+     work.open stays true until the last, which returns the number applied. */
+  FB.religiousInstitutionAI = function (s, work) {
+    return FB.dayPhases.piece(work, function () { return institutionAI(s); });
+  };
+  function* institutionAI(s) {
     var periodId = Math.floor(s.turn / 90), applied = 0;
     var iids = Object.keys(s.localInstitutions || {}).sort().filter(function (iid) {
       var a = at(s, iid); return !!(a && a.profile.ai && available(s, a));
@@ -428,9 +433,10 @@
             subject:subject, provinceId:a.def.jurisdictionIds[0], source:rec.sources[0] });
         }
       }
+      yield;
     }
     return applied;
-  };
+  }
 
   /* Validation is detached and rejects unknown fields, references and bounds. */
   FB.religiousInstitutionCatalogFaults = function (data) {
