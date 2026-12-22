@@ -331,8 +331,8 @@
     return P.pick(report,report.mode === 'weighted' && report.totalWeight > 0 ? FB.rng() : undefined);
   };
   P.investmentDelta = function (state, realmId, definition, cost, policy, parameters, projection) {
-    policy = policy || P.resolve(state,realmId,'investment');
-    projection = projection || parameters && investmentSnapshots.get(parameters) || P.report(policy,[],P.inputs(state,realmId));
+    projection = projection || parameters && investmentSnapshots.get(parameters) ||
+      P.report(policy || P.resolve(state,realmId,'investment'),[],P.inputs(state,realmId));
     var p = parameters || projection.parameters;
     var benefit = (definition.tax || 0)+(definition.dev || 0)+(definition.research || 0)+
       (definition.piety || 0)+(definition.levy || 0)+(definition.retinue || 0)+(definition.populationCapacity || 0);
@@ -343,10 +343,14 @@
     return Math.max(-1000000000,Math.min(1000000000,
       score+benefit*p.benefitWeight-cost*p.costWeight-(definition.upkeep || 0)*p.upkeepWeight));
   };
-  P.buildingPriorities = function (state, realmId, pid, entries) {
-    var policy = P.resolve(state,realmId,'investment'), projection = P.report(policy,[],P.inputs(state,realmId));
+  /* parameters: optional, what P.parameters returned for this realm's
+     investment. A pass over many counties hands it over, so that the ruler is
+     read once. An unknown or invalidated one is read again. */
+  P.buildingPriorities = function (state, realmId, pid, entries, parameters) {
+    var projection = parameters && investmentSnapshots.get(parameters) ||
+      P.report(P.resolve(state,realmId,'investment'),[],P.inputs(state,realmId));
     var p = projection.parameters;
-    var definition = policy.definition, needsCost = p.costWeight || own(definition.weights,'cost') ||
+    var definition = projection.definition, needsCost = p.costWeight || own(definition.weights,'cost') ||
       definition.order.some(function (row) { return row.metric === 'cost'; });
     var needsFrontier = own(definition.weights,'frontier') || definition.order.some(function (row) { return row.metric === 'frontier'; });
     var ownTop = needsFrontier && FB.topRealm(state,realmId);
@@ -358,13 +362,13 @@
         return state.owner[neighbor] && state.owner[neighbor] !== ownTop;
       });
       var score = Math.max(-1000000000,Math.min(1000000000,
-        -entry.order*p.buildOrderWeight+P.investmentDelta(state,realmId,d,cost,policy,p,projection)));
+        -entry.order*p.buildOrderWeight+P.investmentDelta(state,realmId,d,cost,null,p,projection)));
       return {entry:entry,index:index,score:score,facts:{capitalPriority:county === state.realms[realmId].capital ? 0 : 1,
         development:state.dev[county] || 1,buildOrder:entry.order,cost:cost,upkeep:d.upkeep || 0,
         benefit:(d.tax || 0)+(d.dev || 0)+(d.research || 0),frontier:frontier ? 1 : 0,score:score}};
     });
     rows.sort(function (a,b) { return b.score-a.score || a.index-b.index; });
-    if (policy.definition.mode !== 'first') {
+    if (definition.mode !== 'first') {
       var ids = P.orderCandidates(state,realmId,'investment',rows.map(function (r) { return {id:String(r.index),eligible:true,facts:r.facts}; }));
       var byIndex = Object.create(null);
       rows.forEach(function (row) { byIndex[row.index] = row; });

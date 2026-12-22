@@ -285,6 +285,67 @@ test('fort ordered and weighted policies preserve canonical work and exact choic
   expect(out.bounded).toBe(100);
 });
 
+test('annual construction reads each ruler once and builds what a fresh reading at every site builds',async function ({page},info) {
+  await begin(page,info,'learned',true);
+  const ids = await stage(page);
+  const out = await page.evaluate(function (ids) {
+    const P = FB.aiDecisions,B = FB.buildingProfiles,rid = ids.rid,pid = ids.pid,modes = {};
+    // Rich realms under unlike rulers, so that the pass buys in many of them.
+    Object.keys(FB.state.realms).sort().forEach(function (id,i) {
+      const realm = FB.state.realms[id],ruler = id !== 'player' && FB.realmRulerCharacterSnapshot(FB.state,id);
+      if (id !== 'player' && realm.treasury) realm.treasury.gold = 20000;
+      if (ruler) ruler.traits = i % 2 ? ['greedy'] : [];
+    });
+    const initial = JSON.stringify(FB.state),rng = FB.getRngState(),uid = FB.getUidCounter();
+    const rank = P.buildingPriorities,choices = B.aiChoices,inputs = P.inputs;
+    function pass(fresh) {
+      const s = JSON.parse(initial),reads = Object.create(null);
+      FB.setRngState(rng); FB.setUidCounter(uid);
+      P.inputs = function (state,id) { reads[id] = (reads[id] || 0)+1; return inputs.apply(P,arguments); };
+      if (fresh) {
+        P.buildingPriorities = function (state,id,county,entries) { return rank.call(P,state,id,county,entries); };
+        B.aiChoices = function (state,actor,county,slot,id) { return choices.call(B,state,actor,county,slot,id); };
+      }
+      try { FB.aiBuildingsYear(s); }
+      finally { P.inputs = inputs; P.buildingPriorities = rank; B.aiChoices = choices; }
+      const before = JSON.parse(initial).buildings,built = Object.keys(s.buildings).filter(function (id) {
+        return s.buildings[id].length > (before[id] || []).length;
+      }).length;
+      return {built:built,most:Math.max.apply(null,Object.keys(reads).map(function (id) { return reads[id]; })),
+        rng:FB.getRngState(),result:JSON.stringify([s.buildings,s.dev,Object.keys(s.realms).map(function (id) { return s.realms[id].treasury; }),
+          FB.getRngState(),FB.getUidCounter()])};
+    }
+    ['first','weighted'].forEach(function (mode) {
+      const d = JSON.parse(JSON.stringify(FBDATA.aiDecisionPolicies.configured_investment));
+      d.mode = mode; d.weights = mode === 'weighted' ? {score:1} : {};
+      FB.mods.apply({aiDecisionPolicies:{mode_investment:d},balance:{aiInvestmentPolicy:'mode_investment',aiMaxBuildingsPerYear:2}});
+      const shared = pass(false),fresh = pass(true);
+      modes[mode] = {same:shared.result === fresh.result,built:shared.built > 1,fewer:shared.most < fresh.most,
+        drew:shared.rng !== rng};
+      // A weighted draw reads the ruler for itself, once a county.
+      if (mode === 'first') modes[mode].reads = shared.most;
+    });
+    // Parameters the evaluator did not issue, or issued before an invalidation, are read again.
+    // Greed lifts the coin works to the score of the study, and the first entry wins a tie.
+    const s = JSON.parse(initial),entries = ['investment_coin','investment_study'].map(function (id) { return {id:id,order:10,profileId:null}; });
+    FB.mods.apply({balance:{aiInvestmentPolicy:'configured_investment'}});
+    FB.realmRulerCharacterSnapshot(s,rid).traits = [];
+    const old = P.parameters(s,rid,'investment');
+    FB.realmRulerCharacterSnapshot(s,rid).traits = ['greedy'];
+    function first(parameters) { return rank.call(P,s,rid,pid,entries,parameters)[0].id; }
+    const issued = first(old),unknown = first({}); P.invalidate();
+    const invalidated = first(old);
+    // A fort never reaches the site check of this list.
+    const canBuild = FB.aiCanBuildAt,fort = Object.keys(FBDATA.buildings).find(function (id) { return FBDATA.buildings[id].fort; });
+    let asked = 0; FB.aiCanBuildAt = function () { asked++; return true; };
+    let forts; try { forts = B.aiChoices(s,{kind:'realm',id:rid},pid,0,fort).length; } finally { FB.aiCanBuildAt = canBuild; }
+    return {modes:modes,issued:issued,unknown:unknown,invalidated:invalidated,fort:!!fort,forts:forts,asked:asked};
+  },ids);
+  expect(out.modes.first).toEqual({same:true,built:true,fewer:true,drew:false,reads:1});
+  expect(out.modes.weighted).toEqual({same:true,built:true,fewer:true,drew:true});
+  expect(out).toMatchObject({issued:'investment_study',unknown:'investment_coin',invalidated:'investment_coin',fort:true,forts:0,asked:0});
+});
+
 test('investment inputs discard a predecessor trait and aim after real succession',async function ({page},info) {
   await begin(page,info,'learned',true);
   const ids = await stage(page);

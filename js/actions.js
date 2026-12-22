@@ -12901,13 +12901,13 @@ window.FB = window.FB || {};
      holder-only special buildings last. Inside the annual realm pass, its
      candidate list is first narrowed by realm and county. */
   const rankBuildingPriorities = FB.aiDecisions.buildingPriorities;
-  FB.aiDecisions.buildingPriorities = function (state, realmId, pid, entries) {
+  FB.aiDecisions.buildingPriorities = function (state, realmId, pid, entries, parameters) {
     if (realmPass && realmPass.special && realmPass.state === state && realmId !== 'player') {
       if (!realmPass.source) realmPass.source = entries;
       if (entries === realmPass.source)
         entries = countyPassCandidates(state, pid, realmPassCandidates(state, realmId, entries));
     }
-    return holderOnlyLast(state, pid, rankBuildingPriorities.call(this, state, realmId, pid, entries));
+    return holderOnlyLast(state, pid, rankBuildingPriorities.call(this, state, realmId, pid, entries, parameters));
   };
 
   function realmLandmarkReady(state, rid, year) {

@@ -9119,6 +9119,7 @@ window.FB = window.FB || {};
       if (rid === 'player' || !realm || !realm.alive) continue;
       heldByRealm[rid] = FB.realmHeldCounties(state, rid).slice();
     }
+    const profiled = Object.create(null); // whether a building has profiles
     for (let ri = 0; ri < realmIds.length; ri++) {
       const rid = realmIds[ri];
       if (rid === 'player') continue;
@@ -9130,6 +9131,7 @@ window.FB = window.FB || {};
       if (reserves && (reserves[rid] === undefined || FB.treasuryAvailable(state, rid) <= reserves[rid])) continue;
       const reserveSeasons = FB.balanceFor(state, rid, 'realmReserveSeasons');
       const maxPerYear = FB.balanceFor(state,rid,'aiMaxBuildingsPerYear');
+      // Read once a realm: no purchase below changes its ruler, aim or policy.
       const investment = FB.aiDecisions.parameters(state,rid,'investment');
       if (civilianNet[rid] === undefined) {
         civilianNet[rid] = FB.treasuryCivilianNet(state, rid, snapshot && snapshot.rows && snapshot.rows[rid]) || 0;
@@ -9168,12 +9170,13 @@ window.FB = window.FB || {};
         const dev = (state.dev && state.dev[pid]) || 1;
 
         let chosen = null;
-        const priorities = FB.aiDecisions.buildingPriorities(state,rid,pid,buildingPriority);
+        const priorities = FB.aiDecisions.buildingPriorities(state,rid,pid,buildingPriority,investment);
         for (let bi = 0; bi < priorities.length; bi++) {
           const priority = priorities[bi], bid = priority.id;
-          if (FB.buildingProfiles.ids(bid).length) {
+          if (profiled[bid] === undefined) profiled[bid] = !!FB.buildingProfiles.ids(bid).length;
+          if (profiled[bid]) {
             for (let slot=0; slot<settlements.length; slot++) {
-              const options = FB.buildingProfiles.aiChoices(state,{kind:'realm',id:rid},pid,slot,bid).filter(function (q) {
+              const options = FB.buildingProfiles.aiChoices(state,{kind:'realm',id:rid},pid,slot,bid,investment).filter(function (q) {
                 return priority.profileId ? q.profileId === priority.profileId : !q.profileId ||
                   FBDATA.buildingProfiles[q.profileId].replace.aiBuildOrder === undefined;
               });

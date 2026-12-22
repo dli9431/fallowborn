@@ -182,10 +182,15 @@
     });
     return out;
   };
-  P.aiChoices = function (s,actor,pid,slot,buildingId) {
+  /* A pass over many sites may hand over the investment parameters it read for
+     the site's realm, as long as no ruler or policy changes in between. */
+  P.aiChoices = function (s,actor,pid,slot,buildingId,parameters) {
+    // A profile cannot turn its base building into a fort, or back.
+    var base = FBDATA.buildings[buildingId];
+    if (!base || base.fort) return [];
     var choices = [null].concat(P.ids(buildingId)).map(function (profileId) {
+      if (!FB.aiCanBuildAt(s,actor,pid,slot,buildingId,profileId)) return null;
       var d = P.definition(buildingId,profileId);
-      if (!d || d.fort || !FB.aiCanBuildAt(s,actor,pid,slot,buildingId,profileId)) return null;
       var realm = actor.kind === 'realm' ? actor.id : FB.settlementCountyHolder(s,pid);
       var cost = FB.buildCost(s,pid,buildingId,realm,profileId);
       var benefit = scalars.filter(function (k) { return ['aiBuildOrder','cost','upkeep','devMin'].indexOf(k) < 0; })
@@ -196,9 +201,9 @@
     // The ruler's preferences only rank what can be built.
     if (!choices.length) return choices;
     var realm = actor.kind === 'realm' ? actor.id : FB.settlementCountyHolder(s,pid);
-    var policy = FB.aiDecisions.resolve(s,realm,'investment'), preference = FB.aiDecisions.parameters(s,realm,'investment');
+    var preference = parameters || FB.aiDecisions.parameters(s,realm,'investment');
     choices.forEach(function (q) {
-      q.score = q.score*preference.profileScoreWeight+FB.aiDecisions.investmentDelta(s,realm,q.def,q.cost,policy,preference);
+      q.score = q.score*preference.profileScoreWeight+FB.aiDecisions.investmentDelta(s,realm,q.def,q.cost,null,preference);
     });
     return choices.sort(function (a,b) { return b.score-a.score || a.cost-b.cost || (String(a.profileId) < String(b.profileId) ? -1 : String(a.profileId) > String(b.profileId) ? 1 : 0); });
   };
