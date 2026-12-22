@@ -3,6 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'data/story_instances.js',
   'data/story_courts_476.js',
+  'js/ai_decisions.js', 'js/balance.js', 'data/ai_decisions.js', 'data/traits.js',
   'index.html', 'js/religion.js', 'js/model.js', 'js/authority.js', 'js/institutions.js',
   'js/actions.js', 'js/world.js', 'js/agency.js', 'js/politics.js', 'js/systems.js',
   'js/treasury.js', 'js/population.js', 'js/modifiers.js', 'js/events.js',
@@ -198,6 +199,100 @@ test('annual AI evaluation considers live local following and runs once per year
   expect(result).toEqual({ eligible:true, pure:true, preferred:'chalcedonian', decision:'chalcedonian',
     converted:true, zealPenalty:20, zealousPure:true,
     once:true, year:476, restoredOnce:true });
+});
+
+/* The yearly pass asks its gates without a quote. This holds it to the full
+   evaluation of every court and faith, on courts that differ in each gate. */
+test('the yearly pass picks the courts and faiths a full evaluation allows and quotes only after the draw', async function ({ page }, testInfo) {
+  await start476(page, testInfo);
+  await adultWesternCourt(page, 'homoian');
+  const result = await page.evaluate(function () {
+    const s = FB.state, B = FBDATA.balance, out = {};
+    const saved = { chance:B.rulerConversionAIChance, threshold:B.rulerConversionAIThreshold };
+    const apply = FB.applyRulerFaithConversion, evaluate = FB.rulerFaithConversionEvaluation;
+    const courts = Object.keys(s.realms).sort().filter(function (rid) {
+      return rid !== 'player' && s.realms[rid].alive && FB.realmRulerCharacterSnapshot(s, rid);
+    });
+    courts.forEach(function (rid) {
+      const c = FB.realmRulerCharacterSnapshot(s, rid);
+      c.born = s.realms[rid].ruler.born = s.date.year - 30;
+      c.traits = [];
+      FB.treasuryTransfer(s, null, rid, 500);
+    });
+    if (!s.rulerFaithDecisions) s.rulerFaithDecisions = { conversions:{} };
+    function allowed() {
+      return courts.map(function (rid) {
+        return { rid:rid, targets:FBDATA.rulerFaithTargets.map(function (target) {
+          return evaluate(s, rid, target);
+        }).filter(function (row) { return row.allowed; }).sort(function (a, b) {
+          return b.score - a.score || (a.quote.targetId < b.quote.targetId ? -1 : 1);
+        }).map(function (row) { return row.quote.targetId; }) };
+      }).filter(function (row) { return row.targets.length; });
+    }
+    /* No conversion is applied, so every court meets the same world. */
+    function year(chance) {
+      const quoted = [], chosen = [], before = JSON.stringify(s), start = FB.getRngState();
+      B.rulerConversionAIChance = chance;
+      FB.rulerFaithConversionEvaluation = function (state, rid, target) {
+        quoted.push(rid + '>' + target);
+        return evaluate.apply(FB, arguments);
+      };
+      FB.applyRulerFaithConversion = function (state, rid, target) { chosen.push(rid + '>' + target); return false; };
+      try { FB.religionYear(s); }
+      finally { FB.applyRulerFaithConversion = apply; FB.rulerFaithConversionEvaluation = evaluate; }
+      const end = FB.getRngState();
+      delete s.rulerFaithDecisions.lastAIYear;
+      FB.setRngState(start);
+      return { quoted:quoted.sort(), chosen:chosen, start:start, end:end, pure:before === JSON.stringify(s) };
+    }
+    function compare() {
+      const rows = allowed(), none = year(0), all = year(1), start = FB.getRngState();
+      rows.forEach(function () { FB.rng(); });
+      const drawn = FB.getRngState();
+      FB.setRngState(start);
+      const pairs = [];
+      rows.forEach(function (row) { row.targets.forEach(function (target) { pairs.push(row.rid + '>' + target); }); });
+      return { rows:rows, checks:{ unquoted:none.quoted.length === 0 && none.chosen.length === 0,
+        draws:none.end === drawn && all.end === drawn, pure:none.pure && all.pure,
+        quoted:JSON.stringify(all.quoted) === JSON.stringify(pairs.sort()),
+        chosen:JSON.stringify(all.chosen) === JSON.stringify(rows.map(function (row) { return row.rid + '>' + row.targets[0]; })) } };
+    }
+    function listed(rows, rid) { return rows.some(function (row) { return row.rid === rid; }); }
+    try {
+      const opening = compare(), ids = opening.rows.map(function (row) { return row.rid; });
+      out.opening = opening.checks;
+      out.count = ids.length;
+      s.realms[ids[0]].treasury.gold = 0;
+      const led = FB.realmRulerCharacterSnapshot(s, ids[1]);
+      s.rulerFaithDecisions.conversions[ids[1]] = { charId:led.id, generation:FB.realmRulerGeneration(s, ids[1]),
+        turn:s.turn, from:'nicene', to:'homoian' };
+      FB.realmRulerCharacterSnapshot(s, ids[2]).traits = ['zealous'];
+      const blocked = compare();
+      out.blocked = blocked.checks;
+      out.poor = listed(blocked.rows, ids[0]);
+      out.led = listed(blocked.rows, ids[1]);
+      // With the score out of the way only a spouse opens a court without followers.
+      B.rulerConversionAIThreshold = -100;
+      const lone = courts.find(function (rid) {
+        const row = evaluate(s, rid, 'nicene');
+        return row.quote.ok && row.quote.relation !== 'in_fold' && !row.allowed;
+      });
+      out.before = compare().checks;
+      const husband = FB.realmRulerCharacterSnapshot(s, lone);
+      const wife = FB.makeCharacter(s, { name:'Nicene consort', sex:'f', culture:'roman', religion:'nicene', born:s.date.year - 25 });
+      husband.spouseId = wife.id; wife.spouseId = husband.id;
+      const wed = compare();
+      out.wed = wed.checks;
+      out.spouse = wed.rows.some(function (row) { return row.rid === lone && row.targets.indexOf('nicene') >= 0; });
+      return out;
+    } finally {
+      B.rulerConversionAIChance = saved.chance; B.rulerConversionAIThreshold = saved.threshold;
+    }
+  });
+  const agrees = { unquoted:true, draws:true, pure:true, quoted:true, chosen:true };
+  expect(result.count).toBeGreaterThan(2);
+  expect(result).toMatchObject({ opening:agrees, blocked:agrees, poor:false, led:false,
+    before:agrees, wed:agrees, spouse:true });
 });
 
 test('church eligibility and public-faith authoring reject lay, child and malformed candidates', async function ({ page }, testInfo) {

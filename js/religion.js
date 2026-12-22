@@ -54,9 +54,10 @@ window.FB = window.FB || {};
     if (memo) memo.bishops[faith] = out.map(function (b) { return Object.assign({}, b); });
     return out;
   }
-  function share(s, pid, faith, excluded) {
+  function share(s, pid, faith, excluded) { return shareOf(s, FB.countyCommunities(s, pid), faith, excluded); }
+  function shareOf(s, communities, faith, excluded) {
     let total = 0, matching = 0;
-    FB.countyCommunities(s, pid).forEach(function (row) {
+    communities.forEach(function (row) {
       total += row.count;
       if (FB.faithInFold(s, row.religion, faith) && (!excluded || !FB.faithInFold(s, row.religion, excluded))) matching += row.count;
     });
@@ -424,12 +425,26 @@ window.FB = window.FB || {};
     return faults.length || !authored ? faults : FB.schema.faults(authored, rowsSpec(true), path);
   };
 
+  /* Three gates of the quote below, which willingTargets also asks alone. */
+  function targetAvailable(s, target) {
+    return FB.faithAvailable(target, s) && FB.faithAvailable(target, s, RULER);
+  }
+  function alreadyLed(s, rid, charId, generation) {
+    const prior = s.rulerFaithDecisions && s.rulerFaithDecisions.conversions && s.rulerFaithDecisions.conversions[rid];
+    return !!prior && prior.charId === charId && prior.generation === generation;
+  }
+  function relationPrice(relation) {
+    const keys = { in_fold:'faithConversionInFoldMult', schismatic:'faithConversionSchismaticMult', foreign:'faithConversionForeignMult', hostile:'faithConversionHostileMult' };
+    return keys[relation] ? balance(keys[relation], 1) : 1;
+  }
+  function courtGold(mult) { return Math.ceil(balance('rulerConversionAIGold', 60) * mult); }
+
   FB.rulerFaithConversionStatus = function (s, rid, target) {
     const r = s && s.realms && s.realms[rid], c = r && ruler(s, rid);
     const dated = courtRows(s, rid).some(function (open) { return open.target === target; });
     const out = { ok:false, reason:dated ? courtReason(s, rid) : rulerReason(s, rid, 'ruler_conversion'), rulerDecision:true,
       realmId:rid, charId:c && c.id || null, generation:r && FB.realmRulerGeneration(s, rid) || 0,
-      kind:'faith', scope:'realm', targetId:target, targetValid:FB.faithAvailable(target, s) && FB.faithAvailable(target, s, RULER),
+      kind:'faith', scope:'realm', targetId:target, targetValid:targetAvailable(s, target),
       from:r && r.religion || c && c.religion || null, relation:null, relationMult:1,
       pietyCost:0, prestigeCost:0, goldCost:0, popularOpinion:0, foldStanding:balance('faithConversionRealmRealmStanding', -25),
       vassalStanding:balance('faithConversionVassalStanding', -35), oldFoldRealmIds:[], vassalIds:[],
@@ -438,8 +453,7 @@ window.FB = window.FB || {};
     if (!out.targetValid || !dated && (FBDATA.rulerFaithTargets || []).indexOf(target) < 0)
       out.reason = out.reason || FB.T('That faith is not available for a public ruler conversion.');
     if (!out.reason && target === out.from) out.reason = FB.T('The realm already confesses that faith.');
-    const prior = s.rulerFaithDecisions && s.rulerFaithDecisions.conversions && s.rulerFaithDecisions.conversions[rid];
-    if (!out.reason && (prior && prior.charId === out.charId && prior.generation === out.generation ||
+    if (!out.reason && (alreadyLed(s, rid, out.charId, out.generation) ||
         rid === 'player' && s.player.realmFaithConversion && s.player.realmFaithConversion.charId === out.charId))
       out.reason = FB.T('This ruler has already led the realm to a new faith.');
     if (rid === 'player') {
@@ -454,12 +468,11 @@ window.FB = window.FB || {};
     }
     if (out.targetValid && out.from) {
       out.relation = FB.faithRelation(s, out.from, target);
-      const keys = { in_fold:'faithConversionInFoldMult', schismatic:'faithConversionSchismaticMult', foreign:'faithConversionForeignMult', hostile:'faithConversionHostileMult' };
-      out.relationMult = keys[out.relation] ? balance(keys[out.relation], 1) : 1;
+      out.relationMult = relationPrice(out.relation);
       if (rid === 'player') {
         out.pietyCost = Math.ceil(balance('faithConversionRealmPiety', 600) * out.relationMult);
         out.prestigeCost = Math.ceil(balance('faithConversionRealmPrestige', 400) * out.relationMult);
-      } else out.goldCost = Math.ceil(balance('rulerConversionAIGold', 60) * out.relationMult);
+      } else out.goldCost = courtGold(out.relationMult);
       out.householdIds = court(s, rid).map(function (member) { return member.id; });
       if (c && out.householdIds.indexOf(c.id) < 0) out.householdIds.unshift(c.id);
       Object.assign(out, courtTerms(s, rid, out.from, target, FB.realmHeldCounties(s, rid)));
@@ -558,16 +571,59 @@ window.FB = window.FB || {};
       total += n; next += n * row.targetShare; old += n * row.oldShare;
     });
     const targetShare = total ? next / total : 0;
-    const spouse = c && FB.spousesSnapshot(s, c).some(function (person) { return FB.faithInFold(s, person.religion, target); });
-    const policy = FB.aiDecisions.parameters(s,rid,'religion');
-    const score = Math.round(policy.conversionShareWeight*(targetShare-(total ? old/total : 0)))+
-      (q.bishops.length ? policy.conversionBishopWeight : 0)+(spouse ? policy.conversionSpouseWeight : 0)-FB.traitMechanic(c,'conversionResistance',true);
+    const spouse = c && spouseFollows(s, c, target);
+    const score = professionScore(s, rid, c, targetShare - (total ? old/total : 0), q.bishops.length, spouse);
     return { allowed:q.ok && q.relation !== 'in_fold' && (targetShare >= FB.balanceFor(s,rid,'rulerConversionAIMinShare') || spouse) &&
       score >= FB.balanceFor(s,rid,'rulerConversionAIThreshold'), score:score, targetShare:targetShare, quote:q };
   };
+  function spouseFollows(s, c, target) {
+    return FB.spousesSnapshot(s, c).some(function (person) { return FB.faithInFold(s, person.religion, target); });
+  }
+  function professionScore(s, rid, c, gain, bishop, spouse) {
+    const policy = FB.aiDecisions.parameters(s,rid,'religion');
+    return Math.round(policy.conversionShareWeight*gain)+
+      (bishop ? policy.conversionBishopWeight : 0)+(spouse ? policy.conversionSpouseWeight : 0)-FB.traitMechanic(c,'conversionResistance',true);
+  }
+  /* The listed faiths an evaluation would allow one AI court, without its
+     quote. The caller has asked rulerReason. Every gate of the quote and of
+     the evaluation is asked here too, the cheapest first, and the shares are
+     summed in the same order, so both always agree. */
+  function willingTargets(s, rid, targets) {
+    const c = ruler(s, rid), from = s.realms[rid].religion || c.religion;
+    if (!from) return targets.filter(function (target) { return FB.rulerFaithConversionEvaluation(s, rid, target).allowed; });
+    if (alreadyLed(s, rid, c.id, FB.realmRulerGeneration(s, rid) || 0)) return [];
+    const funds = FB.treasuryAvailable(s, rid), memo = pass(s);
+    const open = targets.filter(function (target) {
+      if (target === from) return false;
+      const relation = FB.faithRelation(s, from, target);
+      if (relation === 'in_fold' || funds < courtGold(relationPrice(relation))) return false;
+      if (!own(memo.available, target)) memo.available[target] = targetAvailable(s, target);
+      return memo.available[target];
+    });
+    if (!open.length) return open;
+    let total = 0;
+    const counties = FB.realmHeldCounties(s, rid).map(function (pid) {
+      const communities = FB.countyCommunities(s, pid);
+      const count = communities.reduce(function (sum, cohort) { return sum + cohort.count; }, 0);
+      total += count;
+      return { communities:communities, count:count };
+    });
+    function following(faith, excluded) {
+      const people = counties.reduce(function (sum, row) {
+        return sum + row.count * shareOf(s, row.communities, faith, excluded);
+      }, 0);
+      return total ? people / total : 0;
+    }
+    const least = FB.balanceFor(s,rid,'rulerConversionAIMinShare'), threshold = FB.balanceFor(s,rid,'rulerConversionAIThreshold');
+    return open.filter(function (target) {
+      const next = following(target), spouse = spouseFollows(s, c, target);
+      return (next >= least || spouse) &&
+        professionScore(s, rid, c, next - following(from, target), bishops(s, target).length, spouse) >= threshold;
+    });
+  }
   function freshPass(s) {
     passMemo = { state:s, bishops:Object.create(null), offices:null, rows:null,
-      faiths:Object.create(null), strength:Object.create(null) };
+      faiths:Object.create(null), strength:Object.create(null), available:Object.create(null) };
   }
   /* One court's yearly decision among its dated faiths. The campaign's seed,
      the year and the ruler fix the draw, and the shared stream never moves. */
@@ -632,12 +688,14 @@ window.FB = window.FB || {};
   function listedYear(s) {
     Object.keys(s.realms).sort().forEach(function (rid) {
       if (rid === 'player' || rulerReason(s, rid, 'ruler_conversion')) return;
-      const options = (FBDATA.rulerFaithTargets || []).map(function (target) {
-        return FB.rulerFaithConversionEvaluation(s, rid, target);
-      }).filter(function (q) { return q.allowed; }).sort(function (a, b) {
-        return b.score - a.score || (a.quote.targetId < b.quote.targetId ? -1 : 1);
-      });
-      if (options.length && FB.rng() < FB.balanceFor(s,rid,'rulerConversionAIChance')) {
+      const targets = willingTargets(s, rid, FBDATA.rulerFaithTargets || []);
+      // A quote is only drawn up for a court whose yearly draw succeeds.
+      if (targets.length && FB.rng() < FB.balanceFor(s,rid,'rulerConversionAIChance')) {
+        const options = targets.map(function (target) {
+          return FB.rulerFaithConversionEvaluation(s, rid, target);
+        }).sort(function (a, b) {
+          return b.score - a.score || (a.quote.targetId < b.quote.targetId ? -1 : 1);
+        });
         const best = chooseFaith(s, rid, options);
         if (!best) return;
         FB.applyRulerFaithConversion(s, rid, best.targetId, best);
