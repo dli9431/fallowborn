@@ -11,7 +11,7 @@ dependsOnRuntime(__filename,[
   'index.html','data/starts_alexander_1241.js','data/story_alexander_1241.js','data/bookmark_1241_alexander.js',
   'data/story_ruler_agendas_1241.js','data/bookmark_1241_frederick.js','data/bookmark_1241.js',
   'data/bookmark_1241_scaffold_a.js','data/bookmark_1241_scaffold_b.js',
-  'data/bookmark_1241_scaffold_c.js','data/bookmark_1241_scaffold_d.js',
+  'data/bookmark_1241_scaffold_c.js','data/bookmark_1241_scaffold_d.js','data/realm_names_starts.js',
   'data/travel.js','data/events_travel.js','data/starts.js','data/story_instances.js',
   'data/settlements.js','data/settlements_real.js','data/government_rollout.js','data/eras.js',
   'js/starts.js','js/main.js','js/world.js','js/model.js','js/util.js','js/travel.js',
@@ -57,11 +57,18 @@ test('only the fresh revision offers Alexander and preserves all earlier familie
         head:FBDATA.settlementLayouts[b.settlementLayout].rostov[0].site,valid:FB.validateBookmark(b)};
     });
     const layouts=FBDATA.settlementLayouts;
+    // The current world names some realms for their people or region. The names
+    // are the only field that may differ from the earlier revision.
+    const renamed=[],kept=[];
+    fresh.realms.forEach(function (r) {
+      const previous=old.realms.find(function (row) {return row.id===r.id;});
+      if (!previous) return;
+      if (previous.name!==r.name) renamed.push(r.id);
+      kept.push(Object.assign({},r,{name:previous.name}));
+    });
     return {revision:fresh.revision,valid:FB.validateBookmark(fresh),prior:prior,
       identity:[p.person.id,p.person.born,p.person.homeProvinceId],household:p.household.map(function (m) {return m.id;}),
-      unchanged:JSON.stringify(old.realms)===JSON.stringify(fresh.realms.filter(function (r) {
-        return old.realms.some(function (previous) {return previous.id===r.id;});
-      })),
+      unchanged:JSON.stringify(old.realms)===JSON.stringify(kept),renamed:renamed.sort(),
       ravenna:JSON.stringify(layouts[old.settlementLayout].ravenna)===JSON.stringify(layouts[fresh.settlementLayout].ravenna),
       oldDetached:layouts[old.settlementLayout]!==layouts[fresh.settlementLayout],
       oldSlots:JSON.stringify(layouts[old.settlementLayout].rostov)===JSON.stringify(layouts[fresh.settlementLayout].rostov.slice(1)),
@@ -71,6 +78,9 @@ test('only the fresh revision offers Alexander and preserves all earlier familie
   expect(result).toEqual({revision:'church_rulers_v1',valid:[],prior:['baseline','royal_households_v2','frederick_v2'].map(function (id) {
     return {id:id,excluded:true,offered:false,head:'rostov_head',valid:[]};
   }),identity:['alexander',1221,'rostov'],household:['alexander','feodosia','alexander_wife'],unchanged:true,
+    renamed:['alan_local_1241','arabia_interior_1241','finland_local_1241','iran_west_local_1241','jenne_households_1241',
+      'karelia_local_1241','kumbi_local_1241','livonian_local_1241','prussian_local_1241','sevilla_local_1241',
+      'siwa_households_1241','steppe_local_1241'],
     ravenna:true,oldDetached:true,oldSlots:true,locations:[true,false,false],pure:true});
 });
 
