@@ -723,13 +723,14 @@ test('ruler lookups inside one day match plain ones and follow a new delegate an
   const rid = await start(page, testInfo);
   const opening = await page.evaluate(function () {
     const s = FB.state, M = FB.mobile, custody = FB.justiceCustodyOf, day = {}, me = s.chars[s.player.charId];
-    // The opening may hold no one but rulers and the player.
-    FB.makeCharacter(s, { name:'Common Person', station:1, born:s.date.year - 30,
+    // Someone free to lead, whoever the opening holds.
+    const common = FB.makeCharacter(s, { name:'Common Person', station:1, born:s.date.year - 30,
       culture:me.culture, religion:me.religion, traits:[] });
     const living = Object.keys(s.chars).filter(function (id) { return !s.chars[id].dead; });
+    // One who rules nothing is answered with null or undefined.
     function read(token, ids) {
       FB.dayRead = token;
-      try { return ids.map(function (id) { return FB.realmIdForRulerCharacter(s, id); }); }
+      try { return ids.map(function (id) { return FB.realmIdForRulerCharacter(s, id) || null; }); }
       finally { FB.dayRead = null; }
     }
     const before = JSON.stringify(s), plain = read(null, living), inside = read(day, living);
@@ -747,14 +748,14 @@ test('ruler lookups inside one day match plain ones and follow a new delegate an
       finally { row.leaderId = leader.id; }
     });
     const row = coalition && M.row(s, coalition), old = row && row.leaderId;
-    const next = row && strangers.find(function (id) { return !s.chars[id].captive && !s.chars[id].exiled; });
+    const next = common.id;
     let moved = null;
     if (row) {
       try { row.leaderId = next; moved = [read(day, [old, next]), read(null, [old, next])]; }
       finally { row.leaderId = old; }
     }
     window.__lookupDay = day;
-    return { same:JSON.stringify(plain) === JSON.stringify(inside), pure:pure, strangers:strangers.length > 0,
+    return { same:JSON.stringify(plain) === JSON.stringify(inside), pure:pure, strangers:strangers.indexOf(common.id) >= 0,
       rulers:plain.some(Boolean), checks:checks, coalition:coalition, moved:moved,
       player:read(day, [s.player.charId])[0] };
   });
