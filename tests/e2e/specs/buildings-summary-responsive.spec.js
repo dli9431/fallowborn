@@ -235,6 +235,8 @@ test('settlements without buildings are counted in one line instead of taking a 
     FB.invalidateBuildingIndex(FB.state, target.pid);
     FB.ui.refresh();
   }, { pid:setup.pid, slot:setup.sites[1].settlement });
+  // A refresh draws on the next frame; the sheet closes after the row has left.
+  await expect(summary.locator('.bldprov')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
   await expect(summary.locator('.bldprov')).toHaveCount(1);

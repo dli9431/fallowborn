@@ -1,14 +1,14 @@
 {
-  "total": 5517,
+  "total": 5516,
   "categories": {
-    "builtin_content_binding": 133,
+    "builtin_content_binding": 135,
     "builtin_event": 222,
-    "builtin_handler": 629,
+    "builtin_handler": 630,
     "builtin_strategy": 1,
     "effect_ledger": 89,
     "legacy_default": 57,
     "presentation_token": 114,
-    "protocol_enum": 2169,
+    "protocol_enum": 2165,
     "saved_identity": 56,
     "schema_token_collision": 1523,
     "system_capability": 282,
