@@ -55,12 +55,19 @@ const STEPPE_CAMP = JSON.stringify({
   ]
 });
 
+/* The recorded owned deeds of one start: the baseline, then each changes file
+   in card order, where null removes a deed and a record replaces it. */
 function baselineDeeds(date, scenario) {
-  const file = path.join(BASELINE_DIRECTORY, 'baseline-' + date + '.json');
-  const list = JSON.parse(fs.readFileSync(file, 'utf8')).lists['start:' + date + ':' + scenario];
+  const key = 'start:' + date + ':' + scenario;
+  function lists(name) { return JSON.parse(fs.readFileSync(path.join(BASELINE_DIRECTORY, name), 'utf8')).lists; }
+  const list = lists('baseline-' + date + '.json')[key];
   if (!list) throw new Error('No recorded list for ' + date + ' ' + scenario);
+  const deeds = Object.assign({}, list.deeds);
+  fs.readdirSync(BASELINE_DIRECTORY).filter(function (name) { return /^changes-.+\.json$/.test(name); })
+    .sort(function (a, b) { return a.localeCompare(b, 'en', { numeric:true, sensitivity:'base' }); })
+    .forEach(function (name) { Object.assign(deeds, (lists(name)[key] || {}).deeds); });
   const out = {};
-  OWNED.forEach(function (id) { if (list.deeds[id]) out[id] = list.deeds[id]; });
+  OWNED.forEach(function (id) { if (deeds[id]) out[id] = deeds[id]; });
   return out;
 }
 

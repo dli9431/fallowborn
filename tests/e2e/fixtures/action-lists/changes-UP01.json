@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "card": "UP01",
+  "lists": {
+    "start:451:farmer_451": { "deeds": { "city_dealings": null } },
+    "start:476:cleric_476": { "deeds": { "city_dealings": null } },
+    "start:476:craftsman_476": { "deeds": { "city_dealings": null } },
+    "start:476:farmer_476": { "deeds": { "city_dealings": null } },
+    "start:476:oghur_leader_476": { "deeds": { "city_dealings": null } },
+    "start:476:saragur_leader_476": { "deeds": { "city_dealings": null } },
+    "start:493:craftsman_493": { "deeds": { "city_dealings": null } },
+    "start:711:apprentice": { "deeds": { "city_dealings": null } },
+    "start:711:baron": { "deeds": { "city_dealings": null } },
+    "start:711:crossing_soldier_711": { "deeds": { "city_dealings": null } },
+    "start:711:farmer": { "deeds": { "city_dealings": null } },
+    "start:711:knight": { "deeds": { "city_dealings": null } },
+    "start:711:monk": { "deeds": { "city_dealings": null } },
+    "start:711:serf": { "deeds": { "city_dealings": null } },
+    "start:711:soldier": { "deeds": { "city_dealings": null } },
+    "start:711:tariq_711": { "deeds": { "city_dealings": null } }
+  }
+}
