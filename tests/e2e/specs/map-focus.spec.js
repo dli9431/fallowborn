@@ -87,6 +87,64 @@ test('map focus preserves member colors and shades only land outside the group',
     expect(result.outsideChannels[1]).toBeLessThan(result.outsideChannels[2]);
   });
 
+test('the home county takes its double border when selected and after Center on home, until another choice',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const M = FB.map, T = FB.mapTiles, w = FB.world, home = M.playerProv, out = {};
+      const other = w.provs.filter(function (p) { return !p.wasteland && p.id !== home; })[0].id;
+      const flag = FBDATA.mapLook.home;
+      FB.game.setPaused(true);
+      // the flag-colored lines one frame strokes along the home county's edges, widest first
+      function lines() {
+        const paths = [FB.provinceShape(home), FB.provinceOutline(home)], seen = [], ctx = M.ctx;
+        ctx.stroke = function (path) {
+          const color = String(ctx.strokeStyle);
+          if (path && (color === flag.cloth || color === flag.pole)) {
+            seen.push([color === flag.cloth ? 'cloth' : 'pole', ctx.lineWidth, paths.indexOf(path) >= 0]);
+          }
+          return CanvasRenderingContext2D.prototype.stroke.apply(ctx, arguments);
+        };
+        try { M.render(); } finally { delete ctx.stroke; }
+        return { kinds:seen.map(function (row) { return row[0]; }), onHome:seen.every(function (row) { return row[2]; }),
+          narrowing:seen.every(function (row, i) { return !i || row[1] < seen[i - 1][1]; }) };
+      }
+      M.select(null);
+      M.centerOn(home, 12, true);
+      out.none = lines().kinds;
+      M.select(other);
+      out.other = lines().kinds;
+      M.select(home);
+      out.selected = lines();
+      M.select(other);
+      document.getElementById('btn-home').click();
+      out.button = lines();
+      out.kept = M.selected === other;
+      M.select(other); // a refresh selects the same county again
+      out.refreshed = M.homeBorderShown();
+      M.select(null);
+      out.changed = M.homeBorderShown();
+      M.centerHome();
+      out.unselected = lines().kinds;
+      const tiles = T.enabled;
+      T.setEnabled(true);
+      try { out.tiled = lines(); } finally { T.setEnabled(tiles); }
+      M.playerProv = null; // an observer has no home
+      out.homeless = M.homeBorderShown();
+      M.playerProv = home;
+      return out;
+    });
+    const border = { kinds:['pole', 'cloth', 'pole'], onHome:true, narrowing:true };
+    expect(result).toEqual({ none:[], other:[], selected:border, button:border, kept:true, refreshed:true,
+      changed:false, unselected:border.kinds, tiled:border, homeless:false });
+
+    // a tap on the map ends it
+    await page.evaluate(function () { FB.map.centerHome(); });
+    expect(await page.evaluate(function () { return FB.map.homeMarked; })).toBe(true);
+    const box = await page.locator('#map').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    expect(await page.evaluate(function () { return FB.map.homeMarked; })).toBe(false);
+  });
+
 test('a selected realm shows the land of its enemies in red, a rebel vassal’s too, until the war ends',
   async function ({ page }) {
     const setup = await page.evaluate(function () {
@@ -211,6 +269,7 @@ test('Self rank shows demesne details and Settings changes text and map presenta
     await page.locator('#m-settings').click();
     await expect(page.getByRole('heading', { name:'Settings', exact:true }))
       .toBeVisible();
+    await page.locator('#settings-tab-display').click();
     await expect(page.locator('#set-main-text-color-change')).toBeVisible();
     await expect(page.locator('#set-main-text-color')).toHaveValue('#f2eadb');
     await expect(page.locator('body'))
@@ -272,12 +331,13 @@ test('Self rank shows demesne details and Settings changes text and map presenta
       deedsColor:'rgb(215, 240, 255)'
     });
 
+    await page.locator('#settings-tab-map').click();
     await expect(page.locator('#set-realm-highlight-change')).toBeVisible();
     await expect(page.locator('#gm-body')).toHaveCSS('padding-right', '10px');
     // a checkbox at the left edge keeps clear of where the sheet is clipped
     expect(await page.evaluate(function () {
       const edge = document.getElementById('gm-body').getBoundingClientRect().left;
-      return Math.min.apply(null, Array.from(document.querySelectorAll('#gm-body .autorow input'), function (box) {
+      return Math.min.apply(null, Array.from(document.querySelectorAll('#gm-body [role="tabpanel"]:not([hidden]) input[type="checkbox"]'), function (box) {
         return box.getBoundingClientRect().left - edge;
       }));
     })).toBeGreaterThanOrEqual(3);
@@ -377,6 +437,7 @@ test('Self rank shows demesne details and Settings changes text and map presenta
         return FB.game.uiPrefs.realmHighlightColor;
       });
     }).toBe('#e8dec4');
+    await page.locator('#settings-tab-display').click();
     await page.locator('#set-main-text-color-reset').click();
     await expect.poll(function () {
       return page.evaluate(function () {

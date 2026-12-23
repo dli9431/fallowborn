@@ -85,8 +85,9 @@ FBDATA.figurePoses = {
     anchor:{ side:'left', x:-.14, y:-.16, angle:0 } },
   /* A work tool held upright at the right side, the elbow back at the side
      and the forearm forward, so the wrist is seen end on behind the fist
-     and the sleeve's opening faces the viewer; tools names the item art
-     kind drawn for each career role. */
+     and the sleeve's opening faces the viewer; tools names the usual tool
+     of each career role. The figure draws only the item equipped, so the
+     rule row below asks for a tool in hand. */
   holdingTool:{
     arms:{
       right:{ wrist:{ at:'waist', x:.8, y:.14, z:.5, female:{ x:.74 } }, swivel:90, hand:'holding' },
@@ -108,7 +109,9 @@ FBDATA.figurePoses = {
     anchor:{ side:'right', x:.02, y:-.14, angle:0 }, uprightGrip:true },
 
   /* Rule rows. Anyone may stand relaxed; the other rows lean a figure
-     toward the pose its station, work, age and carried items suggest. */
+     toward the pose its station, work, age and carried items suggest. A
+     row whose pose closes a hand on an item names the item kinds in hand,
+     so an empty hand never grips the air. */
   ruleRelaxed:{ select:'relaxed', weight:4 },
   ruleBeltFree:{ select:'handOnBelt', weight:3, tier:{ min:1 }, stages:['adult', 'elder'] },
   ruleBeltLord:{ select:'handOnBelt', weight:5, tier:{ min:3 }, stages:['youth', 'adult', 'elder'] },
@@ -120,7 +123,8 @@ FBDATA.figurePoses = {
   ruleBook:{ select:'holdingBook', weight:10, roles:['clergy', 'cloister', 'learned'],
     stages:['youth', 'adult', 'elder'], hand:['book'] },
   ruleTool:{ select:'holdingTool', weight:6, roles:['labor', 'craft', 'trading'], tier:{ max:2 },
-    stages:['youth', 'adult', 'elder'] },
+    stages:['youth', 'adult', 'elder'],
+    hand:['spade', 'crook', 'peel', 'hook', 'sickle', 'billhook', 'tally'] },
   ruleWeapon:{ select:'holdingWeapon', weight:8, roles:['arms'], stages:['youth', 'adult', 'elder'],
     hand:['sword', 'seax', 'dagger', 'axe', 'mace', 'spear', 'bow', 'crossbow', 'handgun'] },
   /* ----- end selected poses ----- */

@@ -163,13 +163,22 @@
       { realm:realm.name,ruler:headPerson ? FB.fullName(headPerson) : realm.ruler.name })) + '</p>';
     var ending = endingText(s,ob.ending);
     html += SH.reviewFactsCard(null,(headPerson ? personRow(headPerson,FB.T('Present ruler'),'civic-ruler') : '') +
-      kv(FB.T('Proposed by'),proposerText(s,who)) + (who.allowed && ending ? kv(FB.T('Ends on adoption'),ending) : ''),' data-civic-proposer');
+      (who.allowed ? kv(FB.T('Proposed by'),proposerText(s,who)) + (ending ? kv(FB.T('Ends on adoption'),ending) : '') :
+        '<p class="progressnote warnote">' + esc(reason('proposer')) + '</p>'),' data-civic-proposer');
     var duties = '';
     if (ob.atWar) duties += ob.enemies.length ? ob.enemies.map(function (id) { return kv(FB.T('War'),FB.T('War with {realm}',{ realm:realmName(s,id) })); }).join('') :
       kv(FB.T('War'),FB.T('A war is under way'));
-    ob.appointments.forEach(function (a,i) {
+    // One row per person, naming every office they hold from this court.
+    var holders = [];
+    ob.appointments.forEach(function (a) {
       var office = FB.officeText(s,a.officeId,'name'), c = a.holder.kind === 'character' && s.chars[a.holder.id];
-      duties += c ? personRow(c,FB.T('Appointed by this court as {office}',{ office:office }),'civic-holder-' + i) : kv(FB.T('Public appointment'),office);
+      if (!c) { duties += kv(FB.T('Public appointment'),office); return; }
+      var row = holders.filter(function (x) { return x.person === c; })[0];
+      if (!row) holders.push(row = { person:c,offices:[] });
+      if (row.offices.indexOf(office) < 0) row.offices.push(office);
+    });
+    holders.forEach(function (row,i) {
+      duties += personRow(row.person,FB.T('Appointed by this court as {office}',{ office:row.offices.join(', ') }),'civic-holder-' + i);
     });
     ob.contracts.forEach(function (a) { duties += kv(FB.T('Service contract'),realmName(s,a.patronRealmId === rid ? a.federateRealmId : a.patronRealmId)); });
     if (duties) html += SH.reviewFactsCard(FB.T('Must end first'),duties,' data-civic-obligations');

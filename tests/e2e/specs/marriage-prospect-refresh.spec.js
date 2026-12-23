@@ -462,6 +462,30 @@ test('Seek a match draws only live culture-faith pairs and raises mixed proposal
     await expect(peerCard.locator('.settcard-details')).toBeVisible();
   });
 
+test('Seeking a Match says a Standing every suitor asks for once', async function ({ page }) {
+  const cards = await page.evaluate(function () {
+    const threshold = FB.courtshipStandingThreshold;
+    FB.courtshipStandingThreshold = function () { return 40; };
+    try { FB.ui.showSuitorPicker(); } finally { FB.courtshipStandingThreshold = threshold; }
+    return document.querySelectorAll('[data-suitor-card]').length;
+  });
+  expect(cards).toBeGreaterThan(1);
+  await expect(page.locator('[data-suitor-threshold]')).toHaveText('Each one requires +40 Standing.');
+  await expect(page.locator('[data-suitor-card]').filter({ hasText:'Requires +' })).toHaveCount(0);
+
+  await page.evaluate(function () {
+    const threshold = FB.courtshipStandingThreshold;
+    let next = 40;
+    const byId = {};
+    FB.courtshipStandingThreshold = function (state, person) {
+      return byId[person.id] || (byId[person.id] = next += 5);
+    };
+    try { FB.ui.showSuitorPicker(); } finally { FB.courtshipStandingThreshold = threshold; }
+  });
+  await expect(page.locator('[data-suitor-threshold]')).toHaveCount(0);
+  await expect(page.locator('[data-suitor-card]').filter({ hasText:'Requires +' })).toHaveCount(cards);
+});
+
 test('age forty adds a fourth adult prospect without capping older age bands',
   async function ({ page }) {
     const prospects = await page.evaluate(function () {

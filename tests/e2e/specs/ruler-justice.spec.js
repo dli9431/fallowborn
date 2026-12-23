@@ -674,7 +674,7 @@ test('justice groups noble house members by recorded realm rank without granting
     expect(await card.evaluate(function (node) { return node.closest('[data-justice-tier]').dataset.justiceTier; }))
       .toBe(['5', '4', '3'][i]);
     await expect(card.locator('.justice-person-title')).toHaveText(
-      i === 0 ? 'House of ' + result.duchy : i === 1 ? 'House of ' + result.county : 'Noble');
+      i === 0 ? 'Ruling family of ' + result.duchy : i === 1 ? 'Ruling family of ' + result.county : 'Noble');
   }
 });
 

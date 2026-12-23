@@ -766,6 +766,18 @@ test('alliance offers use their displayed final chance and retain diplomatic gat
   expect(setup.ceiling).toBe(0.9);
   expect(setup.gates).toEqual([true, true, true, true, true]);
   await expect(page.locator('[data-alliance-offer="' + setup.rid + '"]')).toContainText(String(Math.round(setup.chance * 100)) + '%');
+  await expect(page.locator('[data-envoy-rank]')).toHaveCount(0);
+  // Below royal rank the alliance refusal stands once at the top, and the pact offers stay.
+  await page.evaluate(function () {
+    const realm = FB.state.realms.player, rank = realm.rank;
+    realm.rank = 1;
+    FB.ui.showEnvoys(window.allianceTestRealm);
+    realm.rank = rank;
+  });
+  await expect(page.locator('[data-envoy-rank]')).toHaveCount(1);
+  await expect(page.locator('[data-alliance-offer]')).toHaveCount(0);
+  await expect(page.locator('[data-envoy="' + setup.rid + '"]')).toHaveCount(1);
+  await expect(page.locator('[data-envoy-realm="' + setup.rid + '"] [data-envoy-marriages]')).toBeVisible();
   const resolution = await page.evaluate(function () {
     const s = FB.state, rid = window.allianceTestRealm;
     const original = FB.chance;

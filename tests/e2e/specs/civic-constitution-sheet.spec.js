@@ -92,6 +92,9 @@ test('a commoner and a household servant are refused; a castellan adopts and a l
   await page.locator('#civic-conversion-continue').click();
   await expect(page.locator('#civic-conversion-review')).toBeDisabled();
   await expect(page.locator('#civic-conversion-review')).toContainText('Only the court’s ruler or one of its officeholders may propose a constitution.');
+  // Without a proposer the rule stands as a warning, not as the name of one.
+  await expect(page.locator('[data-civic-proposer] .warnote')).toHaveText('Only the court’s ruler or one of its officeholders may propose a constitution.');
+  await expect(page.locator('[data-civic-proposer]')).not.toContainText('Proposed by');
   await page.evaluate(function (k) { FB.state.player.castellany = k; FB.ui.showCivicConstitution('fixture_old_court'); }, saved);
   await page.locator('#civic-conversion-review').click();
   await page.locator('#civic-convert').click();
@@ -123,6 +126,23 @@ test('an appointed officer adopts once and a refused or stale confirmation ends 
   await expect(page.locator('[data-civic-obligations]')).toContainText(other.name);
   await expect(page.locator('#civic-conversion-review')).toBeDisabled();
   await expect(page.locator('#civic-conversion-review')).toContainText('The appointment of ' + other.name + ' as Judicial vicar must end first.');
+
+  // A person with two offices from this court is one row naming both.
+  const second = await page.evaluate(function (input) {
+    const s = FB.state, first = s.authority.appointments.find(function (a) { return a.id === input.first; });
+    const copy = JSON.parse(JSON.stringify(first));
+    copy.id = 'fixture_second_office'; copy.officeId = 'defensor_civitatis';
+    s.authority.appointments.push(copy);
+    FB.ui.showCivicConstitution(input.oldId);
+    return FB.officeText(s, 'defensor_civitatis', 'name');
+  }, { first:other.id, oldId:ids.oldId });
+  const holder = page.locator('[data-civic-obligations] .review-person').filter({ hasText:other.name });
+  await expect(holder).toHaveCount(1);
+  await expect(holder).toContainText('Judicial vicar, ' + second);
+  await page.evaluate(function () {
+    const a = FB.state.authority;
+    a.appointments = a.appointments.filter(function (row) { return row.id !== 'fixture_second_office'; });
+  });
   expect(await page.evaluate(function (ids) {
     return FB.state.authority.appointments.filter(function (a) { return a.id === ids.office; })[0].status;
   }, ids)).toBe('active');

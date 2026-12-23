@@ -515,7 +515,8 @@ The map Home control zooms Counts and lower ranks to settlement detail. Counts
 center on their home county; lower ranks center on their exact home settlement,
 falling back to the county at the same detail level if its anchor is unavailable.
 An already closer zoom is preserved. Keyboard and Land-panel Home share this rule;
-Dukes and higher ranks retain the wider county view.
+Dukes and higher ranks retain the wider county view. Home also shows the home
+county's double border (provinces.md) and leaves the selection as it was.
 
 Market legend labels wrap inside their grid cells when the center map column is
 narrow; symbols and labels remain distinct without shrinking the shared text size.
@@ -1325,7 +1326,7 @@ live game state, consume RNG, overwrite the source save, or occupy save-slot sto
 
 ### News visibility
 
-Settings > Notifications has three additive checkboxes: Family-relevant events
+Settings > Notices has three additive checkboxes: Family-relevant events
 and Realm-relevant events default on; All significant events defaults off and
 includes world news. The filters apply to ordinary news toasts and automatic event
 receipt toasts. They never
@@ -1678,8 +1679,10 @@ helper or hint text belongs immediately below the dropdown when a selection is p
 Two families break only the bottom-sheet framing: the Changelog
 (`.changelog-modal`) stays an evenly margined centered panel, while the Menu, Automation,
 Work & Enterprises, Enterprise staffing preview, and end-game dialogs (`.fullsheet-modal`) fill the whole screen edge to edge.
-Work list disclosure controls stay in the list's stacking context, below pinned navigation,
-so scrolling cards cannot draw help buttons over the footer.
+The Changelog opens on the 20 newest versions; Show older versions adds the rest below them,
+keeps the scroll position and focuses the first added version.
+Disclosure controls of a large list on a full sheet stay in the list's stacking context, below
+pinned navigation, so scrolling cards cannot draw help buttons over the footer.
 Action buttons never flex-shrink inside these columns, so wrapped descriptions and expanded
 translations remain inside their button borders and contribute their full height to scrolling.
 Ordinary modals (including event, settlement, and resource dialogs), the nested equipment
@@ -1744,7 +1747,8 @@ the shared layout switch and include regression coverage for both modes; a deskt
 tooltip is a UI bug. For help that applies to the entire modal, generic modal titles may opt into the same system through
 `titleDetailsHtml`: the heading
 becomes the desktop hover/focus anchor, while compact layouts expose the shared
-`?` disclosure and place its details at the top of the modal body. The most
+`?` disclosure and place its details at the top of the modal body. A phone or short-screen
+heading that also has a Guide button keeps the title, Guide and `?` on one row. The most
 crucial facts stay visible on the card face at all times — identity, standing, and
 the numbers a player acts on — while supplementary detail (audit tables,
 descriptions, charter and tenure terms, siege math) lives in a hidden
@@ -1918,19 +1922,26 @@ repeated there, so the button never changes width as the days flow.
 
 Settings resolves the current campaign state when opened, including a null state on the title screen. Its root sheet keeps Back disabled and Close enabled; nested settings sheets retain their return route.
 
-Settings places **Automatically resume after events** beside the speed control. This
+Settings divides its controls into six tabs: Game (speed, resuming after events, Deeds, keyboard,
+observing and language), Display (text size and colors), Map, Music, Notices (notifications and
+guidance) and Saves (deleting saves and unlocked beginnings). The sheet keeps one height; the tabs
+and footer stay in place while the open section scrolls. `UI.showSettings(sectionId)` opens a named
+section; without one it opens the section last used in this session, so shortcuts, downloads and
+confirmations return to where they started.
+
+The Game section places **Automatically resume after events** beside the speed control. This
 keyboard-accessible checkbox defaults to disabled and
 persists in browser-local `fb_ui`.
 Turning it off leaves time paused after a visible event's final choice; Play continues
 the game. The first-event hint follows the preference.
 
-The Accessibility section starts with **Text size** (`#set-text-scale`), a slider from 80% to 150%
+The Display section starts with **Text size** (`#set-text-scale`), a slider from 80% to 150%
 of the normal size for all text: the interface, through the CSS variable `--text-scale`, and the
 names, army strengths and prices on the map, through `FB.map.labelScale`. It is kept in `fb_ui` as
 `textScale` and applies when the slider is released, since the sheet itself changes size.
 
-Settings owns separate
-Accessibility controls for the two neutral text roles. Ordinary labels, values, and body copy
+Display also owns separate
+controls for the two neutral text roles. Ordinary labels, values, and body copy
 share a brighter ivory main-text default; explanations beneath actions, event choices, cards,
 form controls, and compact metadata share a higher-contrast parchment helper-text default.
 Each has a browser-local custom color that applies live without replacing gold accents or
@@ -1944,7 +1955,7 @@ normal step, left out on touch devices, kept in `fb_ui` as `scrollZoomSpeed`) an
 browser-local realm-map color and fill-opacity controls. The latter set the
 focus outline and the independent player realm's displayed political fill without mutating
 saved political state; lowering opacity reveals terrain while keeping the outline clear.
-Its Notifications section also owns the browser-local event-toast navigation preference.
+Its Notices section also owns the browser-local event-toast navigation preference.
 The unchecked default dismisses a receipt toast without changing panels; enabling it makes
 that same activation open Chronicle Choices. The Chronicle record is unaffected either way,
 and the setting's explanation follows the shared desktop tooltip/compact disclosure rule.

@@ -33,7 +33,7 @@ test('settings persist toast choices without hiding Chronicle entries', async fu
   await startWarSafety(page, testInfo);
   await page.evaluate(function () {
     FB.news(FB.state, FB.msg('news.world.visibility_probe', 'Distant visibility probe', {}));
-    FB.ui.showTab('log'); FB.ui.refresh(); FB.ui.showSettings();
+    FB.ui.showTab('log'); FB.ui.refresh(); FB.ui.showSettings('notices');
   });
   await expect(page.locator('#set-news-family')).toBeChecked();
   await expect(page.locator('#set-news-realm')).toBeChecked();

@@ -762,6 +762,13 @@ summary: gameplay effect first, then affected realms, research commitment, and t
 lasting allegiance rule. Historical dates, exposure, progress, prerequisites, and
 controls remain on the sheet face.
 
+The catalogue opens with one research card, then the search and filters, then one
+fold per group with its count: being researched, can be researched now, prerequisites
+needed and completed. The last two start folded. A blocked entry names only the
+prerequisites still missing. A search or a status filter opens every group that has a
+match; the player's own opening and closing lasts until a filter changes and survives
+opening an entry and going Back.
+
 Rank & Realm keeps the no-day-cost **Technology…** deed for Freeholders, Gentry,
 and landed rulers. Commoners can read national knowledge without research controls;
 sovereigns direct projects and vassals may advocate them. `FB.techUiRelevant` gates

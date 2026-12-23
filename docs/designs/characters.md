@@ -735,7 +735,9 @@ form. New patronymic starts therefore generate and link the paternal generations
 needed to name the protagonist, father, and siblings consistently instead of
 copying one founder label onto every generation. Restore deterministically fills
 missing bynames only where a recorded father makes the relationship unambiguous;
-non-patronymic house naming is unchanged.
+non-patronymic house naming is unchanged. `FB.fullName` leaves the surname out when
+the given name already is it or ends in it: a court without a recorded house takes its
+founder's name as `c.dyn`, so Julius Nepos of that house is shown as Julius Nepos.
 
 **The player can rename the house.** The Self tab's Dynasty panel offers
 *Rename house*, which runs `FB.renameHouse(state, name)`. A shared `c.dyn`
@@ -1809,6 +1811,9 @@ portrait rows, then the appointment, pay, completed working days and status as
 label/value rows, with the first blocker as a warning note. Each service path is
 a collapsible large-list section with All, Available and Unavailable filters.
 Role cards show icon, name, pay, the first blocker or progress, and a state label.
+A blocker of the whole household stays in the fact card, and one that every role of a
+path shares stands once under the path's heading; the roles do not repeat either. How to
+become Lettered is likewise said once under the letters path.
 The review sheet repeats the patron portrait, keeps pay, training, Daily Focus
 and term Standing as rows, and lists unmet requirements in their own card. Term
 rules, duty coverage and role descriptions live in the title Details control.
@@ -2783,14 +2788,17 @@ a `weight` and optional conditions: `tier` and `rank` ranges (the figure's stati
 character's realm rank), `roles` and `notRoles` (career roles, primary or secondary), `stages`
 (child under 13, youth 13 to 15, adult 16 to 54, elder from 55), `sex` and `hand` (the art kinds
 of the items in the two hands; one must be listed, so `handOnHilt` needs a sheathed sword, seax
-or dagger and `holdingBook` a book). `FB.figurePose.select(period)` collects every row whose
+or dagger, `holdingBook` a book and `holdingTool` a work tool: every shipped row whose pose
+closes a hand on an item sets `hand`, so a figure with empty hands never grips the air).
+`FB.figurePose.select(period)` collects every row whose
 conditions hold, in id order, and draws one by weight from the figure's identity hash: no
 generator, no state, so the same figure always takes the same pose and a row of figures varies.
 A figure no row matches takes `relaxed`. The selection reads only what the descriptor holds:
 the spec's tier, age, sex, profession and identity, the character's rank and the equipped hand
 items. `holdingTool` names a tool art kind per career role in its `tools` table
-(`FB.figurePose.tool`), which the descriptor stores as `spec.poseTool` for the carry table to
-draw; the figure's visual key gains `pose=<id>`, and `poseTool=<kind>` when a tool is given. The
+(`FB.figurePose.tool`), which the descriptor stores as `spec.poseTool`; no painter reads it, and
+the figure draws only the equipped item. The figure's visual key gains `pose=<id>`, and
+`poseTool=<kind>` when a tool is given. The
 bust has no pose. Presentation: nothing is shown to the player beyond the figure's stance; the
 rows are data, so a mod adds a pose record (`figurePoses`) or replaces a rule row by id to change
 who takes it. Technology impact: none, since poses gate nothing.

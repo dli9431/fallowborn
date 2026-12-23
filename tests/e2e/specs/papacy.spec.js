@@ -484,6 +484,62 @@ test('choosing a Papal name shows the successful accession', async function ({ p
   await expect(page.locator('[data-religious-office-result]')).toBeHidden();
 });
 
+test('papal ruler lists open short, search every ruler and offer only sentences that can be passed', async function ({ page }) {
+  const start = await page.evaluate(function () {
+    const s = FB.state, papacy = FB.ensurePapacy(s), oid = papacy.romanObedience;
+    papacy.obediences[oid].claimantId = s.player.charId;
+    papacy.obediences[oid].authority = 80;
+    s.player.piety = 900;
+    const targets = FB.papalRulerTargets(s).filter(function (target) { return target.c.id !== s.player.charId; });
+    FB.ui.closeModal();
+    FB.ui.showPapalAudienceTargets(oid);
+    return { oid:oid, total:targets.length, budget:FB.ui.largeListDefaults.routineBudget,
+      first:targets[0].realmId, last:targets[targets.length - 1].realmId, lastName:FB.fullName(targets[targets.length - 1].c),
+      ruler:targets[0].c.id };
+  });
+  const rows = page.locator('[data-papal-audience]');
+  expect(start.total).toBeGreaterThan(20);
+  await expect(rows).toHaveCount(start.total);
+  const shown = page.locator('[data-papal-audience]:visible');
+  await expect(shown).toHaveCount(start.budget);
+  // Portraits are painted for the shown rows only.
+  await expect(shown.locator('canvas.pface')).toHaveCount(start.budget);
+  await expect(page.locator('.pface-waiting')).toHaveCount(start.total - start.budget);
+  await page.locator('[data-list-search]').fill(start.lastName);
+  await expect(page.locator('[data-papal-audience="' + start.last + '"]')).toBeVisible();
+  await page.locator('[data-list-clear]').click();
+  await page.locator('[data-list-show-all="open"]').click();
+  await expect(shown).toHaveCount(start.total);
+
+  // A ruler received this year moves to a group of its own instead of keeping a dead button among the others.
+  await page.locator('[data-papal-audience="' + start.first + '"]').click();
+  await page.evaluate(function (oid) { FB.ui.showPapalAudienceTargets(oid); }, start.oid);
+  await expect(page.locator('[data-list-section="used"] [data-papal-audience]')).toHaveCount(1);
+  await expect(page.locator('[data-list-section="used"] [data-papal-audience="' + start.first + '"]')).toBeDisabled();
+  await expect(page.locator('[data-list-section="open"] [data-papal-audience]:disabled')).toHaveCount(0);
+
+  // Too little authority for an arbitrary sentence is said once, and rulers without a ground are left out.
+  await page.evaluate(function (start) {
+    const s = FB.state;
+    FB.ensurePapacy(s).obediences[start.oid].authority = 30;
+    FB.addPapalGround(s, start.first, 'investiture_refusal', start.oid);
+    FB.ui.showPapalSanctionTargets(start.oid);
+  }, start);
+  await expect(page.locator('#gm-body')).toContainText('No arbitrary sentence can be passed now.');
+  await expect(page.locator('[data-papal-sanction]')).toHaveCount(1);
+  await expect(page.locator('[data-papal-sanction]:disabled')).toHaveCount(0);
+
+  await page.evaluate(function (oid) {
+    FB.ensurePapacy(FB.state).obediences[oid].authority = 80;
+    FB.ui.showPapalSanctionTargets(oid);
+  }, start.oid);
+  await expect(page.locator('[data-list-section="grounds"] [data-papal-sanction]')).toHaveCount(2);
+  await expect(page.locator('[data-list-section="others"] [data-arbitrary="no"]')).toHaveCount(0);
+  await page.locator('[data-list-section="grounds"] [data-arbitrary="no"]').click();
+  expect(await page.evaluate(function (start) {
+    return !!FB.excommunicationOf(FB.state, start.ruler, start.oid);
+  }, start)).toBe(true);
+});
 
 test('a refused direct red-hat petition closes the Bishopric and shows one result', async function ({ page }) {
   const person = await prepareReligiousCareer(page, true);

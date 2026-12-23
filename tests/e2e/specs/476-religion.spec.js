@@ -407,7 +407,7 @@ for (const bookmark of ['867','1066']) {
 test('phone council review retains nonzero scroll, disclosure and focus across Back and conclusion', async function ({ page }, testInfo) {
   await start476(page, testInfo);
   await playerCourt(page);
-  await page.setViewportSize({ width:390, height:720 });
+  await page.setViewportSize({ width:390, height:400 });
   await page.evaluate(function () { FB.ui.showChurchCouncils(); });
   const review = page.locator('[data-church-council-review="nicene"]');
   const disclosure = page.locator('[aria-controls="church-council-nicene"]');
@@ -429,6 +429,29 @@ test('phone council review retains nonzero scroll, disclosure and focus across B
   await expect(page.locator('#church-council-continue')).toBeVisible();
   await page.locator('#church-council-continue').click();
   await expect(review).toBeFocused();
+});
+
+test('church councils state shared terms and a shared refusal once', async function ({ page }, testInfo) {
+  await start476(page, testInfo);
+  await playerCourt(page);
+  await page.evaluate(function () { FB.ui.showChurchCouncils(); });
+  const list = page.locator('[data-church-council-list]'), rows = list.locator('[data-church-council-review]');
+  const faiths = await page.evaluate(function () { return FBDATA.rulerFaithTargets.length; });
+  await expect(rows).toHaveCount(faiths);
+  await expect(list.locator('.review-fact-card')).toHaveCount(1);
+  await expect(list.locator('[data-church-council-refusal]')).toHaveCount(0);
+
+  const reason = await page.evaluate(function () {
+    const quote = FB.churchCouncilQuote;
+    FB.churchCouncilQuote = function (state, rid, faith) {
+      return Object.assign(quote(state, rid, faith), { allowed:false, reason:'The court has no gold.' });
+    };
+    try { FB.ui.showChurchCouncils(); } finally { FB.churchCouncilQuote = quote; }
+    return 'The court has no gold.';
+  });
+  await expect(list.locator('[data-church-council-refusal]')).toHaveText(reason);
+  await expect(rows.filter({ hasText:reason })).toHaveCount(0);
+  await expect(list.locator('[data-church-council-review]:disabled')).toHaveCount(faiths);
 });
 
 test('phone official-faith review discloses tension, rejects stale terms and retains the picker', async function ({ page }, testInfo) {

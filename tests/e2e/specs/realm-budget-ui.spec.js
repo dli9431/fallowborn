@@ -68,6 +68,52 @@ for (const width of [390, 1280]) {
     });
 }
 
+for (const width of [390, 1280]) {
+  test('Coin & Credit pairs its sections on a wide screen and folds empty army accounts at ' + width,
+    async function ({ page }, testInfo) {
+      await page.setViewportSize({ width:width, height:844 });
+      await startWarSafety(page, testInfo);
+      await page.evaluate(function () {
+        const s = FB.state;
+        s.armies = [];
+        s.armyLogistics = s.armyLogistics || {};
+        s.armyLogistics.producerLast = { gain:0, loss:0, period:1 };
+        s.treasuryAccounting.playerMilitaryLast = 0;
+        s.treasuryAccounting.playerMilitary = 0;
+        FB.ui.showFinance();
+      });
+      const body = page.locator('#gm-body');
+      await expect(page.locator('#finance-producer, #finance-field-costs')).toHaveCount(0);
+      await expect(page.locator('[data-finance-quiet="producer"]')).toBeVisible();
+      await expect(page.locator('[data-finance-quiet="field"]')).toBeVisible();
+      await expect(body).toContainText('Unsecured credit capacity');
+
+      await page.evaluate(function () {
+        const s = FB.state;
+        s.armyLogistics.producerLast = { gain:12, loss:5, period:1 };
+        s.treasuryAccounting.playerMilitaryLast = 3;
+        s.treasuryAccounting.playerMilitary = 1;
+        FB.ui.showFinance();
+      });
+      await expect(page.locator('[data-finance-quiet]')).toHaveCount(0);
+      const layout = await body.evaluate(function (node) {
+        const trade = document.getElementById('finance-producer').getBoundingClientRect();
+        const field = document.getElementById('finance-field-costs').getBoundingClientRect();
+        return { sideBySide:Math.abs(trade.top - field.top) < 1 && field.left >= trade.right,
+          stacked:field.top >= trade.bottom && Math.abs(trade.left - field.left) < 1,
+          overflow:node.scrollWidth - node.clientWidth,
+          split:Array.prototype.filter.call(node.querySelectorAll('.finance-card .kv'), function (row) {
+            const label = row.children[0].getBoundingClientRect(), amount = row.children[1].getBoundingClientRect();
+            return amount.left < label.right - 1 || Math.abs(amount.right - row.getBoundingClientRect().right) > 1;
+          }).length };
+      });
+      expect(layout.sideBySide).toBe(width === 1280);
+      expect(layout.stacked).toBe(width === 390);
+      expect(layout.overflow).toBeLessThanOrEqual(1);
+      expect(layout.split).toBe(0);
+    });
+}
+
 test('distribution payment revalidates a stale preview', async function ({ page }, testInfo) {
   await startWarSafety(page, testInfo);
   await page.evaluate(function () { FB.state.player.gold = 10000; FB.ui.showFinance(); });

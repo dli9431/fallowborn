@@ -257,6 +257,66 @@ test('Settings can group Deeds into direct, personal, and ruler action types',
     })).toBeChecked();
   });
 
+for (const size of [{ name:'desktop', width:1280, height:800 }, { name:'phone', width:390, height:844 }]) {
+  test('Settings shows one section at a time and returns to the one last used (' + size.name + ')',
+    async function ({ page }) {
+      await page.setViewportSize({ width:size.width, height:size.height });
+      await startDeterministicGame(page);
+      await page.evaluate(function () { FB.ui.showSettings(); });
+      const tabs = page.locator('#gm-body [role="tab"]');
+      await expect(tabs).toHaveCount(6);
+      const open = page.locator('#gm-body [role="tabpanel"]:visible');
+      await expect(open).toHaveAttribute('id', 'settings-game');
+      await expect(page.locator('#set-speed')).toBeVisible();
+      await expect(page.locator('#set-text-scale')).toBeHidden();
+      const card = page.locator('#genmodal .modalcard');
+      const height = (await card.boundingBox()).height;
+
+      // Arrow keys, Home and End move between the tabs; a click does too.
+      await page.locator('#settings-tab-game').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.locator('#settings-tab-display')).toBeFocused();
+      await expect(page.locator('#settings-tab-display')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#set-text-scale')).toBeVisible();
+      await page.keyboard.press('End');
+      await expect(open).toHaveAttribute('id', 'settings-saves');
+      await page.keyboard.press('Home');
+      await expect(open).toHaveAttribute('id', 'settings-game');
+      if (size.name === 'desktop') {
+        await page.keyboard.press('3');
+        await expect(open).toHaveAttribute('id', 'settings-map');
+        await expect(page.locator('#settings-tab-map')).toBeFocused();
+      }
+
+      // The sheet keeps its height, its tabs and its footer in every section.
+      for (const id of ['game', 'display', 'map', 'music', 'notices', 'saves']) {
+        const tab = page.locator('#settings-tab-' + id);
+        await tab.click();
+        await expect(open).toHaveAttribute('id', 'settings-' + id);
+        expect((await tab.boundingBox()).height).toBeGreaterThanOrEqual(44);
+        expect(Math.abs((await card.boundingBox()).height - height)).toBeLessThanOrEqual(1);
+        const fit = await page.evaluate(function () {
+          const body = document.getElementById('gm-body'), panels = body.querySelector('.section-panels');
+          panels.scrollTop = panels.scrollHeight;
+          return { sideways:Math.max(panels.scrollWidth - panels.clientWidth, body.scrollWidth - body.clientWidth),
+            still:body.scrollTop, clear:body.querySelector('.gm-footer').getBoundingClientRect().top - panels.getBoundingClientRect().bottom };
+        });
+        expect(fit.sideways).toBeLessThanOrEqual(1);
+        expect(fit.still).toBe(0);
+        expect(fit.clear).toBeGreaterThanOrEqual(-1);
+      }
+
+      // A nested sheet comes back to its section, and so does a later visit.
+      await page.locator('#set-delete-saves').click();
+      await page.locator('#save-delete-cancel').click();
+      await expect(open).toHaveAttribute('id', 'settings-saves');
+      await expect(page.locator('#set-delete-saves')).toBeFocused();
+      await page.evaluate(function () { FB.ui.closeModal(); FB.ui.showSettings(); });
+      await expect(open).toHaveAttribute('id', 'settings-saves');
+      await expect(page.locator('#settings-tab-saves')).toBeFocused();
+    });
+}
+
 test('event toasts dismiss in place unless Settings enables Chronicle navigation',
   async function ({ page }) {
     await startDeterministicGame(page);
@@ -278,7 +338,7 @@ test('event toasts dismiss in place unless Settings enables Chronicle navigation
     expect(await page.evaluate(function () { return FB.state.log.length; }))
       .toBe(beforeLog);
 
-    await page.evaluate(function () { FB.ui.showSettings(); });
+    await page.evaluate(function () { FB.ui.showSettings('notices'); });
     const redirect = page.getByRole('checkbox', {
       name:'Open Chronicle when dismissing event toasts'
     });
@@ -315,7 +375,7 @@ test('event toasts dismiss in place unless Settings enables Chronicle navigation
     await expect(page.locator('.tab[data-tab="log"]')).toHaveClass(/active/);
 
     await page.setViewportSize({ width:390, height:844 });
-    await page.evaluate(function () { FB.ui.showSettings(); });
+    await page.evaluate(function () { FB.ui.showSettings('notices'); });
     const compactSetting = page.locator('.settings-detail-toggle', {
       has:page.getByRole('checkbox', {
         name:'Open Chronicle when dismissing event toasts'

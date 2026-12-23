@@ -640,7 +640,8 @@ can reopen the same live-validated decision.
 The local Seeking a Match shortlist shows each generated candidate's procedural
 portrait, five effective skills and localized trait buttons alongside identity,
 Standing requirements and dowry in every distribution. Each portrait uses that
-candidate's own saved gender and appearance. Skills and traits wrap across the card; on compact
+candidate's own saved gender and appearance. When every candidate asks for the same
+Standing, the introduction says it once and the cards leave it out. Skills and traits wrap across the card; on compact
 screens, trait buttons and action controls retain 44px targets. Meet spans the
 available action row and shows its one-day cost; the shared Details control keeps
 fertility and family consequences accessible. Opening a trait retains the list DOM,
@@ -667,20 +668,23 @@ The finder keeps **Marriage for** visible and groups the other inputs beneath a
 native **Filters & sorting** disclosure, collapsed on opening. A labeled native Sort
 select offers Recommended, Claims (more and higher titles), and Alliance power
 (realm levies); the selection survives nested reviews with the other preferences.
-Initial focus stays on the dialog, avoiding the mobile keyboard. Candidate cards use
-procedural portraits, including read-only previews of compact court members. Standing
-requirements, travel, and dowry terms appear directly on each card alongside
-availability reasons; cards omit generic courtship/travel instructions. The card
-tooltip / compact question-mark disclosure contains only county count and capital,
-followed by **Realm levies: current/max men**. Both values always appear, even at full
+Initial focus stays on the dialog, avoiding the mobile keyboard. Each candidate is one
+`SH.foldHtml` row with a procedural portrait, including read-only previews of compact
+court members, the name, age, faith, court, rank and one state such as the Standing
+still needed, the acceptance chance or the travel days. Rows stand in four groups with
+counts, each in the chosen sort order: can propose now, need more Standing first, visit
+the court first, and not possible now, whose rows show the reason. The first group stays
+when it is empty and says why. Opening a row shows the Standing requirement, travel and
+dowry terms, county count and capital, and **Realm levies: current/max men**, above the
+actions; rows omit generic courtship/travel instructions. Both values always appear, even at full
 strength, using `FB.realmHostAvailability`. Alliance context uses the title details
 disclosure. Court territory is not presented as the candidate's personal property, and
 marriage never promises an immediate land transfer or unconditional alliance. This is
 presentation and navigation only; marriage eligibility is unchanged.
 
 Character and court reviews retain the existing finder DOM through modal history and
-restore the list position, filters and disclosure state on Back. The primary Review
-action spans the card; secondary details share a row and stack on the narrowest
+restore the list position, filters and opened rows on Back. The primary Review
+action spans the opened row; secondary details share a row and stack on the narrowest
 screens. Courtship travel review keeps its upfront cost, each-way travel, minimum
 stay, estimated Standing readiness, and personal-attention commitment visible before
 departure; rate calculations and potential post-wedding residence choices use the

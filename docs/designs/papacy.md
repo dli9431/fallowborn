@@ -326,6 +326,13 @@ edges and preserving full-size names and touch targets. Every elector, candidate
 obedience, election tactic, regnal name, policy, sanction, and governance action remains
 a native button or labeled control, so normal modal focus, number-key hints, screen-reader
 labels, sticky footer behavior, and browser-history navigation apply.
+Ruler audiences, Recognition bargaining, Demand canonical investiture and Excommunication
+use the shared large list: the greatest realms first with portraits, a search field and Show
+all. Each opening starts from a fresh view, and portraits are painted as rows are shown.
+Rulers already received or approached this year stand in a group of their own.
+Excommunication lists rulers with a recorded ground first and offers only sentences that can
+be passed. A refusal that covers every ruler is said once above the list; while it blocks
+arbitrary sentences, rulers without a ground are left out.
 Mandatory Papal name, investiture, sponsorship, and deposition choices pause time and
 reopen this sheet until resolved. The Work picker exposes “Petition for the red hat”
 with exact unmet requirements.

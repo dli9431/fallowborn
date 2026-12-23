@@ -2,7 +2,7 @@
 window.FBDATA = window.FBDATA || {};
 FBDATA.tech_baths_headworks = {
   hypocaust_heating:{
-    name:'Hypocaust Heating', icon:'?', domain:'crafts', cost:20, req:['lime_mortar'],
+    name:'Hypocaust Heating', icon:'🔥', domain:'crafts', cost:20, req:['lime_mortar'],
     history:{attested:[-100,600],adoption:{
       default:[600,1100],latin:[1,400],byzantine:[1,500],islamic:[500,850],
       persianate:[300,850],slavic:[800,1150],nordic:[850,1200],steppe:[850,1250],
@@ -13,7 +13,7 @@ FBDATA.tech_baths_headworks = {
     unlocks:[], capabilities:[], fx:{}
   },
   diversion_dams:{
-    name:'Diversion Headworks', icon:'??', domain:'agriculture', cost:50,
+    name:'Diversion Headworks', icon:'🌊', domain:'agriculture', cost:50,
     req:['irrigation_channels','lime_mortar'],
     history:{attested:[-500,600],adoption:{
       default:[400,1050],latin:[1,650],byzantine:[1,600],islamic:[-500,400],

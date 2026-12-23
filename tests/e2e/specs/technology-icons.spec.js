@@ -22,6 +22,24 @@ test('reported technology icons use older symbols consistently across catalogue 
         return { id:id, icon:FBDATA.tech[id].icon, name:FBDATA.tech[id].name };
       });
     }, ids);
+    // What can be researched leads; the other groups start folded, with counts.
+    const groups = await page.locator('[data-tech-group]').evaluateAll(function (nodes) {
+      return nodes.map(function (node) {
+        const toggle = node.querySelector('[data-fold]');
+        return { id:node.dataset.techGroup, open:toggle.getAttribute('aria-expanded') === 'true',
+          counted:Number(toggle.querySelector('.large-list-face-state').textContent) === node.querySelectorAll('.tech-entry').length };
+      });
+    });
+    expect(groups.filter(function (group) { return group.id !== 'active'; })).toEqual([
+      { id:'open', open:true, counted:true }, { id:'blocked', open:false, counted:true }, { id:'completed', open:false, counted:true }]);
+    await expect(page.locator('[data-tech-group="blocked"] .tech-entry').first()).toContainText(/Still needs|Outside the traditions/);
+    // A search shows its matches in every group; opened groups last through a visit and Back.
+    await page.locator('#tech-search').fill('a');
+    await expect(page.locator('[data-tech-group="completed"] > [data-fold]')).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#tech-search').fill('');
+    await expect(page.locator('[data-tech-group="completed"] > [data-fold]')).toHaveAttribute('aria-expanded', 'false');
+    await page.locator('[data-tech-group="blocked"] > [data-fold]').click();
+    await page.locator('[data-tech-group="completed"] > [data-fold]').click();
     for (const entry of entries) {
       // Restrict these replacements to long-established glyphs, avoiding the
       // newer coin, saw, wheel, anatomical heart, rock, bison and beans fonts.

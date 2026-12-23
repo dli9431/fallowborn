@@ -148,6 +148,12 @@ test('Realm launchers share action styling and policy explanations use responsiv
     has:page.locator('#realm-policy-religious_tolerance-protected_worship-details')
   });
   await expect(card).toHaveCount(1);
+  // Every level is a closed row naming its price or its standing.
+  const row = page.locator('[data-fold="policy-religious_tolerance-protected_worship"]');
+  await expect(page.locator('.realm-policies-modal .fold-row-body:not(.hidden)')).toHaveCount(0);
+  await expect(row).toContainText('gold');
+  await row.click();
+  await expect(card.locator('.realm-policy-facts')).toBeVisible();
   await expect(card.locator('.realm-policy-facts')).toContainText('Protected term');
   await expect(card.locator('.realm-policy-facts')).toContainText('On proclamation');
   await expect(card.locator('[data-realm-policy]')).toContainText('Proclaim');
@@ -165,11 +171,12 @@ test('Realm launchers share action styling and policy explanations use responsiv
   const scrollBefore = await page.locator('#gm-body').evaluate(function (node) { return node.scrollTop; });
   expect(scrollBefore).toBeGreaterThan(0);
   await proclaim.click();
-  await expect(card.locator('.settcard-head')).toContainText('Standing policy');
+  await expect(row).toContainText('Standing policy');
   await expect(card.locator('[data-realm-policy]')).toHaveCount(0);
   // Include the modal's deferred focus and refresh before checking restoration.
   await waitForUiRefresh(page);
-  await expect(card).toBeFocused();
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
   await expect(card.locator('.settcard-details')).toBeVisible();
   const scrollAfter = await page.locator('#gm-body').evaluate(function (node) { return node.scrollTop; });
   expect(Math.abs(scrollAfter - scrollBefore)).toBeLessThanOrEqual(1);
@@ -558,16 +565,21 @@ test('the Estates refuse crown policy and the royal sheet shows every level',
     }).toBe('genmodal');
 
     /* Proclaiming through the sheet updates the standing level in place and
-       spends the family's year; other levels show the exact blocked reason. */
+       spends the family's year; the reason the other levels share is said once. */
+    const closed = page.locator('[data-fold="policy-settlement_policy-closed_settlement"]');
+    await closed.click();
     await page.locator(
       '[data-realm-policy="settlement_policy:closed_settlement"]').click();
-    await expect(page.locator('#gm-body')).toContainText(
-      'Closed Settlement · Standing policy');
+    await expect(closed).toContainText('Standing policy');
     await expect(page.locator(
       '[data-realm-policy="settlement_policy:encouraged_settlement"]'))
       .toBeDisabled();
-    await expect(page.locator('#gm-body')).toContainText(
-      'already settled settlement policy this year');
+    const spent = page.locator('[data-policy-family-refusal]').filter({
+      hasText:'already settled settlement policy this year' });
+    await expect(spent).toHaveCount(1);
+    expect(await page.locator('#gm-body').evaluate(function (node) {
+      return node.textContent.split('already settled settlement policy this year').length - 1;
+    })).toBe(1);
     const record = await page.evaluate(function () {
       return FB.realmPolicyRecord(FB.state, 'settlement_policy').level;
     });

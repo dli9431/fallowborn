@@ -156,6 +156,7 @@ test('the wheel and the buttons glide to their zoom around the pointer', async f
   // the setting changes what a scroll does, not what a button does
   await page.locator('#btn-menu').click();
   await page.locator('#m-settings').click();
+  await page.locator('#settings-tab-map').click();
   const slider = page.locator('#set-scroll-zoom');
   await expect(page.locator('label[for="set-scroll-zoom"]')).toHaveText('Scroll zoom speed');
   await expect(slider).toHaveValue('100');

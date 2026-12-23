@@ -16,7 +16,7 @@ Local civic and episcopal institutions
 
 The late antique civic_institutions and episcopal_sees systems use FBDATA.localInstitutions in data/political_institutions.js. Councils, senates, bishoprics and patriarchates have separate identities, representatives, counterparty Standing, demands, consent rights and bounded histories. A physical site anchors each on-map institution; the county remains the existing authority scope for that seat. An institution never becomes a territorial realm. Off-map offices have no invented county or settlement.
 
-FB.playerChurchInstitutions supplies the Bishoprics and mediation deed and sheet from the protagonist's exact current religion. At least one enabled, present episcopal office of that faith must exist in the campaign ledger; a vacant see qualifies, but non-episcopal congregations alone do not. The sheet includes only that faith's sees, patriarchates and congregations. FB.localInstitutionList retains the complete institutional roster for world simulation, cross-faith civic mediation and provincial councils. This is a presentation filter and does not change institutional transactions or technology eligibility.
+FB.playerChurchInstitutions supplies the Bishoprics and mediation deed and sheet from the protagonist's exact current religion. At least one enabled, present episcopal office of that faith must exist in the campaign ledger; a vacant see qualifies, but non-episcopal congregations alone do not. The sheet includes only that faith's sees, patriarchates and congregations. FB.playerCityInstitutions supplies the Councils and senates deed and sheet in the same way. Both lists cover the player's own realm: seats whose county has the same sovereign owner as the player's home county, plus any seat in a county the player holds. An off-map seat belongs to no realm and stays listed, and so does a seat with an unfinished petition or bargain of the player's until it lapses or is settled. A realm with no such seat hides the deed. FB.localInstitutionList retains the complete institutional roster for world simulation, cross-faith civic mediation and provincial councils. This is a presentation filter and does not change institutional transactions or technology eligibility.
 
 js/institutions.js owns petition, bargain, ratify and refuse. A local household, controlling ruler or effective federate contract partner may petition. Quotes are detached and pure; confirmation rechecks representatives, control, generations, funds, contracts and the petition. Only the controlling ruler may promise tax relief. Ratification cannot substitute unbargained terms. Refusal delays another petition for 90 days.
 
@@ -196,11 +196,7 @@ the same way the built-in Religious Tolerance levels do.
 
 Governance's Institution section shows each family's standing level and opens
 the **Royal laws & policy** sheet (`UI.showRealmPolicies`), which lists every
-level in a dedicated policy card. Concise ongoing effects, immediate numeric
-changes, scope, protected terms, proclamation cost, and the exact blocked reason
-stay visible. Descriptions and detailed repeal rules use the shared desktop
-tooltip or compact question-mark disclosure. Proclaiming preserves scroll and
-focuses the updated card. The sheet is
+level as a row that opens in place (see Presentation below). The sheet is
 read-only until a proclamation; its Back contract returns to Governance's
 Institution section. Both families record `none` technology-impact reviews in
 `FBDATA.techImpactReviews`: tolerance and settlement are social prerogatives
@@ -366,10 +362,15 @@ Keys, ranges and shapes: docs/MODDING.md (Economy as data). Technology impact: n
 
 ### Royal laws & policy
 
-Royal laws & policy uses dedicated policy cards with ongoing effects, immediate
-changes, scope, protected terms, cost, and blockers visible. Policy descriptions
-and background rules use the shared disclosures. Proclaiming retains list scroll
-and focuses the updated policy card after the modal's deferred initial focus.
+Royal laws & policy shows one `SH.foldHtml` row per level under its policy's
+heading. A row names the level, describes it and says that it is the standing
+policy or what proclaiming it costs. All rows start closed, since the levels are
+alternatives to compare. Opened, a row shows ongoing effects, scope, immediate
+changes, protected terms and the Proclaim button; background and repeal rules use
+the shared disclosures. A refusal that every policy shares stands once above the
+rows, one that all other levels of a policy share stands once under its heading,
+and any other refusal stands on its row. Proclaiming retains list scroll and open
+rows and focuses the updated row after the modal's deferred initial focus.
 A pending restoration does nothing if the policy view has been replaced or closed.
 
 ### Council manager

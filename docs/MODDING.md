@@ -371,7 +371,7 @@ The optional roman_offices system is off by default and enabled by the late anti
 
 An authority office may have host, county or realm scope. Ban requires a host scope. Peace, Revenue and Consent may use county or realm scope; a realm-scoped civil office projects the appointing court's current territory. Honor-only offices have empty powers and realm scope. Optional appointment metadata declares nonnegative gold and prestige, a skill key from FB.SKILLS, nonnegative minimum and optional booleans annual and imperialOnly. imperialOnly requires the appointing ruler to hold a living imperial claim with a current legitimacy source. The registration fee and retained-prestige qualification apply to household petitions; courts nominate officers without either personal expense. Annual terms end at the campaign calendar's next year boundary. Other existing succession and recognition-source policies remain authoritative.
 
-FB.officeCourts(state), officeScopes(state, realmId, officeId), officeClaimants(state) and officeRecognitionMandates(state, actorRef) return detached read models. officeAppointmentQuote(state, actorRef, terms) accepts institutionId, officeId, holder and scope. officeSeekAppointment(state, reviewedQuote) revalidates its signature before committing. officeTransitionQuote(state, actorRef, appointmentId, action) supports confirm, contest and remove; officeTransition applies it. officeClaimQuote(state, actorRef, claimant, mandate, action) accepts a claimant's institutionId and holder, a mandate's source and issuer, and recognize or contest. officeDeclareClaim revalidates before redirecting or withdrawing only that mandate's scoped support. Existing low-level authority APIs remain the story-authoring boundary and never imply a territorial transfer.
+FB.officeCourts(state), officeScopes(state, realmId, officeId), officeClaimants(state) and officeRecognitionMandates(state, actorRef) return detached read models. officeAppointmentQuote(state, actorRef, terms) accepts institutionId, officeId, holder and scope. officeOpenings(state) returns the courts and offices the player could be granted now, officeOpenScopes(state, realmId, officeId) the open scopes of one office, and officeNearestOpening(state) the refused quote closest to being granted, or null. officeSeekAppointment(state, reviewedQuote) revalidates its signature before committing. officeTransitionQuote(state, actorRef, appointmentId, action) supports confirm, contest and remove; officeTransition applies it. officeClaimQuote(state, actorRef, claimant, mandate, action) accepts a claimant's institutionId and holder, a mandate's source and issuer, and recognize or contest. officeDeclareClaim revalidates before redirecting or withdrawing only that mandate's scoped support. Existing low-level authority APIs remain the story-authoring boundary and never imply a territorial transfer.
 
 No new authority record family or save version is introduced. New starts record rival imperial claims as contested imperial_office appointments. Existing appointments and recognitions preserve their ids, scopes, statuses and generation stamps. Optional state.officeCourtPeriod records the last seasonal court pass and survives normal v4 save/restore. Absent state and optional records remain absent in older campaigns. No event trigger/effect keys or new shipped script files are added.
 
@@ -446,7 +446,7 @@ Site institution API
 
 FBDATA.localInstitutions definitions contain city (proper place name), kind (council, senate, see or patriarchate), provinceId, physical site, religion and culture. Episcopal definitions add officeId and optional historicalName or vacant. Off-map sees use null provinceId and site. The catalogue is gated by civic_institutions or episcopal_sees and does not add territorial realm nodes.
 
-FB.localInstitutionList returns detached records. FB.localInstitutionQuote(state, id, actorRef, action, terms) accepts petition, bargain, ratify and refuse. Terms contain provision, protection, courts, tolerance and taxRelief booleans and an optional contractId. FB.localInstitutionApply revalidates its stamped quote. FB.localInstitutionSettle uses these same stages for AI and story clients. FB.localInstitutionConsent reads live institutional consent. FB.localInstitutionMediationQuote and FB.localInstitutionMediate review and record episcopal support in an explicit county. FB.localInstitutionRights writes the civic delegate's existing county-scoped Peace and Consent rights separately from ownership. See docs/designs/council.md for voting, fees and effects.
+FB.localInstitutionList returns detached records for the whole campaign. FB.playerCityInstitutions and FB.playerChurchInstitutions return the ones the player deals with, in their own realm. FB.localInstitutionQuote(state, id, actorRef, action, terms) accepts petition, bargain, ratify and refuse. Terms contain provision, protection, courts, tolerance and taxRelief booleans and an optional contractId. FB.localInstitutionApply revalidates its stamped quote. FB.localInstitutionSettle uses these same stages for AI and story clients. FB.localInstitutionConsent reads live institutional consent. FB.localInstitutionMediationQuote and FB.localInstitutionMediate review and record episcopal support in an explicit county. FB.localInstitutionRights writes the civic delegate's existing county-scoped Peace and Consent rights separately from ownership. See docs/designs/council.md for voting, fees and effects.
 
 ## County progression API and save additions
 
@@ -1543,7 +1543,7 @@ and at least one of these fields:
 | heldCaptive | boolean; true while the player is held captive in an intrigue |
 | governanceEligible | boolean; true while the player is a landed ruler with a governance review |
 | estatesSeat | boolean; true while the player sits in the liege's Estates and the estates system is enabled |
-| cityInstitutions | boolean; true while a city council or senate is present where the player stands |
+| cityInstitutions | boolean; true while the player's own realm has a city council or senate to deal with |
 | localKingship | boolean; true while the local realm is chosen by kin and recognition rather than by a crown procedure |
 | electiveSelection | boolean; true while the local realm is chosen by an elective crown procedure |
 | electiveConversion | boolean; true while the player's own realm is not an elective crown and could adopt one |
@@ -2636,7 +2636,8 @@ levels of speckle and `cell` 1, 2, 4, 8 or 16 image pixels per speckle cell), `i
 color each line keeps, lower is stronger; sovereign must not exceed realm, and realm must
 not exceed demesne), `label` (`ink`, `halo`, `haloAlpha` 0.3-1 and `wasteInk` for
 wasteland names), `seat` (`line` and `alpha`, the red ruled line under a county seat's
-name) and `home` (`cloth`, `pole` and `edge` of the home flag).
+name) and `home` (`cloth`, `pole` and `edge` of the home flag; the double border of the
+home county is drawn in `cloth` with `pole` around and between its two lines).
 
 The merged table must pass `FB.mapLook.catalogFaults`, and a mod that fails it is rejected
 whole: every section is complete and in range, the label `ink` has a contrast ratio of at
@@ -12415,7 +12416,7 @@ A pose record:
 |---|---|
 | `arms` | `{ "right", "left" }` (the wearer's own sides), each `{ "wrist", "swivel", "shrug", "hand" }`; only `wrist` is required. `wrist` is `{ "at", "x", "y", "z", "female" }`: `at` a body frame point (`shoulder`, `neckBase`, `chest`, `bust`, `waist`, `hip`, `knee`, `ankle` or `sole`), `x` outward from the figure's middle, `y` downward and `z` toward the viewer, in head units (-4 to 4, `z` 0 when left out), and an optional `female` `{ "x", "y", "z" }` used on a woman's frame. `swivel` (degrees, -90 to 180, default 0) turns the elbow about the line from shoulder to wrist: 0 points it out to the side, 90 back. `shrug` `{ "x", "y" }` (each -1 to 1) moves the shoulder off its joint, outward and downward, by at most 0.12 head units. `hand` is `relaxed`, `fist`, `open`, `clasped`, `onBelt`, `onHilt` or `holding`. |
 | `anchor` | Optional `{ "side", "x", "y", "angle" }`: where a held item sits relative to that side's wrist (`right` or `left`, head units, degrees from -360 to 360). |
-| `tools` | Optional object keyed by career role whose values are item art kinds: the tool a figure of that role holds in this pose, drawn by the carry table. |
+| `tools` | Optional object keyed by career role whose values are item art kinds: the usual tool of that role in this pose. It joins the visual key but is not drawn; the figure draws only the equipped hand item. |
 | `default` | `true` on the one pose every figure takes unless a rule selects another. |
 | `uprightGrip` | Optional `true` on a record with an `anchor`: its anchored arm and anchor are given to the hand of any pose without an anchor whose item would otherwise stand on the ground in that hand with the arm hanging (an item whose carry rest is `grounded`, such as a spear), so an item held upright always has the forearm forward. An item hanging from the hand (rest `held`) is left alone. The first such record is used; the shipped one is `holdingWeapon`. |
 
@@ -12431,7 +12432,7 @@ A rule row:
 | `roles`, `notRoles` | Optional nonempty lists of career roles; the row holds when the profession has (or has not) one of them. |
 | `stages` | Optional nonempty list of `child` (under 13), `youth` (13 to 15), `adult` (16 to 54) and `elder` (55 and over). |
 | `sex` | Optional list of `m` and `f`. |
-| `hand` | Optional nonempty list of item art kinds; one of the items in the two hands must be of a listed kind. |
+| `hand` | Optional nonempty list of item art kinds; one of the items in the two hands must be of a listed kind. Set it on any row whose pose has a `holding` or `onHilt` hand, or a figure with empty hands may close its fist on nothing. |
 
 Every row whose conditions hold joins one weighted draw taken from the figure's
 identity, so a row of figures varies and each figure keeps its pose. A figure no

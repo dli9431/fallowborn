@@ -285,6 +285,8 @@ function startCode(input) {
    focus or deed resolves to, and the player's roles. */
 function liveLists() {
   const s = FB.state, p = s.player;
+  // Lists are recorded without a forecast: its deeds follow seeded weather (weather-actions.spec.js).
+  FB.weatherForecast = function () { return null; };
   function plain(value) {
     if (typeof value === 'number') return isFinite(value) ? Math.round(value * 1e9) / 1e9 : String(value);
     if (Array.isArray(value)) return value.map(plain);

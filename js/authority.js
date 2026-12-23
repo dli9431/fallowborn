@@ -1355,6 +1355,19 @@
   function officeUnfit(s, c) {
     return c.dead || FB.ageOf(c, s.date.year) < 16 || c.unfree || FB.justiceCustodyOf(s, c.id);
   }
+  /* What the applicant still lacks for an office, whatever its scope: skill,
+     retained prestige, then the fee. A court nominating its own officer needs
+     no prestige and pays no fee. Returns the first shortfall, or null. */
+  function officeShortfall(s, issuer, c, requirement, patron) {
+    var fee = patron ? 0 : requirement.gold || 0;
+    if (FB.skillSnapshot(s, c, requirement.skill) < requirement.minimum)
+      return FB.T('This office needs {skill} {minimum}.',
+        { skill:FB.T(FB.SKILL_NAMES[requirement.skill]), minimum:requirement.minimum });
+    if (!patron && s.player.prestige < requirement.prestige)
+      return FB.T('This office needs {prestige} prestige, which is retained.', { prestige:requirement.prestige });
+    if (officeFunds(s, issuer) < fee) return FB.T('The appointment fee is {money:cost}.', { cost:fee });
+    return null;
+  }
   FB.officeAppointmentQuote = function (s, actor, terms) {
     terms = terms || {};
     var rid = terms.institutionId, def = FBDATA.authorityOffices[terms.officeId],
@@ -1394,14 +1407,10 @@
         !(at.kind === 'host' && (s.armies || []).some(function (army) {
           return army.id === at.id && army.at === s.player.provinceId;
         }))) q.reason = FB.T('Seek appointment while resident in this court’s territory or beside its host.');
-    else if (FB.skillSnapshot(s, c, requirement.skill) < requirement.minimum)
-      q.reason = FB.T('This office needs {skill} {minimum}.',
-        { skill:FB.T(FB.SKILL_NAMES[requirement.skill]), minimum:requirement.minimum });
-    else if (requesting && !patron && s.player.prestige < requirement.prestige)
-      q.reason = FB.T('This office needs {prestige} prestige, which is retained.', { prestige:requirement.prestige });
-    else if (officeFunds(s, issuer) < q.cost)
-      q.reason = FB.T('The appointment fee is {money:cost}.', { cost:q.cost });
-    else q.allowed = true;
+    else {
+      q.reason = officeShortfall(s, issuer, c, requirement, patron);
+      q.allowed = !q.reason;
+    }
     if (requirement && requirement.annual)
       q.endTurn = s.turn + (4 - s.date.season) * 90 - s.date.day + 1;
     if (def && def.mandate) {
@@ -1413,6 +1422,66 @@
       }
     }
     return q;
+  };
+  /* The player's own openings. A court is in reach while the player rules it,
+     lives in its territory or stands beside one of its hosts. The quote stays
+     the only judge of a post; the checks before it skip offices it would
+     refuse in every scope, so a large realm is not quoted county by county. */
+  function officeCourtInReach(s, actor, rid) {
+    return courtActor(s, actor, rid) || FB.realmTerritory(s, rid).includes(s.player.provinceId) ||
+      (s.armies || []).some(function (army) {
+        return army.at === s.player.provinceId && within(s, rid, { kind:'host', id:army.id });
+      });
+  }
+  function officePlayerQuote(s, actor, rid, officeId, at) {
+    return FB.officeAppointmentQuote(s, actor, { institutionId:rid, officeId:officeId, holder:actor, scope:at });
+  }
+  FB.officeOpenScopes = function (s, rid, officeId) {
+    var actor = { kind:'character', id:s.player.charId };
+    return FB.officeScopes(s, rid, officeId).filter(function (at) {
+      return officePlayerQuote(s, actor, rid, officeId, at).allowed;
+    });
+  };
+  FB.officeOpenings = function (s) {
+    var actor = { kind:'character', id:s.player.charId }, c = s.chars[actor.id];
+    if (!c || officeUnfit(s, c)) return [];
+    return FB.officeCourts(s).filter(function (court) {
+      return officeCourtInReach(s, actor, court.id);
+    }).map(function (court) {
+      var ruler = courtRuler(s, court.id), patron = courtActor(s, actor, court.id);
+      return { id:court.id, offices:court.offices.filter(function (officeId) {
+        var requirement = FBDATA.authorityOffices[officeId].appointment;
+        return requirement && officeImperialMandate(s, ruler, requirement) &&
+          !officeShortfall(s, actor, c, requirement, patron) &&
+          FB.officeScopes(s, court.id, officeId).some(function (at) {
+            return officePlayerQuote(s, actor, court.id, officeId, at).allowed;
+          });
+      }) };
+    }).filter(function (court) { return court.offices.length; });
+  };
+  /* The refused quote nearest to being granted, for a player with no opening:
+     the vacant office in reach with the fewest unmet requirements, then the
+     least prestige. Null when no court in reach has a vacancy. */
+  FB.officeNearestOpening = function (s) {
+    var actor = { kind:'character', id:s.player.charId }, c = s.chars[actor.id], best = null;
+    if (!c) return null;
+    for (var court of FB.officeCourts(s)) {
+      if (!officeCourtInReach(s, actor, court.id)) continue;
+      var ruler = courtRuler(s, court.id), patron = courtActor(s, actor, court.id);
+      for (var officeId of court.offices) {
+        var need = FBDATA.authorityOffices[officeId].appointment;
+        if (!need || !officeImperialMandate(s, ruler, need)) continue;
+        var unmet = (FB.skillSnapshot(s, c, need.skill) < need.minimum ? 1 : 0) +
+          (!patron && s.player.prestige < need.prestige ? 1 : 0) +
+          (officeFunds(s, actor) < (patron ? 0 : need.gold || 0) ? 1 : 0);
+        if (best && (best.unmet < unmet || best.unmet === unmet && best.prestige <= need.prestige)) continue;
+        var vacant = FB.officeScopes(s, court.id, officeId).find(function (at) {
+          return !officeOccupants(s, court.id, officeId, at).length;
+        });
+        if (vacant) best = { unmet:unmet, prestige:need.prestige, rid:court.id, officeId:officeId, at:vacant };
+      }
+    }
+    return best && officePlayerQuote(s, actor, best.rid, best.officeId, best.at);
   };
   FB.officeSeekAppointment = function (s, reviewed) {
     if (!reviewed || !reviewed.actor) return false;

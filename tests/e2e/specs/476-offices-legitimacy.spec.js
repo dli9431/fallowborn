@@ -441,6 +441,67 @@ for (const bookmark of ['867','1066']) {
   });
 }
 
+test('the petition offers only courts, offices and scopes the player could be granted', async function ({ page }, testInfo) {
+  await start(page, testInfo);
+  const result = await page.evaluate(function () {
+    const s = FB.state, c = s.chars[s.player.charId], me = { kind:'character', id:c.id };
+    s.player.provinceId = 'split'; s.player.gold = 200; s.player.prestige = 200;
+    FB.SKILLS.forEach(function (skill) { c.skills[skill] = 0; });
+    c.skills.dip = 20;
+    function allowed(rid, officeId) {
+      return FB.officeScopes(s, rid, officeId).filter(function (at) {
+        return FB.officeAppointmentQuote(s, me, { institutionId:rid, officeId:officeId, holder:me, scope:at }).allowed;
+      });
+    }
+    const before = JSON.stringify(s), rng = FB.getRngState();
+    const openings = FB.officeOpenings(s), all = FB.officeCourts(s);
+    const local = all.find(function (row) { return row.id === 'croatia'; });
+    const croatia = openings.find(function (row) { return row.id === 'croatia'; });
+    const expected = local.offices.filter(function (id) { return allowed('croatia', id).length > 0; });
+    const scopes = FB.officeOpenScopes(s, 'croatia', 'defensor_civitatis');
+    const sameScopes = JSON.stringify(scopes) === JSON.stringify(allowed('croatia', 'defensor_civitatis'));
+    const pure = before === JSON.stringify(s) && rng === FB.getRngState();
+    FB.ui.showOffices();
+    const options = function (id) {
+      return Array.from(document.querySelectorAll('#' + id + ' option')).map(function (node) { return node.value; });
+    };
+    const shown = { courts:options('office-court'), offices:options('office-kind') };
+    // The scope starts on the player's county, wherever it stands in the list.
+    const home = scopes[scopes.length - 1].id;
+    s.player.provinceId = home;
+    FB.ui.showOffices({ court:'croatia', office:'defensor_civitatis' });
+    const scopeStart = { count:scopes.length, home:FB.world.byId[home].name,
+      shown:document.getElementById('office-scope').selectedOptions[0].textContent };
+    s.player.provinceId = 'split';
+    // One missing requirement closes every office that needs it.
+    s.player.prestige = 0;
+    const none = FB.officeOpenings(s), near = FB.officeNearestOpening(s);
+    FB.ui.showOffices();
+    const card = document.querySelector('[data-office-unavailable]');
+    return { pure:pure, offered:openings.length, total:all.length, courts:openings.map(function (row) { return row.id; }),
+      offices:croatia && croatia.offices, localTotal:local.offices.length, expected:expected,
+      sameScopes:sameScopes, shown:shown, scopeStart:scopeStart,
+      none:none.length, near:near && { allowed:near.allowed, reason:near.reason },
+      card:card && card.textContent, selector:!!document.getElementById('office-court') };
+  });
+  expect(result.pure).toBe(true);
+  expect(result.offered).toBeLessThan(result.total);
+  expect(result.offices).toContain('defensor_civitatis');
+  expect(result.offices).toEqual(result.expected);
+  expect(result.offices.length).toBeLessThan(result.localTotal);
+  expect(result.sameScopes).toBe(true);
+  expect(result.shown.courts).toEqual(result.courts);
+  expect(result.none).toBe(0);
+  expect(result.near.allowed).toBe(false);
+  expect(result.near.reason).toBeTruthy();
+  expect(result.card).toContain(result.near.reason);
+  expect(result.selector).toBe(false);
+  expect(result.scopeStart.count).toBeGreaterThan(1);
+  expect(result.scopeStart.shown).toBe(result.scopeStart.home);
+  // With nothing to choose near the top, the dialog itself holds the focus.
+  await expect(page.locator('#genmodal')).toBeFocused();
+});
+
 for (const width of [390,1280]) {
   test('office review retains selectors, details and focus at ' + width + 'px', async function ({ page }, testInfo) {
     await page.setViewportSize({ width:width, height:850 });
@@ -456,8 +517,55 @@ for (const width of [390,1280]) {
     await page.locator('[data-action-id="offices_legitimacy"]').click();
     // The sheet's Guide button opens the offices entry.
     await expect(page.locator('#offices-guide')).toHaveAttribute('data-modal-guide', 'offices-legitimacy');
+    if (width === 390) {
+      // The title, the Guide button and the ? share one row.
+      const guide = await page.locator('#offices-guide').boundingBox();
+      const info = await page.locator('.gm-heading .modal-title-info').boundingBox();
+      expect(Math.abs(guide.y - info.y)).toBeLessThanOrEqual(2);
+      expect(info.x).toBeGreaterThanOrEqual(guide.x + guide.width);
+    }
+    // One row per claimant, the first open, with the empty sources of support in one line.
+    const claimants = page.locator('[data-office-claimant]');
+    expect(await claimants.count()).toBeGreaterThan(1);
+    // A house called after its founder does not repeat the founder's name.
+    expect(await page.evaluate(function () {
+      const people = Object.keys(FB.state.chars).map(function (id) { return FB.state.chars[id]; });
+      return {
+        doubled:people.filter(function (person) {
+          const house = Object.prototype.hasOwnProperty.call(person, 'byname') ? person.byname : person.dyn;
+          return house && FB.fullName(person).slice(-2 * house.length - 1) === house + ' ' + house;
+        }).length,
+        samples:[{ name:'Julius Nepos', dyn:'Julius Nepos' }, { name:'Halfdan Ragnarsson', dyn:'Ragnarsson' },
+          { name:'Ada', dyn:'of London' }, { name:'Ada', dyn:'of London', byname:'' }, { name:'Annepos', dyn:'nepos' }].map(FB.fullName)
+      };
+    })).toEqual({ doubled:0, samples:['Julius Nepos', 'Halfdan Ragnarsson', 'Ada of London', 'Ada', 'Annepos nepos'] });
+    await expect(claimants.first().locator('.fold-row-body')).toBeVisible();
+    await expect(claimants.first()).toContainText('No support from:');
+    await expect(claimants.nth(1).locator('.fold-row-body')).toBeHidden();
+    await claimants.nth(1).locator('[data-fold]').click();
+    await expect(claimants.nth(1).locator('.fold-row-body')).toBeVisible();
+    // Every claimant row has a painted portrait and its notes on their own line.
+    await expect.poll(function () {
+      return page.evaluate(function () {
+        const faces = Array.from(document.querySelectorAll('[data-office-claimant] > [data-fold] canvas.pface'));
+        return faces.length > 0 && faces.every(function (canvas) {
+          return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(function (value) { return value > 0; });
+        });
+      });
+    }).toBe(true);
+    expect(await page.evaluate(function () {
+      return Array.from(document.querySelectorAll('[data-office-claimant] .kv > b > .adesc')).every(function (node) {
+        return getComputedStyle(node).display === 'block';
+      });
+    })).toBe(true);
     await page.locator('#office-court').selectOption('croatia');
     await page.locator('#office-kind').selectOption('defensor_civitatis');
+    // A choice redraws the sheet and keeps the rows as they were.
+    await expect(claimants.nth(1).locator('.fold-row-body')).toBeVisible();
+    // The title and its power are explained in plain words beside the choice.
+    await expect(page.locator('#office-kind')).toHaveAttribute('aria-describedby', 'office-kind-hint');
+    await expect(page.locator('#office-kind-hint')).toContainText('Protects citizens through local courts');
+    await expect(page.locator('[data-office-petition]')).toContainText('Arrest people and judge cases');
     const review = page.locator('[data-office-petition] [data-office-review]');
     const details = page.locator('[data-office-petition] .settcard-info');
     if (width === 390) {

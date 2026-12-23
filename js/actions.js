@@ -10824,6 +10824,7 @@ window.FB = window.FB || {};
       reason:''
     };
     if (!FB.isPlayerSovereign(state)) {
+      status.playerRank = true; // the same refusal at every court
       status.reason = FB.T('Only a sovereign may offer a foreign peace pact.');
       return status;
     }
@@ -10960,6 +10961,7 @@ window.FB = window.FB || {};
     status.dynasticBonus = status.tie.bonus;
     status.chance = Math.min(0.9, status.baseChance + status.dynasticBonus);
     if (!FB.isPlayerSovereign(state) || !mine || !FB.realmRank.isRoyal(mine, state)) {
+      status.playerRank = true;
       status.reason = FB.T(
         'Only an independent {term:king} or {term:emperor} may offer a defensive alliance.');
       return status;

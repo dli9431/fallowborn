@@ -1489,6 +1489,10 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
   font-size: var(--ui-label-size); line-height: 1.35;
 }
 .declarative-choice-actions { position: absolute; z-index: 2; top: 8px; right: 8px; }
+/* The ? is up to 48px high with 8px around it, so a one-line choice holds it. */
+@media (pointer: coarse), (max-width: 1100px), (max-height: 520px) {
+  .declarative-choice-card > .actionbtn { min-height: 64px; }
+}
 .declarative-choice-details { padding: 8px 10px; }
 .declarative-choice-details .cmeta { margin: 0 0 7px; }
 .suitor-list { display: grid; gap: 8px; }
@@ -1666,7 +1670,7 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
 .household-section-heading .household-section-details {
   margin: 4px 0 0; padding: 5px 0 0; border-top: 1px solid var(--ui-border-color);
 }
-.household-catalogue-list { display: grid; gap: 4px; }
+.household-catalogue-list { display: grid; gap: var(--ui-space-row); }
 .household-entry.actionbtn, .household-entry {
   position: relative; display: block; width: 100%; min-height: 48px;
   margin: 0; padding: 0; border: 1px solid #4f422d;
@@ -1778,6 +1782,29 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
     position: absolute; top: 50%; left: 4px; display: flex;
     transform: translateY(-50%);
   }
+}
+/* Narrow screens: the ? sits in the corner and the price goes under the copy,
+   so the name, the next level and its effect are shown in full. */
+@media (max-width: 600px) {
+  .household-entry-layout {
+    grid-template-columns: 30px minmax(0, 1fr); gap: 6px 8px; padding: 8px 10px;
+  }
+  .household-entry-copy b { overflow: visible; white-space: normal; }
+  .household-entry-copy .household-entry-status,
+  .household-entry-copy .household-entry-effect {
+    display: block; max-height: none; overflow: visible;
+  }
+  .household-entry-cost {
+    grid-column: 1 / -1; min-width: 0; flex-flow: row wrap; align-items: baseline;
+    gap: 2px 12px; text-align: left;
+  }
+  .household-standard .household-entry-layout {
+    grid-template-columns: minmax(0, 1fr); padding: 8px 10px;
+  }
+  .household-standard .household-entry-copy b,
+  .household-standard .household-entry-status { padding-right: 50px; }
+  .household-standard .household-entry-effect { margin-top: 6px; }
+  .household-standard-info-actions { top: 4px; right: 4px; left: auto; transform: none; }
 }
 .household-standard-choice.actionbtn {
   position: relative; display: grid;
@@ -2156,6 +2183,8 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
   font-weight: bold; line-height: 1.4;
 }
 .kv > b .linklike { max-width: 100%; white-space: normal; }
+/* A second line under a value: who or what it refers to, or what it means. */
+.kv > b > .kv-note { display: block; margin-top: 4px; font-weight: normal; }
 /* These summaries deliberately arrange fields vertically or as tiny metadata. */
 .household-summary .kv > *,
 .aggression-confirm-critical .kv > *,
@@ -2472,6 +2501,14 @@ button.modifierchip:hover, button.modifierchip:focus-visible {
    repeats here so it beats the `.kv > b` value styling (equal specificity,
    later rule wins) */
 button.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--ui-accent-color); }
+/* A lone link keeps its text size and place; only its touch area grows. */
+@media (pointer: coarse), (max-width: 820px), (max-height: 520px) {
+  .kv > b > button.linklike:only-child, .kv > b > button.linklike[data-governance-county],
+  .settlement-context button.linklike, .governance-county-main button.linklike,
+  .religious-head-copy > button.linklike, .religious-office-copy > button.linklike {
+    min-width: 44px; margin-top: -11px; margin-bottom: -11px; padding-top: 11px; padding-bottom: 11px;
+  }
+}
 /* A realm link and its trailing punctuation wrap as one unit; long names still wrap. */
 .war-realm-nowrap { white-space: nowrap; }
 .war-realm-nowrap > .war-realm-link { white-space: normal; }
@@ -3187,25 +3224,26 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
 }
 
 @media (pointer: coarse), (max-width: 820px), (max-height: 520px) {
-  .modal-guide-button, .panel-inline-icon-button, .character-skills-guide {
+  .modal-guide-button, .panel-inline-icon-button, button.character-skills-guide {
     flex-basis: 44px; width: 44px; min-height: 44px; height: 44px; font-size: 22px;
   }
   .gm-heading.has-modal-guide h3 { width: calc(100% - 52px); min-height: 44px; }
-  #genmodal.war-target-modal .gm-heading.has-modal-guide.has-modal-title-details {
+  /* title, Guide and ? share one row; floated, the ? would drop below the title */
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details {
     display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: start; gap: 6px;
   }
-  #genmodal.war-target-modal .gm-heading.has-modal-guide.has-modal-title-details::after {
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details::after {
     display: none;
   }
-  #genmodal.war-target-modal .gm-heading.has-modal-guide.has-modal-title-details h3 {
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details h3 {
     float: none; width: auto; min-height: 48px;
   }
-  #genmodal.war-target-modal .gm-heading.has-modal-guide .modal-guide-button,
-  #genmodal.war-target-modal .gm-heading.has-modal-title-details .modal-title-actions {
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details .modal-guide-button,
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details .modal-title-actions {
     margin: 0; transform: none;
   }
-  #genmodal.war-target-modal .gm-heading .modal-title-actions .modal-title-info {
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details .modal-title-info {
     flex-basis: 44px; width: 44px; min-width: 44px;
     height: 44px; min-height: 44px;
   }
@@ -3357,8 +3395,8 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
   overflow-wrap: normal; word-break: normal; hyphens: manual;
 }
 .large-list-face-state.needs-attention { color: var(--ui-warning-color); }
-/* Keep card disclosures below the Work sheet's pinned navigation. */
-.work-list-modal .large-list-surface { position: relative; z-index: 0; }
+/* Keep card disclosures below a full sheet's pinned navigation. */
+.work-list-modal .large-list-surface, .fullsheet-modal .large-list-surface { position: relative; z-index: 0; }
 .large-list-work-card { position: relative; margin-bottom: 7px; }
 .large-list-work-card > .large-list-row { width: 100%; margin: 0; }
 .large-list-work-actions { position: absolute; z-index: 2; top: 8px; right: 8px; }
@@ -3964,7 +4002,7 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
 .papacy-policy-effects {
   margin-top: 7px; color: var(--helper-text-color); font-size: var(--ui-label-size);
 }
-.papacy-choice small, .papacy-sanction-row small {
+.papacy-choice small, .papacy-sanction-row small, .papacy-sanction-row .adesc {
   display: block; color: var(--helper-text-color); font-size: var(--ui-label-size); margin-top: 2px;
 }
 .papacy-choice, .papacy-sanction-row {
@@ -3973,11 +4011,15 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
   border-radius: 8px; color: var(--main-text-color);
 }
 .papacy-choice input { margin-top: 4px; }
-.papacy-sanction-row { justify-content: space-between; flex-wrap: wrap; }
-.papacy-sanction-row > div {
-  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px;
-  margin-left: auto;
+.papacy-sanction-row {
+  align-items: center; justify-content: space-between; flex-wrap: wrap;
+  margin-bottom: var(--ui-space-row);
 }
+.papacy-sanction-row > div {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+  gap: var(--ui-space-row); margin-left: auto;
+}
+.papacy-sanction-row .btn { min-height: 44px; margin: 0; }
 textarea.modjson, textarea.savetext {
   font-family:monospace;
   width:100%; height:120px;  padding:8px;
@@ -4173,9 +4215,11 @@ textarea.modjson, textarea.savetext {
   width: min(94vw, 1040px); max-width: 1040px;
   height: min(88vh, 760px); max-height: 88vh;
 }
-.governance-modal #gm-body { min-height: 0; overflow: hidden; }
+/* The body fills the fixed-height card, so the footer stays at its bottom on short sections. */
+.governance-modal #gm-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+/* Large text or long names take a second row; compact layouts scroll the strip instead. */
 .governance-nav {
-  display: flex; flex: 0 0 auto; gap: 0;
+  display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 0;
   margin: 0 0 10px; padding: 0 4px;
   border-bottom: 1px solid #5b492b;
 }
@@ -5202,10 +5246,8 @@ textarea.modjson, textarea.savetext {
 .autorow.auto-select .adesc { margin-left: 0; }
 
 /* ---------- historical technology catalogue ---------- */
-.tech-summary {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 18px; margin-bottom: 8px;
-}
+.tech-summary { margin-bottom: 8px; }
+.tech-summary > b, .tech-summary > span { display: block; }
 .tech-auto-bar { display: flex; justify-content: flex-end; margin: 2px 0 10px; }
 .tech-auto-bar .btn { min-width: min(100%, 260px); }
 .tech-active-strip {
@@ -5528,7 +5570,7 @@ textarea.modjson, textarea.savetext {
   .evopt { min-height: 52px; font-size: calc(16px * var(--text-scale)); }
   .evopt .odesc { font-size: calc(14px * var(--text-scale)); }
   .btn { min-height: 44px; }
-  .btn.small { min-height: 40px; min-width: 44px; }
+  .btn.small { min-height: 44px; min-width: 44px; }
   /* Compact modal disclosures keep at least the height of the action family
      beside them: 48px cards, 50px participant rows, 52px event choices, and
      the fixed 58px equipment slots. Long duty descriptions may wrap beside
@@ -5660,10 +5702,9 @@ textarea.modjson, textarea.savetext {
   .community-project-actions .btn { min-height: 44px; flex: 1 1 130px; }
   .settblock { font-size: calc(15px * var(--text-scale)); padding: 4px 0; }
   .charrow { font-size: calc(15px * var(--text-scale)); padding: 8px; }
-  .traitchip { font-size: calc(14px * var(--text-scale)); padding: 4px 11px; }
+  .traitchip { min-height: 44px; font-size: calc(14px * var(--text-scale)); padding: 11px; }
   .logentry { font-size: calc(15px * var(--text-scale)); padding: 6px 0; }
   .autorow input { width: 20px; height: 20px; vertical-align: -4px; }
-  .tech-summary { grid-template-columns: 1fr; }
   .tech-active-strip { grid-template-columns: 1fr; }
   .tech-controls {
     grid-template-columns: 1fr 1fr;
@@ -5931,6 +5972,9 @@ textarea.modjson, textarea.savetext {
   .aggression-confirm-critical { grid-template-columns: 1fr; }
   .raid-target-toolbar { position: static; grid-template-columns: 1fr; }
   .raid-target-actions, .raid-target-options { width: 100%; }
+  .raid-target-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .raid-target-actions .btn { height: auto; white-space: normal; }
+  .raid-target-actions .raid-sort-label { grid-column: 1 / -1; }
   .shortcut-binding-row { grid-template-columns: 72px minmax(0, 1fr); }
   .shortcut-binding-row > .btn { grid-column: 1 / -1; }
   .large-list-row.actionbtn, .large-list-target-button,
@@ -6462,11 +6506,8 @@ select, input:not([type]), input[type="text"], input[type="search"], input[type=
 .ui-action-card .settcard-details { padding: 8px 0; }
 .ui-action-card .adesc { color: var(--main-text-color); font-weight: bold; }
 .realm-policy-family { margin-bottom: 16px; }
-.realm-policy-card {
-  min-width: 0; padding: 12px; margin-bottom: 12px;
-  border: 1px solid var(--ui-border-color); border-radius: 8px;
-  background: var(--ui-card-color);
-}
+.realm-policy-family > .progressnote { margin: 0 0 var(--ui-space-row); }
+.realm-policy-card { min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
 .realm-policy-card:focus-visible { outline: 2px solid var(--ui-accent-color); outline-offset: 2px; }
 .realm-policy-card .settcard-head > b { min-width: 0; overflow-wrap: anywhere; }
 .realm-policy-facts .kv { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; }
@@ -6776,6 +6817,94 @@ div.review-person, .review-static-row {
 .review-actions { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 0; }
 .review-actions + .panelh, .review-fact-card + .panelh { margin-top: 16px; }
 .review-actions .actionbtn canvas { vertical-align: middle; }
+/* Action cards placed straight in a sheet or fact card, outside the spaced
+   .modal-body-actions stack, keep the same gap from what precedes them. */
+.modal-action-card + .modal-action-card, .modal-action-card + .actionbtn,
+.actionbtn + .modal-action-card, .review-actions + .modal-action-card,
+.review-person + .modal-action-card { margin-top: 8px; }
+p + .declarative-choice-card, p + .review-fact-card,
+.declarative-choice-card + .declarative-choice-card, .declarative-choice-card + .btn,
+.enterprise-purchase-shell + .enterprise-purchase-shell { margin-top: var(--ui-space-row); }
+.gm-list > .asset-owned-row + .asset-owned-row { margin-top: var(--ui-space-card); }
+.modal-action-card + p, .modal-action-card + .review-fact-card, .review-actions + .review-fact-card { margin-top: var(--ui-space-card); }
+#shop-goods { margin-bottom: var(--ui-space-card); }
+/* What ends a sheet, often a button, keeps clear of the footer below it. */
+#genmodal #gm-body > :nth-last-child(2) { margin-bottom: var(--ui-space-card); }
+/* One entry that opens in place: the row and its opened part read as one card. */
+.fold-row + .fold-row { margin-top: var(--ui-space-row); }
+.fold-row > .actionbtn { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; }
+.fold-row > .actionbtn[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.fold-row-body {
+  padding: var(--ui-space-card); border: 1px solid var(--ui-border-color); border-top: 0;
+  border-radius: 0 0 8px 8px; background: var(--ui-surface-color);
+}
+.fold-row-body > :last-child { margin-bottom: 0; }
+.fold-row-body > p { margin: 0 0 4px; }
+/* Sections behind a strip of tabs: the strip and footer stay, the open section scrolls. */
+.section-tabs .btn { flex: 0 0 auto; min-height: 44px; }
+.section-panels {
+  flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;
+  /* room at the left edge for a control's border and focus ring */
+  margin-left: -4px; padding: 0 10px var(--ui-space-card) 4px;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.settings-modal .modalcard { width: min(94vw, 620px); height: min(88vh, 680px); }
+#genmodal.settings-modal #gm-body { flex: 1 1 auto; overflow: hidden; }
+@media (max-width: 820px), (max-height: 520px) {
+  .section-tabs::after { display: none; }
+  .section-tabs .btn { flex: 1 0 auto; padding: 8px 6px; }
+}
+/* County figures: names left, numbers in right-aligned columns. */
+.county-table { width: 100%; border-collapse: collapse; }
+.county-table th, .county-table td {
+  padding: 6px 8px; border-bottom: 1px solid var(--ui-border-color); text-align: right; line-height: 1.4;
+}
+.county-table th { color: var(--helper-text-color); font-size: var(--ui-label-size); font-weight: normal; }
+.county-table th:first-child { padding-left: 0; text-align: left; overflow-wrap: anywhere; }
+.county-table tbody th { color: var(--main-text-color); }
+.county-table td { font-size: var(--ui-value-size); font-weight: bold; white-space: nowrap; }
+[data-local-communities] { margin: var(--ui-space-section) 0; }
+.governing-identity-fields + .progressnote, [data-policy-refusal] + .realm-policy-family { margin-top: var(--ui-space-card); }
+.review-fact-card > .county-table { margin-top: var(--ui-space-row); }
+.review-fact-card > .hint { margin: var(--ui-space-row) 0; }
+.settings-modal .helper-text-color-summary { margin-top: var(--ui-space-card); }
+.progressnote + .county-table { margin-top: var(--ui-space-row); }
+.county-table + .progressnote { margin-top: var(--ui-space-card); }
+.envoy-realm { margin-bottom: var(--ui-space-row); }
+.envoy-realm-head { display: flex; align-items: center; gap: 8px; }
+.envoy-realm-head > div { flex: 1 1 auto; min-width: 0; }
+.envoy-realm-head > .btn { flex: 0 1 auto; min-height: 44px; max-width: 45%; white-space: normal; }
+.envoy-realm-head h4, .envoy-realm-head p { margin: 0; padding: 0; border: 0; }
+.large-list-face-state.op-good { color: var(--ui-positive-color); }
+.fold-group > .large-list-section-body > .progressnote { margin: 0; }
+.kv + .modal-action-card { margin-top: 12px; }
+.gm-list > .modal-action-card:last-child { margin-bottom: 8px; }
+.modal-body-actions > .modal-action-card, .modal-body-actions > .modal-action-card + .actionbtn { margin-top: 0; }
+/* Coin & Credit: short facts and paired sections share the width. Each label
+   and its amount stay on one line, with the amounts in a right-hand column. */
+.finance-modal .modalcard { width: min(96vw, 780px); }
+.finance-card {
+  min-width: 0; padding: var(--ui-space-card); margin: 0 0 var(--ui-space-card);
+  border: 1px solid var(--ui-border-color); border-radius: 8px; background: var(--ui-card-color);
+}
+.finance-card > .panelh, .finance-card > .settcard-head > .panelh { flex: 1 1 auto; margin: 0 0 8px; }
+.finance-card .kv { flex-wrap: nowrap; padding: 3px 0; }
+.finance-card .kv > :first-child { flex: 1 1 auto; }
+.finance-card .kv > :last-child { flex: 0 0 auto; text-align: right; white-space: nowrap; }
+.finance-card > .hint { margin: 8px 0 0; }
+.finance-card > .gm-list, .finance-card > .actionbtn { margin-top: 8px; }
+.finance-card > .actionbtn, .finance-card > .gm-list > .actionbtn:last-child { margin-bottom: 0; }
+.finance-facts, .finance-columns, .finance-choices { display: grid; grid-template-columns: minmax(0, 1fr); }
+.finance-columns > .finance-card { box-sizing: border-box; }
+.finance-choices { gap: 8px; }
+.finance-choices > .actionbtn { margin: 0; }
+@media (min-width: 701px) {
+  .finance-facts, .finance-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-facts { column-gap: 32px; }
+  .finance-columns { column-gap: var(--ui-space-card); }
+  .finance-columns > .finance-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .finance-choices { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+}
 .adesc.review-note-warn { color: var(--ui-warning-color); }
 /* The ecclesiastical sheet leads with its actions. The office card follows and
    the legal terms sit behind one section toggle. */

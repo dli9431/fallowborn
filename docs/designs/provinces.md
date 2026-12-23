@@ -588,6 +588,14 @@ the Land panel, which names the same enemies in words. `selectOnMap` in `ui_pane
 war may begin or end with no county changing hands. A selection with its own grouping, such as the
 target picker's, shows none.
 
+**The home county has its own border.** While the player's home county is selected, and after Center on
+home (the map button, `H` or Home, and the Land panel's button), a double line in the home flag's colors
+(`mapLook.home`) runs around it, above the lines of the selection. Two lines rather than one tell it
+apart without relying on color. Center on home does not change the selection: the border shows beside
+it until another county is selected or the map is tapped (`FB.map.homeMarked`,
+`FB.map.homeBorderShown`). It is thinner on the far map, follows the same edges as the selection at
+every zoom and map detail, and is not saved. Observers have no home and never see it.
+
 Every map refresh selects the county again, so the highlight follows conquests.
 `FB.map.select` only works out the members and keeps everything it has when the county and its
 group are the same; a new accent color never rebuilds anything. The frame that draws a changed

@@ -739,6 +739,8 @@ test('service list and review keep portraits, pay and blockers on the face with 
   await page.setViewportSize({width:390,height:844});
   const expected = await page.evaluate(function () {
     const s = FB.state;
+    // A woman lacks the same first requirement for every guard role, which the sheet says once above them.
+    s.chars[s.player.charId].sex = 'm';
     FB.ui.showHouseholdService();
     return {pay:FB.T('{money:pay} per 90 working days', {pay:FBDATA.householdServiceRoles.captain.wage}),
       blocker:FB.householdServiceStatus(s, 'captain').missing[0],
@@ -768,6 +770,30 @@ test('service list and review keep portraits, pay and blockers on the face with 
   await expect(page.locator('#service-confirm')).toContainText('Takes 1 day');
   await expect(page.locator('[data-service-review-sheet] .kv').first()).toContainText('Pay');
   await expect(page.locator('.service-requirements')).toHaveCount(0);
+});
+
+test('a requirement that service roles share is said once above them', async function ({ page }) {
+  const first = await page.evaluate(function () {
+    const s = FB.state;
+    s.chars[s.player.charId].sex = 'f';
+    s.chars[s.player.charId].traits = [];
+    FB.ui.showHouseholdService();
+    return FB.householdServiceStatus(s, 'captain').missing[0];
+  });
+  const guard = page.locator('[data-list-section^="service-path-"]').filter({ has:page.locator('#service-review-captain') });
+  await expect(guard.locator('[data-service-shared-blocker]')).toHaveText(first);
+  await expect(guard.locator('.service-blocker')).toHaveCount(0);
+  await expect(page.locator('[data-service-letters-hint]')).toHaveCount(1);
+
+  // A refusal of the whole household stays in the status card and is not repeated on any role.
+  const reason = await page.evaluate(function () {
+    const s = FB.state;
+    s.player.flags.in_prison = true;
+    FB.ui.showHouseholdService();
+    return FB.householdServiceStatus(s).reason;
+  });
+  await expect(page.locator('.service-status-card .warnote')).toHaveText(reason);
+  await expect(page.locator('.service-blocker, [data-service-shared-blocker], [data-service-letters-hint]')).toHaveCount(0);
 });
 
 for (const width of [390, 690]) {

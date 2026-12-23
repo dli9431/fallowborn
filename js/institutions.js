@@ -3329,6 +3329,21 @@ window.FB = window.FB || {};
       return (!kind || (kind === 'church') === church(defs[id])) && listed(s, id, defs[id]);
     }).map(function (id) { return { id:id, def:copy(defs[id]), record:copy(row(s, id)) }; });
   };
+  /* The player deals with the seats of their own realm: the one that owns their
+     county, or any county they control. An off-map seat belongs to no realm and
+     stays in reach, and so does a seat with an unfinished petition of theirs. */
+  function inPlayerReach(s, item) {
+    var pid = item.def.provinceId, home = s.owner[s.player.provinceId];
+    if (!pid || home && s.owner[pid] === home || controller(s, item.def) === 'player') return true;
+    return ['realm:player', 'character:' + s.player.charId].some(function (key) {
+      var asked = item.record.petitions[key];
+      return !!asked && ['petition','bargain'].indexOf(asked.stage) >= 0 && s.turn < asked.expiresTurn;
+    });
+  }
+  FB.playerCityInstitutions = function (s) {
+    if (!s || !s.player) return [];
+    return FB.localInstitutionList(s, 'city').filter(function (item) { return inPlayerReach(s, item); });
+  };
   FB.playerChurchInstitutions = function (s) {
     var c = s && s.player && s.chars && s.chars[s.player.charId];
     if (!c || !c.religion) return [];
@@ -3337,7 +3352,8 @@ window.FB = window.FB || {};
     });
     // The Bishoprics deed requires an episcopal office of the player's faith.
     // A vacant see still qualifies; a congregation alone does not.
-    return institutions.some(function (item) { return !!item.def.officeId; }) ? institutions : [];
+    if (!institutions.some(function (item) { return !!item.def.officeId; })) return [];
+    return institutions.filter(function (item) { return inPlayerReach(s, item); });
   };
   FB.localInstitutionName = function (id, s) {
     var def = FB.localInstitutionDefinitions(s)[id];

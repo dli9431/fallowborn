@@ -875,6 +875,7 @@ test('Settings keeps both guidance switches as persistent opt-outs',
     });
     await page.locator('#btn-menu').click();
     await page.locator('#m-settings').click();
+    await page.locator('#settings-tab-notices').click();
     const hideTips = page.getByRole('checkbox', {
       name:/Disable first-time tips/
     });

@@ -280,6 +280,25 @@ test('Governance eligibility and roles follow territorial politics',
       'No simulated institution applies');
   });
 
+test('the footer stays at the bottom of the card on a short section',
+  async function ({ page }, testInfo) {
+    await page.setViewportSize({ width:1280, height:900 });
+    await startGovernanceGame(page, testInfo);
+    await configureGovernance(page, 'king');
+    const layout = await page.evaluate(function () {
+      FB.ui.showGovernance('position');
+      var card = document.querySelector('#genmodal .modalcard');
+      var section = document.getElementById('governance-position');
+      return {
+        gap:card.getBoundingClientRect().bottom - parseFloat(getComputedStyle(card).paddingBottom) -
+          card.querySelector('.modal-navigation').getBoundingClientRect().bottom,
+        short:section.scrollHeight < card.clientHeight
+      };
+    });
+    expect(layout.short).toBe(true);
+    expect(layout.gap).toBeLessThan(6);
+  });
+
 test('summary values match domain, tax, levy, Standing, and hierarchy sources',
   async function ({ page }, testInfo) {
     await startGovernanceGame(page, testInfo);
