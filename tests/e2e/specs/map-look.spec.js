@@ -516,6 +516,13 @@ test('Text size scales the interface and the map names, and Map name colors swap
     expect(large.realms).toBeGreaterThanOrEqual(Math.floor(normal.realms * 0.8));
     const sheet = await page.locator('#gm-body').evaluate(function (el) { return el.scrollWidth - el.clientWidth; });
     expect(sheet, 'the sheet does not scroll sideways').toBeLessThanOrEqual(1);
+    const cutTabs = await page.locator('#gm-body').evaluate(function (body) {
+      const right = body.getBoundingClientRect().right;
+      return Array.from(body.querySelectorAll('[role="tab"]')).filter(function (tab) {
+        return tab.getBoundingClientRect().right > right + 1;
+      }).map(function (tab) { return tab.id; });
+    });
+    expect(cutTabs, 'every tab stays inside the sheet').toEqual([]);
 
     await page.locator('#settings-tab-map').click();
     await colors.selectOption('light');

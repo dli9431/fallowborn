@@ -1047,6 +1047,9 @@ test('saved offers round-trip and the rank, petition, and Kin surfaces expose st
     await expect(page.getByRole('heading', { name:'Terms of freedom' }))
       .toBeVisible();
     await expect(page.locator('[data-freedom-offer-family-price]')).toHaveCount(0);
+    // The accept button lies below the visible part, so the sheet takes the focus and Tab reaches the button.
+    await expect(page.locator('#genmodal')).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(page.locator('#freedom-offer-accept')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { name:'Station & home' }))

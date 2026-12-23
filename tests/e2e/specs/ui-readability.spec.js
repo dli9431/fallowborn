@@ -169,7 +169,8 @@ test('phone modal disclosure controls match their neighboring action family',
     });
 
     expect(sizes).toEqual({
-      action:[48, 48],
+      // The ? lies inside this choice, with 8px above and below it.
+      action:[64, 48],
       small:[48, 48],
       event:[52, 52],
       participant:[50, 50],

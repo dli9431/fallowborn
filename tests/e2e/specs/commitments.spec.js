@@ -417,6 +417,7 @@ test('daily focuses use deed disclosures and Settings can disable guide hints',
       });
     }).toEqual({ preference:true, stored:true });
 
+    await page.locator('#settings-tab-notices').click();
     const hideBeginnerHints = page.getByRole('checkbox', {
       name:/Disable guide hints/
     });

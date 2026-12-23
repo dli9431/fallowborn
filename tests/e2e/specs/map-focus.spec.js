@@ -337,7 +337,7 @@ test('Self rank shows demesne details and Settings changes text and map presenta
     // a checkbox at the left edge keeps clear of where the sheet is clipped
     expect(await page.evaluate(function () {
       const edge = document.getElementById('gm-body').getBoundingClientRect().left;
-      return Math.min.apply(null, Array.from(document.querySelectorAll('#gm-body section:not([hidden]) input[type="checkbox"]'), function (box) {
+      return Math.min.apply(null, Array.from(document.querySelectorAll('#gm-body [role="tabpanel"]:not([hidden]) input[type="checkbox"]'), function (box) {
         return box.getBoundingClientRect().left - edge;
       }));
     })).toBeGreaterThanOrEqual(3);

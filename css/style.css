@@ -4217,8 +4217,9 @@ textarea.modjson, textarea.savetext {
 }
 /* The body fills the fixed-height card, so the footer stays at its bottom on short sections. */
 .governance-modal #gm-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+/* Large text or long names take a second row; compact layouts scroll the strip instead. */
 .governance-nav {
-  display: flex; flex: 0 0 auto; gap: 0;
+  display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 0;
   margin: 0 0 10px; padding: 0 4px;
   border-bottom: 1px solid #5b492b;
 }
