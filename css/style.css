@@ -2156,6 +2156,8 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
   font-weight: bold; line-height: 1.4;
 }
 .kv > b .linklike { max-width: 100%; white-space: normal; }
+/* A second line under a value: who or what it refers to, or what it means. */
+.kv > b > .kv-note { display: block; margin-top: 4px; font-weight: normal; }
 /* These summaries deliberately arrange fields vertically or as tiny metadata. */
 .household-summary .kv > *,
 .aggression-confirm-critical .kv > *,

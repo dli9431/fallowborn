@@ -251,10 +251,24 @@ window.FB = window.FB || {};
     return FB.station.rulesRealm(s.player, s) ? { kind:'realm', id:'player' } :
       { kind:'character', id:s.player.charId };
   }
-  function officePowerNames(powers) {
-    const names = { ban:FB.T('Ban: host command'), peace:FB.T('Peace: courts'),
-      revenue:FB.T('Revenue: public receipts'), consent:FB.T('Consent: civic agreement') };
-    return powers.length ? powers.map(function (id) { return names[id]; }).join(' · ') : FB.T('Honor only; no governing powers');
+  /* The powers of an office, each with a plain sentence on what it allows. */
+  function officePowersHtml(powers) {
+    const names = { ban:FB.T('Army command'), peace:FB.T('Courts'),
+      revenue:FB.T('Public revenue'), consent:FB.T('Civic consent') };
+    const notes = { ban:FB.T('Give orders to the named army.'),
+      peace:FB.T('Arrest people and judge cases in the named territory.'),
+      revenue:FB.T('Collect public dues in the named territory. The money belongs to the court, not to you.'),
+      consent:FB.T('Speak for the city, while its community agrees.') };
+    if (!powers.length) return esc(FB.T('Honor only')) +
+      '<span class="adesc kv-note">' + esc(FB.T('A title of rank. It lets you govern nothing.')) + '</span>';
+    return esc(powers.map(function (id) { return names[id]; }).join(' · ')) + powers.map(function (id) {
+      return '<span class="adesc kv-note">' + esc(notes[id]) + '</span>';
+    }).join('');
+  }
+  function officeRequirementRows(def, cost) {
+    return kv('Fee on acceptance', esc(FB.T('{money:cost}', { cost:cost }))) +
+      kv('Required prestige (retained)', String(def.appointment.prestige)) +
+      kv('Required skill', esc(FB.T('{skill} {minimum}', { skill:FB.T(FB.SKILL_NAMES[def.appointment.skill]), minimum:def.appointment.minimum })));
   }
   function officeScopeName(s, at) {
     if (at.kind === 'realm') return FB.T('Court territory: {court}', { court:s.realms[at.id].name });
@@ -285,11 +299,12 @@ window.FB = window.FB || {};
     FB.game.setPaused(true);
     view = view || {};
     const actor = officeActor(s), me = { kind:'character', id:s.player.charId };
-    const courts = FB.officeCourts(s), claims = FB.officeClaimants(s), mandates = FB.officeRecognitionMandates(s, actor);
+    // Only courts, offices and scopes the player could be granted now are offered.
+    const courts = FB.officeOpenings(s), claims = FB.officeClaimants(s), mandates = FB.officeRecognitionMandates(s, actor);
     const court = courts.find(function (row) { return row.id === view.court; }) ||
       courts.find(function (row) { return FB.realmTerritory(s, row.id).includes(s.player.provinceId); }) || courts[0];
     const officeId = court && court.offices.includes(view.office) ? view.office : court && court.offices[0];
-    const scopes = court ? FB.officeScopes(s, court.id, officeId) : [];
+    const scopes = court ? FB.officeOpenScopes(s, court.id, officeId) : [];
     const scopeIndex = scopes.findIndex(function (at) { return JSON.stringify(at) === view.scope; });
     const at = scopes[Math.max(0, scopeIndex)];
     const held = FB.political.offices(s, me).concat(actor.kind === 'realm' ? FB.political.offices(s, actor) : [])
@@ -310,7 +325,7 @@ window.FB = window.FB || {};
       let body = '<div data-held-office="' + esc(term.id) + '">' +
         kv('Office', esc(FB.officeText(s, row.ref.officeId, 'name'))) +
         kv('Scope', esc(officeScopeName(s, row.scope))) + kv('Status', esc(officeStateName(row.status))) +
-        kv('Powers', esc(officePowerNames(def.powers))) + kv('Term', esc(officeTerm(s, def, term.endTurn)));
+        kv('Powers', officePowersHtml(def.powers)) + kv('Term', esc(officeTerm(s, def, term.endTurn)));
       if (row.status === 'contested') {
         const q = FB.officeTransitionQuote(s, actor, term.id, 'confirm');
         body += actionCard(q, FB.T('Review reaffirmation'), '<p>' + esc(FB.T('No payment. The current court must reaffirm the same holder, scope and supporting recognition.')) + '</p>', term.id + '-confirm');
@@ -325,25 +340,37 @@ window.FB = window.FB || {};
         '<button type="button" class="actionbtn" data-court-mandate="' + esc(r.id) + '">' + esc(FB.T('Review court mandate')) + '</button>');
     });
     if (court) {
-      let fields = '<div class="governing-identity-fields"><label for="office-court">' + esc(FB.T('Appointing court')) + '</label><select class="select" id="office-court">';
-      courts.forEach(function (row) { fields += '<option value="' + esc(row.id) + '"' + (row.id === court.id ? ' selected' : '') + '>' + esc(s.realms[row.id].name) + '</option>'; });
-      fields += '</select><label for="office-kind">' + esc(FB.T('Office')) + '</label><select class="select" id="office-kind">';
-      court.offices.forEach(function (id) { fields += '<option value="' + esc(id) + '"' + (id === officeId ? ' selected' : '') + '>' + esc(FB.officeText(s, id, 'name')) + '</option>'; });
-      fields += '</select><label for="office-scope">' + esc(FB.T('Scope')) + '</label><select class="select" id="office-scope">';
-      scopes.forEach(function (row, index) { fields += '<option value="' + index + '"' + (row === at ? ' selected' : '') + '>' + esc(officeScopeName(s, row)) + '</option>'; });
-      fields += '</select></div>';
+      const selector = function (id, label, hint, options) {
+        return SH.formRow({ id:id, label:label, hint:hint, control:'<select class="select" id="' + id + '"' +
+          (hint ? ' aria-describedby="' + id + '-hint"' : '') + '>' + options + '</select>' });
+      };
       const def = FBDATA.authorityOffices[officeId];
       const q = FB.officeAppointmentQuote(s, me, { institutionId:court.id, officeId:officeId, holder:me, scope:at || null });
-      fields += kv('Powers', esc(officePowerNames(def.powers))) +
-        kv('Fee on acceptance', esc(FB.T('{money:cost}', { cost:q.cost }))) +
-        kv('Required prestige (retained)', String(def.appointment.prestige)) +
-        kv('Required skill', esc(FB.T('{skill} {minimum}', { skill:FB.T(FB.SKILL_NAMES[def.appointment.skill]), minimum:def.appointment.minimum }))) +
+      let fields = SH.formRowsHtml(selector('office-court', FB.T('Appointing court'), '', courts.map(function (row) {
+        return '<option value="' + esc(row.id) + '"' + (row.id === court.id ? ' selected' : '') + '>' + esc(s.realms[row.id].name) + '</option>';
+      }).join('')) + selector('office-kind', FB.T('Office'), FB.officeText(s, officeId, 'desc'), court.offices.map(function (id) {
+        return '<option value="' + esc(id) + '"' + (id === officeId ? ' selected' : '') + '>' + esc(FB.officeText(s, id, 'name')) + '</option>';
+      }).join('')) + selector('office-scope', FB.T('Scope'), '', scopes.map(function (row, index) {
+        return '<option value="' + index + '"' + (row === at ? ' selected' : '') + '>' + esc(officeScopeName(s, row)) + '</option>';
+      }).join('')));
+      fields += kv('Powers', officePowersHtml(def.powers)) + officeRequirementRows(def, q.cost) +
         kv('Term', esc(officeTerm(s, def, q.endTurn))) +
         (def.mandate ? kv('Mandate',esc(FB.T('Favor at least {favor}; {days} days; court dismissal. Public accounts and private property remain separate.',
           {favor:def.mandate.favor.minimum,days:def.mandate.tenureDays}))) : '') +
         actionCard(q, FB.T('Review appointment'), '<p>' + esc(FB.officeText(s, officeId, 'desc')) + '</p><p>' +
           esc(FB.T('The fee is paid once on acceptance. Prestige is a qualification and is retained. Appointment grants no land, private income or hereditary title.')) + '</p>');
       h += reviewFactsCard(FB.T('Seek appointment'), fields, ' data-office-petition');
+    } else {
+      const near = FB.officeNearestOpening(s), nearDef = near && FBDATA.authorityOffices[near.terms.officeId];
+      h += reviewFactsCard(FB.T('Seek appointment'), near ?
+        '<p>' + esc(FB.T('No court would appoint you to an office now. This is the office closest to your reach.')) + '</p>' +
+          kv('Office', esc(FB.officeText(s, near.terms.officeId, 'name')) + '<span class="adesc kv-note">' +
+            esc(FB.officeText(s, near.terms.officeId, 'desc')) + '</span>') +
+          kv('Appointing court', esc(s.realms[near.terms.institutionId].name)) +
+          kv('Powers', officePowersHtml(nearDef.powers)) + officeRequirementRows(nearDef, near.cost) +
+          (near.reason ? '<p class="progressnote warnote">' + esc(near.reason) + '</p>' : '') :
+        '<p>' + esc(FB.T('No court here has a vacant office. Courts appoint people who live in their territory or stay beside one of their armies.')) + '</p>',
+        ' data-office-unavailable');
     }
     h += '<div class="governing-identity-fields"><label for="office-mandate">' + esc(FB.T('Recognition mandate')) + '</label><select class="select" id="office-mandate">';
     if (!mandates.length) h += '<option>' + esc(FB.T('No recognition mandate')) + '</option>';
@@ -362,7 +389,7 @@ window.FB = window.FB || {};
         const live = claim.legitimacy.filter(function (row) { return row.source === source; });
         const all = claim.history.filter(function (row) { return row.source === source; });
         facts += kv(FB.legitimacySourceName(s, source), esc(FB.T('{live} current; {other} withdrawn or awaiting reaffirmation', { live:live.length, other:all.length - live.length })) +
-          (live.length ? '<span class="adesc">' + esc(live.map(function (row) { return officeIssuerName(s, row.issuer); }).join(' · ')) + '</span>' : ''));
+          (live.length ? '<span class="adesc kv-note">' + esc(live.map(function (row) { return officeIssuerName(s, row.issuer); }).join(' · ')) + '</span>' : ''));
       });
       const details = '<p>' + esc(FB.T('A declaration costs 5 prestige for a household and no payment. It grants no land or automatic accession. Each mandate supports one claimant to this office; recognizing a rival withdraws that mandate’s previous support. Contesting withdraws only your own recognition. Other armies, courts, cities and churches keep their independent sources.')) + '</p>';
       const mandate = mandates[view.mandate || 0] || mandates[0];
@@ -409,11 +436,11 @@ window.FB = window.FB || {};
           claimPerson ? reviewPeopleHtml(reviewPersonHtml(claimPerson, FB.T('Imperial claimant'), null)) : '';
         facts += kv('Payment on acceptance', esc(FB.T('{money:cost}', { cost:q.cost }))) + kv('Prestige spent', String(q.prestige || 0));
         if (appointment) facts += kv('Office', esc(FB.officeText(s, q.terms.officeId, 'name'))) +
-          kv('Scope', esc(officeScopeName(s, q.terms.scope))) + kv('Powers', esc(officePowerNames(selected.powers))) +
+          kv('Scope', esc(officeScopeName(s, q.terms.scope))) + kv('Powers', officePowersHtml(selected.powers)) +
           kv('Term', esc(officeTerm(s, selected, q.endTurn)));
         else {
           if (transition) facts += kv('Office', esc(FB.officeText(s, q.officeId, 'name'))) +
-            kv('Scope', esc(officeScopeName(s, q.scope))) + kv('Powers', esc(officePowerNames(selected.powers))) +
+            kv('Scope', esc(officeScopeName(s, q.scope))) + kv('Powers', officePowersHtml(selected.powers)) +
             kv('Term', esc(officeTerm(s, selected, q.endTurn)));
           else facts += kv('Office', esc(s.realms[q.claimant.institutionId].name)) +
             kv('Recognition source', esc(FB.legitimacySourceName(s, q.mandate.source))) +
@@ -718,7 +745,7 @@ window.FB = window.FB || {};
     const appointment = FB.publicAppointmentQuote(s,actor,{institutionId:rid,officeId:officeId,holderId:cid,scope:scope || null,provinceId:pid});
     fields += reviewPeopleHtml(reviewPersonHtml(s.chars[cid],FB.T('Applicant'),null)) +
       kv('Scope',scope ? esc(officeScopeName(s,scope)) : esc(FB.T('No host available'))) +
-      kv('Powers',esc(officePowerNames(def.powers))) +
+      kv('Powers',officePowersHtml(def.powers)) +
       kv('Court cost',esc(FB.T('{money:amount}',{amount:appointment.cost}))) +
       kv('Retained prestige qualification',String(def.appointment.prestige)) +
       kv('Required skill',esc(FB.T('{skill} {minimum}',{skill:FB.T(FB.SKILL_NAMES[def.appointment.skill]),minimum:def.appointment.minimum}))) +
@@ -37144,7 +37171,8 @@ window.FB = window.FB || {};
     add('offices-legitimacy', 'government', FB.T('Offices and legitimacy'),
       FB.T('Late Roman offices with exact powers, and the recognition of imperial claimants.'),
       guideBody([
-        FB.T('In the late antique worlds, Offices and legitimacy… in Deeds lists the offices you hold, the scoped appointments you may seek and the imperial claimants you may recognize or contest.'),
+        FB.T('In the late antique worlds, Offices and legitimacy… in Deeds lists the offices you hold, the appointments a court would grant you now and the imperial claimants you may recognize or contest. If no court would appoint you, it shows the closest office and what you still need.'),
+        FB.T('Army command lets you order one army. Courts let you arrest and judge. Public revenue lets you collect dues for the court, not for yourself. Civic consent lets you speak for a city.'),
         FB.T('An office has an exact power and scope. Its fee is paid once on acceptance; prestige is a qualification and is not spent. An appointment grants no land, private income or hereditary title, and honors grant no governing power.'),
         FB.T('Succession can suspend a mandate until it is reaffirmed, and an annual consulship ends with the year.')
       ]), 'office appointment honor consul mandate claimant emperor legitimacy roman curialis');

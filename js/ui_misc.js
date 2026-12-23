@@ -4225,6 +4225,12 @@ window.FB = window.FB || {};
     FB.localizeTree($('gm-body'));
     setModalTitleDetails(!!(opts && opts.titleDetailsHtml));
     bindCardInfoToggles($('gm-body'));
+    /* reviewPersonHtml rows are painted here, so no review can open with blank
+       portraits. A caller that paints again repeats nothing: each canvas keeps
+       the key of the face it shows. */
+    if (FB.state && $('gm-body').querySelector('.review-person canvas.pface')) {
+      FB.paintFaces($('gm-body'), FB.state);
+    }
     $('gm-body').scrollTop = 0; // a reused body keeps the last dialog's scroll
     refreshModalShortcuts();
     /* opts.noFocus: focus the dialog rather than a choice, so a stray

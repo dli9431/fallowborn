@@ -129,3 +129,16 @@ risks. Native labeled selectors use the shared field style; named actual people
 have portrait rows. Concrete second reviews use shared fact and action cards.
 Browsing and cancellation spend nothing; Back, Escape, confirmation and outcome
 returns retain selector values, disclosures, scroll and focus.
+
+The petition card offers only what the player could be granted now: courts with
+an open office, that court's open offices and the open scopes of the selected
+office. By owner decision this list leaves out unavailable courts and offices
+instead of showing them disabled. With no opening, the card has no selectors; it
+names the closest vacant office, its requirements and the first blocker, or says
+that no court in reach has a vacancy.
+
+Office titles keep their period names. The selected office's description is the
+hint line of its field, and the Powers row names each power in plain words with
+one sentence on what it allows. The same Powers row appears on held offices,
+decision reviews and public administration. A claimant's legitimacy rows put the
+issuing courts, cities or hosts on a line of their own.
