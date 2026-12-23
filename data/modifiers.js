@@ -12,7 +12,7 @@ FBDATA.modifiers = {
   institutional_resistance:{ name:'Institutional Resistance', icon:'🏛', scope:'county', days:90,
     desc:'Local institutions resist collection after the ruler refuses their bargain.',
     fx:{ tax:-0.10, unrest:0.15 } },
-  fiscal_extraction:{ name:'Emergency Extraction', icon:'?', scope:'county', days:360,
+  fiscal_extraction:{ name:'Emergency Extraction', icon:'💸', scope:'county', days:360,
     desc:'Extraordinary taxes during a fiscal crisis have deepened local resentment.', fx:{ commonVoice:-10 } },
   public_distribution: {
     name:'Public distributions', icon:'🎁',

@@ -456,7 +456,7 @@ are hidden. Hover/focus tooltips and a separate touch Details control expose
 the character card and offense evidence. Roster tooltips place the
 offense/evidence line above the character card.
 Noble house members group by their recorded living realm's rank and display
-House of the realm; only actual rulers display its ruling title. Unaffiliated
+Ruling family of the realm; only actual rulers display its ruling title. Unaffiliated
 station-3 nobles share Barons and other nobles. Lowest-title order reverses the
 groups; A–Z sorts within groups. Justified
 arrest filters to targets with a proven cause who can currently be arrested,

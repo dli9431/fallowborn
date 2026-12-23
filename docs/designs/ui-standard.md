@@ -149,7 +149,7 @@ Significant decisions end on an outcome view in the same sheet with one Continue
 
 Decision inputs are guarded for a short interval after an event, confirmation or outcome appears (EVENT_INPUT_GUARD_MS in ui_modals.js), and a pointer gesture that began before the transition cannot select. Read-only disclosures (Details, ?) are never guarded. Event choice faces carry the label and flavor; their stakes use Details.
 
-Dialogs whose first choice must be deliberate focus the dialog container on entry instead of preselecting a choice. Other screens without a return target focus their first editable field or enabled button.
+Dialogs whose first choice must be deliberate focus the dialog container on entry instead of preselecting a choice. Other screens without a return target focus their first visible editable field or enabled button. UI.openModal does this itself: when that control lies below the fold or behind the footer the dialog takes the focus instead, and the arrow, Page Up, Page Down, Home and End keys scroll the sheet, so a feature needs noFocus only for a deliberate choice.
 
 People
 

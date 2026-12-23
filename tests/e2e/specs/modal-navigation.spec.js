@@ -43,6 +43,30 @@ test('autofocus still selects the default control or the deliberate-choice dialo
   await expect(page.locator('#genmodal')).toBeFocused();
 });
 
+test('a first control below the fold leaves the focus on a dialog the keys can scroll', async function ({ page }) {
+  await page.evaluate(function () {
+    let rows = '';
+    for (let i = 0; i < 60; i++) rows += '<p>Long sheet row ' + i + '</p>';
+    FB.ui.openModal('Long sheet', rows + '<button id="far-control" class="btn">Far control</button>');
+  });
+  await expect(page.locator('#genmodal')).toBeFocused();
+  const scrollTop = function () { return page.locator('#gm-body').evaluate(function (body) { return body.scrollTop; }); };
+  expect(await scrollTop()).toBe(0);
+  await page.keyboard.press('ArrowDown');
+  const line = await scrollTop();
+  expect(line).toBeGreaterThan(0);
+  await page.keyboard.press('PageDown');
+  expect(await scrollTop()).toBeGreaterThan(line);
+  await page.keyboard.press('Home');
+  expect(await scrollTop()).toBe(0);
+
+  // A hidden first control is passed over for the first one in view.
+  await page.evaluate(function () {
+    FB.ui.openModal('Hidden first', '<button style="display:none">Hidden</button><button id="seen-control">Seen</button>');
+  });
+  await expect(page.locator('#seen-control')).toBeFocused();
+});
+
 test('root footer disables Back and keeps decisions in the body', async function ({ page }) {
   await page.evaluate(function () {
     window.navigationCommits = 0;

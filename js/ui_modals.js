@@ -313,9 +313,6 @@ window.FB = window.FB || {};
     const held = FB.political.offices(s, me).concat(actor.kind === 'realm' ? FB.political.offices(s, actor) : [])
       .filter(function (row) { return row.ref.source === 'authority.appointments'; });
     const decisions = {};
-    /* Whether a usable control stands above the recognition mandate. Without one
-       the dialog takes focus, not a list hidden far below the fold. */
-    let leadingControl = !!court;
     function actionCard(q, label, details, key) {
       const index = key || (q.terms ? 'petition' : q.claimant ?
         q.claimant.institutionId + '-' + q.claimant.holder.id + '-' + q.action : q.id + '-' + q.action);
@@ -334,11 +331,9 @@ window.FB = window.FB || {};
         kv('Powers', officePowersHtml(def.powers)) + kv('Term', esc(officeTerm(s, def, term.endTurn)));
       if (row.status === 'contested') {
         const q = FB.officeTransitionQuote(s, actor, term.id, 'confirm');
-        if (q && q.allowed) leadingControl = true;
         body += actionCard(q, FB.T('Review reaffirmation'), '<p>' + esc(FB.T('No payment. The current court must reaffirm the same holder, scope and supporting recognition.')) + '</p>', term.id + '-confirm');
       }
       if (term.mandate) {
-        leadingControl = true;
         body += '<button type="button" class="actionbtn" data-court-mandate="' + esc(term.id) + '">' + esc(FB.T('Review court mandate')) + '</button>';
       }
       return body + '</div>';
@@ -346,7 +341,6 @@ window.FB = window.FB || {};
     if (actor.kind === 'realm') (s.authority.appointments || []).filter(function (r) {
       return r.mandate && r.institutionId === actor.id && r.holder.id !== me.id;
     }).forEach(function (r) {
-      leadingControl = true;
       h += reviewFactsCard(FB.officeText(s,r.officeId,'name'),reviewPeopleHtml(reviewPersonHtml(s.chars[r.holder.id],FB.T('Officeholder'),null)) +
         '<button type="button" class="actionbtn" data-court-mandate="' + esc(r.id) + '">' + esc(FB.T('Review court mandate')) + '</button>');
     });
@@ -409,7 +403,7 @@ window.FB = window.FB || {};
       h += reviewFactsCard(FB.officeText(s,claim.officeId,'name'), facts, ' data-office-claimant="' + index + '"');
     });
     h += '</div>';
-    UI.openModal(FB.T('Offices and legitimacy'), h, { modalClass:'fullsheet-modal', noFocus:!leadingControl,
+    UI.openModal(FB.T('Offices and legitimacy'), h, { modalClass:'fullsheet-modal',
       guide:guideModalOption('offices-guide', 'offices-legitimacy', 'Guide: offices and legitimacy'),
       titleDetailsHtml:'<p>' + esc(FB.T('Offices have exact powers and scopes. Honors supply no governing powers. Civil authority follows the court’s current territory; lost territory is excluded immediately. Succession can suspend a mandate until reaffirmed, and an annual consulship ends with the year.')) + '</p>' });
     const list = $('gm-body').querySelector('[data-office-list]');
@@ -8999,6 +8993,10 @@ window.FB = window.FB || {};
       '<div class="raid-target-toolbar-extra">' +
       '<div class="raid-target-actions">' +
       '<button type="button" class="btn secondary" id="raid-pick-map">🗺 ' + esc(FB.T('Select on Map')) + '</button>' +
+      '<button type="button" class="btn small raid-last-target" id="raid-last-target"' +
+      (reachableLast ? '' : ' disabled') + '>' + esc(lastTarget
+        ? FB.T('Last raided: {province}', { province:lastTarget.name })
+        : FB.T('Last raided: None')) + '</button>' +
       '<label class="raid-sort-label raid-strategy-select-wrap">' +
       '<select id="raid-target-sort" aria-label="' + esc(FB.T('Sort targets')) + '">' +
       '<option value="name-asc"' + (raidViewSort === 'name-asc' ? ' selected' : '') + '>' + esc(FB.T('Name (A–Z)')) + '</option>' +
@@ -9008,10 +9006,6 @@ window.FB = window.FB || {};
       '<option value="value-desc"' + (raidViewSort === 'value-desc' ? ' selected' : '') + '>' + esc(FB.T('Value (high–low)')) + '</option>' +
       '<option value="value-asc"' + (raidViewSort === 'value-asc' ? ' selected' : '') + '>' + esc(FB.T('Value (low–high)')) + '</option>' +
       '</select></label>' +
-      '<button type="button" class="btn small raid-last-target" id="raid-last-target"' +
-      (reachableLast ? '' : ' disabled') + '>' + esc(lastTarget
-        ? FB.T('Last raided: {province}', { province:lastTarget.name })
-        : FB.T('Last raided: None')) + '</button>' +
       '</div><div class="raid-target-options">' +
       '<label class="raid-option"><input type="checkbox" id="raid-keep-target"' +
       (raidViewKeepTarget ? ' checked' : '') + '> <span>' + esc(FB.T('Keep raiding')) + '</span></label>' +
@@ -21307,7 +21301,7 @@ window.FB = window.FB || {};
       kv('Projected purse after one season', '<span class="' +
         (projected < 0 ? 'op-bad' : '') + '">' + esc(FB.money(projected)) + '</span>') +
       '</div><p class="household-intro">' + esc(FB.T(
-        'Use − and + beside a standard to change it by one level. Hover or focus a control for its full effect, ownership, upkeep, and lapse terms.')) +
+        'Use − and + beside a standard to change it by one level. Hover or focus a control, or use ? on compact layouts, for its full effect, ownership, upkeep, and lapse terms.')) +
       '</p>' + (minor ? '<p class="household-warning">' + esc(FB.T(
         'During childhood you may reduce inherited standards, but new standards and property purchases unlock at age 16.')) +
         '</p>' : '') + (projected < 0 ? '<p class="household-warning op-bad">' + esc(FB.T(
@@ -30228,7 +30222,7 @@ window.FB = window.FB || {};
       const familyRealm = !title && c.royalLine && s.realms[c.royalLine.realmId];
       if (familyRealm && familyRealm.alive) {
         titles[id].rank = FB.realmRank.tier(familyRealm, s);
-        titles[id].text = FB.T('House of {realm}', { realm:familyRealm.name });
+        titles[id].text = FB.T('Ruling family of {realm}', { realm:familyRealm.name });
       }
       const custody = FB.justiceCustodyOf(s, id);
       titles[id].group = custody && custody.captorId === actor ? 9 : kin[id] || FB.station.isRoyal(titles[id].rank, s) ? 8 : titles[id].rank;

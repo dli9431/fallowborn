@@ -23,6 +23,21 @@ window.FB = window.FB || {};
     return !$('eventmodal').classList.contains('hidden') && !genOpen();
   }
   function genOpen() { return !$('genmodal').classList.contains('hidden'); }
+  /* While the dialog itself holds the focus its scroll region is not a focus
+     ancestor, so the browser scrolls nothing. Returns whether the key scrolls. */
+  function scrollModal(key) {
+    const body = $('gm-body');
+    const region = [body].concat(Array.from(body.querySelectorAll('[data-modal-scroll]'))).find(function (node) {
+      return node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== 'visible';
+    });
+    if (!region) return false;
+    const page = Math.max(40, region.clientHeight - 40);
+    const step = { ArrowUp:-40, ArrowDown:40, PageUp:-page, PageDown:page,
+      Home:-region.scrollHeight, End:region.scrollHeight }[key];
+    if (!step) return false;
+    region.scrollTop += step;
+    return true;
+  }
   function travelOpen() {
     return FB.ui && FB.ui.travelPickerOpen && FB.ui.travelPickerOpen();
   }
@@ -223,6 +238,7 @@ window.FB = window.FB || {};
         containModalTab(e);
         return;
       }
+      if (t === $('genmodal') && scrollModal(k)) { e.preventDefault(); return; }
       if (digit && !e.shiftKey) {
         if (FB.ui.runModalShortcut('match', digit - 1, !e.repeat)) { e.preventDefault(); return; }
         if (FB.ui.runModalShortcut('section', digit - 1, !e.repeat)) { e.preventDefault(); return; }

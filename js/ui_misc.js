@@ -4057,6 +4057,27 @@ window.FB = window.FB || {};
     root.appendChild(footer);
   }
 
+  /* Whether a sheet control is wholly in view: inside the sheet's scroll
+     regions and above its footer. */
+  function modalControlInView(node) {
+    const body = $('gm-body'), footer = body.querySelector('.gm-footer');
+    const box = node.getBoundingClientRect(), view = body.getBoundingClientRect();
+    const region = node.closest('[data-modal-scroll]');
+    let top = Math.max(0, view.top), bottom = Math.min(window.innerHeight, view.bottom);
+    if (region) {
+      const inner = region.getBoundingClientRect();
+      top = Math.max(top, inner.top);
+      bottom = Math.min(bottom, inner.bottom);
+    }
+    if (footer && footer.offsetHeight && !footer.contains(node)) {
+      bottom = Math.min(bottom, footer.getBoundingClientRect().top);
+    }
+    return box.top >= top - 1 && box.bottom <= bottom + 1;
+  }
+
+  /* Focuses the first enabled control the player can see. When that control
+     lies outside the opening view the dialog takes the focus instead, so no
+     focus ring sits behind the footer or below the fold. */
   function focusFirstModalControl() {
     const body = $('gm-body'), content = body.firstChild;
     const active = document.activeElement;
@@ -4065,9 +4086,12 @@ window.FB = window.FB || {};
       if (gm.classList.contains('hidden') || body.firstChild !== content) return;
       // A sheet may explicitly restore its trigger after openModal returns.
       if (document.activeElement !== active && gm.contains(document.activeElement)) return;
-      const b = $('gm-body').querySelector(
-        'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href]');
-      if (b) b.focus({ preventScroll:true });
+      const b = Array.from($('gm-body').querySelectorAll(
+        'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href]'))
+        .find(function (node) { return node.getClientRects().length > 0; });
+      if (b && modalControlInView(b)) { b.focus({ preventScroll:true }); return; }
+      gm.setAttribute('tabindex', '-1');
+      gm.focus({ preventScroll:true });
     }, 0);
   }
 
