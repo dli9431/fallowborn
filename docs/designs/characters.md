@@ -2783,14 +2783,17 @@ a `weight` and optional conditions: `tier` and `rank` ranges (the figure's stati
 character's realm rank), `roles` and `notRoles` (career roles, primary or secondary), `stages`
 (child under 13, youth 13 to 15, adult 16 to 54, elder from 55), `sex` and `hand` (the art kinds
 of the items in the two hands; one must be listed, so `handOnHilt` needs a sheathed sword, seax
-or dagger and `holdingBook` a book). `FB.figurePose.select(period)` collects every row whose
+or dagger, `holdingBook` a book and `holdingTool` a work tool: every shipped row whose pose
+closes a hand on an item sets `hand`, so a figure with empty hands never grips the air).
+`FB.figurePose.select(period)` collects every row whose
 conditions hold, in id order, and draws one by weight from the figure's identity hash: no
 generator, no state, so the same figure always takes the same pose and a row of figures varies.
 A figure no row matches takes `relaxed`. The selection reads only what the descriptor holds:
 the spec's tier, age, sex, profession and identity, the character's rank and the equipped hand
 items. `holdingTool` names a tool art kind per career role in its `tools` table
-(`FB.figurePose.tool`), which the descriptor stores as `spec.poseTool` for the carry table to
-draw; the figure's visual key gains `pose=<id>`, and `poseTool=<kind>` when a tool is given. The
+(`FB.figurePose.tool`), which the descriptor stores as `spec.poseTool`; no painter reads it, and
+the figure draws only the equipped item. The figure's visual key gains `pose=<id>`, and
+`poseTool=<kind>` when a tool is given. The
 bust has no pose. Presentation: nothing is shown to the player beyond the figure's stance; the
 rows are data, so a mod adds a pose record (`figurePoses`) or replaces a rule row by id to change
 who takes it. Technology impact: none, since poses gate nothing.

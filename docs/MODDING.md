@@ -12415,7 +12415,7 @@ A pose record:
 |---|---|
 | `arms` | `{ "right", "left" }` (the wearer's own sides), each `{ "wrist", "swivel", "shrug", "hand" }`; only `wrist` is required. `wrist` is `{ "at", "x", "y", "z", "female" }`: `at` a body frame point (`shoulder`, `neckBase`, `chest`, `bust`, `waist`, `hip`, `knee`, `ankle` or `sole`), `x` outward from the figure's middle, `y` downward and `z` toward the viewer, in head units (-4 to 4, `z` 0 when left out), and an optional `female` `{ "x", "y", "z" }` used on a woman's frame. `swivel` (degrees, -90 to 180, default 0) turns the elbow about the line from shoulder to wrist: 0 points it out to the side, 90 back. `shrug` `{ "x", "y" }` (each -1 to 1) moves the shoulder off its joint, outward and downward, by at most 0.12 head units. `hand` is `relaxed`, `fist`, `open`, `clasped`, `onBelt`, `onHilt` or `holding`. |
 | `anchor` | Optional `{ "side", "x", "y", "angle" }`: where a held item sits relative to that side's wrist (`right` or `left`, head units, degrees from -360 to 360). |
-| `tools` | Optional object keyed by career role whose values are item art kinds: the tool a figure of that role holds in this pose, drawn by the carry table. |
+| `tools` | Optional object keyed by career role whose values are item art kinds: the usual tool of that role in this pose. It joins the visual key but is not drawn; the figure draws only the equipped hand item. |
 | `default` | `true` on the one pose every figure takes unless a rule selects another. |
 | `uprightGrip` | Optional `true` on a record with an `anchor`: its anchored arm and anchor are given to the hand of any pose without an anchor whose item would otherwise stand on the ground in that hand with the arm hanging (an item whose carry rest is `grounded`, such as a spear), so an item held upright always has the forearm forward. An item hanging from the hand (rest `held`) is left alone. The first such record is used; the shipped one is `holdingWeapon`. |
 
@@ -12431,7 +12431,7 @@ A rule row:
 | `roles`, `notRoles` | Optional nonempty lists of career roles; the row holds when the profession has (or has not) one of them. |
 | `stages` | Optional nonempty list of `child` (under 13), `youth` (13 to 15), `adult` (16 to 54) and `elder` (55 and over). |
 | `sex` | Optional list of `m` and `f`. |
-| `hand` | Optional nonempty list of item art kinds; one of the items in the two hands must be of a listed kind. |
+| `hand` | Optional nonempty list of item art kinds; one of the items in the two hands must be of a listed kind. Set it on any row whose pose has a `holding` or `onHilt` hand, or a figure with empty hands may close its fist on nothing. |
 
 Every row whose conditions hold joins one weighted draw taken from the figure's
 identity, so a row of figures varies and each figure keeps its pose. A figure no

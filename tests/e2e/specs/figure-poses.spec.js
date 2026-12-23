@@ -10,6 +10,7 @@ dependsOnRuntime(__filename, [
   'js/mods.js',
   'data/figure_poses.js',
   'data/item_carry.js',
+  'data/map_data.js',
   'data/economy.js',
   'data/items_early_medieval.js',
   'data/items_high_medieval.js'
@@ -32,7 +33,10 @@ function installProbe() {
     sword:{ defId:'ulfberht_sword', visualSeed:7, quality:'plain' },
     spear:{ defId:'winged_spear', visualSeed:8, quality:'plain' },
     book:{ defId:'paper_notebook', visualSeed:9, quality:'plain' },
-    crossbow:{ defId:'war_crossbow', visualSeed:10, quality:'plain' }
+    crossbow:{ defId:'war_crossbow', visualSeed:10, quality:'plain' },
+    spade:{ defId:'irrigation_spade', visualSeed:11, quality:'plain' },
+    billhook:{ defId:'woodland_billhook', visualSeed:12, quality:'plain' },
+    tally:{ defId:'tally_stick', visualSeed:13, quality:'plain' }
   };
   function person(id, sex, age, extra) {
     return Object.assign({ id:id, name:'Pose ' + id, sex:sex, born:867 - age, culture:'frankish',
@@ -101,8 +105,22 @@ test('the rule table picks the expected pose for test characters and the shipped
       out.child = P.sample(n, 'm', 9, 4, 'noble').names;
       out.farmer0 = P.sample(n, 'm', 30, 0, 'farmer');
       out.farmer1 = P.sample(n, 'f', 30, 1, 'farmer').names;
-      out.craft = P.sample(n, 'm', 30, 0, 'craftsman').tools;
-      out.merchant = P.sample(n, 'm', 30, 0, 'merchant').tools;
+      out.farmerSpade = P.sample(n, 'm', 30, 0, 'farmer', 'spade');
+      out.farmerSword = P.sample(n, 'm', 30, 0, 'farmer', 'sword').names;
+      out.craft = P.sample(n, 'm', 30, 0, 'craftsman', 'billhook').tools;
+      out.merchant = P.sample(n, 'm', 30, 0, 'merchant', 'tally').tools;
+      /* With both hands empty no pose closes a hand on an item. */
+      out.emptyGrips = [];
+      ['farmer', 'craftsman', 'merchant', 'soldier', 'monk', 'priest', 'scholar', 'noble', 'none'].forEach(function (job) {
+        [0, 1, 2, 4].forEach(function (tier) {
+          P.sample(n, 'f', 30, tier, job).names.forEach(function (id) {
+            const arms = FBDATA.figurePoses[id].arms;
+            if ([arms.right.hand, arms.left.hand].some(function (hand) { return hand === 'holding' || hand === 'onHilt'; })) {
+              out.emptyGrips.push(job + ' ' + tier + ' ' + id);
+            }
+          });
+        });
+      });
       out.youthLord = P.sample(n, 'm', 14, 4, 'noble').names;
       out.lord = P.sample(n, 'm', 30, 4, 'noble').names;
       out.lordSword = P.sample(n, 'm', 30, 4, 'noble', 'sword').names;
@@ -125,9 +143,13 @@ test('the rule table picks the expected pose for test characters and the shipped
     expect(result.default).toEqual(['today']);
     expect(result.shape).toEqual({ hilt:'onHilt', tools:{ labor:'spade', craft:'billhook', trading:'tally' } });
     expect(result.child).toEqual(['relaxed']);
-    expect(result.farmer0.names).toEqual(['holdingTool', 'relaxed']);
-    expect(result.farmer0.tools).toEqual(['holdingTool:spade']);
-    expect(result.farmer1).toEqual(['handOnBelt', 'holdingTool', 'relaxed']);
+    expect(result.emptyGrips).toEqual([]);
+    expect(result.farmer0.names).toEqual(['relaxed']);
+    expect(result.farmer0.tools).toEqual([]);
+    expect(result.farmer1).toEqual(['handOnBelt', 'relaxed']);
+    expect(result.farmerSpade.names).toEqual(['holdingTool', 'relaxed']);
+    expect(result.farmerSpade.tools).toEqual(['holdingTool:spade']);
+    expect(result.farmerSword).toEqual(['relaxed']);
     expect(result.craft).toEqual(['holdingTool:billhook']);
     expect(result.merchant).toEqual(['holdingTool:tally']);
     expect(result.youthLord).toEqual(['handOnBelt', 'relaxed']);
