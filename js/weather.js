@@ -1193,6 +1193,16 @@ window.FB = window.FB || {};
     return quoteCache.quote;
   }
 
+  /* A ruler, the head of a church state and the leader of a following look
+     after their own people. The holder of the county they stand in is not
+     their lord, so they petition nobody. */
+  function answersForOthers(state) {
+    if (FB.station.rulesRealm(state.player, state) || FB.isPlayerSovereign(state) ||
+        FB.mobile.headedFollowing(state)) return true;
+    const rid = FB.realmIdForRulerCharacter(state, state.player.charId);
+    return !!rid && rid !== 'player';
+  }
+
   /* The status of one action: { visible, reason, cost, ... }. visible is
      whether the deed is offered at all (the forecast calls for it);
      reason is the first blocker or null. Pure reads. */
@@ -1228,7 +1238,7 @@ window.FB = window.FB || {};
     if (spec.kind === 'relief_ask') {
       const pid = state.player.provinceId;
       const lord = pid ? ((state.holder || {})[pid] || (state.owner || {})[pid]) : null;
-      if (!lord || lord === 'player' || !state.realms || !state.realms[lord] ||
+      if (!lord || lord === 'player' || !state.realms || !state.realms[lord] || answersForOthers(state) ||
           !FB.weatherForecastMatches(state, pid, spec.forecastKinds)) return out;
       const quote = lordQuote(state, lord);
       out.visible = true; out.counties = [pid]; out.lord = lord;

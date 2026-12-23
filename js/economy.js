@@ -249,6 +249,23 @@ window.FB = window.FB || {};
     return c.career;
   };
 
+  /* Whether a landed player really followed a calling in this campaign. A
+     start gives every ruler a career record, and kin of a landed house keep
+     its estate service by default: neither is a trade the person worked.
+     Clergy gain years while they rule, so for a ruler who began with land
+     those years prove nothing. */
+  FB.playerFormerCalling = function (state) {
+    const c = playerChar(state);
+    if (!c || !FB.station.isLanded(state.player, state)) return false;
+    const founder = (state.generation || 1) === 1;
+    const start = FB.campaignStart(state);
+    if (founder && !(start && FB.station.isLanded(start, state))) return true;
+    const career = FB.careerOf(state, c);
+    if (Object.keys(c.careerHistory || {}).length || career.guildRank !== 'none') return true;
+    return career.experience > 0 && !FB.professionHasRole(career.profession,
+      founder ? ['noble', 'cloister', 'clergy'] : 'noble');
+  };
+
   FB.syncPlayerCareer = function (state) {
     const c = playerChar(state);
     const career = FB.careerOf(state, c);

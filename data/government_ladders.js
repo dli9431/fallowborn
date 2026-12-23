@@ -16,6 +16,7 @@
            in one way must be met: wealth, prestige, years, counties,
            standing, roles, office, sovereign, source (js/progression.js)
          countyGrant: true where the step also brings a granted county
+         officeHolder: true where only a person with a Roman office may step
        succession: personal or dynastic, what an heir keeps of the rank
        and any permission of FB.station (js/station.js), true or false
      ranks: realm ranks 0 to 4, for the station of a realm's ruler

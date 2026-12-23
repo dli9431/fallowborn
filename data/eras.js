@@ -100,7 +100,8 @@ FBDATA.stationLadders.late_antique = JSON.parse(JSON.stringify(FBDATA.stationLad
       { counties:2, prestige:200, standing:50 }, { counties:2, prestige:150, office:true }] },
     { next:6, cost:{ gold:250, prestige:100, piety:0 }, paths:[
       { counties:4, prestige:400, sovereign:true }, { counties:4, prestige:300, source:'imperial_commission' }] },
-    { next:7, cost:{ gold:500, prestige:200, piety:0 }, paths:[
+    // Only a holder of a Roman office can be recognized as Augustus.
+    { next:7, cost:{ gold:500, prestige:200, piety:0 }, officeHolder:true, paths:[
       { counties:8, prestige:800, sovereign:true, source:'army_acclamation' },
       { counties:8, prestige:1000, sovereign:true, wealth:1500 }] }
   ];

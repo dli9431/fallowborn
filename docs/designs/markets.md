@@ -520,7 +520,8 @@ stock raises the next price. It adds the weather_provisions_laid_in county modif
 county's building famine protection and any relief or prayers, softens a lean harvest shock (FB.leanHarvestShock). No
 random draw is made and nothing new is saved; the modifier, the purse and the market stock are the existing records.
 The same family of deeds gives or asks for relief through the public distribution (finance.md) and points at the
-granary role buildings. Technology impact weather_player_actions is none: ordinary money, stock and buildings answer a
+granary role buildings. Only a person with a lord asks for relief: a ruler, the head of a church state and the leader
+of a following answer for their own people and are not offered it. Technology impact weather_player_actions is none: ordinary money, stock and buildings answer a
 forecast, and no discovery gate is credible. The presentation is the shared Deeds list and Details, with the first
 blocker shown as the deed's disabled reason.
 

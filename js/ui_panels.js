@@ -2429,6 +2429,8 @@ window.FB = window.FB || {};
       if (!q) return '<div class="progressnote path-hint">' + esc(FB.station.isImperial(s.player, s)
         ? FB.T('You stand at the summit of the world.')
         : FB.T('Your government offers your household no higher rank. A change of ruler or government may open the way.')) + '</div>';
+      const bar = FB.standingElevationBar(s);
+      if (bar) return '<div class="progressnote path-hint">' + esc(bar) + '</div>';
       return '<div class="progressnote path-hint">' + esc(FB.T(
         'Path: review station recognition in Deeds. Civic means, completed service and effective appointments offer alternative routes; a county needs a living grantor.')) +
         ' ' + esc(FB.rankElevationCostText(q.cost)) + '</div>';
@@ -2703,9 +2705,13 @@ window.FB = window.FB || {};
     const def = career && FBDATA.careers[career.profession];
     if (!def) return '';
     if (hideWork) return religiousLivelihoodHtml(s, c);
+    const former = c.id === s.player.charId && FB.station.isLanded(s.player, s);
+    // A ruler who never worked a trade is given none; the sheet still lists the household's work.
+    if (former && !FB.playerFormerCalling(s)) return (interactive
+      ? '<button type="button" class="actionbtn" id="self-work">' + esc(FB.T('🧰 Work and enterprises…')) + '</button>'
+      : '') + religiousLivelihoodHtml(s, c);
     let detail = FB.careerTitle(s, c);
     if (def.guild) detail += ' · ' + FB.guildTitle(career);
-    const former = c.id === s.player.charId && FB.station.isLanded(s.player, s);
     const service = c.id === s.player.charId && FB.householdServiceRecord(s);
     const workLabel = esc(former
       ? FB.T('🧰 Former calling — {career}', { career:detail })

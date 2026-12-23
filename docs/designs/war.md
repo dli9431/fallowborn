@@ -1654,6 +1654,11 @@ technology eligibility or save fields.
 Preparation lasts 180 days. Attackers may volunteer when their faith remains in the
 caller's fold. Sovereigns controlling frozen objective land are mandatory defenders;
 other sovereigns whose faith is `hostile` or `foreign` to the caller may volunteer.
+A player's household is called to the defense only when its own faith is one a mandatory
+defender keeps or stands near, or, in a regional campaign with a cause, when it lives in an
+objective county. A household of another faith, such as a Jewish household of 1096, is called
+to neither side: the join deed is hidden and the campaign sheet shows Your side as None.
+A vow already taken is not affected.
 Each camp has
 eight voluntary AI places, while mandatory defenders and the player do not consume
 that cap. At launch, attacking volunteers still entangled in an ordinary war drop

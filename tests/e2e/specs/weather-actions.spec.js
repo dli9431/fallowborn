@@ -185,13 +185,21 @@ test('asking a lord for relief makes his public distribution early at his cost',
       const broke = FB.instantStatus(s, id);
       row.gold = 1000000;
       const ready = FB.instantStatus(s, id);
+      // A ruler and the head of a following stand in his county too, but he is not their lord.
+      const tier = s.player.tier, headed = FB.mobile.headedFollowing;
+      s.player.tier = 4;
+      const ruler = FB.instantStatus(s, id).shown;
+      s.player.tier = tier;
+      FB.mobile.headedFollowing = function () { return 'staged_following'; };
+      const leader = FB.instantStatus(s, id).shown;
+      FB.mobile.headedFollowing = headed;
       const quote = FB.publicDistributionQuote(s, lord);
       const rng = FB.getRngState(), uid = FB.getUidCounter();
       const lordGold = row.gold, gold = s.player.gold;
       FB.runInstant(s, id);
       const again = FB.instantStatus(s, id);
       return { lord:lord, fair:fair.shown, broke:{ shown:broke.shown, can:broke.can, reason:broke.reason },
-        ready:{ shown:ready.shown, can:ready.can }, paid:lordGold - row.gold, minimum:Math.ceil(quote.minimum),
+        ready:{ shown:ready.shown, can:ready.can }, others:[ruler, leader], paid:lordGold - row.gold, minimum:Math.ceil(quote.minimum),
         petition:gold - s.player.gold, relief:FB.hasModifier(s, 'weather_relief', home),
         distribution:FB.hasModifier(s, 'public_distribution', home),
         cooldown:row.distributionNextTurn > s.turn, again:{ shown:again.shown, can:again.can },
@@ -203,6 +211,7 @@ test('asking a lord for relief makes his public distribution early at his cost',
     expect(r.broke.can).toBe(false);
     expect(r.broke.reason).toContain('cannot spare');
     expect(r.ready).toEqual({ shown:true, can:true });
+    expect(r.others).toEqual([false, false]);
     // the lord pays the least his distribution allows; the household pays the petition
     expect(r.paid).toBe(r.minimum);
     expect(r.petition).toBe(2);

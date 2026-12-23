@@ -76,6 +76,16 @@ test('Swear Fealty only offers and accepts rulers above the player title rank',
 
       var targets = FB.fealtyTargets(s);
       var readyWithEmperor = FB.instantStatus(s, 'swear_fealty');
+      // With somebody to swear to, a war on either side is the reason given.
+      function reasonAtWar(rid) {
+        var real = FB.isRealmAtWar;
+        FB.isRealmAtWar = function (state, id) { return id === rid; };
+        try {
+          var status = FB.instantStatus(s, 'swear_fealty');
+          return [status.shown, status.can, status.reason, FB.fealtyTargets(s).length];
+        } finally { FB.isRealmAtWar = real; }
+      }
+      var ownWar = reasonAtWar(FB.playerRealmId(s)), theirWar = reasonAtWar(emperorId);
       var ownerBeforeRejectedOath = s.owner[center.id];
       var rejectedLowerRank = FB.swearFealty(s, dukeId);
       var rejectedOathUntouched = !p.liege &&
@@ -103,7 +113,8 @@ test('Swear Fealty only offers and accepts rulers above the player title rank',
         rejectedLowerRank:rejectedLowerRank,
         rejectedOathUntouched:rejectedOathUntouched,
         emperorTargets:emperorTargets,
-        emptyPickerOpens:emptyPickerStatus.can,
+        ownWar:ownWar, theirWar:theirWar,
+        emptyDeed:[emptyPickerStatus.shown, emptyPickerStatus.can, emptyPickerStatus.reason],
         rejectedEqualRank:rejectedEqualRank,
         equalOathUntouched:equalOathUntouched,
         emptyPickerReason:emptyPickerReason.indexOf('No higher-ranked neighboring sovereign would take your oath.') >= 0,
@@ -121,7 +132,9 @@ test('Swear Fealty only offers and accepts rulers above the player title rank',
       rejectedLowerRank:false,
       rejectedOathUntouched:true,
       emperorTargets:[],
-      emptyPickerOpens:true,
+      ownWar:[true, false, 'Your realm is at war. Swear fealty once there is peace.', 0],
+      theirWar:[true, false, 'Every neighboring sovereign who ranks above you is at war.', 0],
+      emptyDeed:[true, false, 'No neighboring sovereign ranks above you.'],
       rejectedEqualRank:false,
       equalOathUntouched:true,
       emptyPickerReason:true,

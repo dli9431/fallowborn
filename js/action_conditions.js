@@ -306,6 +306,7 @@ window.FB = window.FB || {};
     return FB.bishopricSnapshot(state, state.chars[state.player.charId]);
   });
   flag('abbeyHead', function (state) { return FB.abbeyOf && FB.abbeyOf(state); });
+  flag('churchOffice', function (state) { return FB.playerHoldsChurchOffice(state); });
   flag('churchOfficeOnly', function (state) {
     return FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(state);
   });

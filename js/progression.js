@@ -248,6 +248,24 @@
       requirements:open.map(function (row) { return textOf(row.checks); }),
       stamp:JSON.stringify({ candidate:f, rise:r, rule:rule, chosen:chosen.id, grant:grant }) };
   }
+  /* A rule with officeHolder is open only to a person with a Roman office: an
+     appointment they hold or still claim, or the rule of a court whose
+     throne is itself an office. */
+  function lacksRomanOffice(s, c, rule) {
+    if (!rule || !rule.officeHolder) return false;
+    var form = FBDATA.governmentForms[FB.station.context(FB.station.subject(c, s), s).formId];
+    return !(form && form.succession === 'office') &&
+      !FB.political.offices(s, { kind:'character', id:c.id }).some(function (o) {
+        return o.ref.source === 'authority.appointments' && !(o.terms && o.terms.publicTerms) &&
+          (o.status === 'active' || o.status === 'contested');
+      });
+  }
+  /* Why recognition can never raise this household as things stand, or ''. */
+  FB.standingElevationBar = function (s) {
+    var c = s.chars[s.player.charId];
+    return c && lacksRomanOffice(s, c, ruleFor(s, c))
+      ? FB.T('No rank above king is open to you by recognition.') : '';
+  };
   FB.standingElevationStatus = function (s, c, countyId, prospectiveOffice, routeId) {
     c = c || s.chars[s.player.charId];
     var rule = c && ruleFor(s, c);
@@ -265,6 +283,7 @@
     var reason = f.dead ? FB.T('A living candidate is required.') :
       f.age < 16 ? FB.T('Come of age before seeking recognition.') :
       f.travel ? FB.T('Return home before seeking recognition at a new rank.') :
+      lacksRomanOffice(s, c, rule) ? FB.T('No rank above king is open to you by recognition.') :
       !qualified ? FB.T('Meet every requirement in at least one recognition route.') :
       rule.countyGrant && !site ? FB.T('A living ruler must have an eligible county to invest. Their seat and last county remain protected.') : '';
     var cost = rule.cost, eligible = !reason;

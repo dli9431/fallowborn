@@ -3556,6 +3556,7 @@ window.FB = window.FB || {};
        out a landless head of a following, or a person with a rank of their
        own held without land: they rise by winning or being granted land. */
     guard:function (s) { return FB.risePaths.offersRecognition(s) && FB.station.next(s.player, s) !== null; },
+    can:function (s) { return FB.standingElevationBar(s) || true; },
     run:function () { FB.ui.showRankElevation('standing'); } },
   { id: 'declare_manor', opensChoices:true, noConsume:true,
     uiLabel:pathLabel(function () { return '🏡 ' + FB.T('Have your land recognized'); }),
@@ -4074,6 +4075,7 @@ window.FB = window.FB || {};
   { id: 'swear_fealty', opensChoices:true, noConsume: true,
     // Counties to offer with the sword.
     guard: function (s) { return FB.station.holdsCounty(s.player, s) && !!(s.player.provs && s.player.provs.length); },
+    can: function (s) { return FB.fealtyBar(s) || true; },
     run: function (s, options) {
       if (FB.ui && FB.ui.showFealty) {
         FB.ui.showFealty(options && options.returnContext);
@@ -9658,24 +9660,42 @@ window.FB = window.FB || {};
       '🙇 You bend the knee at the court of {realm}.', { realm: FB.realmNameParam(state, r) }));
   };
 
-  /* higher-ranked sovereign realms bordering the player's lands */
-  FB.fealtyTargets = function (state) {
+  /* higher-ranked sovereign realms bordering the player's lands, those at war included */
+  function higherNeighbors(state) {
     const p = state.player;
     const cur = FB.playerRealmId(state);
     const playerRank = Math.max(1, FB.station.realmRank(p, state));
     const out = [];
-    if (cur && FB.isRealmAtWar(state, cur)) return out;
     for (const pid of (p.provs || [])) {
       for (const nb in (FB.world.adj[pid] || {})) {
         const own = state.owner[nb];
         if (!own || own === cur || own === 'player' || out.indexOf(own) >= 0) continue;
         const realm = state.realms[own];
         if (realm && realm.alive && !realm.liege &&
-            (realm.rank || 1) > playerRank &&
-            !FB.isRealmAtWar(state, own)) out.push(own);
+            (realm.rank || 1) > playerRank) out.push(own);
       }
     }
     return out;
+  }
+  function ownRealmAtWar(state) {
+    const cur = FB.playerRealmId(state);
+    return !!cur && FB.isRealmAtWar(state, cur);
+  }
+
+  /* the ones at peace, which can take the player's oath now */
+  FB.fealtyTargets = function (state) {
+    return ownRealmAtWar(state) ? [] : higherNeighbors(state).filter(function (rid) {
+      return !FB.isRealmAtWar(state, rid);
+    });
+  };
+
+  /* Why nobody can take the player's oath now, or ''. */
+  FB.fealtyBar = function (state) {
+    const neighbors = higherNeighbors(state);
+    if (!neighbors.length) return FB.T('No neighboring sovereign ranks above you.');
+    if (ownRealmAtWar(state)) return FB.T('Your realm is at war. Swear fealty once there is peace.');
+    return neighbors.every(function (rid) { return FB.isRealmAtWar(state, rid); })
+      ? FB.T('Every neighboring sovereign who ranks above you is at war.') : '';
   };
 
   /* offer the player's lands to a higher-ranked neighboring sovereign. An

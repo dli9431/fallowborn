@@ -322,7 +322,7 @@ test('every condition field reads the player purely, and context fields read the
         primaryCareerRoles:FB.professionRole(s.player.profession) === 'labor',
         faithSystemsAll:FB.faithHasSystem(me.religion, 'abbeys', s),
         roleStanding:!!FB.getRole(s, 'lord', false) };
-      const laterFlags = ['abbeyOnly', 'bishopricOnly', 'cityInstitutions', 'civicConstitution', 'civicGovernment',
+      const laterFlags = ['abbeyOnly', 'bishopricOnly', 'churchOffice', 'cityInstitutions', 'civicConstitution', 'civicGovernment',
         'communityAssembly', 'ecclesiasticalGovernment', 'electiveConversion', 'electiveSelection',
         'episcopalClaimParty', 'estatesSeat', 'governanceEligible', 'heldCaptive', 'householdServiceReady',
         'landlessCountyRoute', 'levyService', 'localFollowing', 'localKingship', 'provincialContinuity',

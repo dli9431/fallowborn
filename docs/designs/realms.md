@@ -163,6 +163,8 @@ The eight saved bands represent dependency, free citizenship, civic notability, 
 
 Every nonterminal late antique band declares a standing promotion with an explicit next band, cost and alternative requirement paths. Wealth and prestige, completed years in qualifying career roles, effective personal offices, living recognition, directly held county counts, patron Standing and sovereignty are separate criteria. Every requirement in one path must hold. Roman civic advancement from Curialis needs civic service and means or a live appointment; federate advancement accepts completed military service. Civic class remains dynastic, while Roman senior offices and federate service standing are personal. Existing authority succession and territorial inheritance still own those records.
 
+The step from royal to imperial dignity carries officeHolder: only a person with a Roman office can be recognized as Augustus. That is an appointment the person holds, or still claims while a new emperor has not confirmed it, or the rule of a court whose throne is itself an office (the roman_civic form). A king of a people, such as Clovis, sees Seek station recognition closed with “No rank above king is open to you by recognition.” The rule is the same for AI kings. Technology impact period_station_recognition stays none.
+
 js/progression.js quotes current facts without creating a career, office or realm. The recognition sheet displays all alternative routes, exact costs and the first blocker. Confirmation rechecks the full quote, including career experience, government, mandate IDs, living patron generation, savings and territory. It charges the declared cost once and assigns the next band. A decurion's county elevation requires an actual reviewed county investiture from a living superior; their seat, last personal county and delegated counties remain protected. That investiture preserves the granting institutional form for the new player realm. Ordinary conquest and inheritance remain separate acquisition paths.
 
 Manor recognition, hereditary barony petitions, the exceptional feudal field-command reward and automatic de jure duchy recognition are unavailable through this ladder. De jure feudal crown lapse does not govern period offices; authority effectiveness and ordinary land loss remain independent. The higher period dignity paths require actual county government and their political or wealth criteria, rather than a majority of medieval title geography.
@@ -1172,7 +1174,10 @@ recorded as technology impact `ai_dejure_expansion_planning` with mode `none`.
 strictly greater than the player's current title rank. Counts may therefore kneel
 to dukes, kings, or emperors; dukes to kings or emperors; kings only to emperors;
 and emperors to nobody. The mutation rechecks the same target list so a stale picker
-cannot create an equal- or lower-ranked liege.
+cannot create an equal- or lower-ranked liege. While nobody can take the oath, the
+deed stays listed but closed, and `FB.fealtyBar` gives the reason: no neighboring
+sovereign ranks higher, the player's own realm is at war, or every higher-ranked
+neighbor is at war.
 
 The Land panel's **Notable folk** is a live political view of this hierarchy. It lists
 the selected county's direct holder and the holder's complete liege chain through

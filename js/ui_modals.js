@@ -7366,6 +7366,8 @@ window.FB = window.FB || {};
     h += kv('Caller', esc(greatHolyWarRealmName(s, campaign.callerRealm)));
     h += kv('Military leader', esc(greatHolyWarRealmName(s, campaign.leaderRealm)));
     h += kv('Schedule', esc(timing));
+    const uncalled = !pledge && campaign.phase === 'preparation' && !FB.playerGreatHolyWarJoinCamp(s);
+    if (uncalled) h += kv('Your side', esc(FB.T('None')));
     h += kv('Coalition resolve', esc(String(campaign.resolve)));
     h += kv('Attacking strength', '~' +
       esc(menText(s, FB.greatHolyWarStrength(s, 'attackers'))));
@@ -7411,6 +7413,8 @@ window.FB = window.FB || {};
         occupied:occupied, total:campaign.objectiveCounties.length,
         development:occupiedDev, totalDevelopment:totalDev
       })) + '</div>';
+    if (uncalled) h += '<div class="progressnote">' +
+      esc(FB.T('Your household is not called to either side.')) + '</div>';
     if (pledge) {
       h += panelh('Your service');
       h += kv('Camp', esc(pledge.camp === 'attackers'
@@ -23770,6 +23774,7 @@ window.FB = window.FB || {};
       const familyOffice = FB.familyOfficeRecord &&
         FB.familyOfficeRecord(s, c.id);
       const landedSelf = c.id === me.id && FB.station.isLanded(s.player, s);
+      const worked = !landedSelf || FB.playerFormerCalling(s);
       const choices = FB.careerChoices(s, c);
       const missingChoice = !career || !def || career.rank === 'unassigned';
       const attention = missingChoice && choices.length > 0 && !landedSelf;
@@ -23785,9 +23790,10 @@ window.FB = window.FB || {};
         workAttention++;
       } else if (unavailable) {
         state = 'unavailable';
-        stateLabel = landedSelf ? FB.T('Former calling') : FB.T('Unavailable');
+        stateLabel = !landedSelf ? FB.T('Unavailable') : worked ? FB.T('Former calling') : FB.T('No occupation');
         detail = landedSelf
-          ? FB.T('A landed ruler keeps this calling as life history.')
+          ? (worked ? FB.T('A landed ruler keeps this calling as life history.')
+            : FB.T('A landed ruler does not work a trade.'))
           : FB.T('No career is available under current household rules.');
         workUnavailable++;
       } else {
@@ -23813,7 +23819,7 @@ window.FB = window.FB || {};
       if (religious) roles.push(religious);
       const workNames = assignments[c.id] || [];
       const metadata = [
-        FB.careerTitle(s, c) +
+        !worked ? '' : FB.careerTitle(s, c) +
           (def && def.guild && career.guildRank !== 'none'
             ? ' · ' + FB.guildTitle(career) : ''),
         roles.join(' · ')
@@ -24098,19 +24104,21 @@ window.FB = window.FB || {};
     const career = FB.careerOf(s, c);
     const activeCareerDef = career && FBDATA.careers[career.profession];
     const landedSelf = c.id === s.player.charId && FB.station.isLanded(s.player, s);
+    const worked = !landedSelf || FB.playerFormerCalling(s);
     const service = c.id === s.player.charId && FB.householdServiceRecord(s);
     const employed = service && service.status !== 'ended';
     /* Work & Enterprises grammar: a current-work fact card, then option cards
        whose face keeps name, fee and first blocker; descriptions and full
        requirement audits sit behind each card's Details. */
-    const intro = FB.T(landedSelf
+    const intro = FB.T(!worked ? 'A landed ruler does not work a trade.' : landedSelf
       ? 'This calling is part of your life history. A landed ruler may patronize former peers, but does not change occupation or work the trade personally.'
       : (age < 16
         ? 'Choose an apprenticeship. It teaches a trade until age sixteen and may cost an entry fee.'
         : 'Choose their occupation. Changing work spends the day; experience in the old trade is set aside.'));
     let currentWork = reviewPeopleHtml(reviewPersonHtml(c, FB.T('Age {age}', { age:age }), null)) +
-      kv(landedSelf ? 'Former calling' : employed ? 'Recorded occupation' : 'Occupation', esc(FB.careerTitle(s, c)));
-    if (career.chosen) currentWork += kv('Vocational experience', esc(FB.T(
+      (worked ? kv(landedSelf ? 'Former calling' : employed ? 'Recorded occupation' : 'Occupation', esc(FB.careerTitle(s, c)))
+        : kv('Occupation', esc(FB.T('None'))));
+    if (career.chosen && worked) currentWork += kv('Vocational experience', esc(FB.T(
       landedSelf ? 'Completed years: {years}' : 'Completed years: {years} · updates at New Year', {
         years:career.experience || 0
       })));
@@ -24142,7 +24150,7 @@ window.FB = window.FB || {};
         see:see ? see.name : bishopric.seeProvinceId
       })));
     }
-    let h = reviewFactsCard(landedSelf ? FB.T('Former calling') : FB.T('Current work'),
+    let h = reviewFactsCard(landedSelf && worked ? FB.T('Former calling') : FB.T('Current work'),
       currentWork, ' data-career-current');
     if (FB.abbeyAccess(s)) h += reviewActionCardHtml({ id:'career-abbeys',
       label:FB.T('Abbeys and patronage…'), note:FB.T('Religious appointments, foundations and noble residents.') });
@@ -24445,7 +24453,7 @@ window.FB = window.FB || {};
         interactionReturn(returnContext);
       };
     }
-    openModal(landedSelf
+    openModal(landedSelf && worked
       ? FB.T('Former calling of {name}', { name:c.name })
       : FB.T('Work of {name}', { name:c.name }), h, historyOptions);
     FB.paintFaces($('gm-body'), s);

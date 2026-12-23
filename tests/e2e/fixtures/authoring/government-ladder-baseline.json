@@ -69,7 +69,7 @@
           "paths": [{ "counties": 4, "prestige": 400, "sovereign": true }, { "counties": 4, "prestige": 300, "source": "imperial_commission" }] },
         "yes": ["isDuke", "isFree", "isGentle", "isLanded", "rulesRealm", "holdsCounty", "isDucal", "mayCommand", "mayAdministerJustice", "mayArrangeDynasticMarriage"] },
       { "role": "crowned", "succession": "dynastic",
-        "promotion": { "route": "standing", "next": 7, "cost": { "gold": 500, "prestige": 200, "piety": 0 },
+        "promotion": { "route": "standing", "next": 7, "cost": { "gold": 500, "prestige": 200, "piety": 0 }, "officeHolder": true,
           "paths": [{ "counties": 8, "prestige": 800, "sovereign": true, "source": "army_acclamation" }, { "counties": 8, "prestige": 1000, "sovereign": true, "wealth": 1500 }] },
         "yes": ["isKing", "isFree", "isGentle", "isLanded", "rulesRealm", "holdsCounty", "isDucal", "isRoyal", "mayHoldCouncil", "mayCommand", "mayAdministerJustice", "mayArrangeDynasticMarriage"] },
       { "role": "crowned", "succession": "dynastic", "promotion": null,

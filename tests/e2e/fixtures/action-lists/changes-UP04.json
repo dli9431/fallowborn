@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "card": "UP04",
+  "lists": {
+    "role:king": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "role:bishop": { "deeds": { "household_service": null } },
+    "role:abbey_member": { "deeds": { "household_service": null } },
+    "start:451:gallic_colonus_451": { "deeds": {
+      "offices_legitimacy": { "can": false, "label": "🏛 Offices and legitimacy…", "reason": "You must be free to hold an office.", "section": "offices", "typeSection": "offices" }
+    } },
+    "start:476:colonus_476": { "deeds": {
+      "offices_legitimacy": { "can": false, "label": "🏛 Offices and legitimacy…", "reason": "You must be free to hold an office.", "section": "offices", "typeSection": "offices" }
+    } },
+    "start:476:peroz_sasanian_476": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:476:syagrius_476": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:493:clovis_493": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" },
+      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No rank above king is open to you by recognition.", "section": "realm", "typeSection": "personal" }
+    } },
+    "start:493:colonus_493": { "deeds": {
+      "offices_legitimacy": { "can": false, "label": "🏛 Offices and legitimacy…", "reason": "You must be free to hold an office.", "section": "offices", "typeSection": "offices" }
+    } },
+    "start:568:chilperic_568": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" },
+      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No rank above king is open to you by recognition.", "section": "realm", "typeSection": "personal" }
+    } },
+    "start:568:guntram_568": { "deeds": {
+      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No rank above king is open to you by recognition.", "section": "realm", "typeSection": "personal" }
+    } },
+    "start:568:sigebert_568": { "deeds": {
+      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No rank above king is open to you by recognition.", "section": "realm", "typeSection": "personal" }
+    } },
+    "start:568:colonus_568": { "deeds": {
+      "offices_legitimacy": { "can": false, "label": "🏛 Offices and legitimacy…", "reason": "You must be free to hold an office.", "section": "offices", "typeSection": "offices" }
+    } },
+    "start:568:justin_568": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:568:khosrow_568": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:634:colonus_634": { "deeds": {
+      "offices_legitimacy": { "can": false, "label": "🏛 Offices and legitimacy…", "reason": "You must be free to hold an office.", "section": "offices", "typeSection": "offices" }
+    } },
+    "start:634:heraclius_634": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:634:umar_634": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:634:yazdegerd_634": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:800:charlemagne_800": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:800:harun_800": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:800:irene_800": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:800:louis_800": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:867:aethelred_wessex_867": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:867:halfdan_york_867": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1066:harald_1066": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1066:harold_1066": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1096:alexios_1096": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1096:godfrey_1096": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "Your realm is at war. Swear fealty once there is peace.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1096:mainz_jewish_household_1096": { "deeds": { "join_great_holy_war": null } },
+    "start:1096:matilda_1096": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "Every neighboring sovereign who ranks above you is at war.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1096:raymond_1096": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1204:baldwin_1204": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1204:innocent_1204": { "deeds": { "household_service": null } },
+    "start:1204:muhammad_1204": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1241:frederick_1241": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } },
+    "start:1241:judenta_zurich_1241": { "deeds": { "household_service": null } },
+    "start:1241:konrad_cologne_1241": { "deeds": { "household_service": null } },
+    "start:1241:yaroslav_1241": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
+    } }
+  }
+}

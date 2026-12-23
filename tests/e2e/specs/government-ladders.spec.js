@@ -231,6 +231,7 @@ test('malformed ladders are refused without a change, and only authored ladders 
         noTarget:{ bands:{ 1:{ promotion:{ route:'manor' } } } },
         noCost:{ bands:{ 1:{ promotion:{ route:'standing', next:2, paths:[{ wealth:1 }] } } } },
         negativeCost:{ bands:{ 1:{ promotion:{ route:'standing', next:2, cost:{ gold:-1, prestige:0, piety:0 }, paths:[{ wealth:1 }] } } } },
+        officeText:{ bands:{ 1:{ promotion:{ route:'standing', next:2, cost:{ gold:0, prestige:0, piety:0 }, officeHolder:'yes', paths:[{ wealth:1 }] } } } },
         unknownRole:{ bands:{ 1:{ promotion:{ route:'standing', next:2, cost:{ gold:0, prestige:0, piety:0 }, paths:[{ roles:['pilot'] }] } } } },
         unknownSource:{ bands:{ 1:{ promotion:{ route:'standing', next:2, cost:{ gold:0, prestige:0, piety:0 }, paths:[{ source:'no_such_source' }] } } } }
       };

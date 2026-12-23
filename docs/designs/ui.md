@@ -1044,7 +1044,9 @@ for contrast. Inner cards keep their existing label and supporting-text colors.
 The Work & Enterprises deed remains available to an adult protagonist below county rule, and
 at every station to a household that owns an enterprise (see holdings.md),
 because an owner may hire qualified local labor even when no resident relative can staff
-a business. The sheet treats a tier-3+ protagonist's career as a read-only former calling.
+a business. The sheet treats a tier-3+ protagonist's career as a read-only former calling
+when they worked one (`FB.playerFormerCalling`). A ruler who began with land has none: the
+Self panel shows Work and enterprises… in its place and the sheet lists them with No occupation.
 Career changes, guild steps, and personal enterprise assignment are removed while household
 occupations, religious-office advancement, business staffing, and local hiring remain
 available. Its Group enterprises and Enterprise order selectors use the

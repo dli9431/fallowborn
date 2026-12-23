@@ -285,7 +285,9 @@ window.FB = window.FB || {};
                   } else fault(FB.T('Invalid standing requirements.'));
                 });
               });
-              if (own(p, 'countyGrant') && typeof p.countyGrant !== 'boolean') fault(FB.T('Invalid standing requirements.'));
+              ['countyGrant','officeHolder'].forEach(function (k) {
+                if (own(p, k) && typeof p[k] !== 'boolean') fault(FB.T('Invalid standing requirements.'));
+              });
             }
           } else if (key === 'bands' && field === 'role') {
             if (['serf','commoner','gentry','lord','crowned'].indexOf(row[field]) < 0) fault(FB.T('Invalid societal role.'));

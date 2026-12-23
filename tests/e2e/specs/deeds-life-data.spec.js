@@ -96,6 +96,10 @@ function loadBaseline() {
       const data = JSON.parse(fs.readFileSync(path.join(BASELINE_DIRECTORY, name), 'utf8'));
       Object.assign(lists, data.lists);
     });
+  // A holder of a church office no longer looks for a servant's post (changes-UP04.json).
+  ['start:1241:konrad_cologne_1241', 'start:1241:judenta_zurich_1241'].forEach(function (key) {
+    delete lists[key].deeds.household_service;
+  });
   return lists;
 }
 const BASELINE = loadBaseline();

@@ -1061,6 +1061,26 @@ window.FB = window.FB || {};
     return null;
   }
 
+  /* Being foreign to the calling faith does not make a household a defender:
+     its faith must be one the attacked courts keep, or stand near it. A
+     campaign against protectors also takes those who live under attack. */
+  function defendedFaith(state, campaign, religionId) {
+    if (campaign.cause && campaign.objectiveCounties.indexOf(state.player.provinceId) >= 0) return true;
+    return campaign.participants.defenders.some(function (part) {
+      var faith = part.mandatory && FB.realmReligionId(state, part.realm);
+      return !!faith && !opposedToCall(state, religionId, faith);
+    });
+  }
+
+  /* The side the household may now join. playerCompatibleCamp alone still
+     decides whether a vow already taken stays valid. */
+  function playerCalledCamp(state, campaign) {
+    var camp = playerCompatibleCamp(state, campaign);
+    if (camp !== 'defenders' || campaign.cause &&
+        participantOf(campaign, 'defenders', FB.playerRealmId(state))) return camp;
+    return defendedFaith(state, campaign, state.chars[state.player.charId].religion) ? camp : null;
+  }
+
   /* References belong to the canonical participant, never a second force or
      contribution ledger. This one-host path requires an explicit war mandate;
      a collective constitution needs its own consent adapter. */
@@ -1258,7 +1278,7 @@ window.FB = window.FB || {};
   FB.playerGreatHolyWarJoinCamp = function (state) {
     var campaign = enabledCampaign(state);
     if (!campaign || campaign.phase !== 'preparation') return null;
-    var camp = playerCompatibleCamp(state, campaign);
+    var camp = playerCalledCamp(state, campaign);
     return camp === 'attackers' && FB.fiscalRestriction && FB.fiscalRestriction(state) ? null : camp;
   };
 
@@ -1276,7 +1296,7 @@ window.FB = window.FB || {};
     if (realmId === 'player') {
       if (state.player.greatHolyWar &&
           state.player.greatHolyWar.campaignId === campaign.id) return false;
-      var compatible = playerCompatibleCamp(state, campaign);
+      var compatible = playerCalledCamp(state, campaign);
       if (!compatible || (camp && camp !== compatible)) return false;
       camp = compatible;
       if (camp === 'attackers' && FB.fiscalRestriction && FB.fiscalRestriction(state)) return false;

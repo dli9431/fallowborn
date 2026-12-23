@@ -187,6 +187,15 @@ window.FB = window.FB || {};
   FB.playerChurchOfficeOnly = function (s) {
     return FB.playerBishopricOnly(s) || FB.playerAbbeyOnly(s);
   };
+  /* Any church office, with or without land: a see, an abbey, a papal office
+     or the rule of a church state. */
+  FB.playerHoldsChurchOffice = function (s) {
+    const c = me(s);
+    if (!c) return false;
+    if (FB.bishopricSnapshot(s, c) || FB.abbeyOf(s) || FB.papalOfficeOf(s, c.id)) return true;
+    const rid = FB.realmIdForRulerCharacter(s, c.id);
+    return !!rid && FB.ecclesiasticalGovernment.active(s, rid);
+  };
   FB.abbeyTitle = function (h) {
     return h.privileges.length ? FB.T('Privileged abbess') : FB.T('Abbess');
   };
