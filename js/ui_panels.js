@@ -4916,10 +4916,11 @@ window.FB = window.FB || {};
   }
 
   /* The next rank step of the household, now or later, that followers can open
-     under the present ruler, or null. */
+     under the present ruler, or null, also for a player whose role hides the
+     household climb. */
   function followersStep(s) {
     const me = s.chars[s.player.charId];
-    if (!FB.risePaths.climbing(s)) return null;
+    if (!FB.risePaths.climbShown(s)) return null;
     for (let rank = s.player.tier; rank < FB.risePaths.rankCount - 1; rank++) {
       const at = Object.assign({}, s, { player:Object.assign({}, s.player, { tier:rank }) });
       const step = FB.risePaths.routes(at);

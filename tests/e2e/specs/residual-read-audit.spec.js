@@ -439,10 +439,12 @@ test('Muhammad autumn audit preserves staged days and attributes native read own
     expect(c.mobileFilterArrays).toBe(0);
     expect(row.office.keyBuilds).toBe(row.office.hits+row.office.misses);
     expect(row.structure.tableBuilds).toBe(row.office.misses);
-    expect(row.structure.localComparisonRows).toBeGreaterThan(0);
+    // The first office read of a day compares or serializes the definitions; a day without one does neither.
+    expect(row.structure.localComparisonRows+row.structure.serializedLocalRows > 0).toBe(c.officeEntries > 0);
     expect(row.fiscalScopes).toBe(0);
     expect(c.indexCalls).toBe(0);
   }
+  expect(samples[0].readings.some(function (row) { return row.structure.localComparisonRows > 0; })).toBe(true);
   await info.attach('muhammad-autumn-owners',{body:JSON.stringify({start:starts[4],browser:page.context().browser().version(),
     parity:parity,samples:samples}),contentType:'application/json'});
 });

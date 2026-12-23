@@ -809,6 +809,8 @@ test('seven communal revisions retain their source worlds and validate real date
     await openGame(page,testInfo);
     const result = await page.evaluate(function (openings) {
       const before = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
+      // Only a fresh revision takes the later realm names, such as data/realm_names_starts.js.
+      function unnamed(realms) { return realms.map(function (r) { return Object.assign({},r,{name:null}); }); }
       const rows = openings.map(function (o) {
         const b = FB.bookmark(o.id,o.revision), old = FB.bookmark(o.id,o.source);
         const groups = Object.keys(b.localInstitutions || {}).filter(function (iid) {
@@ -816,7 +818,7 @@ test('seven communal revisions retain their source worlds and validate real date
         });
         const sites = b.settlementLayout ? FBDATA.settlementLayouts[b.settlementLayout] : null;
         return {id:o.id,groups:groups.length,errors:FB.validateBookmark(b),
-          retained:JSON.stringify(b.realms) === JSON.stringify(old.realms) &&
+          retained:JSON.stringify(unnamed(b.realms)) === JSON.stringify(unnamed(old.realms)) &&
             JSON.stringify(b.opening) === JSON.stringify(old.opening) && b.geography === old.geography,
           identities:b.provinces.every(function (p,i) {
             const prior = old.provinces[i];

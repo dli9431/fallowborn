@@ -8,6 +8,7 @@ const {openGame} = require('../support/game/navigation');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {openGameWithMods} = require('../support/game/stored-mod');
 const {describeSharedPage,isSharedPage,activateBookmark} = require('../support/shared-page');
+const {calmWeather} = require('../support/game/calm-weather');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {river:require('../fixtures/authoring/site-resources-river.json'),upland:require('../fixtures/authoring/site-resources-upland.json')};
 dependsOnRuntime(__filename,['index.html','data/site_resources.js','data/technology.js','data/political_institutions.js',
@@ -16,6 +17,8 @@ dependsOnRuntime(__filename,['index.html','data/site_resources.js','data/technol
   'data/climate.js','js/climate.js','js/weather.js',
   'js/government_continuity.js','js/government_selection.js','js/home_authority.js','js/ui_modals.js','js/ui_misc.js']);
 
+// These cases pin the profile capacities, so they begin in fair weather;
+// weather-harvest.spec.js covers the weather capacities.
 async function importExample(page,info,name,ruler) {
   // A shared page booted this example once (sharedExample below).
   if (!isSharedPage(page)) {
@@ -37,19 +40,6 @@ async function importExample(page,info,name,ruler) {
   await page.getByRole('button',{name:'Begin',exact:true}).click();
   await page.evaluate(function () { FB.game.setPaused(true); });
   await calmWeather(page);
-}
-
-// Weather scales renewing site capacity (js/weather.js). The cases that begin
-// through importExample pin the profile capacities, so every zone gets fair
-// weather, which leaves them whole; weather-harvest.spec.js covers the
-// weather capacities.
-async function calmWeather(page) {
-  await page.evaluate(function () {
-    Object.keys(FBDATA.climateZones).forEach(function (id) {
-      FBDATA.climateZones[id].weather = [0,1,2,3].map(function () { return {fair:1}; });
-    });
-    FB.weatherReset();
-  });
 }
 
 // Boots the exact fixture JSON before first boot, so the page prepares only

@@ -9,13 +9,14 @@ const {openGame} = require('../support/game/navigation');
 const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {describeSharedPage, isSharedPage, activateBookmark} = require('../support/shared-page');
+const {calmWeather} = require('../support/game/calm-weather');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {river:require('../fixtures/authoring/water-operations-river.json'),
   catchment:require('../fixtures/authoring/water-operations-catchment.json')};
 dependsOnRuntime(__filename,[
   'data/building_profiles.js','js/building_profiles.js','index.html','data/building_operations.js','data/site_resources.js','data/technology.js',
   'js/bookmark_composition.js','js/building_operations.js','js/site_resources.js','js/world.js','js/actions.js','js/fortifications.js',
-  'js/population.js','js/technology.js','js/lordships.js','js/treasury.js','js/home_authority.js',
+  'data/climate.js','js/climate.js','js/weather.js','js/population.js','js/technology.js','js/lordships.js','js/treasury.js','js/home_authority.js',
   'js/building_institutions.js','js/mods.js','js/save.js','js/save_v4.js','js/ui_modals.js','js/ui_misc.js']);
 
 /* On a shared page the group preloaded the river example once and booted it
@@ -29,7 +30,10 @@ async function importExample(page,info,name,custom,ruler) {
   const origin = name === 'river' ? 'river' : 'upland';
   await page.waitForFunction(function (id) { return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[id]; },'resource_' + origin);
   await installRestoreFacts(page);
-  if (!ruler) return beginBookmarkFromTitle(page,'resource_' + origin,'resource_' + origin + '_household');
+  if (!ruler) {
+    await beginBookmarkFromTitle(page,'resource_' + origin,'resource_' + origin + '_household');
+    return calmWeather(page);
+  }
   const full = page.locator('#btn-choose-beginning');
   if (await full.isVisible()) await full.click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();
@@ -40,6 +44,7 @@ async function importExample(page,info,name,custom,ruler) {
   await page.getByRole('button',{name:'Begin Your Story',exact:true}).click();
   await page.getByRole('button',{name:'Begin',exact:true}).click();
   await page.evaluate(function () { FB.game.setPaused(true); });
+  await calmWeather(page);
 }
 
 // Boots the exact fixture JSON before first boot, so the page prepares only
@@ -51,6 +56,7 @@ async function bootStored(page,info,name) {
   await storeExample(page,info,name);
   const origin = name === 'river' ? 'river' : 'upland';
   await beginBookmarkFromTitle(page,'resource_' + origin,'resource_' + origin + '_household');
+  await calmWeather(page);
 }
 // River cases without a restore, a modified example or a second boot share this page.
 const sharedRiver = {boot:async function (page,info) {

@@ -727,6 +727,11 @@ const FORK_REVERTS = {
     ['  let tickTargetRealm = null;\n' +
       '  let tickTargetChar = null;\n',
       ''],
+    // The record clock names the catalogue revision, which only the removed evaluator counts.
+    [' && clock.revision === catalogueRevision &&\n',
+      ' &&\n'],
+    [' revision:catalogueRevision, world:FB.world,\n',
+      ' world:FB.world,\n'],
     { cut:['  /* Realm and character records live in state.modifiers.<scope>[key], keyed',
       '  for (const name in TARGET_SCOPES) TARGET_SCOPES[name].name = name;\n' +
       '\n'] },
@@ -754,7 +759,7 @@ const FORK_REVERTS = {
       '    tickTargetChar = null;\n',
       ''],
     { cut:['    tickTargetRealm = state.modifiers.realm || null;\n',
-      '      }\n' +
+      '      tickNextExpiry = Math.min(tickNextExpiry, rememberStore(state, name));\n' +
       '    }\n'] },
     [' &&\n' +
       '      tickTargetRealm === (mods && mods.realm || null) &&\n' +
@@ -790,11 +795,11 @@ const FORK_REVERTS = {
     ['    // Conditional records attach and detach before the day\'s expiries.\n' +
       '    if (FB.conditionalModifierDay && state && state.date) FB.conditionalModifierDay(state);\n',
       ''],
-    ['          // A conditional record expiring in someone else\'s county is quiet.\n' +
-      '          const quiet = !!list[i].sourceCondition && FB.modifierCounties(state).indexOf(pid) < 0;\n',
+    ['            // A conditional record expiring in someone else\'s county is quiet.\n' +
+      '            const quiet = !!list[i].sourceCondition && FB.modifierCounties(state).indexOf(pid) < 0;\n',
       ''],
-    ['          if (!quiet) notice(state, id, \'county\', pid, false);\n',
-      '          notice(state, id, \'county\', pid, false);\n'],
+    ['            if (!quiet) notice(state, id, \'county\', pid, false);\n',
+      '            notice(state, id, \'county\', pid, false);\n'],
     ['    if (expireTargetRecords(state)) changed = true;\n',
       '']
   ],

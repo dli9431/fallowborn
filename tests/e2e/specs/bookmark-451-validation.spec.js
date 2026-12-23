@@ -299,7 +299,14 @@ test('existing raw worlds and every retained revision keep their fingerprints',a
     await control.route('**/data/bookmark_manifest.js',function (route) {
       const source = fs.readFileSync(path.join(gameRoot,'data/bookmark_manifest.js'),'utf8')
         .replace(/    '451':\{[\s\S]*?requires:\['476'\]\},\r?\n/,'')
-        .split('\n').filter(function (line) { return !/\['data\/[^']*451[^']*\.js',\['451'\]\]/.test(line); }).join('\n');
+        .split('\n').filter(function (line) { return !/\['data\/[^']*451[^']*\.js',\['451'\]\]/.test(line); }).join('\n')
+        .replace("['data/realm_names_starts.js',['451',","['data/realm_names_starts.js',[");
+      return route.fulfill({status:200,contentType:'application/javascript',body:source});
+    });
+    // The realm names of several dates share one source, whose stage call repeats its manifest dates.
+    await control.route('**/data/realm_names_starts.js',function (route) {
+      const source = fs.readFileSync(path.join(gameRoot,'data/realm_names_starts.js'),'utf8')
+        .replace('"bookmarks":["451",','"bookmarks":[');
       return route.fulfill({status:200,contentType:'application/javascript',body:source});
     });
     await control.route('**/data/bookmark_sources.js',function (route) {

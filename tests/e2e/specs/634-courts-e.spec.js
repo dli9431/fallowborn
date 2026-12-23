@@ -49,7 +49,9 @@ test('six literal court replacements load inertly and preserve every accepted sc
   const rows = await page.evaluate(function (ids) {
     return FB.bookmark('634').realms.filter(function (r) { return ids.indexOf(r.id) >= 0; });
   },ids);
-  expect(rows).toEqual(declaration.realms);
+  // Names are the one accepted later change (data/realm_names_starts.js).
+  function withoutName(row) { const copy = Object.assign({},row); delete copy.name; return copy; }
+  expect(rows.map(withoutName)).toEqual(declaration.realms.map(withoutName));
   expect(rows.filter(function (r) { return r.ruler.generated; }).length).toBe(5);
   expect(rows[3].ruler).toEqual({sex:'m',name:'Oswald',culture:'saxon_476',born:604,mar:7,trait:'patient'});
   expect(rows[3].royalCourt).toEqual({members:[],spouseId:null});

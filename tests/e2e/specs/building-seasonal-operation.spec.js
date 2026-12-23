@@ -7,10 +7,11 @@ const {openGame}=require('../support/game/navigation');
 const {openGameWithMods}=require('../support/game/stored-mod');
 const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmark,beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
+const {calmWeather}=require('../support/game/calm-weather');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={dry:require('../fixtures/authoring/building-seasons-dry.json'),pasture:require('../fixtures/authoring/building-seasons-pasture.json')};
 dependsOnRuntime(__filename,['js/bookmark_sources.js','index.html','data/production_fish_drying.js','data/buildings_seasonal_pasture.js','data/production_seasonal_pasture.js','data/building_seasons.js','data/production.js','data/production_economy.js','data/building_operations.js','data/building_profiles.js','data/climate.js','data/technology.js',
-  'js/building_seasons.js','js/production.js','js/production_economy.js','js/building_operations.js','js/building_profiles.js','js/site_resources.js','js/climate.js','js/world.js','js/mods.js',
+  'js/building_seasons.js','js/production.js','js/production_economy.js','js/building_operations.js','js/building_profiles.js','js/site_resources.js','js/climate.js','js/weather.js','js/world.js','js/mods.js',
   'js/main.js','js/save.js','js/save_v4.js','js/actions.js','js/population.js','js/settlement.js','js/lordships.js','js/treasury.js','js/home_authority.js','js/ui_modals.js','js/ui_misc.js']);
 /* The ordinary import cases go through the Mods screen from a prepared unmodded
    title. Every other case preloads the mod before its first boot, so it prepares
@@ -257,8 +258,11 @@ test('a seasonal window supplies no replacement for missing water and same-seed 
       const q=P.aiQuote(s,a.productionSiteId,'reserve',{recipeId:'dry_fish',disposition:'store'}),before=JSON.stringify(s);
       return {allowed:q.allowed,apply:P.commit(s,q),pure:before===JSON.stringify(s),state:JSON.stringify([s.production,s.buildingSeasons,s.siteResources]),rng:FB.getRngState()>>>0,uid:FB.getUidCounter()};
     });}
+    // Weather scales the intake; fair weather leaves the declared 12 units this case drains.
+    await calmWeather(page);
     const first=await facts(page);expect(first).toMatchObject({allowed:false,apply:false,pure:true});
     await beginBookmarkFromTitle(fresh,'season_dry','season_dry_household');
+    await calmWeather(fresh);
     expect(await facts(fresh)).toEqual(first);
   } finally {
     try { expect(guard.faults).toEqual([]); } finally { await context.close(); }

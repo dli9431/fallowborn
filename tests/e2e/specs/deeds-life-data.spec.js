@@ -49,7 +49,8 @@ const GUARDS = {
   begin_plot:['visibility'], intrigue_assets:['visibility'], mediate:[], swear_friend:['visibility'],
   better_household:['availability'], livelihoods:['visibility'], petition_monopoly:['visibility', 'availability'],
   coin_credit:['visibility'], household_service:['visibility'],
-  feast_followers:[], gift_followers:[], host_followers_kin:[]
+  feast_followers:[], gift_followers:[], host_followers_kin:[],
+  weather_ask_relief:[], weather_check_granaries:[], weather_lay_in_provisions:[]
 };
 
 /* Two independent JSON mods, imported through the ordinary stored-mod path. */
@@ -175,6 +176,8 @@ function startCode(input) {
    after its focus list. A staged child is ten years old. */
 function liveDeeds(stage) {
   const s = FB.state, p = s.player;
+  // Lists are recorded without a forecast: its deeds follow seeded weather (weather-actions.spec.js).
+  FB.weatherForecast = function () { return null; };
   if (stage === 'child') s.chars[p.charId].born = s.date.year - 10;
   function text(value) {
     return value === undefined || value === null || value === true || value === false ? '' : String(value);

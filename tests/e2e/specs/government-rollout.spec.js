@@ -80,8 +80,10 @@ test('dated assignments retain complete baseline worlds and validate every strat
           return (r.government || era.defaultGovernment) === form;
         }); }),
         baseline:JSON.stringify(baseline.realms) === JSON.stringify(raw.realms),
+        // Only the fresh revision takes the names of data/realm_names_starts.js.
         untouched:!changed.length || baseline.realms.every(function (r) {
-          return changed.indexOf(r.id) >= 0 || JSON.stringify(r) === JSON.stringify(current.realms.find(function (n) { return n.id === r.id; }));
+          const now = current.realms.find(function (n) { return n.id === r.id; });
+          return changed.indexOf(r.id) >= 0 || !!now && JSON.stringify(Object.assign({},r,{name:now.name})) === JSON.stringify(now);
         }),
         geography:!changed.length || current.geography === (row.geography || baseline.geography),
         stories:!changed.length || JSON.stringify(current.stories) === JSON.stringify(baseline.stories),

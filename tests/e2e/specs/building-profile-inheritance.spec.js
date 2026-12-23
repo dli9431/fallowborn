@@ -5,6 +5,7 @@ test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
 const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
+const {calmWeather} = require('../support/game/calm-weather');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {river:require('../fixtures/authoring/building-profile-inheritance-river.json'),
   hill:require('../fixtures/authoring/building-profile-inheritance-hill.json')};
@@ -13,7 +14,7 @@ dependsOnRuntime(__filename,[
   'data/fort_profiles.js', 'js/fort_profiles.js','index.html','data/building_profiles.js','data/building_operations.js',
   'data/building_institutions.js','data/building_seasons.js','data/site_resources.js','data/technology.js',
   'js/building_profiles.js','js/building_operations.js','js/building_institutions.js','js/building_seasons.js',
-  'js/site_resources.js','js/production.js','js/production_economy.js','js/actions.js','js/world.js',
+  'data/climate.js','js/climate.js','js/weather.js','js/site_resources.js','js/production.js','js/production_economy.js','js/actions.js','js/world.js',
   'js/population.js','js/treasury.js','js/lordships.js','js/fortifications.js','js/mods.js',
   'js/bookmark_composition.js','js/save.js','js/save_v4.js','js/ui_panels.js','js/ui_modals.js','js/ui_misc.js','js/main.js']);
 
@@ -26,6 +27,7 @@ async function start(page,info,label,empty) {
   await openGameWithMods(page,info,source);
   const world = label === 'river' ? 'inventory_estuary' : 'resource_upland';
   await beginBookmarkFromTitle(page,world,world + '_household');
+  await calmWeather(page);
   await installRestoreFacts(page);
 }
 async function hold(page) {

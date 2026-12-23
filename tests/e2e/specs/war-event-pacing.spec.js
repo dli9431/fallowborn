@@ -690,6 +690,8 @@ test('great holy-war detachments write news while only the primary host opens a 
           won:false,
           enemyId:enemyId
         });
+      // The staged campaign names no target counties, so no later map frame may draw it.
+      s.greatHolyWar = null;
       return {
         afterDetachment:afterDetachment,
         detachedNews:detachedNews,

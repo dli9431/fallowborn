@@ -9,7 +9,7 @@ dependsOnRuntime(__filename,['data/starts_mobile_leaders.js','data/story_mobile_
   'data/bookmark_1204_terrain.js','data/mobile_confederations.js','js/starts.js','js/main.js',
   'js/stories.js','js/story_household.js','js/story_opening_goals.js','js/mobile_confederations.js',
   'js/mobile_command.js','js/story_ruler_agenda.js','js/story_campaign.js','js/expedition_programs.js',
-  'js/armies.js','js/federates.js','js/government_selection.js','js/governments.js','js/authority.js',
+  'data/climate.js','js/weather.js','js/armies.js','js/federates.js','js/government_selection.js','js/governments.js','js/authority.js',
   'js/actions.js','js/market.js','js/population.js','js/wars.js','js/ai_decisions.js','data/ai_decisions.js','js/treasury.js','js/mods.js','js/save.js','js/save_v4.js']);
 
 async function begin(page,info,role) {
@@ -347,6 +347,8 @@ for (const native of [false,true]) test((native ? 'native' : 'ordinary JSON')+
   expect(transactions).toEqual({raided:true,canonical:true,repeat:true,exact:true,noRepeat:true,noRaidGift:true,conserved:true,
     step:3,status:'completed',restore:true});
   const departure=await page.evaluate(function () {
+    // Without weather of the day on the road the journey takes exactly its quoted days.
+    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {delete FBDATA.dayWeatherKinds[id].marchMult;});FB.weatherReset();
     L.access();const s=FB.state,M=FB.mobile,r=M.row(s,L.rid),at=M.migration(s,L.rid).at;
     L.act('stay_ground');
     const stayPending=s.stories[L.agenda].step===3 && s.stories[L.profile].goals.move.status==='pending';

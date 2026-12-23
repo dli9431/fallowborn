@@ -189,7 +189,11 @@ test('complete catalogue has one loader position per source and no private or te
     return {selected:earlier.revision,hidden:b.hidden,date:b.date,era:b.era,geography:b.geography,
       counts:[b.provinces.length,b.provinces.filter(function (p) { return !p.wasteland; }).length,b.realms.length],
       regions:regions.length,courts:ids.length === 122 && new Set(ids).size === 122 &&
-        b.realms.every(function (r) { return JSON.stringify(r) === JSON.stringify(sourceRealms.find(function (a) { return a.id === r.id; })); }),
+        // data/realm_names_starts.js renames some realms after their courts are composed.
+        b.realms.every(function (r) {
+          const source = sourceRealms.find(function (a) { return a.id === r.id; });
+          return !!source && JSON.stringify(r) === JSON.stringify(Object.assign({},source,{name:r.name}));
+        }),
       institutions:Object.keys(b.localInstitutions).length,
       world:b.stories.slice().sort(),starts:offered.map(function (r) { return r.id; }).sort(),
       tracks:input.starts.map(function (entry) {

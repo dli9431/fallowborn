@@ -82,7 +82,11 @@ test('court batch b is inert and preserves its exact historical and generated al
         });
       });
       const counts = ids.map(function (id) { return world.realms.filter(function (r) { return r.id === id; }).length; });
-      world.realms = world.realms.map(function (r) { return rows.find(function (row) { return row.id === r.id; }) || r; });
+      // data/realm_names_starts.js renames some realms later, so each keeps its live name.
+      world.realms = world.realms.map(function (r) {
+        const row = rows.find(function (row) { return row.id === r.id; });
+        return row ? Object.assign({},row,{name:r.name}) : r;
+      });
       const before = activeSnapshotLocal();
       const errors = FB.validateBookmark(world);
       const duplicate = JSON.parse(JSON.stringify(world));
