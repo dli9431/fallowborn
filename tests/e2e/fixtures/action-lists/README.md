@@ -24,6 +24,10 @@ A start list is keyed `start:<date>:<start id>`, a staged role `role:<role id>`.
 seasonal preview the Deeds panel shows, with numbers rounded to nine decimals
 and object keys sorted. Order within a list is not compared.
 
+The specs read every list without a weather forecast. The deeds that answer a
+forecast hard season, and a prayer for rain, follow the seeded weather of each
+start, so they are not recorded here; `weather-actions.spec.js` covers them.
+
 The spec begins each start from its own start code: the start's fixed county,
 else a county its story is bound to, else the first allowed of London,
 Winchester, Lewes, Paris, Aachen and Barcelona for an ordinary start, else the
