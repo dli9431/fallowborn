@@ -269,6 +269,7 @@ test('Self rank shows demesne details and Settings changes text and map presenta
     await page.locator('#m-settings').click();
     await expect(page.getByRole('heading', { name:'Settings', exact:true }))
       .toBeVisible();
+    await page.locator('#settings-tab-display').click();
     await expect(page.locator('#set-main-text-color-change')).toBeVisible();
     await expect(page.locator('#set-main-text-color')).toHaveValue('#f2eadb');
     await expect(page.locator('body'))
@@ -330,12 +331,13 @@ test('Self rank shows demesne details and Settings changes text and map presenta
       deedsColor:'rgb(215, 240, 255)'
     });
 
+    await page.locator('#settings-tab-map').click();
     await expect(page.locator('#set-realm-highlight-change')).toBeVisible();
     await expect(page.locator('#gm-body')).toHaveCSS('padding-right', '10px');
     // a checkbox at the left edge keeps clear of where the sheet is clipped
     expect(await page.evaluate(function () {
       const edge = document.getElementById('gm-body').getBoundingClientRect().left;
-      return Math.min.apply(null, Array.from(document.querySelectorAll('#gm-body .autorow input'), function (box) {
+      return Math.min.apply(null, Array.from(document.querySelectorAll('#gm-body section:not([hidden]) input[type="checkbox"]'), function (box) {
         return box.getBoundingClientRect().left - edge;
       }));
     })).toBeGreaterThanOrEqual(3);
@@ -435,6 +437,7 @@ test('Self rank shows demesne details and Settings changes text and map presenta
         return FB.game.uiPrefs.realmHighlightColor;
       });
     }).toBe('#e8dec4');
+    await page.locator('#settings-tab-display').click();
     await page.locator('#set-main-text-color-reset').click();
     await expect.poll(function () {
       return page.evaluate(function () {

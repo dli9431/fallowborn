@@ -330,12 +330,19 @@ for (const width of [1280, 390]) {
       FB.ui.showGovernance('position');
     });
     await page.locator('#governance-identity').click();
+    // What the counties share is said once instead of once per county.
+    const local = page.locator('[data-local-communities]');
+    expect(await local.evaluate(function (node) {
+      return node.textContent.split('Civic consent').length - 1;
+    })).toBe(1);
     await page.locator('#identity-eliteCultureId').selectOption('gothic');
     await page.locator('#identity-eliteFaithId').selectOption('homoian');
     await page.locator('#identity-legalIdentityId').selectOption('gothic_custom');
     await page.locator('#identity-tolerance').selectOption('persecution');
     await page.locator('#identity-review').click();
-    await expect(page.locator('#gm-body')).toContainText('Annual support:');
+    const support = page.locator('#gm-body .county-table');
+    await expect(support.locator('thead')).toContainText('Annual support now');
+    await expect(support.locator('tbody tr td:last-child').first()).toHaveText(/^−\d/);
     await expect(page.locator('#identity-confirm')).toContainText('No payment or time cost');
     await page.locator('#identity-cancel').click();
     await expect(page.locator('#identity-eliteCultureId')).toHaveValue('gothic');

@@ -3192,10 +3192,11 @@ window.FB = window.FB || {};
   };
 
   FB.fullName = function (c) {
-    if (Object.prototype.hasOwnProperty.call(c, 'byname')) {
-      return c.byname ? c.name + ' ' + c.byname : c.name;
-    }
-    return c.dyn ? c.name + ' ' + c.dyn : c.name;
+    const surname = Object.prototype.hasOwnProperty.call(c, 'byname') ? c.byname : c.dyn;
+    /* A house without a recorded name is called after its founder, and some
+       given names already end in the surname: neither is said twice. */
+    if (!surname || (' ' + c.name).slice(-surname.length - 1) === ' ' + surname) return c.name;
+    return c.name + ' ' + surname;
   };
 
   /* Patronyms describe a person while dyn remains the stable house identity

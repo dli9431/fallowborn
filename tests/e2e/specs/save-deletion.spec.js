@@ -78,7 +78,7 @@ test('Settings offers delete-all confirmation and Escape cancels without deletin
   await openGame(page, testInfo); await startDeterministicGame(page);
   await page.evaluate(async function () {
     await new Promise(function (resolve) { FB.save.toSlot(1, resolve); });
-    FB.ui.showSettings();
+    FB.ui.showSettings('saves');
   });
   await page.locator('#set-delete-saves').click();
   await expect(page.locator('#gm-body')).toContainText('All save slots, including Autosave');

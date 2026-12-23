@@ -161,6 +161,7 @@ test('Settings resets unlocked beginnings to Serf-only',
     await page.getByRole('button', { name:'Settings', exact:true }).click();
     await expect(page.getByRole('heading', { name:'Settings', exact:true }))
       .toBeVisible();
+    await page.locator('#settings-tab-saves').click();
     await expect(page.locator('#gm-body')).toContainText('Unlocked through Baron');
     await page.locator('#set-reset-starts').click();
     await expect(page.getByRole('heading', {

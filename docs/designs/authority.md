@@ -561,6 +561,12 @@ Successful scoped appointments and confirmations publish office_appointed; conte
 
 Governing-identity review returns retain the mounted selectors and their originating focus. Ecclesiastical incumbent sheets use the shared modal history so Back and Escape restore the institution list, scroll and disclosures.
 
+### Claims and seats in rows
+
+Offices and legitimacy shows one SH.foldHtml row per claimant, the first one open. A row names the office, the court, the number of current sources of support and the status. Opened, it lists the sources that are current or withdrawn, names the empty ones in one line and offers only the recognition decisions the chosen mandate allows. A refusal that every claimant shares stands once above the rows.
+
+Councils and senates, and Bishoprics, patriarchates and congregations, show one row per seat with its representative, Standing and petition stage. The refusal most seats give and the demands all seats share stand once above the rows. A seat that can be petitioned, bargained with or stood for now starts open. Both sheets restore open rows, details, scroll and focus after a review.
+
 ### Shared political reads (476 Phase 1)
 
 Realm and character interaction cards resolve ruler identity and current feudal
@@ -571,7 +577,7 @@ quote. Text, displayed fiscal terms, focus and return behavior remain unchanged.
 
 ### Governing identity review
 
-Governance, Position exposes governing identity for a player realm. The sheet separates current elite culture, faith and law from treatment controls and local community consequences. Native labeled selectors use the shared field skin and full-width 44px controls. The review names the selected institutional identity and policies, each county's current and proposed annual support, and the zero payment and time cost. It uses shared review fact and action cards, with explanatory rules in title Details and action Details. Back, Not now and Escape retain the actual selector nodes, scroll and originating focus through modal history. Stale confirmation leaves the review open and asks for a fresh review. Successful confirmation closes the flow and refreshes ordinary panels. Foreign realm interaction sheets show declared elite identity without changing their communities.
+Governance, Position exposes governing identity for a player realm. The sheet separates current elite culture, faith and law from treatment controls and local community consequences. Native labeled selectors use the shared field skin and full-width 44px controls. Local communities says once what all counties share, such as civic consent or an equal yearly support, and lists the rest in a table with one line per county and right-aligned figures. The review names the selected institutional identity and policies, the annual support now and after the change for each county where it changes, and the zero payment and time cost. It uses shared review fact and action cards, with explanatory rules in title Details and action Details. Back, Not now and Escape retain the actual selector nodes, scroll and originating focus through modal history. Stale confirmation leaves the review open and asks for a fresh review. Successful confirmation closes the flow and refreshes ordinary panels. Foreign realm interaction sheets show declared elite identity without changing their communities.
 
 ### Contracted host scope presentation
 

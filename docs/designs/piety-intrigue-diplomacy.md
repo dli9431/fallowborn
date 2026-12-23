@@ -434,6 +434,12 @@ Improve/Neutral/Provoke controls; both use the standard keyboard-focusable, mobi
 bottom-sheet modal. Foreign province panels link their sovereign to the ruler sheet, and
 both views show Standing and the current direction.
 
+Alliances & pacts shows one card per court with ruler, counties, army, Standing and a
+marriage-candidates button. When the player's own rank rules out a pact or an alliance
+(`playerRank` on `FB.envoyStatus` and `FB.allianceOfferStatus`), the sheet says so once
+at the top and leaves those buttons out. A refusal that belongs to one court stays on
+that court's button. Active pacts, the current ally and family marriages stay visible.
+
 Semantic plot targets use the same identity-card convention. Realm targets show arms,
 ruler, Standing, pact/alliance status, and current foreign-policy direction; character
 targets show a portrait and role context. The picker submits the full canonical target

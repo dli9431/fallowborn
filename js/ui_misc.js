@@ -1608,6 +1608,89 @@ window.FB = window.FB || {};
     return cardsHtml ? '<div class="modal-body-actions review-actions">' + cardsHtml + '</div>' : '';
   }
 
+  /* A group of entries, or one entry, that opens in place. opts: id (names the
+     fold), title, state (short text at the end of the line, good colors it),
+     open, body, attrs. group draws a section heading; otherwise the fold is a
+     list row with a second line (note) and a portrait (faceHtml). Texts are
+     already translated. The sheet keeps the open folds with openFolds. */
+  function foldHtml(opts) {
+    const bodyId = 'fold-' + opts.id, open = !!opts.open;
+    const title = '<span class="large-list-' + (opts.group ? 'section' : 'row') + '-title">' + esc(opts.title) + '</span>';
+    return '<section class="' + (opts.group ? 'large-list-section fold-group' : 'fold-row') + '"' + (opts.attrs || '') + '>' +
+      '<button type="button" class="' + (opts.group ? 'large-list-section-toggle' : 'actionbtn large-list-row') +
+      '" data-fold="' + esc(opts.id) + '" aria-expanded="' + open + '" aria-controls="' + esc(bodyId) + '">' +
+      (opts.group ? title : '<span class="large-list-row-main">' + (opts.faceHtml || '') +
+        '<span class="large-list-row-copy">' + title +
+        (opts.note ? '<span class="adesc">' + esc(opts.note) + '</span>' : '') + '</span></span>') +
+      '<span class="large-list-face-state' + (opts.good ? ' op-good' : '') + '">' + esc(opts.state === undefined ? '' : opts.state) + '</span>' +
+      '<span class="large-list-section-caret" aria-hidden="true">' + (open ? '▾' : '▸') + '</span></button>' +
+      '<div class="' + (opts.group ? 'large-list-section-body' : 'fold-row-body') + (open ? '' : ' hidden') +
+      '" id="' + esc(bodyId) + '">' + opts.body + '</div></section>';
+  }
+  function setFold(button, open) {
+    button.setAttribute('aria-expanded', String(open));
+    button.querySelector('.large-list-section-caret').textContent = open ? '▾' : '▸';
+    $(button.getAttribute('aria-controls')).classList.toggle('hidden', !open);
+  }
+  function bindFolds(root, onToggle) {
+    root.querySelectorAll('[data-fold]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        setFold(button, open);
+        if (onToggle) onToggle(button.dataset.fold, open);
+      });
+    });
+  }
+  function openFolds(root) {
+    return Array.from(root.querySelectorAll('[data-fold][aria-expanded="true"]')).map(function (button) {
+      return button.dataset.fold;
+    });
+  }
+
+  /* A sheet divided into sections behind one strip of tabs. sections holds
+     { id, title, html } with titles already translated. Only the open section
+     scrolls; the strip and the footer stay in place. */
+  function sectionTabsHtml(prefix, label, sections, selectedId) {
+    let nav = '<nav class="governance-nav section-tabs" role="tablist" aria-label="' + esc(label) + '">', panels = '';
+    sections.forEach(function (section) {
+      const open = section.id === selectedId, tabId = prefix + '-tab-' + section.id, panelId = prefix + '-' + section.id;
+      nav += '<button type="button" class="btn small" role="tab" id="' + tabId + '" data-ui-section-hotkey="' + esc(section.id) +
+        '" aria-controls="' + panelId + '" aria-selected="' + open + '" tabindex="' + (open ? '0' : '-1') + '">' + esc(section.title) + '</button>';
+      panels += '<section id="' + panelId + '" role="tabpanel" aria-labelledby="' + tabId + '"' + (open ? '' : ' hidden') + '>' + section.html + '</section>';
+    });
+    return nav + '</nav><div class="section-panels" data-modal-scroll>' + panels + '</div>';
+  }
+  function bindSectionTabs(root, onSelect) {
+    const tabs = Array.from(root.querySelectorAll('.section-tabs > [role="tab"]'));
+    function show(tab) {
+      const nav = tab.parentNode, strip = nav.getBoundingClientRect(), box = tab.getBoundingClientRect();
+      if (box.left < strip.left) nav.scrollLeft -= strip.left - box.left;
+      else if (box.right > strip.right) nav.scrollLeft += box.right - strip.right;
+    }
+    function select(tab) {
+      tabs.forEach(function (node) {
+        node.setAttribute('aria-selected', String(node === tab));
+        node.tabIndex = node === tab ? 0 : -1;
+        $(node.getAttribute('aria-controls')).hidden = node !== tab;
+      });
+      root.querySelector('.section-panels').scrollTop = 0;
+      show(tab);
+      onSelect(tab.dataset.uiSectionHotkey);
+    }
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () { select(tab); tab.focus({ preventScroll:true }); });
+      tab.addEventListener('keydown', function (event) {
+        const next = { ArrowRight:(index + 1) % tabs.length, ArrowLeft:(index + tabs.length - 1) % tabs.length,
+          Home:0, End:tabs.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        select(tabs[next]);
+        tabs[next].focus();
+      });
+      if (tab.tabIndex === 0) show(tab);
+    });
+  }
+
   const INTERACTION_GROUP_ORDER = [
     'relationship', 'gift', 'travel', 'diplomacy',
     'feudal', 'war', 'management'
@@ -4088,7 +4171,8 @@ window.FB = window.FB || {};
       if (document.activeElement !== active && gm.contains(document.activeElement)) return;
       const b = Array.from($('gm-body').querySelectorAll(
         'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href]'))
-        .find(function (node) { return node.getClientRects().length > 0; });
+        // tabindex -1 marks the closed tabs of a strip: the open one takes the focus
+        .find(function (node) { return node.getClientRects().length > 0 && node.tabIndex !== -1; });
       if (b && modalControlInView(b)) { b.focus({ preventScroll:true }); return; }
       gm.setAttribute('tabindex', '-1');
       gm.focus({ preventScroll:true });
@@ -4249,10 +4333,10 @@ window.FB = window.FB || {};
     FB.localizeTree($('gm-body'));
     setModalTitleDetails(!!(opts && opts.titleDetailsHtml));
     bindCardInfoToggles($('gm-body'));
-    /* reviewPersonHtml rows are painted here, so no review can open with blank
-       portraits. A caller that paints again repeats nothing: each canvas keeps
+    /* reviewPersonHtml and foldHtml rows are painted here, so no review can open
+       with blank portraits. A caller that paints again repeats nothing: each canvas keeps
        the key of the face it shows. */
-    if (FB.state && $('gm-body').querySelector('.review-person canvas.pface')) {
+    if (FB.state && $('gm-body').querySelector('.review-person canvas.pface, .fold-row canvas.pface')) {
       FB.paintFaces($('gm-body'), FB.state);
     }
     $('gm-body').scrollTop = 0; // a reused body keeps the last dialog's scroll
@@ -5518,6 +5602,12 @@ window.FB = window.FB || {};
   SH.reviewPeopleHtml = reviewPeopleHtml;
   SH.reviewActionCardHtml = reviewActionCardHtml;
   SH.reviewActionsHtml = reviewActionsHtml;
+  SH.foldHtml = foldHtml;
+  SH.setFold = setFold;
+  SH.bindFolds = bindFolds;
+  SH.openFolds = openFolds;
+  SH.sectionTabsHtml = sectionTabsHtml;
+  SH.bindSectionTabs = bindSectionTabs;
   SH.positionDesc = positionDesc;
   SH.positionEffectText = positionEffectText;
   SH.positionName = positionName;

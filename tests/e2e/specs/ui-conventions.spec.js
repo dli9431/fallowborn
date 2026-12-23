@@ -144,7 +144,8 @@ test('phone sheets show whole labels, spaced choices and full touch targets, and
     expect(raid).toEqual({ whole:true, row:true, below:true, wide:true });
 
     // Town choices keep the shared 8px between related rows.
-    await page.evaluate(function () { FB.ui.showSettlements(); });
+    await page.evaluate(function () { FB.ui.showSettlements({ list:true }); });
+    await page.locator('#gm-body [data-visit]').first().click();
     const gaps = await page.locator('#gm-body .declarative-choice-card').evaluateAll(function (cards) {
       return cards.slice(1).map(function (card, index) {
         return Math.round(card.getBoundingClientRect().top - cards[index].getBoundingClientRect().bottom);
@@ -152,6 +153,22 @@ test('phone sheets show whole labels, spaced choices and full touch targets, and
     });
     expect(gaps.length).toBeGreaterThan(0);
     expect(gaps.every(function (gap) { return gap >= 8; })).toBe(true);
+    // The ? of a one-line choice stays inside its card.
+    expect(await page.locator('#gm-body .declarative-choice-card').evaluateAll(function (cards) {
+      return cards.every(function (card) {
+        const info = card.querySelector('.settcard-info');
+        return !info || info.getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom;
+      });
+    })).toBe(true);
+    // The last button of a sheet keeps clear of the footer once the end is in view.
+    const clear = await page.evaluate(function () {
+      const body = document.getElementById('gm-body');
+      body.scrollTop = body.scrollHeight;
+      const buttons = body.querySelectorAll('.btn:not(.hidden), .actionbtn'), footer = body.querySelector('.modal-navigation');
+      const last = Array.from(buttons).filter(function (button) { return !footer.contains(button) && button.offsetHeight; }).pop();
+      return footer.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+    });
+    expect(clear).toBeGreaterThanOrEqual(8);
 
     await page.evaluate(function () { FB.ui.showCharModal(FB.state.player.charId); });
     const targets = page.locator('#gm-body .traitchip, #gm-body .character-skills-guide');

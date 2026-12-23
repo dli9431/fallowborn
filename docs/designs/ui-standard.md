@@ -35,9 +35,11 @@ Review fact card: SH.reviewFactsCard(title, bodyHtml, attrs) renders a Governanc
 
 Label/value rows: SH.kv(label, valueHtml) translates its label; SH.rawKv(label, valueHtml) expects an already translated label. Both render .kv. Neither omits empty values: the caller must skip a row whose value is absent.
 
-Person rows: SH.reviewPersonHtml(person, role, id) renders a portrait row (a button that opens the character sheet when given an id); SH.reviewPeopleHtml(rows) wraps several. Assignment pickers use UI.personAssignmentCard(opts). Panels use the character row and UI.charCardHtml. UI.openModal paints the portraits of reviewPersonHtml rows itself. Paint every other portrait after insertion with FB.faceTag and FB.paintFaces.
+Person rows: SH.reviewPersonHtml(person, role, id) renders a portrait row (a button that opens the character sheet when given an id); SH.reviewPeopleHtml(rows) wraps several. Assignment pickers use UI.personAssignmentCard(opts). Panels use the character row and UI.charCardHtml. UI.openModal paints the portraits of reviewPersonHtml and foldHtml rows itself. Paint every other portrait after insertion with FB.faceTag and FB.paintFaces.
 
 Action cards: SH.reviewActionCardHtml(opts) renders one full-width action card with its short cost, state or first blocker on the face and its audit in Details; SH.reviewActionsHtml(cards) groups them in .modal-body-actions. Cards placed directly in a sheet or fact card keep the same 8px gap from each other through css/style.css, so add no local margins. A disabled card stays focusable and carries its Details, which is the required cost-disclosure wrapper.
+
+Rows that open in place: SH.foldHtml(opts) renders one entry of a long list as a row with its state and first blocker, whose body opens below it, or with group:true a section heading with a count. SH.bindFolds(root, onToggle) wires them and SH.openFolds(root) lists the open ones, which the sheet keeps for its return paths. In such a list say a refusal or fact that every entry shares once above the rows, start the entries the player can act on open unless they are alternatives to choose between, and let a search or filter show its matches.
 
 Interaction cards: UI.interactionCardHtml(model), SH.wireInteractionCard(model, handler) and UI.interactionActionRow for character and realm interactions. An interaction row is a native button with a stable id; its face shows only the primary label (and the desktop key hint), an unavailable row shows its blocking reason, and activation routes to a confirmation that revalidates.
 
@@ -79,7 +81,7 @@ Meaning colors: benefit --ui-positive-color (green), risk --ui-warning-color (am
 
 Surfaces: --ui-surface-color for sheets and section bodies, --ui-card-color for raised cards, one quiet --ui-border-color border where a boundary is needed, 8px corners. No gradients or transparency on section backgrounds. Selection uses a gold border and a subtle background, not an extra box.
 
-Spacing: --ui-space-small (4px) within a fact, --ui-space-row (8px) between related rows and controls, --ui-space-card (12px) for card padding and between cards, --ui-space-section (16px) between sections. Ordinary stat rows use 6px vertical padding and a 12px column gap.
+Spacing: --ui-space-small (4px) within a fact, --ui-space-row (8px) between related rows and controls, --ui-space-card (12px) for card padding and between cards, --ui-space-section (16px) between sections. The last button or card of a sheet keeps 12px above the footer, from css/style.css. Ordinary stat rows use 6px vertical padding and a 12px column gap.
 
 Neutral text has two roles, ivory main text and parchment helper text, kept distinct from the gold accent and the meaning colors; the player can adjust both in Settings, so use the custom properties rather than fixed colors.
 
@@ -189,7 +191,7 @@ Sections and forms
 
 Collapsible sections follow Deeds: one full-width gold toggle at least 44px high with 8px by 12px padding, one quiet border and an explicit caret. The expanded body uses spacing, not another nested frame. Preserve native keyboard behavior, aria-expanded, section shortcuts, scroll, focus and saved expansion state.
 
-Section tab strips (such as Governance) are keyboard tab lists that may scroll horizontally but never clip a label; only the section content scrolls while the sheet header and footer stay put, and Back restores the originating section. Option groups are labelled groups of native buttons using aria-pressed and the shared selected style. Toggles on the map HUD show their active state with the shared on style and aria-pressed.
+Section tab strips (such as Governance and Settings) are built with SH.sectionTabsHtml(prefix, label, sections, selectedId) and SH.bindSectionTabs(root, onSelect) in new sheets. They are keyboard tab lists that may scroll horizontally but never clip a label; only the section content scrolls while the sheet header and footer stay put, and Back restores the originating section. Option groups are labelled groups of native buttons using aria-pressed and the shared selected style. Toggles on the map HUD show their active state with the shared on style and aria-pressed.
 
 Compact in-panel edits (such as renaming the house) use a small bordered icon button beside the value it changes, with a localized accessible name and tooltip; it grows to the 44px target on compact layouts and opens a modal form.
 

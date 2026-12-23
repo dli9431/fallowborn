@@ -82,6 +82,13 @@ for (const phone of [false, true]) {
             await expect(page.locator('[data-local-institution="carthage_see"]')).toHaveCount(0);
             await expect(page.locator('[data-local-institution="ravenna_homoian_see"]')).toHaveCount(0);
             const review = page.locator('[data-local-institution="capua_see"] [data-local-action="mediate"]');
+            // Each seat is one row; all of them open make the list scroll.
+            await cards.evaluateAll(function (nodes) {
+              nodes.forEach(function (node) {
+                const row = node.querySelector('[data-fold]');
+                if (row.getAttribute('aria-expanded') === 'false') row.click();
+              });
+            });
             await review.scrollIntoViewIfNeeded();
             await review.focus();
             const scroll = await page.locator('#gm-body').evaluate(function (node) { return node.scrollTop; });
@@ -125,6 +132,14 @@ test('Councils and Bishoprics list the seats of the realm the household lives in
     return { local:ids.every(function (id) { return s.owner[defs[id].provinceId] === s.owner.ravenna; }),
       foreignExist:complete.length > ids.length };
   }, councils)).toEqual({ local:true, foreignExist:true });
+  // The refusal most seats give is said once; only the home council can be petitioned and starts open.
+  await expect(page.locator('[data-local-refusal]')).toHaveCount(1);
+  await expect(page.locator('[data-local-demands]')).toContainText('Protection');
+  const home = page.locator('[data-local-institution="ravenna_council"]');
+  await expect(home.locator('[data-local-action="petition"]')).toBeVisible();
+  const rome = page.locator('[data-local-institution="rome_senate"]');
+  await expect(rome.locator('.fold-row-body')).toBeHidden();
+  await expect(rome.locator('[data-local-action="petition"]')).toHaveCount(0);
 
   // Moving home moves the list with it; a vacant see still has its card.
   expect(await open('church', 'tunis', 'nicene')).not.toContain('rome_see');

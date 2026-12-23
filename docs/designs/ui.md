@@ -1326,7 +1326,7 @@ live game state, consume RNG, overwrite the source save, or occupy save-slot sto
 
 ### News visibility
 
-Settings > Notifications has three additive checkboxes: Family-relevant events
+Settings > Notices has three additive checkboxes: Family-relevant events
 and Realm-relevant events default on; All significant events defaults off and
 includes world news. The filters apply to ordinary news toasts and automatic event
 receipt toasts. They never
@@ -1920,19 +1920,26 @@ repeated there, so the button never changes width as the days flow.
 
 Settings resolves the current campaign state when opened, including a null state on the title screen. Its root sheet keeps Back disabled and Close enabled; nested settings sheets retain their return route.
 
-Settings places **Automatically resume after events** beside the speed control. This
+Settings divides its controls into six tabs: Game (speed, resuming after events, Deeds, keyboard,
+observing and language), Display (text size and colors), Map, Music, Notices (notifications and
+guidance) and Saves (deleting saves and unlocked beginnings). The sheet keeps one height; the tabs
+and footer stay in place while the open section scrolls. `UI.showSettings(sectionId)` opens a named
+section; without one it opens the section last used in this session, so shortcuts, downloads and
+confirmations return to where they started.
+
+The Game section places **Automatically resume after events** beside the speed control. This
 keyboard-accessible checkbox defaults to disabled and
 persists in browser-local `fb_ui`.
 Turning it off leaves time paused after a visible event's final choice; Play continues
 the game. The first-event hint follows the preference.
 
-The Accessibility section starts with **Text size** (`#set-text-scale`), a slider from 80% to 150%
+The Display section starts with **Text size** (`#set-text-scale`), a slider from 80% to 150%
 of the normal size for all text: the interface, through the CSS variable `--text-scale`, and the
 names, army strengths and prices on the map, through `FB.map.labelScale`. It is kept in `fb_ui` as
 `textScale` and applies when the slider is released, since the sheet itself changes size.
 
-Settings owns separate
-Accessibility controls for the two neutral text roles. Ordinary labels, values, and body copy
+Display also owns separate
+controls for the two neutral text roles. Ordinary labels, values, and body copy
 share a brighter ivory main-text default; explanations beneath actions, event choices, cards,
 form controls, and compact metadata share a higher-contrast parchment helper-text default.
 Each has a browser-local custom color that applies live without replacing gold accents or
@@ -1946,7 +1953,7 @@ normal step, left out on touch devices, kept in `fb_ui` as `scrollZoomSpeed`) an
 browser-local realm-map color and fill-opacity controls. The latter set the
 focus outline and the independent player realm's displayed political fill without mutating
 saved political state; lowering opacity reveals terrain while keeping the outline clear.
-Its Notifications section also owns the browser-local event-toast navigation preference.
+Its Notices section also owns the browser-local event-toast navigation preference.
 The unchecked default dismisses a receipt toast without changing panels; enabling it makes
 that same activation open Chronicle Choices. The Chronicle record is unaffected either way,
 and the setting's explanation follows the shared desktop tooltip/compact disclosure rule.

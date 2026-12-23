@@ -385,28 +385,50 @@ window.FB = window.FB || {};
         esc(FB.T('{source}: {issuer}', { source:FB.legitimacySourceName(s, row.source), issuer:issuer })) + '</option>';
     });
     h += '</select></div>';
-    if (!claims.length) h += reviewFactsCard(FB.T('Claims to rule'), '<p>' + esc(FB.T('No living claimant is recorded.')) + '</p>');
+    h += '<div class="panelh">' + esc(FB.T('Claims to rule')) + '</div>';
+    if (!claims.length) h += '<p>' + esc(FB.T('No living claimant is recorded.')) + '</p>';
+    // One mandate serves every row, so a refusal all rows share is given once.
+    const refusals = claims.map(function (claim) {
+      const mandate = mandates[view.mandate || 0] || mandates[0];
+      const q = FB.officeClaimQuote(s, actor, claim, mandate, 'recognize');
+      return q.allowed || FB.officeClaimQuote(s, actor, claim, mandate, 'contest').allowed ? '' : q.reason;
+    });
+    const refusal = refusals.length && refusals.every(function (reason) { return reason === refusals[0]; }) ? refusals[0] : '';
+    if (refusal) h += '<p class="progressnote warnote" data-office-claim-refusal>' + esc(refusal) + '</p>';
     claims.forEach(function (claim, index) {
       const person = claim.holder.kind === 'character' ? s.chars[claim.holder.id] : FB.realmRulerCharacterSnapshot(s, claim.holder.id);
-      let facts = person ? reviewPeopleHtml(reviewPersonHtml(person, FB.T('Claimant'), null)) : '';
-      facts += kv('Office', esc(s.realms[claim.institutionId].name)) + kv('Status', esc(officeStateName(claim.status)));
+      const court = s.realms[claim.institutionId].name, without = [];
+      let facts = '';
       Object.keys(FBDATA.legitimacySources).forEach(function (source) {
         const live = claim.legitimacy.filter(function (row) { return row.source === source; });
-        const all = claim.history.filter(function (row) { return row.source === source; });
-        facts += kv(FB.legitimacySourceName(s, source), esc(FB.T('{live} current; {other} withdrawn or awaiting reaffirmation', { live:live.length, other:all.length - live.length })) +
-          (live.length ? '<span class="adesc kv-note">' + esc(live.map(function (row) { return officeIssuerName(s, row.issuer); }).join(' · ')) + '</span>' : ''));
+        const other = claim.history.filter(function (row) { return row.source === source; }).length - live.length;
+        if (!live.length && !other) { without.push(FB.legitimacySourceName(s, source)); return; }
+        facts += rawKv(FB.legitimacySourceName(s, source), (live.length
+          ? esc(live.map(function (row) { return officeIssuerName(s, row.issuer); }).join(' · ')) : esc(FB.T('None now'))) +
+          (other ? '<span class="adesc kv-note">' + esc(FB.T('{count} withdrawn or awaiting reaffirmation', { count:other })) + '</span>' : ''));
       });
+      if (without.length) facts += '<p class="hint">' + esc(FB.T('No support from: {sources}.', { sources:without.join(', ') })) + '</p>';
       const details = '<p>' + esc(FB.T('A declaration costs 5 prestige for a household and no payment. It grants no land or automatic accession. Each mandate supports one claimant to this office; recognizing a rival withdraws that mandate’s previous support. Contesting withdraws only your own recognition. Other armies, courts, cities and churches keep their independent sources.')) + '</p>';
       const mandate = mandates[view.mandate || 0] || mandates[0];
-      facts += actionCard(FB.officeClaimQuote(s, actor, claim, mandate, 'recognize'), FB.T('Review recognition'), details);
-      facts += actionCard(FB.officeClaimQuote(s, actor, claim, mandate, 'contest'), FB.T('Review contestation'), details);
-      h += reviewFactsCard(FB.officeText(s,claim.officeId,'name'), facts, ' data-office-claimant="' + index + '"');
+      // Only what this mandate can decide is offered.
+      facts += reviewActionsHtml([['recognize', FB.T('Review recognition')], ['contest', FB.T('Review contestation')]].map(function (row) {
+        const q = FB.officeClaimQuote(s, actor, claim, mandate, row[0]);
+        return q.allowed ? actionCard(q, row[1], details) : '';
+      }).join(''));
+      if (refusals[index] && !refusal) facts += '<p class="progressnote warnote">' + esc(refusals[index]) + '</p>';
+      const id = 'claim-' + index;
+      h += SH.foldHtml({ id:id, title:person ? FB.fullName(person) : court, faceHtml:person ? FB.faceTag(person, 34, 40) : '',
+        note:FB.T('{office} · {court} · Sources of support: {count}', { office:FB.officeText(s, claim.officeId, 'name'),
+          court:court, count:claim.legitimacy.length }),
+        state:officeStateName(claim.status), good:claim.status === 'active',
+        open:view.folds ? view.folds.indexOf(id) >= 0 : index === 0, body:facts, attrs:' data-office-claimant="' + index + '"' });
     });
     h += '</div>';
     UI.openModal(FB.T('Offices and legitimacy'), h, { modalClass:'fullsheet-modal',
       guide:guideModalOption('offices-guide', 'offices-legitimacy', 'Guide: offices and legitimacy'),
       titleDetailsHtml:'<p>' + esc(FB.T('Offices have exact powers and scopes. Honors supply no governing powers. Civil authority follows the court’s current territory; lost territory is excluded immediately. Succession can suspend a mandate until reaffirmed, and an annual consulship ends with the year.')) + '</p>' });
     const list = $('gm-body').querySelector('[data-office-list]');
+    SH.bindFolds(list);
     list.querySelectorAll('[data-court-mandate]').forEach(function (button) {
       button.onclick = function () { UI.showOfficeMandate(button.dataset.courtMandate); };
     });
@@ -415,6 +437,7 @@ window.FB = window.FB || {};
       return { court:courtSelect && courtSelect.value, office:officeSelect && officeSelect.value,
         scope:scopeSelect && scopes[Number(scopeSelect.value)] ? JSON.stringify(scopes[Number(scopeSelect.value)]) : null,
         mandate:Number($('office-mandate').value) || 0, scroll:list.scrollTop, bodyScroll:$('gm-body').scrollTop,
+        folds:SH.openFolds(list),
         details:Array.from(list.querySelectorAll('.settcard-info[aria-expanded="true"]')).map(function (node) { return node.getAttribute('aria-controls'); }),
         focus:document.activeElement && document.activeElement.id,
         review:document.activeElement && document.activeElement.dataset.officeReview };
@@ -1132,23 +1155,39 @@ window.FB = window.FB || {};
     if (!institutions.length) { UI.closeModal(); return; }
     FB.game.setPaused(true);
     const subject = localInstitutionSubject(s), key = subject.kind + ':' + subject.id;
-    let h = '<div data-local-institution-list data-modal-scroll>';
-    institutions.forEach(function (item) {
-      const def = item.def, record = item.record, pending = record.petitions[key];
-      const rep = def.officeId ? FB.religiousOfficeSnapshot(s, def.officeId) : s.chars[record.representativeId];
+    let rows = '<div data-local-institution-list data-modal-scroll>';
+    const reviews = institutions.map(function (item) {
+      const pending = item.record.petitions[key];
       const petition = FB.localInstitutionQuote(s, item.id, subject, 'petition');
       const action = !petition.allowed && pending && pending.stage === 'petition' ? 'bargain' :
         !petition.allowed && pending && pending.stage === 'bargain' ? 'ratify' : 'petition';
-      const q = FB.localInstitutionQuote(s, item.id, subject, action);
-      const id = item.id;
-      h += '<section class="governance-card review-fact-card" data-local-institution="' + FB.esc(id) + '"><h4>' +
-        FB.esc(FB.localInstitutionName(id)) + '</h4>' +
-        kv('Representative', FB.esc(rep && !rep.dead ? rep.name : FB.T('Vacant'))) +
-        kv('Faith', FB.esc(FB.dataText(s, s.player.charId, 'religion', def.religion, FB.religionOf(def.religion, s), 'name', {}))) +
-        kv('Standing', String(record.standing[key] || 0)) +
-        kv('Petition', FB.esc(localInstitutionStage(pending && pending.stage))) +
-        kv('Demands', FB.esc(record.demands.map(localDemandName).join(' · '))) +
-        kv('Consent', FB.esc(FB.localInstitutionConsent(s, id, subject) ? FB.T('Current agreement') : FB.T('Not recorded')));
+      const candidacy = kind === 'church' && FB.localOfficePetitionQuote(s, item.id, 'file');
+      return { action:action, q:FB.localInstitutionQuote(s, item.id, subject, action),
+        demands:item.record.demands.map(localDemandName).join(' · '),
+        candidacy:!!candidacy && (candidacy.allowed || !!candidacy.petition && candidacy.petition.status === 'pending') };
+    });
+    // The refusal most seats give and the demands all seats make are said once, above the rows.
+    const refusals = {};
+    let refusal = '';
+    reviews.forEach(function (review) {
+      const reason = !review.q.allowed && review.q.reason;
+      if (!reason) return;
+      refusals[reason] = (refusals[reason] || 0) + 1;
+      if (refusals[reason] > 1 && refusals[reason] > (refusals[refusal] || 0)) refusal = reason;
+    });
+    const demands = reviews.length > 1 && reviews.every(function (review) {
+      return review.demands === reviews[0].demands;
+    }) ? reviews[0].demands : '';
+    if (refusal) rows += '<p class="progressnote warnote" data-local-refusal>' + FB.esc(refusal) + '</p>';
+    if (demands) rows += '<p class="progressnote" data-local-demands>' + FB.esc(FB.T('Every seat here asks for the same: {demands}.', { demands:demands })) + '</p>';
+    institutions.forEach(function (item, index) {
+      const def = item.def, record = item.record, pending = record.petitions[key];
+      const rep = def.officeId ? FB.religiousOfficeSnapshot(s, def.officeId) : s.chars[record.representativeId];
+      const review = reviews[index], action = review.action, q = review.q, id = item.id;
+      const consent = FB.localInstitutionConsent(s, id, subject);
+      let h = kv('Faith', FB.esc(FB.dataText(s, s.player.charId, 'religion', def.religion, FB.religionOf(def.religion, s), 'name', {}))) +
+        (demands ? '' : kv('Demands', FB.esc(review.demands))) +
+        kv('Consent', FB.esc(consent ? FB.T('Current agreement') : FB.T('Not recorded')));
       if (kind === 'church') h += UI.localOfficePetitionCard(s,id);
       if (action === 'bargain') {
         h += SH.formRowsHtml(SH.formRow({ id:'local-terms-' + id, label:FB.T('Proposed terms'),
@@ -1156,7 +1195,7 @@ window.FB = window.FB || {};
           '<option value="charter">' + FB.esc(FB.T('Provision, protect courts and worship')) + '</option>' +
           '<option value="force">' + FB.esc(FB.T('Demand obedience without guarantees')) + '</option></select>' }));
       }
-      h += reviewActionCardHtml({ data:{ localReview:id, localAction:action },
+      if (q.allowed || q.reason !== refusal) h += reviewActionCardHtml({ data:{ localReview:id, localAction:action },
         detailsId:'local-' + id + '-review', disabled:!q.allowed,
         label:action === 'petition' ? FB.T('Review petition') : action === 'bargain' ? FB.T('Review terms') : FB.T('Review ratification'),
         note:q.reason || FB.T('Review the exact terms before recording a decision.'), warn:!q.allowed,
@@ -1174,13 +1213,21 @@ window.FB = window.FB || {};
             ? FB.T('A living bishop recognizes mediation while congregations retain their faith. This grants no land, command, tax revenue or judicial office. Support lapses when the bishop is replaced.')
             : FB.T('A living religious representative offers mediation while the congregation retains its faith. This grants no land, command, tax revenue or judicial office. Support lapses when that representative is lost.')) + '</p>' });
       }
-      h += '</section>';
+      // A seat that can be petitioned or bargained with now starts open.
+      const foldId = 'seat-' + id;
+      rows += SH.foldHtml({ id:foldId, title:FB.localInstitutionName(id), body:h,
+        note:FB.T('{representative} · Standing {standing}', { representative:rep && !rep.dead ? rep.name : FB.T('Vacant'),
+          standing:record.standing[key] || 0 }),
+        state:localInstitutionStage(pending && pending.stage), good:!!consent,
+        open:view && view.folds ? view.folds.indexOf(foldId) >= 0 : q.allowed || review.candidacy || institutions.length === 1,
+        attrs:' data-local-institution="' + FB.esc(id) + '"' });
     });
-    h += '</div>';
-    UI.openModal(kind === 'church' ? FB.T('Bishoprics, patriarchates and congregations') : FB.T('Councils and senates'), h,
+    rows += '</div>';
+    UI.openModal(kind === 'church' ? FB.T('Bishoprics, patriarchates and congregations') : FB.T('Councils and senates'), rows,
       { modalClass:'fullsheet-modal',
         titleDetailsHtml:'<p>' + FB.esc(FB.T('This list covers your own realm. Cities and congregations have independent standing and consent. A local household may petition its seat; a ruler bargains with the seats it controls. Off-map patriarchs offer mediation without territory.')) + '</p>' });
     const list = $('gm-body').querySelector('[data-local-institution-list]');
+    SH.bindFolds(list);
     if (view) {
       Object.keys(view.terms).forEach(function (id) {
         const select = list.querySelector('[data-local-terms="' + id + '"]');
@@ -1201,7 +1248,8 @@ window.FB = window.FB || {};
       button.onclick = function () {
         if (button.disabled) return;
         const id = button.dataset.localReview, action = button.dataset.localAction;
-        const pos = { scrollTop:list.scrollTop, bodyScroll:$('gm-body').scrollTop, id:id, action:action, terms:{}, details:[] };
+        const pos = { scrollTop:list.scrollTop, bodyScroll:$('gm-body').scrollTop, id:id, action:action, terms:{}, details:[],
+          folds:SH.openFolds(list) };
         list.querySelectorAll('[data-local-terms]').forEach(function (select) { pos.terms[select.dataset.localTerms] = select.value; });
         list.querySelectorAll('.settcard-info[aria-expanded="true"]').forEach(function (info) { pos.details.push(info.getAttribute('aria-controls')); });
         function back() { UI.showLocalInstitutions(kind, pos); }
@@ -13333,15 +13381,24 @@ window.FB = window.FB || {};
     openModal(FB.T('Find a marriage…'), h, { historyView:true, noFocus:true,
       titleDetailsHtml:'<p>' + esc(FB.T('Succession follows the designated heir. Family weddings may improve alliance negotiations; they do not automatically create an alliance.')) + '</p>' });
     const fields = { subject:'subjectId', scope:'scope', search:'search', minAge:'minAge', maxAge:'maxAge', faith:'faith', rank:'rank', availability:'availability', heirs:'heirs', sort:'sort' };
+    // folds: the groups and people opened or closed on this sheet.
+    const folds = restorePosition && marriageFinderPosition ? Object.assign({}, marriageFinderPosition.folds) : {};
     function render() {
-      let rows = '';
+      const groups = {
+        ready:{ title:FB.T('Can propose now'), html:'', count:0 },
+        standing:{ title:FB.T('Need more Standing first'), html:'', count:0 },
+        court:{ title:FB.T('Visit the court first'), html:'', count:0 },
+        blocked:{ title:FB.T('Not possible now'), html:'', count:0 }
+      };
       const previewFaces = [], realmDetails = {};
       FB.marriageCandidateQuery(FB.state, prefs).forEach(function (row) {
         const terms = row.terms;
         const requirements = row.threshold !== null ? FB.T('Requires +{standing} personal Standing before proposing.', { standing:row.threshold }) : '';
-        const detail = row.status.reason || (row.status.chance
-          ? FB.T('{chance}% acceptance chance', { chance:Math.round(row.status.chance * 100) })
-          : '');
+        const group = groups[!row.characterId ? 'court' : !row.status.ready ? 'blocked' :
+          row.threshold !== null && FB.standingOf(FB.state, { kind:'character', id:row.characterId }) < row.threshold ? 'standing' : 'ready'];
+        const rowState = group === groups.standing ? FB.T('Needs +{standing}', { standing:row.threshold }) :
+          group !== groups.ready ? '' : row.status.chance ? FB.T('{chance}% chance', { chance:Math.round(row.status.chance * 100) }) :
+          row.travel && row.travel.eligible ? FB.T('{days} days away', { days:row.travel.days }) : FB.T('Ready');
         const realm = FB.state.realms[row.realmId];
         if (!realmDetails[row.realmId]) {
           const capital = FB.world.byId[realm.capital];
@@ -13359,23 +13416,36 @@ window.FB = window.FB || {};
         const realmStats = FB.T('Realm levies: {current}/{max} men', {
           current:facts.current, max:facts.maximum
         });
-        const detailsId = 'finder-details-' + row.key;
+        const foldId = 'finder-' + row.key;
         const character = row.characterId && FB.state.chars[row.characterId];
         const face = character || Object.assign({}, row.portrait, { id:'finder-preview-' + row.key });
         if (!character) previewFaces.push(face);
-        rows += '<section class="asset-owned-row settcard"><div class="settcard-head">' +
-          FB.faceTag(face, 44, 50) + '<b>' + esc(row.name) + '</b><span class="settcard-actions"><button type="button" class="btn small settcard-info" aria-expanded="false" aria-controls="' + esc(detailsId) + '" aria-label="' + esc(FB.T('Details')) + '">?</button></span></div><p>' +
-          esc(FB.T('Age {age} · {faith} · {court}', { age:row.age, faith:religionName(FB.state, row.faith), court:FB.state.realms[row.realmId].name })) + ' / ' + esc(marriageFinderRankLabel(row.rank)) +
-          (row.heir ? ' · ' + esc(FB.T('Designated heir')) : '') + '</p>' + (detail ? '<p>' + esc(detail) + '</p>' : '') + '<div class="finder-match-terms">' + (requirements ? '<p>' + esc(requirements) + '</p>' : '') +
+        // A refusal stays on the closed row; the group title covers unopened courts.
+        const line = [FB.T('Age {age} · {faith} · {court}', { age:row.age, faith:religionName(FB.state, row.faith), court:realm.name }) +
+          ' / ' + marriageFinderRankLabel(row.rank)].concat(row.heir ? [FB.T('Designated heir')] : [],
+          group === groups.blocked && row.status.reason ? [row.status.reason] : []).join(' · ');
+        group.count++;
+        group.html += SH.foldHtml({ id:foldId, title:row.name, note:line, state:rowState, good:group === groups.ready,
+          faceHtml:FB.faceTag(face, 34, 40), open:!!folds[foldId], attrs:' data-finder-row="' + esc(row.key) + '"',
+          body:'<div class="finder-match-terms">' + (requirements ? '<p>' + esc(requirements) + '</p>' : '') +
+          (!row.characterId && row.status.reason ? '<p>' + esc(row.status.reason) + '</p>' : '') +
           (row.travel && row.travel.eligible ? '<p>' + esc(FB.T('Travel: {days} days, {money:cost}.', { days:row.travel.days, cost:row.travel.cost })) + '</p>' : '') +
           (terms ? '<p>' + esc((prefs.subjectId === FB.state.player.charId ? terms.playerPays : terms.subjectPays) ? FB.T('Your house provides {money:gold}', { gold:terms.amount }) : FB.T('Their house provides {money:gold}', { gold:terms.amount })) + '</p>' : '') +
-          '</div><div class="settcard-details hidden" id="' + esc(detailsId) + '"><p>' +
-          esc(land) + '</p><p class="finder-realm-stats">' + esc(realmStats) + '</p></div><div class="finder-card-actions"><button class="btn finder-review" data-finder-review="' + esc(row.key) + '">' + esc(FB.T(row.characterId ? 'Review match…' : 'Review court…')) + '</button>' +
+          '<p>' + esc(land) + '</p><p class="finder-realm-stats">' + esc(realmStats) + '</p></div><div class="finder-card-actions"><button class="btn finder-review" data-finder-review="' + esc(row.key) + '">' + esc(FB.T(row.characterId ? 'Review match…' : 'Review court…')) + '</button>' +
           (row.characterId ? '<button class="btn" data-finder-character="' + esc(row.characterId) + '">' + esc(FB.T('Character details')) + '</button>' : '') +
-          '<button class="btn" data-finder-court="' + esc(row.realmId) + '">' + esc(FB.T('Court details')) + '</button></div></section>';
+          '<button class="btn" data-finder-court="' + esc(row.realmId) + '">' + esc(FB.T('Court details')) + '</button></div>' });
       });
+      let rows = '';
+      for (const id in groups) {
+        const group = groups[id], foldId = 'finder-group-' + id;
+        // The first group stays when it is empty and says why.
+        if (!group.count && (id !== 'ready' || !groups.standing.count)) continue;
+        rows += SH.foldHtml({ id:foldId, group:true, title:group.title, state:String(group.count), open:folds[foldId] !== false,
+          attrs:' data-finder-group="' + id + '"', body:group.html || '<p class="progressnote">' + esc(FB.T(
+            'No family would hear a proposal yet. Raise your Standing with one of the families below first.')) + '</p>' });
+      }
       $('finder-results').innerHTML = rows || '<p>' + esc(FB.T('No matches for these filters.')) + '</p>';
-      bindCardInfoToggles($('finder-results'));
+      SH.bindFolds($('finder-results'), function (id, open) { folds[id] = open; });
       FB.paintFaces($('finder-results'), FB.state);
       previewFaces.forEach(function (face) {
         const canvas = $('finder-results').querySelector('[data-cid="' + face.id + '"]');
@@ -13426,7 +13496,7 @@ window.FB = window.FB || {};
       marriageFinderPosition = {
         scrollTop:$('gm-body').scrollTop,
         filtersOpen:$('finder-filters').open,
-        details:Array.from($('finder-results').querySelectorAll('.settcard-info[aria-expanded="true"]')).map(function (el) { return el.getAttribute('aria-controls'); }),
+        folds:Object.assign({}, folds),
         focusAttribute:button.hasAttribute('data-finder-review') ? 'data-finder-review' : button.hasAttribute('data-finder-character') ? 'data-finder-character' : 'data-finder-court',
         focusValue:button.getAttribute('data-finder-review') || button.getAttribute('data-finder-character') || button.getAttribute('data-finder-court')
       };
@@ -13434,18 +13504,15 @@ window.FB = window.FB || {};
     if (restorePosition && marriageFinderPosition) {
       const position = marriageFinderPosition;
       $('finder-filters').open = position.filtersOpen;
-      position.details.forEach(function (id) {
-        const details = $(id);
-        if (details) details.classList.remove('hidden');
-        $('finder-results').querySelectorAll('.settcard-info').forEach(function (button) {
-          if (button.getAttribute('aria-controls') === id) button.setAttribute('aria-expanded', 'true');
-        });
-      });
       setTimeout(function () {
         if (!$('finder-results')) return;
-        const button = Array.from($('finder-results').querySelectorAll('button')).filter(function (el) {
+        const buttons = Array.from($('finder-results').querySelectorAll('button')).filter(function (el) {
           return el.getAttribute(position.focusAttribute) === position.focusValue;
-        })[0];
+        });
+        // Several people share a court, and a visit can give one a new key.
+        const button = buttons.filter(function (el) { return !el.closest('.fold-row-body.hidden'); })[0] || buttons[0];
+        const closed = button && button.closest('.fold-row-body.hidden');
+        if (closed) closed.parentNode.querySelector('[data-fold]').click();
         if (button) button.focus({ preventScroll:true });
         $('gm-body').scrollTop = position.scrollTop;
       }, 0);
@@ -13463,6 +13530,15 @@ window.FB = window.FB || {};
           (s.pacts && s.pacts[rid] > s.turn) ||
           (FB.allianceSnapshot(s, 'player') && FB.areAlliedSnapshot(s, 'player', rid)));
     });
+    // A refusal that comes from the player's own rank holds at every court, so
+    // the sheet gives it once and leaves those buttons out.
+    const ranks = targets.length ? [FB.envoyStatus(s, targets[0]), FB.allianceOfferStatus(s, targets[0])]
+      .filter(function (status) { return status.playerRank; }) : [];
+    if (ranks.length) {
+      h += '<div class="progressnote warnote" data-envoy-rank>' + (ranks.length > 1
+        ? '<b>' + esc(FB.T('You cannot offer a pact or an alliance yet.')) + '</b>' : '') +
+        ranks.map(function (status) { return '<div>' + esc(status.reason) + '</div>'; }).join('') + '</div>';
+    }
     for (const rid of targets) {
       const focusedEnvoy = FB.envoyStatus(s, rid);
       const focusedAlliance = FB.allianceOfferStatus(s, rid);
@@ -13470,17 +13546,16 @@ window.FB = window.FB || {};
       const men = FB.aiBaseHost(s, rid);
       const standing = FB.standingOf(s, { kind:'realm', id:rid });
       const tie = FB.dynasticAllianceTieSnapshot(s, rid);
-      let facts = kv('Ruler', esc(r.ruler.name)) +
-        kv('Territory', esc(countyCountText(s, FB.realmProvinces(s, rid).length))) +
-        kv('Army', esc('~' + menText(s, men))) +
-        kv('Standing', esc(standingText(standing)));
+      const summary = '<p class="adesc">' + esc([r.ruler.name, countyCountText(s, FB.realmProvinces(s, rid).length),
+        '~' + menText(s, men)].join(' · ')) + '</p><p class="adesc">' +
+        esc(FB.T('Standing {standing}', { standing:standingText(standing) })) + '</p>';
+      let facts = '';
       if (s.pacts && s.pacts[rid] > s.turn) {
         facts += kv('Peace pact', esc(FB.T('{days} days remaining', { days:s.pacts[rid] - s.turn })));
       }
       if (FB.areAlliedSnapshot(s, 'player', rid)) facts += kv('Alliance', esc(FB.T('Current defensive ally')));
-      facts += kv('Family marriage', esc(tie.qualifying
-        ? FB.T('+{bonus} percentage points to alliance negotiations', { bonus:Math.round(tie.bonus * 100) })
-        : FB.T('None qualifying')));
+      if (tie.qualifying) facts += kv('Family marriage', esc(
+        FB.T('+{bonus} percentage points to alliance negotiations', { bonus:Math.round(tie.bonus * 100) })));
       if (tie.marriages.length) {
         facts += kv('Marriages', esc(tie.marriages.map(function (marriage) {
           return FB.T('{first} married to {second}', {
@@ -13492,7 +13567,7 @@ window.FB = window.FB || {};
       const pactBlocked = focusedEnvoy && !focusedEnvoy.ready;
       const allianceBlocked = focusedAlliance && !focusedAlliance.ready;
       const pactShort = s.player.gold < 10, allianceShort = s.player.gold < 25;
-      const cards = reviewActionCardHtml({
+      const offers = (focusedEnvoy.playerRank ? '' : reviewActionCardHtml({
         data:{ envoy:rid }, disabled:pactBlocked || pactShort, warn:pactBlocked,
         labelHtml:'🕊 ' + esc(FB.T('Peace pact with {realm}', { realm:r.name })),
         note:pactBlocked
@@ -13500,7 +13575,7 @@ window.FB = window.FB || {};
           : FB.T('{money:cost} · chance ~{chance}%', {
             cost:focusedEnvoy.cost, chance:Math.round(FB.envoyChance(s, rid) * 100)
           })
-      }) + reviewActionCardHtml({
+      })) + (focusedAlliance.playerRank ? '' : reviewActionCardHtml({
         data:{ allianceOffer:rid }, disabled:allianceBlocked || allianceShort, warn:allianceBlocked,
         labelHtml:'🤝 ' + esc(FB.T('Defensive alliance with {realm}', { realm:r.name })),
         note:allianceBlocked
@@ -13510,10 +13585,12 @@ window.FB = window.FB || {};
             chance:Math.round(focusedAlliance.chance * 100),
             men:menText(s, Math.round(Math.min(men * 0.25, FB.playerLevy(s) * 0.5)))
           })
-      }) + reviewActionCardHtml({
-        data:{ envoyMarriages:rid }, label:FB.T('Marriage candidates…')
-      });
-      h += reviewFactsCard(r.name, facts + reviewActionsHtml(cards), ' data-envoy-realm="' + esc(rid) + '"');
+      }));
+      h += '<section class="governance-card review-fact-card envoy-realm" data-envoy-realm="' + esc(rid) + '">' +
+        '<div class="envoy-realm-head"><div><h4>' + esc(r.name) + '</h4>' + summary + '</div>' +
+        '<button type="button" class="btn" data-envoy-marriages="' + esc(rid) + '" aria-label="' +
+        esc(FB.T('Marriage candidates: {realm}', { realm:r.name })) + '">' + esc(FB.T('Marriage candidates…')) + '</button></div>' +
+        facts + reviewActionsHtml(offers) + '</section>';
     }
     if (!targets.length) {
       h += '<div class="hint">' + esc(FB.T(
@@ -17088,6 +17165,11 @@ window.FB = window.FB || {};
     return (value > 0 ? '+' : '') + value;
   }
 
+  // A real minus sign before each negative amount of a finished text.
+  function minusSigns(text) {
+    return String(text).replace(/(^|[\s(+])-(?=\d)/g, '$1−');
+  }
+
   function politicalNumber(value) {
     return String(Math.round((Number(value) || 0) * 10) / 10);
   }
@@ -18567,6 +18649,42 @@ window.FB = window.FB || {};
     };
     return names[key] && names[key][id] || id;
   }
+  // One line per county with its figures beside the name. Cells are plain text.
+  function countyTableHtml(headers, rows) {
+    return '<table class="county-table"><thead><tr>' + headers.map(function (text) {
+      return '<th scope="col">' + esc(text) + '</th>';
+    }).join('') + '</tr></thead><tbody>' + rows.map(function (row) {
+      return '<tr><th scope="row">' + esc(row[0]) + '</th>' + row.slice(1).map(function (text) {
+        return '<td>' + esc(text) + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody></table>';
+  }
+  function annualSupportText(value) {
+    value = Math.round(value * 100) / 100 || 0;
+    return minusSigns((value > 0 ? '+' : '') + value);
+  }
+  // What all counties share is said once; the table keeps what differs between them.
+  function localCommunitiesHtml(s, rid) {
+    var counties = FB.realmHeldCounties(s, rid).map(function (pid) {
+      return { name:FB.world.byId[pid].name, consent:FB.political.civicConsent(s, pid).allowed,
+        support:annualSupportText(FB.political.communityGovernance(s, pid).annualSupport) };
+    });
+    var h = '<div class="panelh">' + esc(FB.T('Local communities')) + '</div>';
+    if (!counties.length) return h + '<p>' + esc(FB.T('No county is held directly.')) + '</p>';
+    var opposed = counties.filter(function (county) { return !county.consent; }).length;
+    var mixed = opposed > 0 && opposed < counties.length;
+    var sameSupport = counties.length > 1 && counties.every(function (county) { return county.support === counties[0].support; });
+    var notes = [];
+    if (!mixed) notes.push(opposed ? FB.T('Civic consent is opposed in every county.') : FB.T('Civic consent is available in every county.'));
+    if (sameSupport) notes.push(FB.T('Support each year is {amount} in every county.', { amount:counties[0].support }));
+    if (notes.length) h += '<div class="progressnote" data-identity-shared>' + esc(notes.join(' ')) + '</div>';
+    if (sameSupport && !mixed) return h;
+    return h + countyTableHtml([FB.T('County')].concat(sameSupport ? [] : [FB.T('Support each year')], mixed ? [FB.T('Civic consent')] : []),
+      counties.map(function (county) {
+        return [county.name].concat(sameSupport ? [] : [county.support],
+          mixed ? [county.consent ? FB.T('available') : FB.T('opposed')] : []);
+      }));
+  }
   UI.showGoverningIdentity = function (rid) {
     var s = FB.state, g = FB.political.governingIdentity(s, rid);
     if (!g) return;
@@ -18604,20 +18722,12 @@ window.FB = window.FB || {};
         '</div><div class="modal-body-actions"><button class="actionbtn" type="button" id="identity-review">' +
         esc(FB.T('Review governing identity…')) + '</button></div>';
     }
-    h += '<div class="settcard"><h4>' + esc(FB.T('Local communities')) + '</h4>';
-    for (var pid of FB.realmHeldCounties(s, rid)) {
-      var local = FB.political.communityGovernance(s, pid);
-      h += kv(FB.world.byId[pid].name, esc(FB.T('Support each year: {amount}; civic consent: {status}', {
-        amount:Math.round(local.annualSupport * 100) / 100,
-        status:FB.political.civicConsent(s, pid).allowed ? FB.T('available') : FB.T('opposed')
-      })));
-    }
-    h += '</div><div class="gm-footer"><button type="button" class="btn" id="identity-back">' +
+    h += '<section data-local-communities>' + localCommunitiesHtml(s, rid) + '</section><div class="gm-footer"><button type="button" class="btn" id="identity-back">' +
       esc(FB.T('Back')) + '</button></div>';
     openModal(FB.T('Governing identity'), h, { modalClass:'fullsheet-modal', historyView:true,
       historyBackRender:function () { UI.showGovernance('position'); },
-      titleDetailsHtml:'<p>' + esc(FB.T(
-        'Elite identity belongs to the governing institution. This decision does not convert people or replace county and settlement communities. Personal law follows the parties; mixed cases use the declared tradition’s mixed court. Civic bargains are opposed below -25 support.')) + '</p>' });
+      titleDetailsHtml:'<p>' + esc(minusSigns(FB.T(
+        'Elite identity belongs to the governing institution. This decision does not convert people or replace county and settlement communities. Personal law follows the parties; mixed cases use the declared tradition’s mixed court. Civic bargains are opposed below -25 support.'))) + '</p>' });
     $('identity-back').onclick = function () { UI.backModal(); };
     if ($('identity-review')) $('identity-review').onclick = function () {
       var value = {};
@@ -18632,11 +18742,15 @@ window.FB = window.FB || {};
       for (var key of ['tolerance','taxation','justicePolicy']) facts +=
         kv(key === 'tolerance' ? FB.T('Local worship') : key === 'taxation' ? FB.T('Tax treatment') : FB.T('Court policy'),
           esc(governingPolicyName(key, value[key])));
-      for (var county of quote.counties) facts += kv(FB.world.byId[county.provinceId].name,
-        esc(FB.T('Annual support: {before} to {after}', { before:Math.round(county.before * 100) / 100,
-          after:Math.round(county.after * 100) / 100 })));
-      facts += '<div class="progressnote">' + esc(FB.T(
-        'Each year: confessional preference -1, protected worship +2, persecution -6 per other-faith share; discriminatory burdens -3 and elite law -2 per other-culture share. No payment or time cost.')) + '</div>';
+      var changed = quote.counties.map(function (county) {
+        return [FB.world.byId[county.provinceId].name, annualSupportText(county.before), annualSupportText(county.after)];
+      }).filter(function (row) { return row[1] !== row[2]; });
+      if (changed.length) facts += countyTableHtml([FB.T('County'), FB.T('Annual support now'), FB.T('After the change')], changed);
+      if (changed.length < quote.counties.length) facts += '<p class="hint">' + esc(changed.length
+        ? FB.T('Annual support stays the same in the other counties.')
+        : FB.T('Annual support stays the same in every county.')) + '</p>';
+      facts += '<div class="progressnote">' + esc(minusSigns(FB.T(
+        'Each year: confessional preference -1, protected worship +2, persecution -6 per other-faith share; discriminatory burdens -3 and elite law -2 per other-culture share. No payment or time cost.'))) + '</div>';
       openModal(FB.T('Review governing identity'), reviewFactsCard(FB.T('Governing identity'), facts) +
         reviewActionsHtml(reviewActionCardHtml({ id:'identity-confirm', label:FB.T('Confirm governing identity'),
           note:FB.T('No payment or time cost'),
@@ -19300,7 +19414,7 @@ window.FB = window.FB || {};
     if (level.developmentGrowth) ongoing.push(FB.T('Chance of county development each season'));
     if (level.privilege) ongoing.push(FB.T('Charter protection for minority congregations'));
     let h = '<div class="realm-policy-facts">';
-    if (ongoing.length) h += kv('Ongoing', esc(ongoing.join(' · ')));
+    if (ongoing.length) h += kv('Ongoing', esc(minusSigns(ongoing.join(' · '))));
     if (level.modifier) h += kv('Applies to', esc(level.modifierScope === 'minority'
       ? FB.T('{count} minority-faith counties', { count:summary.minorityCountyIds.length })
       : FB.T('All directly held counties')));
@@ -19317,7 +19431,7 @@ window.FB = window.FB || {};
       if (enact[key]) changes.push(FB.T('{label}: {amount}', {
         label:labels[key], amount:politicalSigned(enact[key]) }));
     }
-    if (changes.length) h += kv('On proclamation', esc(changes.join(' · ')));
+    if (changes.length) h += kv('On proclamation', esc(minusSigns(changes.join(' · '))));
     if (enact.mistreatment) h += '<p class="realm-policy-warning">' +
       esc(FB.T('Mistreatment; may trigger collective demands.')) + '</p>';
     if (level.protectedTerm) h += kv('Protected term', esc(FB.T('{days} days', {
@@ -19325,7 +19439,15 @@ window.FB = window.FB || {};
     return h + '</div>';
   }
 
-  UI.showRealmPolicies = function (returnView, replaceView) {
+  // The refusal every other level of a policy gives, or nothing.
+  function realmPolicyRefusal(policy) {
+    const others = policy.levels.filter(function (row) { return !row.current; });
+    return others.length && others.every(function (row) {
+      return !row.status.ready && row.status.reason === others[0].status.reason;
+    }) ? others[0].status.reason : '';
+  }
+
+  UI.showRealmPolicies = function (returnView, replaceView, openRows) {
     if (returnView !== 'governance') returnView = null;
     const s = FB.state;
     const summary = FB.realmPolicySummary ? FB.realmPolicySummary(s) : null;
@@ -19337,57 +19459,58 @@ window.FB = window.FB || {};
       'The crown proclaims these laws without an Estates vote. Policies change how the realm treats its communities; they do not change county faith or identity.')) + '</p>';
     let h = '<p class="realm-policy-terms">' + esc(FB.T(
       'One change per policy each calendar year. A proclamation replaces the current level.')) + '</p>';
-    if (!summary.active) {
-      h += '<div class="progressnote warnote">' + esc(FB.T(
-        'Royal policy requires a crowned sovereign ruling a realm of their own.')) + '</div>';
-    }
-    for (const policy of summary.policies) {
+    // A refusal all policies share stands here once, one that belongs to a single policy under its name.
+    const refusals = summary.policies.map(realmPolicyRefusal);
+    const refusal = refusals.every(function (reason) { return reason === refusals[0]; }) && refusals[0] ||
+      (summary.active ? '' : FB.T('Royal policy requires a crowned sovereign ruling a realm of their own.'));
+    if (refusal) h += '<div class="progressnote warnote" data-policy-refusal>' + esc(refusal) + '</div>';
+    summary.policies.forEach(function (policy, policyIndex) {
       const policyDef = FB.policyDef(policy.id);
+      const familyRefusal = refusals[policyIndex];
       h += '<section class="realm-policy-family"><div class="panelh">' +
         esc(dt(s, 'policy', policy.id, policyDef, 'name')) + '</div>';
+      if (familyRefusal && familyRefusal !== refusal) {
+        h += '<div class="progressnote warnote" data-policy-family-refusal>' + esc(familyRefusal) + '</div>';
+      }
       for (const levelRow of policy.levels) {
         const level = policyDef.levels[levelRow.index];
         const status = levelRow.status;
+        const cost = status.cost === undefined ? summary.changeCost : status.cost;
+        const foldId = 'policy-' + policy.id + '-' + level.id;
         const detailsId = 'realm-policy-' + policy.id + '-' + level.id + '-details';
-        h += '<article class="realm-policy-card settcard" tabindex="0"><div class="settcard-head"><b>' +
-          (level.icon ? esc(level.icon) + ' ' : '') +
-          esc(dt(s, 'policy', policy.id, policyDef,
-            'levels.' + levelRow.index + '.name')) +
-          (levelRow.current ? ' · ' + esc(FB.T('Standing policy')) : '') +
-          '</b>' + cardInfoButton(detailsId) + '</div>' +
+        const desc = dt(s, 'policy', policy.id, policyDef, 'levels.' + levelRow.index + '.desc');
+        let body = '<article class="realm-policy-card settcard" tabindex="0"><div class="settcard-head"><b>' +
+          esc(FB.T('Effects')) + '</b>' + cardInfoButton(detailsId) + '</div>' +
           realmPolicyFactsHtml(s, level, summary) +
           '<div class="settcard-details hidden" id="' + detailsId + '"><p>' +
-          esc(dt(s, 'policy', policy.id, policyDef, 'desc')) + '</p><p>' +
-          esc(dt(s, 'policy', policy.id, policyDef, 'levels.' + levelRow.index + '.desc')) + '</p>';
-        const lines = realmPolicyLevelEffectLines(s, policy, level, summary);
-        for (const line of lines) {
-          h += '<p>' + esc(line) + '</p>';
+          esc(dt(s, 'policy', policy.id, policyDef, 'desc')) + '</p>';
+        for (const line of realmPolicyLevelEffectLines(s, policy, level, summary)) {
+          body += '<p>' + esc(minusSigns(line)) + '</p>';
         }
-        h += '</div>';
-        if (levelRow.current) {
-          h += '</article>';
-          continue;
+        body += '</div>';
+        if (!levelRow.current) {
+          if (status.warning) {
+            body += '<p class="realm-policy-warning">' + esc(FB.T(
+              'Unlawful revocation: {days} protected days remain.', {
+                days:status.warning.days
+              })) + '</p>';
+          }
+          body += '<button type="button" class="btn" data-realm-policy="' +
+            esc(policy.id + ':' + level.id) + '"' +
+            (status.ready ? '' : ' disabled') + '>' +
+            esc(FB.T('Proclaim ({money:cost})', { cost:cost })) + '</button>';
         }
-        if (status.warning) {
-          h += '<p class="realm-policy-warning">' + esc(FB.T(
-            'Unlawful revocation: {days} protected days remain.', {
-              days:status.warning.days
-            })) + '</p>';
-        }
-        h += '<button type="button" class="btn" data-realm-policy="' +
-          esc(policy.id + ':' + level.id) + '"' +
-          (status.ready ? '' : ' disabled') + '>' +
-          esc(FB.T('Proclaim ({money:cost})', {
-            cost:status.cost === undefined
-              ? summary.changeCost : status.cost
-          })) + '</button>' +
-          (status.ready
-            ? ''
-            : '<p class="realm-policy-warning">' + esc(status.reason) + '</p>') +
-          '</article>';
+        const ownReason = !levelRow.current && !status.ready && status.reason !== refusal &&
+          status.reason !== familyRefusal ? status.reason : '';
+        h += SH.foldHtml({ id:foldId, open:!!openRows && openRows.indexOf(foldId) >= 0,
+          title:(level.icon ? level.icon + ' ' : '') +
+            dt(s, 'policy', policy.id, policyDef, 'levels.' + levelRow.index + '.name'),
+          note:[desc, ownReason].filter(Boolean).join(' · '), good:levelRow.current,
+          state:levelRow.current ? FB.T('Standing policy') : status.ready ? FB.T('{money:cost}', { cost:cost }) : '',
+          body:body + '</article>' });
       }
       h += '</section>';
-    }
+    });
     h += '<div class="gm-footer"><button type="button" class="btn" ' +
       'id="realm-policies-back">' +
       esc(returnView === 'governance' ? FB.T('Back') : FB.T('Close')) +
@@ -19400,6 +19523,7 @@ window.FB = window.FB || {};
       replaceView:!!replaceView,
       historyBackRender:function () { UI.showGovernance('institution'); }
     });
+    SH.bindFolds($('gm-body'));
     document.querySelectorAll('[data-realm-policy]').forEach(
       function (button) {
         button.addEventListener('click', function () {
@@ -19408,8 +19532,9 @@ window.FB = window.FB || {};
           const expandedDetails = Array.prototype.map.call(
             $('gm-body').querySelectorAll('.settcard-details:not(.hidden)'),
             function (node) { return node.id; });
+          const folds = SH.openFolds($('gm-body'));
           if (!FB.realmPolicyProclaim(s, parts[0], parts[1])) return;
-          UI.showRealmPolicies(returnView, true);
+          UI.showRealmPolicies(returnView, true, folds);
           for (const id of expandedDetails) {
             const node = $(id);
             if (!node) continue;
@@ -19417,14 +19542,14 @@ window.FB = window.FB || {};
             const info = document.querySelector('.settcard-info[aria-controls="' + id + '"]');
             if (info) info.setAttribute('aria-expanded', 'true');
           }
-          const details = $('realm-policy-' + parts[0] + '-' + parts[1] + '-details');
+          const row = document.querySelector('[data-fold="policy-' + parts[0] + '-' + parts[1] + '"]');
           $('gm-body').scrollTop = scrollTop;
           UI.refresh();
           // Restore after openModal's deferred container focus has settled.
           setTimeout(function () {
-            if (!details || !document.documentElement.contains(details) ||
+            if (!row || !document.documentElement.contains(row) ||
                 $('genmodal').classList.contains('hidden')) return;
-            details.closest('.realm-policy-card').focus({ preventScroll:true });
+            row.focus({ preventScroll:true });
           }, 0);
         });
       });
@@ -27115,7 +27240,8 @@ window.FB = window.FB || {};
   };
 
   /* ================= national technology ================= */
-  const techCatalogueView = { domain:'all', status:'all', query:'' };
+  // folds: the groups the player opened or closed since the filters last changed.
+  const techCatalogueView = { domain:'all', status:'all', query:'', folds:{} };
 
   function techDomainName(id) {
     const def = FBDATA.techDomains && FBDATA.techDomains[id];
@@ -27492,6 +27618,21 @@ window.FB = window.FB || {};
     return parts.join(' ');
   }
 
+  /* What still blocks a technology: only the prerequisites not yet known. */
+  function techMissingText(s, item, rid) {
+    function unknown(ids) {
+      return (Array.isArray(ids) ? ids : []).filter(function (id) { return !FB.hasTech(s, id, rid); });
+    }
+    function names(ids) { return ids.map(function (id) { return technologyName(s, id); }).join(', '); }
+    const all = unknown(item.def.req), any = unknown(item.def.reqAny), parts = [];
+    if (all.length) parts.push(FB.T('Still needs: {technologies}.', { technologies:names(all) }));
+    if (any.length && any.length === item.def.reqAny.length) {
+      parts.push(FB.T('Still needs one of: {technologies}.', { technologies:names(any) }));
+    }
+    if (item.cultureLocked) parts.push(FB.T('Outside the traditions of this nation.'));
+    return parts.join(' ');
+  }
+
   /* Every building that needs this technology, in the groups Building Works
      uses, with any other technology each one also needs. */
   function techBuildingNeedsHtml(s, techId) {
@@ -27556,14 +27697,12 @@ window.FB = window.FB || {};
     const canControlResearch = FB.station.isLanded(s.player, s) &&
       rid === 'player' && FB.isPlayerSovereign(s);
     const researchAuto = FB.game.auto || {};
-    let h = '<div class="tech-summary">' +
-      kv('Sovereign nation', esc(realm ? realm.name : rid)) +
-      kv('Traditions', esc(traditions.join(' · '))) +
-      kv('Research each season', esc(researchNumber(FB.techResearchRate(s, rid)))) +
-      kv('Reserve', esc(researchNumber(record.reserve))) +
-      kv('Research slots', esc(FB.T('{used}/{slots} occupied', {
+    let h = '<div class="progressnote tech-summary"><b>' + esc(FB.T('Research slots: {used} of {slots} in use', {
         used:record.active.length, slots:FB.techSlotCount(s, rid)
-      }))) + '</div>';
+      })) + '</b><span>' + esc([realm ? realm.name : rid].concat(traditions).join(' · ')) + '</span><span>' +
+      esc(FB.T('{amount} research each season · {reserve} in reserve', {
+        amount:researchNumber(FB.techResearchRate(s, rid)), reserve:researchNumber(record.reserve)
+      })) + '</span></div>';
     if (canControlResearch) {
       const autoLabel = researchAuto.research
         ? techAutomationModeName(researchAuto.researchMode) : FB.T('Off');
@@ -27604,11 +27743,16 @@ window.FB = window.FB || {};
       '<option value="exposed">' + esc(FB.T('Exposed')) + '</option>' +
       '<option value="completed">' + esc(FB.T('Completed')) + '</option>' +
       '</select></label></div><div id="tech-catalogue">';
-    let lastDomain = null;
+    // What can be researched now leads; blocked and completed entries stay folded.
+    const groups = { active:{ title:FB.T('Being researched') }, open:{ title:FB.T('Can be researched now') },
+      blocked:{ title:FB.T('Prerequisites needed') }, completed:{ title:FB.T('Completed') } };
+    for (const id in groups) { groups[id].html = ''; groups[id].domain = null; }
     for (const item of projects) {
-      if (item.domain !== lastDomain) {
-        if (lastDomain !== null) h += '</section>';
-        lastDomain = item.domain;
+      const group = groups[item.completed ? 'completed' : item.active ? 'active' : item.available ? 'open' : 'blocked'];
+      let h = '';
+      if (item.domain !== group.domain) {
+        if (group.domain !== null) h += '</section>';
+        group.domain = item.domain;
         h += '<section class="tech-domain-group" data-tech-domain-group="' +
           esc(item.domain) + '"><h4>' + esc(techDomainName(item.domain)) + '</h4>';
       }
@@ -27617,10 +27761,11 @@ window.FB = window.FB || {};
       const effects = techScalarEffects(item.def);
       const unlocks = techGameplayUnlocks(s, item.id, item.def);
       const prerequisites = techPrerequisiteSummary(s, item.def);
-      const discovery = unlocks.concat(effects).concat(
-        prerequisites ? [prerequisites] : []).join(' · ');
+      const missing = group === groups.blocked ? techMissingText(s, item, rid) : '';
+      const discovery = (missing ? [missing] : []).concat(unlocks, effects,
+        !missing && prerequisites ? [prerequisites] : []).join(' · ');
       const search = (name + ' ' + desc + ' ' + techDomainName(item.domain) +
-        ' ' + discovery).toLowerCase();
+        ' ' + discovery + ' ' + prerequisites).toLowerCase();
       h += '<button class="tech-entry tech-' +
         esc(techItemStatus(item).replace(/ /g, ' tech-')) +
         '" data-tech-open="' + esc(item.id) + '" data-domain="' + esc(item.domain) +
@@ -27636,8 +27781,13 @@ window.FB = window.FB || {};
         '</span><span class="tech-entry-cost">' +
         (item.completed ? '✓' : item.active ? '◉' : esc(researchNumber(item.cost))) +
         '</span></button>';
+      group.html += h;
     }
-    if (lastDomain !== null) h += '</section>';
+    for (const id in groups) {
+      if (groups[id].domain === null) continue;
+      h += SH.foldHtml({ id:'tech-' + id, group:true, title:groups[id].title, state:'', open:true,
+        body:groups[id].html + '</section>', attrs:' data-tech-group="' + id + '"' });
+    }
     h += '</div><div class="tech-empty hidden" id="tech-empty">' +
       esc(FB.T('No technologies match these filters.')) +
       '</div><div class="gm-footer"><button class="btn" id="gm-cancel">' +
@@ -27666,11 +27816,27 @@ window.FB = window.FB || {};
       document.querySelectorAll('.tech-domain-group').forEach(function (section) {
         section.classList.toggle('hidden', !section.querySelector('.tech-entry:not(.hidden)'));
       });
+      // A search or a status shows its matches in every group.
+      const matching = !!query || techCatalogueView.status !== 'all';
+      document.querySelectorAll('[data-tech-group]').forEach(function (section) {
+        const id = section.dataset.techGroup, toggle = section.querySelector('[data-fold]'), chosen = techCatalogueView.folds[id];
+        const count = section.querySelectorAll('.tech-entry:not(.hidden)').length;
+        section.classList.toggle('hidden', !count);
+        toggle.querySelector('.large-list-face-state').textContent = String(count);
+        SH.setFold(toggle, chosen === undefined ? matching || id === 'active' || id === 'open' : chosen);
+      });
       $('tech-empty').classList.toggle('hidden', visible > 0);
     }
-    $('tech-search').addEventListener('input', applyFilters);
-    $('tech-domain').addEventListener('change', applyFilters);
-    $('tech-status').addEventListener('change', applyFilters);
+    function filtersChanged() {
+      techCatalogueView.folds = {};
+      applyFilters();
+    }
+    $('tech-search').addEventListener('input', filtersChanged);
+    $('tech-domain').addEventListener('change', filtersChanged);
+    $('tech-status').addEventListener('change', filtersChanged);
+    SH.bindFolds($('tech-catalogue'), function (id, open) {
+      techCatalogueView.folds[id.slice('tech-'.length)] = open;
+    });
     document.querySelectorAll('[data-tech-open]').forEach(function (button) {
       button.addEventListener('click', function () {
         const scroll = $('gm-body').scrollTop, opened = button.dataset.techOpen;
@@ -34603,8 +34769,8 @@ window.FB = window.FB || {};
       opts += '<option value="' + esc(loc.code) + '"' + (loc.code === FB.locale ? ' selected' : '') + '>' +
         esc(loc.name + status) + '</option>';
     }
-    return '<div class="gm-body-text" style="margin-top:8px"><p>' + esc(FB.T('Language')) + '</p></div>' +
-      '<select id="set-lang" class="setlang">' + opts + '</select>' +
+    return '<div class="panelh" id="set-lang-label">' + esc(FB.T('Language')) + '</div>' +
+      '<select id="set-lang" class="setlang" aria-labelledby="set-lang-label">' + opts + '</select>' +
       '<p class="hint">' +
       esc(FB.T('French, German, Italian, and Spanish are AI-generated Preview translations and may contain errors.')) +
       '</p>';
@@ -35640,7 +35806,10 @@ window.FB = window.FB || {};
     });
   };
 
-  UI.showSettings = function () {
+  let settingsSection = 'game'; // the tab last used, so nested sheets return to it
+
+  UI.showSettings = function (sectionId) {
+    if (typeof sectionId === 'string') settingsSection = sectionId;
     const G = FB.game;
     const s = FB.state || null;
     const WORDS = ['slowest', 'slow', 'medium', 'fast', 'fastest'];
@@ -35694,21 +35863,20 @@ window.FB = window.FB || {};
         { percent:percent });
     }
     const textScalePercent = Math.round(G.textScale() * 100);
-    let h = '<div class="gm-body-text"><p>' + (desktopKeyboard
+    function heading(text) { return '<div class="panelh">' + esc(text) + '</div>'; }
+    let game = '<div class="gm-body-text"><p>' + (desktopKeyboard
       ? esc(FB.T('How quickly the days flow while time runs — on a keyboard, −/+ change it at any time.'))
       : esc(FB.T('How quickly the days flow while time runs.'))) +
       '</p></div>';
-    h += '<div class="speedrow"><input type="range" id="set-speed" min="0" max="' +
+    game += '<div class="speedrow"><input type="range" id="set-speed" min="0" max="' +
       (G.SPEEDS.length - 1) + '" step="1" value="' + G.speedIdx + '" aria-label="' +
       esc(FB.T('Speed of days')) + '">' +
       '<div class="adesc" id="set-speed-label">' + speedLabel(G.speedIdx) + '</div></div>';
-    h += settingsDetailToggle('set-auto-resume-events',
+    game += settingsDetailToggle('set-auto-resume-events',
       'Automatically resume after events',
       'Resume time after the final event choice. Disable this to stay paused and continue with Play when ready.',
       G.uiPrefs.autoResumeAfterEvents !== false);
-    h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
-      esc(FB.T('Accessibility')) + '</p></div>' +
-      SH.formRowsHtml(SH.formRow({ id:'set-text-scale', label:FB.T('Text size'),
+    const display = SH.formRowsHtml(SH.formRow({ id:'set-text-scale', label:FB.T('Text size'),
         control:'<input type="range" id="set-text-scale" min="' + Math.round(G.TEXT_SCALE_MIN * 100) + '" max="' +
           Math.round(G.TEXT_SCALE_MAX * 100) + '" step="5" value="' + textScalePercent +
           '" aria-describedby="set-text-scale-hint">',
@@ -35737,9 +35905,7 @@ window.FB = window.FB || {};
       '" value="' + esc(helperTextColor) + '"></label>' +
       '<button type="button" class="btn" id="set-helper-text-color-reset">' +
       esc(FB.T('Reset helper text')) + '</button></div>';
-    h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
-      esc(FB.T('Map')) + '</p></div>' +
-      (FB.mapTiles ? SH.formRowsHtml(SH.formRow({ id:'set-map-detail', label:FB.T('Map detail'),
+    const map = (FB.mapTiles ? SH.formRowsHtml(SH.formRow({ id:'set-map-detail', label:FB.T('Map detail'),
         control:'<select id="set-map-detail" aria-describedby="set-map-detail-hint">' +
           '<option value="full"' + (FB.mapTiles.detail() === 'full' ? ' selected' : '') + '>' +
           esc(FB.TC('map detail', 'Full')) + '</option><option value="simple"' +
@@ -35784,14 +35950,13 @@ window.FB = window.FB || {};
       '" value="' + esc(realmHighlightColor) + '"></label>' +
       '<button type="button" class="btn" id="set-realm-highlight-reset">' +
       esc(FB.T('Use default ivory')) + '</button></div>';
-    h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
-      esc(FB.T('Music')) + '</p></div>';
+    let music = '';
     if (!FB.music || !FB.music.hasCatalog()) {
-      h += '<div class="hint">' + esc(FB.T('No soundtrack files are installed in this build.')) + '</div>';
+      music = '<div class="hint">' + esc(FB.T('No soundtrack files are installed in this build.')) + '</div>';
     } else if (!FB.music.supported()) {
-      h += '<div class="hint">' + esc(FB.T('This browser cannot play the Opus soundtrack.')) + '</div>';
+      music = '<div class="hint">' + esc(FB.T('This browser cannot play the Opus soundtrack.')) + '</div>';
     } else {
-      h += '<label class="autorow"><input type="checkbox" id="set-music-enabled"' +
+      music = '<label class="autorow"><input type="checkbox" id="set-music-enabled"' +
         (FB.music.enabled() ? ' checked' : '') + '> <b>' + esc(FB.T('Play music')) +
         '</b><span class="adesc">' + esc(FB.music.bandwidthText()) + '</span></label>' +
         '<label class="autorow"><input type="checkbox" id="set-music-background"' +
@@ -35810,20 +35975,18 @@ window.FB = window.FB || {};
             esc(FB.T('Download a bank or the complete soundtrack before going offline.')) + '</span></button>'
           : '');
     }
-    h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
-      esc(FB.T('Notifications')) + '</p></div>' + settingsDetailToggle(
+    let notices = heading(FB.T('Notifications')) + settingsDetailToggle(
         'set-event-toast-opens-chronicle',
         'Open Chronicle when dismissing event toasts',
         'Automatic event results are always recorded in the Chronicle. Enable this to switch to Chronicle Choices when their popup is dismissed.',
         G.uiPrefs.eventToastOpensChronicle);
-    h += settingsDetailToggle('set-news-family', 'Family-relevant events',
+    notices += settingsDetailToggle('set-news-family', 'Family-relevant events',
       'Show popups for your personal decisions and family news. All events remain visible in the Chronicle.', G.uiPrefs.newsFamily !== false) +
       settingsDetailToggle('set-news-realm', 'Realm-relevant events',
         'Show popups about your realm and its counties, including wars involving your ruler or {term:liege}. All events remain visible in the Chronicle.', G.uiPrefs.newsRealm !== false) +
       settingsDetailToggle('set-news-all', 'All significant events',
         'Also show popups from other realms. These settings combine and only control popups; the Chronicle keeps all events.', G.uiPrefs.newsAll === true);
-    h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
-      esc(FB.T('Deeds')) + '</p></div>' + settingsDetailToggle(
+    game += heading(FB.T('Deeds')) + settingsDetailToggle(
         'set-group-deeds-by-action-type',
         'Group Deeds by action type',
         'Keep Daily Focus first, then group actions into one-shot and recurring deeds, personal decisions, and ruler decisions instead of thematic sections.',
@@ -35832,8 +35995,7 @@ window.FB = window.FB || {};
         'Scroll to ready recurring deeds',
         'When a recurring deed becomes available, switch to Deeds, open its section, scroll to it, highlight it and pause time. Notifications wait while a dialog or fast-forward is active. Use Play to continue. Keyboard focus stays where it is unless the previous control is hidden by the tab switch. Off by default.',
         G.uiPrefs.highlightReadyDeeds);
-    h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
-      esc(FB.T('Guidance')) + '</p></div>' +
+    notices += heading(FB.T('Guidance')) +
       '<label class="autorow"><input type="checkbox" id="set-hide-beginner-hints"' +
       (G.uiPrefs.hideBeginnerHints ? ' checked' : '') + '> <b>' +
       esc(FB.T('Disable guide hints')) + '</b><span class="adesc">' +
@@ -35844,11 +36006,10 @@ window.FB = window.FB || {};
       esc(FB.T('Disable first-time tips')) + '</b><span class="adesc">' +
       esc(FB.T('Stop the short action-first and situational tips shown to brand-new players. The guide-hints switch above also silences them.')) +
       '</span></label>';
-    h += '<div class="gm-body-text" style="margin-top:8px"><p>' + esc(FB.T('Save data')) +
-      '</p></div><button type="button" class="btn danger" id="set-delete-saves">' +
-      esc(FB.T('Delete all saves...')) + '</button>';
-    h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
-      esc(FB.T('Beginnings')) + '</p></div><div class="autorow"><b>' +
+    const saves = heading(FB.T('Save data')) +
+      '<button type="button" class="btn danger" id="set-delete-saves">' +
+      esc(FB.T('Delete all saves...')) + '</button>' +
+      heading(FB.T('Beginnings')) + '<div class="autorow"><b>' +
       esc(FB.station.isFree(startProgress.highestStartTier, s)
         ? FB.T('Unlocked through {station}', { station:highestStartName })
         : FB.T('{Term:serf} only')) + '</b><span class="adesc">' + esc(FB.T(
@@ -35859,8 +36020,7 @@ window.FB = window.FB || {};
       esc(FB.T('Reset unlocked beginnings…')) + '</button>';
     if (desktopKeyboard) {
       const bindingCount = Object.keys(shortcutBindings()).length;
-      h += '<div class="gm-body-text" style="margin-top:8px"><p>' +
-        esc(FB.T('Keyboard')) + '</p></div>' +
+      game += heading(FB.T('Keyboard')) +
         '<label class="autorow"><input type="checkbox" ' +
         'id="set-repeat-deed-section-hotkeys"' +
         (G.uiPrefs.repeatDeedSectionHotkeys ? ' checked' : '') + '> <b>' +
@@ -35876,15 +36036,20 @@ window.FB = window.FB || {};
           })) + '</span></button>';
     }
     if (G.observe) { // watcher comforts: quiet toasts, or no panel at all
-      h += '<div class="gm-body-text" style="margin-top:8px"><p>While observing:</p></div>' +
+      game += heading(FB.T('While observing:')) +
         '<label class="autorow"><input type="checkbox" id="set-obsquiet"' + (G.obsQuiet ? ' checked' : '') + '> ' +
         '<b>Silence the news toasts</b><span class="adesc">Happenings still fill the chronicle; the popups stay off the map.</span></label>' +
         '<label class="autorow"><input type="checkbox" id="set-obsbare"' + (G.obsBare ? ' checked' : '') + '> ' +
         '<b>Hide the Land & Chronicle panel</b><span class="adesc">Only the map and the flow of days remain.</span></label>';
     }
-    h += langSelector();
-    h += '<button class="btn" id="gm-back">Back</button>';
-    openModal('Settings', h, { historyView:true });
+    game += langSelector();
+    const sections = [{ id:'game', title:FB.T('Game'), html:game }, { id:'display', title:FB.T('Display'), html:display },
+      { id:'map', title:FB.T('Map'), html:map }, { id:'music', title:FB.T('Music'), html:music },
+      { id:'notices', title:FB.T('Notices'), html:notices }, { id:'saves', title:FB.T('Saves'), html:saves }];
+    if (!sections.some(function (section) { return section.id === settingsSection; })) settingsSection = 'game';
+    openModal('Settings', SH.sectionTabsHtml('settings', FB.T('Settings sections'), sections, settingsSection) +
+      '<button class="btn" id="gm-back">Back</button>', { historyView:true, modalClass:'settings-modal' });
+    SH.bindSectionTabs($('gm-body'), function (id) { settingsSection = id; });
     function speedLabel(i) {
       return FB.T('Speed {current} / {total} — {description}', {
         current: i + 1,
@@ -36105,9 +36270,8 @@ window.FB = window.FB || {};
       });
     }
     $('set-delete-saves').addEventListener('click', function () {
-      const scroll = $('gm-body').scrollTop;
       UI.showDeleteSaves('all', function () {
-        UI.showSettings(); $('gm-body').scrollTop = scroll; $('set-delete-saves').focus({ preventScroll:true });
+        UI.showSettings('saves'); $('set-delete-saves').focus({ preventScroll:true });
       });
     });
     if ($('set-reset-starts')) {

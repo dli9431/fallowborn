@@ -234,7 +234,8 @@ for(const width of [390,1280])test(width+'px shared production and technology re
   const button=page.getByRole('button',{name:/^Move one owned unit\b/});
   await button.click();await page.keyboard.press('Escape');await expect(button).toBeFocused();
   expect(await page.locator('#gm-body').evaluate(function(el){return el.scrollWidth>el.clientWidth+1;})).toBe(false);
-  await page.evaluate(function(){FB.ui.showTech();});const row=page.locator('.tech-entry[data-tech-open="paper_making"]');await row.click();
+  await page.evaluate(function(){FB.ui.showTech();});await page.locator('#tech-search').fill('paper');
+  const row=page.locator('.tech-entry[data-tech-open="paper_making"]');await row.click();
   await expect(page.locator('#gm-body')).toContainText('Paper Workshop');await expect(page.locator('#gm-body')).toContainText('Make a paper lot');
 });
 

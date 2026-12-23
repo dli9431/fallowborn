@@ -524,10 +524,30 @@ for (const width of [390,1280]) {
       expect(Math.abs(guide.y - info.y)).toBeLessThanOrEqual(2);
       expect(info.x).toBeGreaterThanOrEqual(guide.x + guide.width);
     }
-    // Every claimant row has a painted portrait and its issuers on their own line.
+    // One row per claimant, the first open, with the empty sources of support in one line.
+    const claimants = page.locator('[data-office-claimant]');
+    expect(await claimants.count()).toBeGreaterThan(1);
+    // A house called after its founder does not repeat the founder's name.
+    expect(await page.evaluate(function () {
+      const people = Object.keys(FB.state.chars).map(function (id) { return FB.state.chars[id]; });
+      return {
+        doubled:people.filter(function (person) {
+          const house = Object.prototype.hasOwnProperty.call(person, 'byname') ? person.byname : person.dyn;
+          return house && FB.fullName(person).slice(-2 * house.length - 1) === house + ' ' + house;
+        }).length,
+        samples:[{ name:'Julius Nepos', dyn:'Julius Nepos' }, { name:'Halfdan Ragnarsson', dyn:'Ragnarsson' },
+          { name:'Ada', dyn:'of London' }, { name:'Ada', dyn:'of London', byname:'' }, { name:'Annepos', dyn:'nepos' }].map(FB.fullName)
+      };
+    })).toEqual({ doubled:0, samples:['Julius Nepos', 'Halfdan Ragnarsson', 'Ada of London', 'Ada', 'Annepos nepos'] });
+    await expect(claimants.first().locator('.fold-row-body')).toBeVisible();
+    await expect(claimants.first()).toContainText('No support from:');
+    await expect(claimants.nth(1).locator('.fold-row-body')).toBeHidden();
+    await claimants.nth(1).locator('[data-fold]').click();
+    await expect(claimants.nth(1).locator('.fold-row-body')).toBeVisible();
+    // Every claimant row has a painted portrait and its notes on their own line.
     await expect.poll(function () {
       return page.evaluate(function () {
-        const faces = Array.from(document.querySelectorAll('[data-office-claimant] .review-person canvas.pface'));
+        const faces = Array.from(document.querySelectorAll('[data-office-claimant] > [data-fold] canvas.pface'));
         return faces.length > 0 && faces.every(function (canvas) {
           return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(function (value) { return value > 0; });
         });
@@ -540,6 +560,8 @@ for (const width of [390,1280]) {
     })).toBe(true);
     await page.locator('#office-court').selectOption('croatia');
     await page.locator('#office-kind').selectOption('defensor_civitatis');
+    // A choice redraws the sheet and keeps the rows as they were.
+    await expect(claimants.nth(1).locator('.fold-row-body')).toBeVisible();
     // The title and its power are explained in plain words beside the choice.
     await expect(page.locator('#office-kind')).toHaveAttribute('aria-describedby', 'office-kind-hint');
     await expect(page.locator('#office-kind-hint')).toContainText('Protects citizens through local courts');

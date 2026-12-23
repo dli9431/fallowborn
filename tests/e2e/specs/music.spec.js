@@ -878,7 +878,7 @@ test('context banks, playback controls, and listening history stay consistent',
       });
     })).toBe(true);
 
-    await page.evaluate(function () { FB.ui.showSettings(); });
+    await page.evaluate(function () { FB.ui.showSettings('music'); });
     const backgroundPlayback = page.locator('#set-music-background');
     await expect(backgroundPlayback).toBeVisible();
     await expect(backgroundPlayback).not.toBeChecked();
@@ -930,7 +930,7 @@ test('context banks, playback controls, and listening history stay consistent',
       document.dispatchEvent(new Event('visibilitychange'));
     });
 
-    await page.evaluate(function () { FB.ui.showSettings(); });
+    await page.evaluate(function () { FB.ui.showSettings('music'); });
     await expect(backgroundPlayback).toBeChecked();
     await backgroundPlayback.uncheck();
     expect(await page.evaluate(function () {

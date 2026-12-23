@@ -54,6 +54,7 @@ function installHelpers() {
 async function openSettings(page) {
   await page.locator('#btn-menu').click();
   await page.locator('#m-settings').click();
+  await page.locator('#settings-tab-map').click();
   await expect(page.locator('#set-map-detail')).toBeVisible();
 }
 
@@ -113,7 +114,7 @@ test.describe('map detail on desktop', function () {
         });
       }
       await openTitle(page, testInfo);
-      await page.evaluate(function () { FB.ui.showSettings(); });
+      await page.evaluate(function () { FB.ui.showSettings('map'); });
       const toggle = page.getByRole('checkbox', { name:'Moving weather icons' });
       await expect(toggle).toBeChecked();
       await expect(page.locator('#set-map-detail-hint')).toContainText('Choose Simple if the map stutters');
@@ -128,7 +129,7 @@ test.describe('map detail on desktop', function () {
       await openTitle(page, testInfo);
       expect(await motion()).toEqual([false, false]);
       await page.setViewportSize({ width:390, height:844 });
-      await page.evaluate(function () { FB.ui.showSettings(); });
+      await page.evaluate(function () { FB.ui.showSettings('map'); });
       await expect(toggle).not.toBeChecked();
       await setting.locator('.settcard-info').click();
       await expect(setting.locator('.settings-detail-toggle-details')).toBeVisible();

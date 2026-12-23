@@ -196,11 +196,7 @@ the same way the built-in Religious Tolerance levels do.
 
 Governance's Institution section shows each family's standing level and opens
 the **Royal laws & policy** sheet (`UI.showRealmPolicies`), which lists every
-level in a dedicated policy card. Concise ongoing effects, immediate numeric
-changes, scope, protected terms, proclamation cost, and the exact blocked reason
-stay visible. Descriptions and detailed repeal rules use the shared desktop
-tooltip or compact question-mark disclosure. Proclaiming preserves scroll and
-focuses the updated card. The sheet is
+level as a row that opens in place (see Presentation below). The sheet is
 read-only until a proclamation; its Back contract returns to Governance's
 Institution section. Both families record `none` technology-impact reviews in
 `FBDATA.techImpactReviews`: tolerance and settlement are social prerogatives
@@ -366,10 +362,15 @@ Keys, ranges and shapes: docs/MODDING.md (Economy as data). Technology impact: n
 
 ### Royal laws & policy
 
-Royal laws & policy uses dedicated policy cards with ongoing effects, immediate
-changes, scope, protected terms, cost, and blockers visible. Policy descriptions
-and background rules use the shared disclosures. Proclaiming retains list scroll
-and focuses the updated policy card after the modal's deferred initial focus.
+Royal laws & policy shows one `SH.foldHtml` row per level under its policy's
+heading. A row names the level, describes it and says that it is the standing
+policy or what proclaiming it costs. All rows start closed, since the levels are
+alternatives to compare. Opened, a row shows ongoing effects, scope, immediate
+changes, protected terms and the Proclaim button; background and repeal rules use
+the shared disclosures. A refusal that every policy shares stands once above the
+rows, one that all other levels of a policy share stands once under its heading,
+and any other refusal stands on its row. Proclaiming retains list scroll and open
+rows and focuses the updated row after the modal's deferred initial focus.
 A pending restoration does nothing if the policy view has been replaced or closed.
 
 ### Council manager

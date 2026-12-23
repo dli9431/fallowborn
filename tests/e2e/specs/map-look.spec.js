@@ -493,6 +493,7 @@ test('Text size scales the interface and the map names, and Map name colors swap
     async function openSettings() {
       await page.locator('#btn-menu').click();
       await page.locator('#m-settings').click();
+      await page.locator('#settings-tab-display').click();
       await expect(page.locator('#set-text-scale')).toBeVisible();
     }
     await openSettings();
@@ -516,6 +517,7 @@ test('Text size scales the interface and the map names, and Map name colors swap
     const sheet = await page.locator('#gm-body').evaluate(function (el) { return el.scrollWidth - el.clientWidth; });
     expect(sheet, 'the sheet does not scroll sideways').toBeLessThanOrEqual(1);
 
+    await page.locator('#settings-tab-map').click();
     await colors.selectOption('light');
     const light = await page.evaluate(function () {
       const look = FB.mapLook.current(), own = FBDATA.mapLook.label;

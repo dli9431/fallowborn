@@ -48,6 +48,13 @@ async function openNavigationFinder(page, charactersOnly) {
   await page.evaluate(function () { FB.ui.showMarriageFinder(); });
 }
 
+// Each candidate is one closed row; its terms and actions show once it is open.
+async function openFinderRows(page) {
+  await page.locator('#finder-results').evaluate(function (root) {
+    root.querySelectorAll('[data-finder-row] > [data-fold][aria-expanded="false"]').forEach(function (row) { row.click(); });
+  });
+}
+
 /* The marriage finder keeps its filters, sort and position in private interface
    state that no reset reaches, so every case that opens it keeps a fresh page.
    The match picker, shortlist, review and query cases share one page booted
@@ -361,6 +368,7 @@ test('fresh dynastic searches and clearing a court default to nearby courts', as
   });
   await page.evaluate(function (rid) { FB.ui.closeModal(); FB.ui.showMarriageFinder(null, rid); }, court);
   await expect(page.locator('#finder-scope')).toHaveValue('all');
+  await openFinderRows(page);
   await expect(page.locator('[data-finder-court="' + court + '"]').first()).toBeVisible();
   await page.locator('#finder-filters > summary').click();
   await page.locator('#finder-clear-court').click();
@@ -374,8 +382,10 @@ test('compact court review restores filters, scroll and keyboard focus', async f
   await page.locator('#finder-filters > summary').click();
   await page.locator('#finder-scope').selectOption('all');
   await page.locator('#finder-availability').selectOption('all');
-  await expect(page.locator('#finder-results .settcard')).toHaveCount(12);
+  await expect(page.locator('[data-finder-row]')).toHaveCount(12);
   const button = page.locator('[data-finder-court]').nth(8);
+  await expect(button).toBeHidden();
+  await openFinderRows(page);
   await expect(button).toBeVisible();
   await button.scrollIntoViewIfNeeded();
   await button.focus();
@@ -408,6 +418,7 @@ test('descendant review retains the selected pair and stale clicks cannot propos
   await page.locator('#finder-filters > summary').click();
   await page.locator('#finder-scope').selectOption('all');
   await page.locator('#finder-availability').selectOption('all');
+  await openFinderRows(page);
   await page.locator('[data-finder-review="' + ids.partner + '"]').click();
   await expect(page.locator('[data-royal-kin-match]')).toHaveCount(1);
   await expect(page.locator('[data-royal-kin-match]')).toHaveAttribute('data-royal-kin-match', ids.child);
@@ -553,7 +564,7 @@ test('all court candidates have portraits without materializing characters', asy
   });
   await page.locator('#finder-filters > summary').click();
   await page.locator('#finder-scope').selectOption('all');
-  const cards = page.locator('#finder-results .settcard');
+  const cards = page.locator('[data-finder-row]');
   expect(await cards.count()).toBeGreaterThan(0);
   expect(await page.locator('#finder-results canvas.pface').count()).toBe(await cards.count());
   expect(await page.evaluate(function () {
@@ -569,7 +580,8 @@ for (const width of [320, 390]) {
     await page.locator('#finder-filters > summary').click();
     await page.locator('#finder-scope').selectOption('all');
     await page.locator('#finder-availability').selectOption('all');
-    await expect(page.locator('#finder-results .settcard')).toHaveCount(12);
+    await expect(page.locator('[data-finder-row]')).toHaveCount(12);
+    await openFinderRows(page);
     await expect(page.locator('#finder-results')).not.toContainText('Review courtship and travel requirements.');
     const button = page.locator('[data-finder-character]').nth(8);
     await button.scrollIntoViewIfNeeded();
@@ -630,31 +642,17 @@ test('finder exposes terms and current/max realm levies and preserves review ret
     FB.ui.showMarriageFinder(s.player.charId);
   });
   const terms = page.locator('.finder-match-terms').nth(8);
+  await expect(terms).toBeHidden();
+  await openFinderRows(page);
   await expect(terms).toBeVisible();
   await expect(terms).toContainText('Requires +40');
   await expect(terms).toContainText('Travel: 9 days');
   await expect(terms).toContainText('Your house provides 12 gold');
-  const details = page.locator('#finder-results .settcard-details').nth(8);
-  const info = page.locator('#finder-results .settcard-info').nth(8);
-  const usesDisclosure = await page.evaluate(function () {
-    return window.matchMedia('(pointer: coarse), (max-width: 1100px), (max-height: 520px)').matches;
-  });
-  await expect(details).toBeHidden();
-  if (usesDisclosure) {
-    await info.click();
-  } else {
-    await expect(info).toBeHidden();
-    await page.locator('#finder-results .settcard').nth(8).hover();
-  }
-  const visibleDetails = usesDisclosure ? details : page.locator('#tooltip');
-  await expect(visibleDetails).toBeVisible();
-  await expect(visibleDetails).toContainText('Capital:');
-  await expect(visibleDetails.locator('.finder-realm-stats')).toHaveText(/^Realm levies: [0-9]+\/[0-9]+ men$/);
-  await expect(visibleDetails).not.toContainText('Pop ');
-  await expect(visibleDetails).not.toContainText('Econ ');
-  await expect(visibleDetails.locator('p')).toHaveCount(2);
-  await expect(visibleDetails).not.toContainText('alliance');
-  await expect(visibleDetails).not.toContainText('Requires +40');
+  await expect(terms).toContainText('Capital:');
+  await expect(terms.locator('.finder-realm-stats')).toHaveText(/^Realm levies: [0-9]+\/[0-9]+ men$/);
+  await expect(terms).not.toContainText('Pop ');
+  await expect(terms).not.toContainText('Econ ');
+  await expect(terms).not.toContainText('alliance');
   const review = page.locator('[data-finder-review]').nth(8);
   await review.scrollIntoViewIfNeeded();
   await review.focus();
@@ -664,7 +662,6 @@ test('finder exposes terms and current/max realm levies and preserves review ret
   await expect(page.locator('#social-visit-depart')).toBeVisible();
   await page.locator('#social-visit-cancel').click();
   await expect(terms).toBeVisible();
-  await expect(details).toBeVisible({ visible:usesDisclosure });
   await expect(review).toBeFocused();
   expect(await page.locator('#gm-body').evaluate(function (el) { return el.scrollTop; })).toBe(scroll);
   // Exercise the same saved position when the native modal history is absent.
@@ -675,7 +672,7 @@ test('finder exposes terms and current/max realm levies and preserves review ret
   });
   await page.locator('#social-visit-cancel').click();
   await expect(review).toBeFocused();
-  await expect(details).toBeVisible({ visible:usesDisclosure });
+  await expect(terms).toBeVisible();
   expect(await page.locator('#gm-body').evaluate(function (el) { return el.scrollTop; })).toBe(scroll);
   await expect(page.locator('#cm-close')).toHaveCount(0);
 });
@@ -728,7 +725,44 @@ test('finder computes shared realm details once per render without retaining sta
   expect(result).toMatchObject({firstCalls:1,calls:2,first:true,fresh:true,pure:true});
 });
 
-test('realm levy tooltip always shows both current and maximum men', async function ({ page }) {
+test('candidates stand in groups by what a proposal still needs, with a refusal on the closed row', async function ({ page }) {
+  const keys = await page.evaluate(function () {
+    const s = FB.state;
+    const row = FB.marriageCandidateQuery(s, { scope:'all', availability:'all' }).find(function (entry) {
+      return !!entry.characterId;
+    });
+    const standing = FB.standingOf(s, { kind:'character', id:row.characterId });
+    function person(key, change) {
+      return Object.assign({}, row, { key:key, status:{ ready:true }, threshold:null, terms:null, travel:null }, change);
+    }
+    FB.marriageCandidateQuery = function () {
+      return [person('blocked', { status:{ ready:false, reason:'Already pledged elsewhere.' } }),
+        person('short', { threshold:standing + 10 }), person('able', { threshold:standing }),
+        person('unmet', { characterId:null, status:{ ready:false, reason:'Open this court.' } }),
+        person('likely', { status:{ ready:true, chance:0.4 } })];
+    };
+    FB.ui.showMarriageFinder(s.player.charId);
+    return { needed:standing + 10 };
+  });
+  const groups = await page.locator('[data-finder-group]').evaluateAll(function (nodes) {
+    return nodes.map(function (node) {
+      return [node.dataset.finderGroup, node.querySelector('[data-fold] .large-list-face-state').textContent]
+        .concat(Array.from(node.querySelectorAll('[data-finder-row]')).map(function (row) { return row.dataset.finderRow; }));
+    });
+  });
+  expect(groups).toEqual([['ready', '2', 'able', 'likely'], ['standing', '1', 'short'], ['court', '1', 'unmet'], ['blocked', '1', 'blocked']]);
+  await expect(page.locator('[data-finder-row="short"] > [data-fold]')).toContainText('Needs +' + keys.needed);
+  await expect(page.locator('[data-finder-row="likely"] > [data-fold]')).toContainText('40% chance');
+  await expect(page.locator('[data-finder-row="blocked"] > [data-fold]')).toContainText('Already pledged elsewhere.');
+  // An opened row stays open when a filter redraws the list.
+  await page.locator('[data-finder-row="able"] > [data-fold]').click();
+  await page.locator('#finder-filters > summary').click();
+  await page.locator('#finder-scope').selectOption('all');
+  await expect(page.locator('[data-finder-review="able"]')).toBeVisible();
+  await expect(page.locator('[data-finder-review="short"]')).toBeHidden();
+});
+
+test('opened rows always show both current and maximum men', async function ({ page }) {
   await page.evaluate(function () {
     FB.realmHostAvailability = function () { return { current:750, maximum:1200 }; };
     FB.ui.showMarriageFinder();
@@ -750,9 +784,17 @@ for (const sort of ['claims', 'alliance']) {
     const expected = await page.evaluate(function (sort) {
       return FB.marriageCandidateQuery(FB.state, { scope:'all', sort:sort }).map(function (row) { return row.key; });
     }, sort);
-    expect(await page.locator('[data-finder-review]').evaluateAll(function (buttons) {
-      return buttons.map(function (button) { return button.dataset.finderReview; });
-    })).toEqual(expected);
+    // Everyone found is listed, and each group keeps the chosen order.
+    const groups = await page.locator('[data-finder-group]').evaluateAll(function (nodes) {
+      return nodes.map(function (node) {
+        return Array.from(node.querySelectorAll('[data-finder-review]')).map(function (button) { return button.dataset.finderReview; });
+      });
+    });
+    expect([].concat.apply([], groups).sort()).toEqual(expected.slice().sort());
+    groups.forEach(function (keys) {
+      expect(keys).toEqual(expected.filter(function (key) { return keys.indexOf(key) >= 0; }));
+    });
+    await openFinderRows(page);
     const button = page.locator('[data-finder-court]').nth(8);
     await button.scrollIntoViewIfNeeded();
     await button.focus();

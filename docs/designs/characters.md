@@ -735,7 +735,9 @@ form. New patronymic starts therefore generate and link the paternal generations
 needed to name the protagonist, father, and siblings consistently instead of
 copying one founder label onto every generation. Restore deterministically fills
 missing bynames only where a recorded father makes the relationship unambiguous;
-non-patronymic house naming is unchanged.
+non-patronymic house naming is unchanged. `FB.fullName` leaves the surname out when
+the given name already is it or ends in it: a court without a recorded house takes its
+founder's name as `c.dyn`, so Julius Nepos of that house is shown as Julius Nepos.
 
 **The player can rename the house.** The Self tab's Dynasty panel offers
 *Rename house*, which runs `FB.renameHouse(state, name)`. A shared `c.dyn`
