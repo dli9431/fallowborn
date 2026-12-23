@@ -51,6 +51,9 @@ window.FB = window.FB || {};
   const PHONE_TILE_RATIO = 2;
   /* Memory caps in bytes, for every retained map canvas together. */
   const CAP_BYTES = { phone:32000000, desktop:96000000 };
+  /* What the weather and its icons may hold on a phone before their bytes
+     count against that cap, so that they do not cost the map a level. */
+  const PHONE_WEATHER_BYTES = 2000000;
   /* Time one painting task may take before it yields, in ms, and while the
      view moves. */
   const SLICE_MS = 6, SLICE_MOVING_MS = 3;
@@ -168,6 +171,33 @@ window.FB = window.FB || {};
     while (s > LEVELS[0] && other + screenBytes(size, s / z, s, 1) > T.capBytes()) s /= 2;
     return s;
   }
+  /* The level a zoom is drawn with beside these bytes, or 0 when not even that
+     one fits wherever the view lies. */
+  function levelBeside(z, other) {
+    const size = FB.map.canvas, s = levelWithin(size, z, ownLevel(z), other);
+    return other + screenBytes(size, s / z, s, 1) <= T.capBytes() ? s : 0;
+  }
+  /* Whether the moving weather signs may take this many bytes more for a loop.
+     On a phone only beside a map as sharp as without them; tiles out of view
+     make way. */
+  T.roomForLoop = function (bytes) {
+    if (!T.active() || !profileOf().phone) return true;
+    const held = FB.mapOverlays.bytes(), extra = weatherCounted(held + bytes) - weatherCounted(held);
+    if (!extra) return true;
+    const other = fixedBytes(true), s = levelBeside(FB.map.zoom, other);
+    return s > 0 && levelBeside(FB.map.zoom, other + extra) === s && makeRoom(extra, -1, null, false);
+  };
+  /* The loops held give way when they cost a phone a level at this zoom. True
+     when they did; their signs stand still or start again where there is room. */
+  function dropLoops(z) {
+    const held = profileOf().phone && FB.mapOverlays ? FB.mapIcons.loopBytes() : 0;
+    const counted = held ? weatherCounted(FB.mapOverlays.bytes()) : 0;
+    if (!counted) return false;
+    const other = fixedBytes(true), s = levelBeside(z, other);
+    if (s && levelBeside(z, other - Math.min(held, counted)) === s) return false;
+    FB.mapIcons.dropLoops();
+    return true;
+  }
   /* What the close-zoom border picture and the kept ground hold: one of them at
      a time has pixels (js/mapview.js). */
   function borderBytes() { return bytesOf(FB.map.countyBorderCanvas) + FB.map.groundBytes(); }
@@ -226,9 +256,11 @@ window.FB = window.FB || {};
       total += reserveBorders && mode === M.dejureBorderMode ? Math.max(held, bytesOf(M.canvas)) : held;
     });
     // the weather wash, its signs and the icon sheets
-    if (FB.mapOverlays) total += FB.mapOverlays.bytes();
+    if (FB.mapOverlays) total += weatherCounted(FB.mapOverlays.bytes());
     return total + lookupBytes();
   }
+  // the part of the overlay's bytes that counts against the cap
+  function weatherCounted(bytes) { return profileOf().phone ? Math.max(0, bytes - PHONE_WEATHER_BYTES) : bytes; }
   /* Bytes of the tiles that cover a canvas at a density in tile pixels per
      canvas pixel: the fewest that can, plus extra ones on each axis where
      the view is not aligned to them. No level shows more than its world. */
@@ -269,9 +301,11 @@ window.FB = window.FB || {};
   /* Bytes held now by every retained map canvas, tiles included. */
   T.retainedBytes = function () {
     if (!FB.map || !FB.map.canvas) return 0;
-    return fixedBytes(false) + tileBytes - lookupBytes();
+    const weather = FB.mapOverlays ? FB.mapOverlays.bytes() : 0;
+    return fixedBytes(false) + tileBytes - lookupBytes() + weather - weatherCounted(weather);
   };
-  /* What the cap counts: the retained canvases and the painter's lookup data. */
+  /* What the cap counts: the retained canvases, of a phone's weather only what
+     passes PHONE_WEATHER_BYTES, and the painter's lookup data. */
   T.usedBytes = function () {
     if (!FB.map || !FB.map.canvas) return 0;
     return fixedBytes(false) + tileBytes;
@@ -324,10 +358,11 @@ window.FB = window.FB || {};
     return true;
   }
   /* Keep the cap after it shrank or the fixed canvases grew (a resize, a
-     border cache): tiles out of view go first, then the farthest in view,
-     and the next frame takes a coarser level or stops the path. */
+     border cache): tiles out of view go first, then the loops of a phone's
+     weather signs, then the farthest tiles in view, and the next frame takes a
+     coarser level or stops the path. */
   function trim() {
-    if (makeRoom(0, -1, null, false)) return;
+    if (makeRoom(0, -1, null, false) || (dropLoops(FB.map.zoom) && makeRoom(0, -1, null, false))) return;
     makeRoom(0, -1, null, true);
     shortInView = true;
     FB.map.request();
@@ -1700,6 +1735,7 @@ window.FB = window.FB || {};
   T.draw = function (ctx, sx, sy, z, flatA, kept, again) {
     const M = FB.map;
     if (!ground || !realm) T.ownershipChanged();
+    if (!failed) dropLoops(z);
     if (!failed && !screenFits(M.canvas, heldBytes())) fail('memory');
     if (failed) return false;
     const use = drawLevel(z, flatA >= 1), flat = use.flat;

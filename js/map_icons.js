@@ -19,6 +19,8 @@ window.FB = window.FB || {};
      storm show each for one step, the others for two. At more than 12 steps a
      second the bolt would flash more often than 3 times. */
   const PICTURES = 8, STEP_MS = 125, HOLD = { wet:1, storms:1 };
+  // a loop not copied for this long belongs to no sign that moves, in ms
+  const UNUSED_MS = 2000;
 
   const I = {};
   FB.mapIcons = I;
@@ -303,6 +305,11 @@ window.FB = window.FB || {};
       return false;
     });
   }
+  function freeOldestLoop() {
+    const oldest = loopOrder.shift();
+    release(loops[oldest].canvas);
+    delete loops[oldest];
+  }
   /* Free the weather signs, for a map that shows no weather. */
   I.freeWeather = function () {
     freeLoops();
@@ -328,10 +335,16 @@ window.FB = window.FB || {};
   I.bytes = function () {
     let total = 0;
     for (const key in sheets) total += sheets[key].canvas.width * sheets[key].canvas.height * 4;
-    for (const key in loops) total += loops[key].canvas.width * loops[key].canvas.height * 4;
     if (marks) total += marks.canvas.width * marks.canvas.height * 4;
+    return total + I.loopBytes();
+  };
+  I.loopBytes = function () {
+    let total = 0;
+    for (const key in loops) total += loops[key].canvas.width * loops[key].canvas.height * 4;
     return total;
   };
+  /* Give the loops' bytes back; a sign that still moves asks for its own again. */
+  I.dropLoops = function () { freeLoops(); };
 
   function padOf(px) { return Math.ceil(px * 0.13) + 1; }
   /* The width of a picture with its edges, px device pixels being its own. */
@@ -414,6 +427,7 @@ window.FB = window.FB || {};
     game.uiPrefs.weatherMotion = !!on;
     if (game.saveUiPrefs) game.saveUiPrefs();
     motionActs.forEach(function (act) { act(); });
+    if (!on) freeLoops();
   };
   /* Whether pictures may move now: not when the player turned that off, with
      reduced motion, on a hidden page or during a skip. */
@@ -424,21 +438,24 @@ window.FB = window.FB || {};
   I.loopPicture = function (id, step) { return Math.floor(step / (HOLD[id] || 2)) % PICTURES; };
   /* Copy one picture of a sign's loop into a canvas of its own, over what is
      there. 0 when it is not painted yet and paint is false, so that a caller
-     can spread the painting; else 1, or 2 when it had to be painted. */
+     can spread the painting; -1 when a phone has no memory for the loop, and
+     the sign has to stand still; else 1, or 2 when it had to be painted. */
   I.drawLoop = function (ctx, id, picture, px, paint) {
-    const key = id + '.' + px, full = I.cellSize(px);
+    const key = id + '.' + px, full = I.cellSize(px), time = Date.now();
     let sheet = loops[key], result = 1;
     if (!sheet) {
       if (!paint) return 0;
-      if (loopOrder.length >= MAX_LOOPS) {
-        const oldest = loopOrder.shift();
-        release(loops[oldest].canvas);
-        delete loops[oldest];
+      if (loopOrder.length >= MAX_LOOPS) freeOldestLoop();
+      while (FB.mapTiles && !FB.mapTiles.roomForLoop(full * PICTURES * full * 4)) {
+        // one that no sign uses any more makes way
+        if (!loopOrder.length || time - loops[loopOrder[0]].used < UNUSED_MS) return -1;
+        freeOldestLoop();
       }
       const canvas = canvasOf(full * PICTURES, full);
-      sheet = loops[key] = { canvas:canvas, ctx:canvas.getContext('2d'), px:px, done:{} };
+      sheet = loops[key] = { canvas:canvas, ctx:canvas.getContext('2d'), px:px, done:{}, used:time };
     } else loopOrder.splice(loopOrder.indexOf(key), 1);
     loopOrder.push(key); // the one used last is freed last
+    sheet.used = time;
     if (!sheet.done[picture]) {
       if (!paint) return 0;
       sheet.done[picture] = true;
@@ -532,13 +549,17 @@ window.FB = window.FB || {};
     let paints = 2;
     moverStep++;
     movers.forEach(function (m) {
-      const ctx = m.canvas.getContext('2d'), picture = moving ? I.loopPicture(m.id, moverStep) : -1;
+      const ctx = m.canvas.getContext('2d');
+      let picture = moving ? I.loopPicture(m.id, moverStep) : -1;
       if (picture === m.picture) return;
       if (moving) {
         const done = I.drawLoop(ctx, m.id, picture, m.px, paints > 0);
         if (!done) return;
         if (done === 2) paints--;
-      } else {
+        if (done < 0) picture = -1;
+      }
+      if (picture < 0) {
+        if (m.picture < 0) return;
         ctx.clearRect(0, 0, m.canvas.width, m.canvas.height);
         paintCell(ctx, SIGNS[m.id], m.px, 0);
       }

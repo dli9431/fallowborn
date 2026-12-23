@@ -741,12 +741,17 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         expect(await watch(), 'reduced motion').toEqual(still);
         await page.emulateMedia({ reducedMotion:null });
         expect((await watch()).copied, 'moves again').toBe(true);
-        for (const name of ['phone', 'simple', 'hidden', 'skip', 'off']) {
+        for (const name of ['phone', 'simple', 'no room', 'hidden', 'skip', 'off']) {
           const moves = name === 'phone' || name === 'simple';
           await page.evaluate(async function (which) {
             const T = FB.mapTiles;
             window.e2eMoving.isPhone = T.isPhone;
+            window.e2eMoving.roomForLoop = T.roomForLoop;
             if (which === 'phone') T.isPhone = function () { return true; };
+            else if (which === 'no room') {
+              T.roomForLoop = function () { return false; };
+              FB.mapIcons.dropLoops();
+            }
             else if (which === 'hidden') Object.defineProperty(document, 'hidden', { configurable:true, value:true });
             else if (which === 'skip') FB.game.fastForwarding = true;
             else if (which === 'off') FB.mapIcons.setMotionOn(false);
@@ -755,10 +760,15 @@ describeSharedPage('weather on the map', sharedBoot, function () {
             await new Promise(function (resolve) { setTimeout(resolve, 400); });
           }, name);
           const seen = await watch();
-          expect([seen.copied, seen.moving], name).toEqual([moves, moves]);
+          // without room for a loop the signs stand still and ask again
+          expect([seen.copied, seen.moving], name).toEqual([moves, moves || name === 'no room']);
+          if (name === 'off') {
+            expect(await page.evaluate(function () { return FB.mapIcons.loopBytes(); }), 'loops freed').toBe(0);
+          }
           await page.evaluate(function () {
             FB.mapIcons.setMotionOn(true);
             FB.mapTiles.isPhone = window.e2eMoving.isPhone;
+            FB.mapTiles.roomForLoop = window.e2eMoving.roomForLoop;
             delete document.hidden;
             FB.game.fastForwarding = false;
             FB.mapTiles.setEnabled(true);
@@ -780,6 +790,7 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         await page.evaluate(function () {
           FB.mapIcons.setMotionOn(true);
           if (window.e2eMoving.isPhone) FB.mapTiles.isPhone = window.e2eMoving.isPhone;
+          if (window.e2eMoving.roomForLoop) FB.mapTiles.roomForLoop = window.e2eMoving.roomForLoop;
           delete document.hidden;
           FB.game.fastForwarding = false;
           FB.dayWeatherKindAt = window.e2eMoving.dayAt;

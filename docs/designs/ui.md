@@ -660,9 +660,9 @@ view rests. The weather signs do the same: while the view pans, a sign that stan
 one is added only where its front's own place is free, while it zooms none is added, and a moment
 after the view rests the missing ones look for another place, without a frame of the map. Which hosts
 the player commands (`FB.commandedHosts`), a search through offices and contracts, is worked out once in a frame for the signs, the icons and the hosts together. All of
-the overlay's canvases count against the memory cap of the map tiles, so on a dense phone screen
-the weather can make the tiles one level coarser; switched off, it holds no canvases and is
-prepared again when switched on. After a lost canvas context everything is painted again.
+the overlay's canvases count against the memory cap of the map tiles, on phones only what passes
+2 MB, so that the weather does not make the tiles of a dense phone screen coarser. Switched off, it
+holds no canvases and is prepared again when switched on. After a lost canvas context everything is painted again.
 
 The signs move: drops fall, the bolt flashes, flakes sink, a glint runs over the frost and the air
 ripples above the drought. Each loop is a sheet of eight pictures (`FB.mapIcons.drawLoop`), painted
@@ -671,7 +671,11 @@ times a second. A step of the loops draws no frame of the map. Rain and storm sh
 one step, the others for two, and nothing fades inside a loop. At most twelve signs in view move, of
 at most six pictures and sizes; the others stand still. All of them stand still with reduced motion,
 on a hidden page, during a fast-forward and when the player turned Moving weather icons off in
-Settings (`FB.mapIcons.mayMove`). They move on phones and with Map detail set to Simple too.
+Settings (`FB.mapIcons.mayMove`), which also frees the loops. They move on phones and with Map detail
+set to Simple too. On a phone with map tiles a loop is made only where it leaves the map as sharp as
+without it (`FB.mapTiles.roomForLoop`): tiles out of view and loops no sign has used for two seconds
+make way, and a sign that still finds no room stands still. Loops that would cost the map a level
+later, after a zoom or beside a border image, are freed before the frame is drawn.
 The few signs in the key and on the county sheet move under the same rules as long as they are on the
 page (`FB.mapIcons.movingElement`); there the rays of the clear sun turn.
 
@@ -757,7 +761,7 @@ canvas (width times height times 4): the visible canvas, the base, flat and high
 the border caches or the kept ground, the weather and resource overlay and the tiles, together with the ground painter's lookup data and scratch
 space on the main thread and the worker's copy of the lookup data, the world grid and its
 scratch space. It is 96 MB on desktop and 32 MB on phones (touch or small
-screens); when a tile does not fit, the tiles farthest from the view are dropped first. A ring
+screens), where the first 2 MB of the weather and resource overlay come on top, about 34 MB in all; when a tile does not fit, the tiles farthest from the view are dropped first. A ring
 tile that would not fit even then is not asked for and drops nothing. The screen-sized border
 image of a de jure view counts from the moment the view is chosen, so the first frame already
 takes the level that fits beside it instead of losing finished tiles to it afterwards. On

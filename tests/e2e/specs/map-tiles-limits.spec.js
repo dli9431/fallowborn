@@ -1,7 +1,8 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
-  'index.html', 'js/map_tiles.js', 'js/mapview.js', 'js/map_paint.js', 'js/map_overlays.js', 'js/util.js',
+  'index.html', 'js/map_tiles.js', 'js/mapview.js', 'js/map_paint.js', 'js/map_overlays.js',
+  'js/map_icons.js', 'js/util.js',
   'data/map_look.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -446,5 +447,67 @@ test.describe('a changed pixel ratio on a phone', function () {
     expect(result.camera).toMatchObject({ zoom:5, detail:'full', saved:'full' });
     Object.keys(result.fresh).forEach(function (key) { expect(result.fresh[key].ratio, key).toBe(1.5); });
     expect(result.changed).toEqual(result.fresh);
+  });
+});
+
+test.describe('moving weather signs on a dense phone', function () {
+  test.use({ viewport:{ width:390, height:844 }, deviceScaleFactor:3, hasTouch:true });
+
+  test('take only the memory that leaves the map as sharp, and make way for it', async function ({ page }, testInfo) {
+    await open(page, testInfo, true);
+    const result = await page.evaluate(async function () {
+      const M = FB.map, T = FB.mapTiles, I = FB.mapIcons, H = window.limitProbe, out = {};
+      const z = 5, pr = FB.world.byId[FB.state.player.provinceId], clock = Date.now;
+      const ctx = document.createElement('canvas').getContext('2d'), list = [];
+      ['snow', 'wet', 'storms', 'hard_frost', 'drought', 'fair'].forEach(function (id) {
+        list.push([id, 96], [id, 95]);
+      });
+      // ask for every loop at one moment, some seconds from now
+      function ask(later) {
+        const at = clock() + later;
+        Date.now = function () { return at; };
+        try { return list.map(function (one) { return I.drawLoop(ctx, one[0], 0, one[1], true); }); }
+        finally { Date.now = clock; }
+      }
+      function totals() {
+        return { within:T.usedBytes() <= T.capBytes(), all:T.retainedBytes() + T.lookupBytes(), loops:I.loopBytes() };
+      }
+      FB.mapOverlays.finish();
+      out.start = await H.fresh(z, pr.cx - M.canvas.width / z / 2, pr.cy - M.canvas.height / z / 2);
+      out.phone = T.isPhone();
+      out.asked = ask(0);
+      out.level = T.levelFor(z);
+      out.full = totals();
+      out.settled = await H.settle();
+      // a loop no sign has used for a while gives its room to another
+      const refused = list[out.asked.indexOf(-1)], at = clock() + 60000;
+      Date.now = function () { return at; };
+      try { out.later = refused && I.drawLoop(ctx, refused[0], 0, refused[1], true); }
+      finally { Date.now = clock; }
+      out.laterTotals = totals();
+      // Simple has no tiles to spare the memory for
+      T.setEnabled(false);
+      out.simple = ask(120000);
+      out.simpleLoops = I.loopBytes();
+      // back on Full, the loops of Simple make way before a coarser level is taken
+      T.setEnabled(true);
+      out.back = await H.settle();
+      out.backTotals = totals();
+      return out;
+    });
+    expect(result.phone).toBe(true);
+    expect(result.start).toMatchObject(FULL);
+    expect(result.asked.filter(function (made) { return made > 0; }).length, 'loops made').toBeGreaterThan(0);
+    expect(result.asked, 'a loop without room').toContain(-1);
+    expect(result.level).toBe(result.start.level);
+    expect(result.settled).toMatchObject(Object.assign({ level:result.start.level }, FULL));
+    expect(result.later, 'made in place of an unused one').toBe(2);
+    [result.full, result.laterTotals, result.backTotals].forEach(function (row) {
+      expect(row.within).toBe(true);
+      expect(row.all).toBeLessThanOrEqual(34000000);
+    });
+    expect(result.simple).not.toContain(-1);
+    expect(result.back).toMatchObject(Object.assign({ level:result.start.level }, FULL));
+    expect(result.backTotals.loops).toBeLessThan(result.simpleLoops);
   });
 });

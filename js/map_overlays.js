@@ -1319,6 +1319,7 @@ window.FB = window.FB || {};
         if (!sign.moves || sign.picture === picture) return;
         const done = FB.mapIcons.drawLoop(sign.el.getContext('2d'), sign.id, picture, sign.px, paints > 0);
         if (!done) return;
+        if (done < 0) { holdStill(sign); return; }
         if (done === 2) paints--;
         sign.picture = picture;
         O.stats.copies++;
