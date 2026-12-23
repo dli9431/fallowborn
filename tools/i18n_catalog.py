@@ -77,6 +77,7 @@ STRUCTURED_DATA = {
     "marketEndowmentTypes": "marketEndowment",
     "travelPurposes": "travelPurpose",
     "councilSeats": "councilSeat",
+    "settlementKinds": "settlementKind",
     "authorityOffices": "authorityOffice",
     "administrationProfiles": "administrationProfile",
     "legitimacySources": "legitimacySource",
@@ -1529,6 +1530,8 @@ def extract_structured(inv: Inventory) -> None:
             path = DATA / "climate.js"
         elif data_name in ("productionGoods", "productionRecipes"):
             path = DATA / "production.js"
+        elif data_name == "settlementKinds":
+            path = DATA / "settlement_kinds.js"
         elif data_name == "siegeSupportProfiles":
             path = DATA / "siege_support.js"
         elif data_name == "maritimeWorkProfiles":
@@ -2624,7 +2627,7 @@ def add_core_records(inv: Inventory) -> None:
     ):
         records[f"terrain.{terrain}.default"] = {"text": terrain}
     for settlement in ("village", "town", "city"):
-        records[f"settlement.{settlement}.default"] = {"text": settlement}
+        records[f"settlement.{settlement}.default"] = {"text": settlement.capitalize()}
     for rarity in ("common", "fine", "famed"):
         records[f"rarity.{rarity}.default"] = {"text": rarity}
     for key, record in records.items():

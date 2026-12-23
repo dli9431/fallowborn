@@ -1039,7 +1039,7 @@
      roles and career roles. Field names are object keys here. */
   const KIND_ID = /^[a-z][a-z0-9_]*$/;
   const PLACE_ID = /^[a-z0-9][a-z0-9_]*$/;
-  const KIND_FIELDS = { name:1, rank:1, promote:1, decline:1, abandon:1, founding:1, marketWeight:1,
+  const KIND_FIELDS = { name:1, icon:1, rank:1, promote:1, decline:1, abandon:1, founding:1, marketWeight:1,
     folk:1, buildingRoles:1, eligible:1, names:1, requiresTech:1 };
   const ELIGIBLE_FIELDS = { eras:1, cultures:1, faiths:1, terrain:1, coastal:1 };
   const PROMOTE_FIELDS = { to:1, dev:1, slot:1 };
@@ -1145,6 +1145,9 @@
       }
       extraFields(row, KIND_FIELDS, at);
       if (typeof row.name !== 'string' || !row.name.trim()) fault(at + '.name must be non-empty text.');
+      if (row.icon !== undefined && !(typeof row.icon === 'string' && row.icon.trim() && row.icon.length <= 8)) {
+        fault(at + '.icon must be one symbol of at most 8 characters.');
+      }
       if (!wholeIn(row.rank, 0, 2)) fault(at + '.rank must be 0, 1 or 2.');
       if (row.founding !== undefined && !(Array.isArray(row.founding) && row.founding.length <= 8 &&
           row.founding.every(function (level, i) {
@@ -1280,6 +1283,11 @@
       const row = settlementKindRow(DATA.settlementKinds, kind);
       const viewer = state && state.player ? state.player.charId : null;
       return row ? FB.dataText(state || null, viewer, 'settlementKind', kind, row, 'name', {}) : '';
+    },
+    // The kind's own icon, else the village, town or city icon of its rank.
+    icon:function (kind) {
+      const row = settlementKindRow(DATA.settlementKinds, kind);
+      return row && row.icon || ['🏡', '🏘', '🏙'][row ? row.rank : 0];
     },
     // The kind's own profession pool: the balance pool when it lists the
     // kind, else the row's folk, else null for the caller's fallback pool.

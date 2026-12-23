@@ -747,6 +747,13 @@ non-patronymic house naming is unchanged. `FB.fullName` leaves the surname out w
 the given name already is it or ends in it: a court without a recorded house takes its
 founder's name as `c.dyn`, so Julius Nepos of that house is shown as Julius Nepos.
 
+**A house named after a place reads as a house.** A generated house label such as
+“of London” is a surname, so it cannot follow the words “House” or “the” directly.
+`FB.housePlace(dyn)` returns the place of such a label, otherwise an empty string, and
+the sentences that name the house (the opening Chronicle entry, the Chronicle heading and
+viewer, the end of the line, the shared saga text and the rename entry) then use a
+separate whole sentence with “the House of {place}”. The stored label is unchanged.
+
 **The player can rename the house.** The Self tab's Dynasty panel offers
 *Rename house*, which runs `FB.renameHouse(state, name)`. A shared `c.dyn`
 label alone does not establish membership: unrelated local households can all

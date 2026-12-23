@@ -4392,6 +4392,7 @@ FB.CHANGELOG = [
 
   /* Registered at load so a restored chronicle reads before any new start. */
   FB.msg('news.life.chronicle_begins_named', '📖 The chronicle of {name} begins in {province}, {year} AD.');
+  FB.msg('news.life.chronicle_begins_house', '📖 The chronicle of the House of {place} begins in {province}, {year} AD.');
 
   G.start = function () {
     if (!G.campaignReady(FB.activeBookmarkId)) return false;
@@ -4855,8 +4856,12 @@ FB.CHANGELOG = [
     FB.ui.showGame();
     FB.map.centerOn(provId, 2.0);
     FB.ui.refresh();
-    /* A person without a family name gets its own whole sentence. */
-    FB.news(state, me.dyn ? FB.msg('news.life.chronicle_begins',
+    /* A person without a family name, and a family named after a place, each
+       get their own whole sentence. */
+    const housePlace = FB.housePlace(me.dyn);
+    FB.news(state, housePlace ? FB.message('news.life.chronicle_begins_house',
+      { place: housePlace, province: pr.name, year: state.date.year }) :
+      me.dyn ? FB.msg('news.life.chronicle_begins',
       '📖 The chronicle of {dynasty} begins in {province}, {year} AD.',
       { dynasty: me.dyn, province: pr.name, year: state.date.year }) :
       FB.message('news.life.chronicle_begins_named',

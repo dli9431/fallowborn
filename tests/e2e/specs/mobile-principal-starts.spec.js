@@ -106,6 +106,12 @@ test('native leader picker keeps the existing Qipchaq opening and offers current
   await page.locator('[data-mobile-sheet="subject-agreements"]').click();
   await expect(page.getByRole('button',{name:'Propose seasonal access to members',exact:false})).toBeEnabled();
   await page.keyboard.press('Escape');
+  // A free proposal is a whole phrase, and the sheet says once that it is free.
+  await page.locator('[data-mobile-sheet="subject-war"]').click();
+  await expect(page.locator('.mobile-proposal-note')).toHaveText('The members vote on each proposal. Proposing is free.');
+  await expect(page.getByRole('button',{name:'Propose to demand tribute',exact:true})).toBeEnabled();
+  await expect(page.locator('#mobile-list')).not.toContainText('Immediate cost: 0');
+  await page.keyboard.press('Escape');
   await page.locator('[data-mobile-sheet="field-host"]').click();
   await expect(page.getByRole('button',{name:'Recruit fighters',exact:false})).toBeEnabled();
 });

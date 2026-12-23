@@ -7,8 +7,10 @@
    rows village, town and city reproduce the built-in ladder: the head
    settlement becomes a town at development 4 and a city at 7, the second
    a town at 6, and founding capacity grows at 3, 5, 7 and 9. Their market
-   weights stay the FBDATA.balance settlementMarketWeights keys. Keep each
-   definition a literal object so the translation extractor can read it. */
+   weights stay the FBDATA.balance settlementMarketWeights keys. A kind
+   without its own icon shows the village, town or city icon of its rank.
+   Keep each definition a literal object so the translation extractor can
+   read it. */
 window.FBDATA = window.FBDATA || {};
 
 FBDATA.settlementKinds = {
@@ -40,7 +42,7 @@ FBDATA.settlementKinds = {
   /* A late Roman city territory and its seat. War and devastation reduce a
      western one that has not grown into a city to its walls. */
   civitas:{
-    name:'Civitas', rank:1, marketWeight:1,
+    name:'Civitas', icon:'🏛', rank:1, marketWeight:1,
     promote:[{ slot:0, dev:4, to:'city' }],
     decline:[{ devastated:true, to:'castrum' }, { warDays:360, to:'castrum' }],
     founding:[3, 5, 7, 9]
@@ -48,7 +50,7 @@ FBDATA.settlementKinds = {
   /* A walled Roman fort or refuge. The culture limit keeps the decline of a
      civitas to the West. */
   castrum:{
-    name:'Castrum', rank:0, marketWeight:0.7,
+    name:'Castrum', icon:'🏰', rank:0, marketWeight:0.7,
     promote:[{ slot:0, dev:3, to:'burh' }, { slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
     eligible:{ cultures:['roman', 'gallo_roman', 'hispano_roman', 'brittonic', 'gothic', 'vandal',
       'burgundian', 'suevic', 'frankish', 'alamannic', 'german', 'saxon_476', 'elbegermanic_476',
@@ -57,26 +59,26 @@ FBDATA.settlementKinds = {
     founding:[3, 5, 7, 9]
   },
   minster:{
-    name:'Monastery', rank:0, marketWeight:0.7,
+    name:'Monastery', icon:'⛪', rank:0, marketWeight:0.7,
     promote:[{ slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
     founding:[3, 5, 7, 9]
   },
   stronghold:{
-    name:'Castle', rank:0, marketWeight:0.9,
+    name:'Castle', icon:'🏰', rank:0, marketWeight:0.9,
     promote:[{ slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
     founding:[3, 5, 7, 9]
   },
   /* A landing place. Among the northern seafaring and trading peoples of the
      early medieval era it grows into an emporium. */
   harbor:{
-    name:'Port', rank:0, marketWeight:0.8,
+    name:'Port', icon:'⚓', rank:0, marketWeight:0.8,
     promote:[{ slot:0, dev:3, to:'emporium' }, { slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
     founding:[3, 5, 7, 9]
   },
   /* A northern trading town. Raids and long wars send its traders back to a
      bare landing place. */
   emporium:{
-    name:'Emporium', rank:1, marketWeight:1.25,
+    name:'Emporium', icon:'⚓', rank:1, marketWeight:1.25,
     promote:[{ slot:0, dev:4, to:'city' }],
     decline:[{ devastated:true, to:'harbor' }, { warDays:360, to:'harbor' }],
     eligible:{ eras:['early_medieval'], cultures:['english', 'saxon_476', 'frisian_476', 'frankish', 'norse'] },
@@ -90,12 +92,12 @@ FBDATA.settlementKinds = {
     founding:[3, 5, 7, 9]
   },
   ribat:{
-    name:'Ribat', rank:0, marketWeight:0.6,
+    name:'Ribat', icon:'🕌', rank:0, marketWeight:0.6,
     promote:[{ slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
     founding:[3, 5, 7, 9]
   },
   madina:{
-    name:'Madina', rank:1, marketWeight:1.25,
+    name:'Madina', icon:'🕌', rank:1, marketWeight:1.25,
     promote:[{ slot:0, dev:4, to:'city' }],
     // A faith limit matches exact ids, so each dated Muslim community is named.
     eligible:{ faiths:['muslim', 'sunni', 'ashari', 'maturidi', 'shia', 'ibadi', 'zaydi',
@@ -106,7 +108,7 @@ FBDATA.settlementKinds = {
   /* A moving camp of herders or soldiers. Where Islam prevails a growing one
      settles as a garrison city, elsewhere as a town. */
   encampment:{
-    name:'Camp', rank:0, marketWeight:0.45,
+    name:'Camp', icon:'⛺', rank:0, marketWeight:0.45,
     promote:[{ slot:0, dev:3, to:'madina' }, { slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
     founding:[3, 5, 7, 9]
   }

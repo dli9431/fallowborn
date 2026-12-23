@@ -459,7 +459,7 @@ window.FB = window.FB || {};
     if (player) {
       const rewardParams = { prestige:d.prestige, gold:status.cost.gold,
         paidPrestige:status.cost.prestige, piety:status.cost.piety,
-        percent:d.amount * 100, days:d.days,
+        percent:Math.round(d.amount * 100), days:d.days,
         region:regionName(state, d) };
       FB.news(state, FB.message((d.amount > 0 ? rewardMessages[d.bonus] : prestigeMessage).key, rewardParams));
     }

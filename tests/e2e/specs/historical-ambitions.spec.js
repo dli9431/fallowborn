@@ -89,7 +89,8 @@ test('deed opens relevant blocked cards without spending resources or evaluating
   expect(result.afterClosed).toBe(result.opened);
   await expect(page.locator('[data-ambition-card]')).toHaveCount(1);
   await expect(page.locator('[data-ambition-complete="normandy"]')).toBeDisabled();
-  await expect(page.locator('[data-ambition-card="normandy"]')).toContainText('Recognition cost');
+  await expect(page.locator('[data-ambition-card="normandy"] .kv').filter({ hasText:'Recognition cost' }))
+    .toHaveText(/^Recognition cost\d+ gold/);
 });
 
 test('Normandy targets its own duchy, charges once, and returns from one success sheet', async function ({ page }) {

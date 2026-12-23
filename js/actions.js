@@ -10975,7 +10975,7 @@ window.FB = window.FB || {};
     if (!realm || !realm.alive || rid === 'player' || realm.liege ||
         !FB.realmRank.isRoyal(realm, state)) {
       status.reason = FB.T(
-        'A defensive alliance requires another sovereign {term:king} or {term:emperor}.');
+        'A defensive alliance requires another independent {term:king} or {term:emperor}.');
       return status;
     }
     if (!FB.realmsAdjacent(state, 'player', rid)) {
@@ -11358,6 +11358,15 @@ window.FB = window.FB || {};
       : FB.T('Cost: {money:gold} and {prestige} prestige.', {
         gold:cost.gold, prestige:cost.prestige
       });
+  };
+  /* The same cost beside a label that already says it is one. */
+  FB.rankElevationCostValue = function (cost) {
+    cost = cost || {};
+    const parts = [];
+    if (cost.gold) parts.push(FB.T('{money:gold}', { gold:cost.gold }));
+    if (cost.prestige) parts.push(FB.T('{prestige} prestige', { prestige:cost.prestige }));
+    if (cost.piety) parts.push(FB.T('{piety} piety', { piety:cost.piety }));
+    return parts.length ? parts.join(' · ') : FB.T('None');
   };
 
   FB.rankElevationBreakdown = function (state, fromTier, toTier) {
@@ -13714,7 +13723,7 @@ window.FB = window.FB || {};
         opponents:names
       });
     }
-    return FB.T('{realm} is at war with an unrecorded opponent.', {
+    return FB.T('{realm} is at war.', {
       realm:realm ? realm.name : sovereign || FB.T('This realm')
     });
   }

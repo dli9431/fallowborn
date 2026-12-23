@@ -1500,7 +1500,8 @@ FBDATA.bookmarkContent['1204'] = {
     date:{ year:1204, season:0, day:76 }, era:'high_medieval',
     geography:'europe_regional', settlementLayout:'1204',
     religiousHeads:{ catholic:'papacy_1204', sunni:'abbasid_1204' },
-    systems:{ enable:['papacy','manorial_tenure','feudal_service','scutage','crown_bloc',
+    // A date's own list overrules every faith. The papacy is left to the faiths that declare it.
+    systems:{ enable:['manorial_tenure','feudal_service','scutage','crown_bloc',
       'excommunication','abbeys','tournaments','great_holy_wars','guild_elections','royal_council','estates'] },
     greatHolyWars:true,
     provinces:provinces, realms:content.realms, duchies:duchies,

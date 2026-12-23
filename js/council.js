@@ -63,10 +63,23 @@ window.FB = window.FB || {};
     if (seats && Object.prototype.hasOwnProperty.call(seats, id)) return seats[id];
     return FBDATA.councilSeats && FBDATA.councilSeats[id];
   }
+  /* A court of hereditary magnates seats its declared interests instead of
+     offices, so the seat's name is the interest's own name. */
+  function interestSeatName(state, id) {
+    const profile = state && FB.aristocracy && FB.aristocracy.profile(state, 'player');
+    const court = profile && FB.aristocracy.state(state, 'player');
+    const row = court && (profile.interests || []).filter(function (item) { return item.id === id; })[0];
+    return row ? FB.dataText(state, state.player.charId,
+      'aristocraticInterest', court.profileId + '.' + id, row, 'name', {}) : '';
+  }
   FB.councilSeatName = function (state, id) {
     const def = seatDefinition(state, id);
     return def ? FB.dataText(state, state && state.player.charId,
-      'councilSeat', id, def, 'name', {}) : id;
+      'councilSeat', id, def, 'name', {}) : interestSeatName(state, id) || id;
+  };
+  FB.councilSeatIcon = function (state, id) {
+    const def = seatDefinition(state, id);
+    return def && def.icon || '🏛';
   };
   FB.councilSeatDescription = function (state, id) {
     const def = seatDefinition(state, id);

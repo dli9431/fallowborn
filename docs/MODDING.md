@@ -4851,6 +4851,7 @@ kinds).
 | Field | Required | Meaning | Accepted values |
 |---|---|---|---|
 | `name` | yes | Display name | non-empty text |
+| `icon` | no | Symbol shown before the settlement's name in lists and headings; without it the kind shows the village, town or city symbol of its rank | one symbol of at most 8 characters |
 | `rank` | yes | Tier for the map marker, settlement taxes and lordships: village 0, town 1, city 2 | 0, 1 or 2 |
 | `promote` | no | Steps tried in order: `to` a kind of higher rank at development `dev`, for slot `slot` only when given (0 is the head) | 1 to 16 steps; `dev` whole from 1 to 100, `slot` whole from 0 to 7 |
 | `decline` | no | Steps tried after promotion: `to` a kind of lower rank while every condition given holds | 1 to 16 steps, each with at least one of `below` (development under this, whole from 1 to 100), `devastated` (`true`: a severe market shock in the county) and `warDays` (a war of the county's holder or a liege has lasted this many days, whole from 1 to 36000) |

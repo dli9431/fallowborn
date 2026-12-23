@@ -746,10 +746,14 @@ window.FB = window.FB || {};
     const hosts = (s.armies || []).filter(function (host) { return host.realm === rid && host.men > 0; });
     const host = hosts.find(function (row) { return row.id === view.host; }) || hosts[0];
     const scope = def.scopes.includes('host') ? host && {kind:'host',id:host.id} : {kind:'county',id:pid};
-    const decisions = {};
-    function card(key,q,label,note,details) {
+    const decisions = {}, wording = {};
+    function percent(share) { return Math.round(share * 100); }
+    /* confirm names the decision on the review's own button; without it that
+       button stays Confirm decision. */
+    function card(key,q,label,note,details,confirm) {
       decisions[key] = q;
-      if (royalProfile && q && q.allowed) note = FB.T('Payment: {money:amount}. {note}',{amount:q.cost || 0,note:note});
+      wording[key] = {label:confirm || FB.T('Confirm decision'),note:confirm ? note : label + ' · ' + note};
+      if (royalProfile && q && q.allowed && q.cost) note = FB.T('Payment: {money:amount}. {note}',{amount:q.cost,note:note});
       return reviewActionCardHtml({data:{publicReview:key},label:label,disabled:!q || !q.allowed,
         warn:!q || !q.allowed,note:q && q.reason || note,detailsId:'public-details-' + key,
         details:'<p>' + esc(details || note) + '</p>'});
@@ -778,8 +782,8 @@ window.FB = window.FB || {};
       kv('Retained prestige qualification',String(def.appointment.prestige)) +
       kv('Required skill',esc(FB.T('{skill} {minimum}',{skill:FB.T(FB.SKILL_NAMES[def.appointment.skill]),minimum:def.appointment.minimum}))) +
       kv('Source receipts',esc(FB.T('{money:amount} per season',{amount:FB.publicCountyIncome(s,rid,pid)}))) +
-      kv('Remuneration',esc(profile.finance.kind === 'salary' ? FB.T('Up to {money:salary}, capped at {share}% of source receipts.',{salary:profile.finance.salary,share:profile.finance.share * 100}) :
-        FB.T('{share}% of actual source receipts.',{share:profile.finance.share * 100}))) +
+      kv('Remuneration',esc(profile.finance.kind === 'salary' ? FB.T('Up to {money:salary}, capped at {share}% of source receipts.',{salary:profile.finance.salary,share:percent(profile.finance.share)}) :
+        FB.T('{share}% of actual source receipts.',{share:percent(profile.finance.share)}))) +
       kv('Term',esc(FB.T('{days} days; {policy}',{days:profile.termDays,policy:profile.confirmation === 'continues' ? FB.T('continues across sovereign succession') : FB.T('requires sovereign confirmation')}))) +
       card('appoint',appointment,FB.T('Review public appointment'),FB.T('The court pays once; no land transfers.'),FB.officeText(s,officeId,'desc'));
     h += reviewFactsCard(FB.T('Appointment'),fields);
@@ -791,20 +795,21 @@ window.FB = window.FB || {};
         kv('Private estates',esc(FB.T('Retained independently'))) +
         kv('Arrears',esc(FB.T('{money:amount}',{amount:t.arrears}))) +
         kv('Unfunded remuneration',esc(FB.T('{money:amount}',{amount:t.unpaid}))) +
-        kv('Service share',esc(FB.T('{share}% requires an effective, funded commission.',{share:t.serviceShare * 100})));
+        kv('Service share',esc(FB.T('{share}% requires an effective, funded commission.',{share:percent(t.serviceShare)})));
       if (t.last) body += kv('Last payment',esc(FB.T('{money:amount}',{amount:t.last.paid}))) +
         kv('Last remittance',esc(FB.T('{money:amount}',{amount:t.last.remitted})));
       const actions = [
         {id:'confirm',label:FB.T('Review confirmation'),note:FB.T('Restore this scope under the current sovereign, after arrears are settled.')},
-        {id:'remove',label:FB.T('Review dismissal'),note:FB.T('End jurisdiction and future pay. Private property remains; this county stays under its sovereign.')},
+        {id:'remove',label:FB.T('Review dismissal'),note:FB.T('End jurisdiction and future pay. Private property remains; this county stays under its sovereign.'),
+          confirm:person ? FB.T('Dismiss {name}',{name:person.name}) : ''},
         {id:'audit',label:FB.T('Review audit'),note:FB.T('Require full remittance. Outstanding arrears suspend the commission until repaid and confirmed.')},
         {id:'repay',label:FB.T('Review repayment'),note:FB.T('Return {money:amount} from the officer’s actual purse.',{amount:t.arrears})}
       ];
       actions.forEach(function (action) { body += card(row.id + '-' + action.id,
-        FB.publicOfficeQuote(s,action.id === 'repay' ? me : actor,row.id,action.id),action.label,action.note); });
+        FB.publicOfficeQuote(s,action.id === 'repay' ? me : actor,row.id,action.id),action.label,action.note,undefined,action.confirm); });
       if (row.holder.id === s.player.charId && row.role === 'governor') [1,0.75].forEach(function (share) {
         body += card(row.id + '-remit-' + share,FB.publicOfficeQuote(s,me,row.id,'remit',share),
-          FB.T('Review {share}% remittance',{share:share * 100}),FB.T('Expenses are paid first. Withheld receipts become recoverable arrears and may cost the office.'));
+          FB.T('Review {share}% remittance',{share:percent(share)}),FB.T('Expenses are paid first. Withheld receipts become recoverable arrears and may cost the office.'));
       });
       if (profile.accession.officeCandidates) body += card(row.id + '-nominate',R.nominationQuote(s,actor,rid,row.holder.id),FB.T('Review admission to the succession slate'),
         FB.T('Admission creates eligibility for recognition, with no invented ancestry, property transfer or automatic accession.'));
@@ -816,9 +821,9 @@ window.FB = window.FB || {};
         FB.T('Living royal kin; recognition is still required.') : FB.T('Royal descent is required. Savings and service qualify a household for office, not the crown.'))) +
         '<div class="governing-identity-fields">' +
         select('public-revenue',FB.T('Court receipts after the family assignment'),[0.55,0.65,0.75,0.8].map(function (n) {
-          return {id:String(n),name:FB.T('{share}% of source receipts',{share:n * 100})};
+          return {id:String(n),name:FB.T('{share}% of source receipts',{share:percent(n)})};
         }),String(terms.revenue)) + select('public-levy',FB.T('Provincial military obligation'),[0.4,0.6,0.7,0.8].map(function (n) {
-          return {id:String(n),name:FB.T('{share}% of existing capacity',{share:n * 100})};
+          return {id:String(n),name:FB.T('{share}% of existing capacity',{share:percent(n)})};
         }),String(terms.levy)) + '</div>';
       if (royalState.regency) royal += reviewPeopleHtml(reviewPersonHtml(s.chars[royalState.regency.stewardId],FB.T('Minority steward'),null)) +
         card('steward',aristocracy.stewardQuote(s,actor,rid),FB.T('Review minority stewardship'),FB.T('A living hereditary principal replaces an incapable steward; royal ancestry and private property remain unchanged.'));
@@ -831,8 +836,8 @@ window.FB = window.FB || {};
         let body = person ? reviewPeopleHtml(reviewPersonHtml(person,FB.T('Hereditary principal'),null)) : '';
         body += kv('Jurisdiction',esc(officeScopeName(s,m.scope))) + kv('Rights',esc(FB.T('Local courts and provincial assent; private estates are independent.'))) +
           kv('Recognition weight',String(m.weight)) + kv('Principal',esc(m.active ? FB.T('Effective living principal') : FB.T('Inactive; inherited rights still require review'))) +
-          kv('Public assignment',esc(FB.T('{share}% of actual receipts',{share:Math.round((1 - m.terms.revenue) * 100)}))) +
-          kv('Military obligation',esc(FB.T('{share}% of existing capacity',{share:m.terms.levy * 100}))) +
+          kv('Public assignment',esc(FB.T('{share}% of actual receipts',{share:percent(1 - m.terms.revenue)}))) +
+          kv('Military obligation',esc(FB.T('{share}% of existing capacity',{share:percent(m.terms.levy)}))) +
           kv('Provincial response',esc(m.terms.status === 'assent' ? FB.T('Assented') : FB.T('Withheld: reduced receipts and military contribution')));
         body += card('inherit-' + m.id,aristocracy.inheritanceQuote(s,actor,rid,m.id),FB.T('Review inherited local rights'),FB.T('A living adult of this house continues its rights; the personal governor commission stays separate.'));
         [['negotiate',FB.T('Review provincial bargain')],['withhold',FB.T('Review withholding obligations')],
@@ -840,7 +845,7 @@ window.FB = window.FB || {};
           const q = aristocracy.provincialQuote(s,option[0] === 'withhold' || option[0] === 'assent' ? me : actor,rid,m.id,option[0],option[0] === 'negotiate' ? terms : undefined);
           body += card('province-' + m.id + '-' + option[0],q,option[1],option[0] === 'enforce' ?
             FB.T('Costs {amount} Popular support in this province; existing lawful courts are required.',{amount:royalProfile.enforcementSupportCost}) :
-            FB.T('Court retains {revenue}% of receipts; levy commitment {levy}%. Changes clear this interest’s previous recognition.',{revenue:terms.revenue * 100,levy:terms.levy * 100}));
+            FB.T('Court retains {revenue}% of receipts; levy commitment {levy}%. Changes clear this interest’s previous recognition.',{revenue:percent(terms.revenue),levy:percent(terms.levy)}));
         });
         h += reviewFactsCard(title,body,' data-hereditary-interest="' + esc(m.id) + '"');
       });
@@ -865,7 +870,7 @@ window.FB = window.FB || {};
           FB.T('Review recognition: {interest}',{interest:member.id === 'court' ? FB.T('Court designation') :
             member.principal.kind === 'character' ? s.chars[member.principal.id].name : s.realms[member.principal.id].name}),
           royalProfile ? FB.T('Weight {weight}. Court retains {revenue}% of receipts; provincial levy {levy}%. A living principal must accept these burdens.',
-            {weight:member.weight,revenue:terms.revenue * 100,levy:terms.levy * 100}) :
+            {weight:member.weight,revenue:percent(terms.revenue),levy:percent(terms.levy)}) :
             FB.T('Weight {weight}. Only this interest’s living principal can change its recognition.',{weight:member.weight}));
         if (royalProfile && member.id !== 'court') succession += card('withdraw-' + member.id,
           R.supportQuote(s,me,rid,member.id,null),FB.T('Review withholding recognition'),FB.T('This principal withdraws its vote without erasing its family or local rights.'));
@@ -873,7 +878,7 @@ window.FB = window.FB || {};
     }
     const accession = FB.publicAccessionQuote(s,actor,rid,government.publicVacancy ? government.publicVacancy.cause : 'abdication');
     succession += kv('Accession policy',esc(profile.accession.mode === 'designation' ? FB.T('Designation claim with declared eligibility') :
-      profile.accession.mode === 'dynastic' ? FB.T('Dynastic eligibility') : FB.T('More than {share}% of current recognition weight',{share:profile.accession.threshold * 100}))) +
+      profile.accession.mode === 'dynastic' ? FB.T('Dynastic eligibility') : FB.T('More than {share}% of current recognition weight',{share:percent(profile.accession.threshold)}))) +
       card('accession',accession,FB.T('Review sovereign accession'),FB.T('One political transition. Religious office eligibility is rechecked separately. Public and private property keep their existing owners.'));
     h += reviewFactsCard(FB.T('Sovereign accession'),succession) + '</div>';
     UI.openModal(FB.T('Public administration'),h,{modalClass:'fullsheet-modal'});
@@ -899,23 +904,23 @@ window.FB = window.FB || {};
     list.querySelectorAll('[data-public-review]').forEach(function (button) {
       button.onclick = function () {
         if (button.disabled) return;
-        const q = decisions[button.dataset.publicReview], pos = position();
-        let facts = kv('Payment',esc(FB.T('{money:amount}',{amount:q.cost || 0}))) +
+        const q = decisions[button.dataset.publicReview], words = wording[button.dataset.publicReview], pos = position();
+        let facts = kv('Payment',esc(q.cost ? FB.T('{money:amount}',{amount:q.cost}) : FB.T('None'))) +
           kv('Court',esc(s.realms[rid].name)) +
           '<p>' + esc(FB.T('Confirm only the displayed decision. Public scope, assigned receipts, household estates and sovereign accession remain separate rights. Changed terms require another review.')) + '</p>';
         if (q.operation === 'appoint') facts += reviewPeopleHtml(reviewPersonHtml(s.chars[q.input.holderId],FB.T('Applicant'),null)) +
           kv('Office',esc(FB.officeText(s,q.input.officeId,'name'))) + kv('Scope',esc(officeScopeName(s,q.input.scope))) +
           kv('Source',esc(FB.world.byId[q.input.provinceId].name)) + kv('Term',esc(FB.T('{days} days',{days:q.endTurn - s.turn}))) +
-          kv('Remuneration',esc(q.publicTerms.kind === 'salary' ? FB.T('Up to {money:amount}, capped at {share}% of actual receipts.',{amount:q.publicTerms.salary,share:q.publicTerms.share * 100}) :
-            FB.T('{share}% of actual receipts.',{share:q.publicTerms.share * 100})));
+          kv('Remuneration',esc(q.publicTerms.kind === 'salary' ? FB.T('Up to {money:amount}, capped at {share}% of actual receipts.',{amount:q.publicTerms.salary,share:percent(q.publicTerms.share)}) :
+            FB.T('{share}% of actual receipts.',{share:percent(q.publicTerms.share)})));
         if (q.operation === 'office') {
           const row = offices.find(function (office) { return office.id === q.id; });
-          if (row) facts += kv('Office',esc(FB.officeText(s,row.officeId,'name'))) + kv('Scope',esc(officeScopeName(s,row.scope))) +
-            kv('Holder',esc(s.chars[row.holder.id].name));
+          if (row) facts = reviewPeopleHtml(reviewPersonHtml(s.chars[row.holder.id],FB.officeText(s,row.officeId,'name'),null)) +
+            kv('Scope',esc(officeScopeName(s,row.scope))) + facts;
         }
         const memberId = q.memberId || q.candidateId;
-        if (q.terms && royalProfile) facts += kv('Court receipts',esc(FB.T('{share}% of the existing source',{share:q.terms.revenue * 100}))) +
-          kv('Provincial levy',esc(FB.T('{share}% of existing capacity',{share:q.terms.levy * 100})));
+        if (q.terms && royalProfile) facts += kv('Court receipts',esc(FB.T('{share}% of the existing source',{share:percent(q.terms.revenue)}))) +
+          kv('Provincial levy',esc(FB.T('{share}% of existing capacity',{share:percent(q.terms.levy)})));
         if (q.interestId && royalProfile) {
           const m = aristocracy.constituency(s,rid).find(function (row) { return row.id === q.interestId; });
           if (m) facts += kv('Jurisdiction',esc(officeScopeName(s,m.scope))) +
@@ -927,8 +932,7 @@ window.FB = window.FB || {};
         if (q.stewardId && royalProfile) facts += reviewPeopleHtml(reviewPersonHtml(s.chars[q.stewardId],FB.T('Minority steward'),null));
         function back() { UI.showAdministration(pos); }
         UI.openModal(FB.T('Review public decision'),reviewFactsCard(FB.T('Decision terms'),facts) +
-          reviewActionCardHtml({id:'public-confirm',label:FB.T('Confirm decision'),note:button.textContent,
-            detailsId:'public-confirm-details',details:'<p>' + esc(button.textContent) + '</p>'}),
+          reviewActionCardHtml({id:'public-confirm',label:words.label,note:words.note}),
           {modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back});
         $('public-confirm').onclick = function () {
           if (FB.state !== s) return;
@@ -1311,8 +1315,8 @@ window.FB = window.FB || {};
   function ambitionBenefits(d) {
     return FB.T('+{prestige} prestige', { prestige:d.prestige }) + ' · ' +
       (d.bonus === 'tax'
-        ? FB.T('+{percent}% county tax income for {years} years', { percent:d.amount * 100, years:d.days / 360 })
-        : FB.T('+{percent}% county levy capacity for {years} years', { percent:d.amount * 100, years:d.days / 360 }));
+        ? FB.T('+{percent}% county tax income for {time}', { percent:Math.round(d.amount * 100), time:yearCountText(FB.state, d.days / 360) })
+        : FB.T('+{percent}% county levy capacity for {time}', { percent:Math.round(d.amount * 100), time:yearCountText(FB.state, d.days / 360) }));
   }
   UI.showHistoricalAmbitions = function (view) {
     const s = FB.state;
@@ -1344,7 +1348,7 @@ window.FB = window.FB || {};
         if (status.completed.realmId === 'player') {
           h += '<p>' + esc(FB.T('Awarded: {benefits}', { benefits:ambitionBenefits(d) })) + '</p>';
           const days = Math.max(0, status.completed.endTurn - s.turn);
-          h += '<p>' + esc(days > 0 ? FB.T('Regional bonus: {days} days remaining.', { days:days }) :
+          h += '<p>' + esc(days > 0 ? FB.T('Regional bonus: {time} remaining.', { time:SH.dayCountText(s, days) }) :
             FB.T('The regional bonus has expired.')) + '</p>';
         }
       } else {
@@ -1357,8 +1361,8 @@ window.FB = window.FB || {};
         });
         h += '</ul><p class="ambition-benefits">' + esc(ambitionBenefits(d)) + '</p>';
         if (status.elevation) {
-          h += '<p>' + esc(FB.T('Title: {title}', { title:FB.renderTitleSnapshot(status.elevation.titleData) })) +
-            '</p><p>' + esc(FB.T('Recognition cost: {cost}', { cost:FB.rankElevationCostText(status.cost) })) + '</p>';
+          h += kv('Title', esc(FB.renderTitleSnapshot(status.elevation.titleData))) +
+            kv('Recognition cost', esc(FB.rankElevationCostValue(status.cost)));
         } else h += '<p>' + esc(FB.T('No recognition cost; your current rank is retained.')) + '</p>';
       }
       h += '<button type="button" class="actionbtn" data-ambition-complete="' + esc(d.id) + '"' +
@@ -1389,9 +1393,9 @@ window.FB = window.FB || {};
         const d = FBDATA.historicalAmbitions.filter(function (item) { return item.id === position.id; })[0];
         function back() { UI.showHistoricalAmbitions(position); }
         const body = '<p>' + esc(FB.T('Your foundation is established.')) + '</p><p>' +
-          esc(ambitionBenefits(d)) + '</p><p>' +
-          esc(FB.T('Paid: {cost}', { cost:FB.rankElevationCostText(result.cost) })) + '</p><p>' +
-          esc(FB.T('Title: {title}', { title:FB.renderTitleSnapshot(FB.titleSnapshot(s)) })) + '</p>' +
+          esc(ambitionBenefits(d)) + '</p>' +
+          kv('Paid', esc(FB.rankElevationCostValue(result.cost))) +
+          kv('Title', esc(FB.renderTitleSnapshot(FB.titleSnapshot(s)))) +
           '<div class="gm-footer"><button type="button" class="actionbtn" id="ambition-continue">' +
           esc(FB.T('Continue')) + '</button></div>';
         openModal(ambitionText(d, 'name'), body, { modalClass:'fullsheet-modal',
@@ -1446,6 +1450,7 @@ window.FB = window.FB || {};
   const childIdentityPreviewText = SH.childIdentityPreviewText;
   const closeEquipmentPickerRaw = SH.closeEquipmentPickerRaw;
   const councilSeatDesc = SH.councilSeatDesc;
+  const councilSeatIcon = SH.councilSeatIcon;
   const councilSeatName = SH.councilSeatName;
   const countyCountText = SH.countyCountText;
   const countyProjectPolicyEffectText = SH.countyProjectPolicyEffectText;
@@ -1515,6 +1520,11 @@ window.FB = window.FB || {};
   const rivalryHeatName = SH.rivalryHeatName;
   const settlementDevelopmentText = SH.settlementDevelopmentText;
   const settlementChangeName = SH.settlementChangeName;
+  const ofCountiesText = SH.ofCountiesText;
+  const plotCountText = SH.plotCountText;
+  const rulerCountText = SH.rulerCountText;
+  const yearCountText = SH.yearCountText;
+  const settlementKindIcon = SH.settlementKindIcon;
   const settlementKindName = SH.settlementKindName;
   const shortcutBindings = SH.shortcutBindings;
   const shortcutFamilyLabel = SH.shortcutFamilyLabel;
@@ -6904,9 +6914,12 @@ window.FB = window.FB || {};
       if (source && source !== religionId) continue;
       const head = religion && religion.head && religion.head.greatHolyWar &&
         FB.religiousHeadOf(s, religionId);
-      const playerCatholicPope = FB.faithHasSystem(religionId, 'papacy', s) &&
-        FB.playerPope && FB.playerPope(s);
-      if (((!head || head.id !== 'player') && !playerCatholicPope) ||
+      // A Pope leads the faiths under the office he holds, never another faith.
+      const me = s.chars[s.player.charId];
+      const playerPope = FB.playerPope && FB.playerPope(s) &&
+        FB.faithHasSystem(religionId, 'papacy', s) &&
+        FB.faithOfficeId(religionId, s) === FB.faithOfficeId(me.religion, s);
+      if (((!head || head.id !== 'player') && !playerPope) ||
           !FB.canCallGreatHolyWar(s, religionId, null, 'player')) continue;
       const targets = FB.greatHolyWarTargets(s, religionId);
       const campaignName = FB.holyWarName(s, religionId);
@@ -6921,8 +6934,8 @@ window.FB = window.FB || {};
             campaign:campaignName,
             kingdom:kingdom ? kingdom.name : target.kingdomId
           })) + '<span class="adesc">' + esc(FB.T(
-            '{counties} objective counties{holy}', {
-              counties:target.objectiveCounties.length,
+            'To win: {counties}{holy}', {
+              counties:countyCountText(s, target.objectiveCounties.length),
               holy:holyNames.length
                 ? FB.T(' · mandatory holy places: {places}', {
                   places:holyNames.join(', ')
@@ -9096,9 +9109,9 @@ window.FB = window.FB || {};
         let routeDesc = '';
         if (t.intermediateCounties > 0) {
           if (t.intermediateForts > 0) {
-            routeDesc = FB.T('Passes {n} counties ({f} forts)', { n: t.intermediateCounties, f: t.intermediateForts });
+            routeDesc = FB.T('Passes {counties} (forts: {f})', { counties: countyCountText(s, t.intermediateCounties), f: t.intermediateForts });
           } else {
-            routeDesc = FB.T('Passes {n} counties', { n: t.intermediateCounties });
+            routeDesc = FB.T('Passes {counties}', { counties: countyCountText(s, t.intermediateCounties) });
           }
         } else {
           routeDesc = t.coastal ? FB.T('Direct landing') : FB.T('Direct border');
@@ -10680,7 +10693,6 @@ window.FB = window.FB || {};
   };
 
   /* ================= settlement picker ================= */
-  const SETT_ICON = { village: '🏡', town: '🏘', city: '🏙' };
   /* Where to spend a day. During a destination stay only the town and city
      markets there are offered, each with its stall option alone. The first
      outing of a tutorial life skips the list and opens the home settlement's
@@ -10713,7 +10725,7 @@ window.FB = window.FB || {};
     let h = '<div class="gm-list">';
     for (const st of list) {
       h += '<button class="actionbtn" data-visit="' + esc(st.name) + '" data-kind="' + st.kind + '">' +
-        SETT_ICON[st.kind] + ' ' + esc(st.name) +
+        settlementKindIcon(st.kind) + ' ' + esc(st.name) +
         '<span class="adesc">' + esc(FB.T('{kind} · a day’s outing',
           { kind: settlementKindName(st.kind) })) + '</span></button>';
     }
@@ -11038,7 +11050,7 @@ window.FB = window.FB || {};
     for (let i = 0; i < venues.length; i++) {
       const venue = venues[i];
       h += '<button class="actionbtn" data-auction-venue="' + i + '">' +
-        (venue.kind === 'city' ? '🏙' : '🏘') + ' ' + esc(venue.name) +
+        settlementKindIcon(venue.kind) + ' ' + esc(venue.name) +
         '<span class="adesc">' + esc(FB.T('{kind} market', {
           kind:settlementKindName(venue.kind)
         })) + '</span></button>';
@@ -12329,8 +12341,8 @@ window.FB = window.FB || {};
       if (plot.provinceId === pid && plot.settlement === idx) plotCount++;
     }
     if (plotCount) {
-      property.push(esc(FB.T('🌾 Your household farms {count} plots here.', {
-        count:plotCount
+      property.push(esc(FB.T('🌾 Your household farms {plots} here.', {
+        plots:plotCountText(s, plotCount)
       })));
     }
     if (s.player.manor && s.player.manor.provinceId === pid &&
@@ -12490,7 +12502,7 @@ window.FB = window.FB || {};
     h += '<div class="gm-footer">' +
       '<button class="btn" id="gm-cancel">' +
       esc(FB.T(options.historyBack ? 'Back' : 'Close')) + '</button></div>';
-    openModal(SETT_ICON[st.kind] + ' ' + st.name, h, {
+    openModal(settlementKindIcon(st.kind) + ' ' + st.name, h, {
       historyView:!!options.historyView,
       historyBack:!!options.historyBack,
       historyBackRender:options.historyBackRender,
@@ -13422,8 +13434,8 @@ window.FB = window.FB || {};
           };
         }
         const facts = realmDetails[row.realmId];
-        const land = FB.T('{realm}: {count} counties. Capital: {capital}.', {
-          realm:realm.name, count:facts.count, capital:facts.capital
+        const land = FB.T('{realm}: {counties}. Capital: {capital}.', {
+          realm:realm.name, counties:countyCountText(s, facts.count), capital:facts.capital
         });
         const realmStats = FB.T('Realm levies: {current}/{max} men', {
           current:facts.current, max:facts.maximum
@@ -16082,8 +16094,8 @@ window.FB = window.FB || {};
         s.realms[v ? v.issuer.realmId : q.issuer.realmId].name : FB.T('No current public payee'))) +
       kv('Duration', esc(FB.T('{days} days', {days:d.durationDays}))) +
       kv('Existing business transition', esc(FB.T('{days} days', {days:d.transitionDays}))) +
-      kv('Quorum', esc(FB.T('{percent}% of eligible influence must cast support or opposition', {percent:rule.quorum * 100}))) +
-      kv('Passage', esc(FB.T('More than {percent}% of votes cast; abstentions are excluded', {percent:rule.threshold * 100}))) +
+      kv('Quorum', esc(FB.T('{percent}% of eligible influence must cast support or opposition', {percent:Math.round(rule.quorum * 100)}))) +
+      kv('Passage', esc(FB.T('More than {percent}% of votes cast; abstentions are excluded', {percent:Math.round(rule.threshold * 100)}))) +
       (consumer === 'estates' ? kv('Additional consent', esc(FB.T('The controlling court must support the terms'))) : '') +
       kv('Hearing window', esc(FB.T('{days} days', {days:rule.days}))) +
       kv('Proposal cost', esc(FB.T('No payment or day; the annual hearing remains spent after withdrawal or rejection'))) +
@@ -16393,14 +16405,14 @@ window.FB = window.FB || {};
         'Grant remaining de jure counties')) + '</div><div class="gm-list">';
       for (const duchy of options.duchies) {
         let reason = FB.T(
-          '{count} counties in your hand · this ruler already holds {held}.', {
-            count:duchy.countyIds.length,
+          '{counties} in your hand · this ruler already holds {held}.', {
+            counties:countyCountText(s, duchy.countyIds.length),
             held:duchy.recipientCount
           });
         if (duchy.reservedIds.length) {
           reason = FB.T(
-            '{count} counties in your hand · blocked by {reserved} reserved.', {
-              count:duchy.countyIds.length,
+            '{counties} in your hand · blocked by {reserved} reserved.', {
+              counties:countyCountText(s, duchy.countyIds.length),
               reserved:duchy.reservedIds.length
             });
         } else if (!duchy.ready) {
@@ -16699,10 +16711,10 @@ window.FB = window.FB || {};
         h += '<button class="actionbtn" data-did="' + esc(d.did) + '"' +
           (reserved.length ? ' disabled' : '') + '>👑 ' + esc(d.name) +
           '<span class="adesc">' + esc(reserved.length
-            ? FB.T('{count} counties · blocked by {reserved} reserved', {
-              count:d.counties.length, reserved:reserved.length
+            ? FB.T('{counties} · blocked by {reserved} reserved', {
+              counties:countyCountText(s, d.counties.length), reserved:reserved.length
             })
-            : FB.T('{count} counties', { count:d.counties.length })) +
+            : countyCountText(s, d.counties.length)) +
           '</span></button>';
       }
       h += '</div>';
@@ -16956,8 +16968,8 @@ window.FB = window.FB || {};
           (grant.kind === 'duchy' ? '👑' : '🏰') + '</span><span class="large-list-row-copy">' +
           '<span class="large-list-row-title">' + esc(label) + '</span><span class="adesc">' +
           esc(grant.kind === 'duchy'
-            ? FB.T('Grant as a complete {term:duchy} · {count} counties', {
-              count:grant.countyIds.length
+            ? FB.T('Grant as a complete {term:duchy} · {counties}', {
+              counties:countyCountText(s, grant.countyIds.length)
             })
             : FB.T('Grant as a county {term:vassal} · development {development}', {
               development:s.dev[grant.id] || 1
@@ -17053,7 +17065,7 @@ window.FB = window.FB || {};
         ? (holder.ruler ? holder.ruler.name : holder.name)
         : FB.T('No settled holder'))) +
       kv('Settlements', esc(settlements.map(function (settlement) {
-        return SETT_ICON[settlement.kind] + ' ' + settlement.name;
+        return settlementKindIcon(settlement.kind) + ' ' + settlement.name;
       }).join(' · '))) +
       kv('Standing buildings', esc(FB.T('{count}', { count:built.length })));
     if ((s.player.provs || []).indexOf(pid) >= 0) {
@@ -17254,8 +17266,8 @@ window.FB = window.FB || {};
         house:houseName, count:item.count
       });
     } else if (item.id === 'commercial_counties') {
-      text = FB.T('{house}: commercial interests in {count} counties.', {
-        house:houseName, count:item.count
+      text = FB.T('{house}: commercial interests in {counties}.', {
+        house:houseName, counties:countyCountText(s, item.count)
       });
     } else if (item.id === 'magnate_leader') {
       text = FB.T('{house} leads this landed affinity.', {
@@ -17815,7 +17827,7 @@ window.FB = window.FB || {};
         ? FB.T('{realm} is at war with {opponents}; you are not personally serving.', {
           realm:realm, opponents:opponents
         })
-        : FB.T('{realm} is at war with an unrecorded opponent; you are not personally serving.', {
+        : FB.T('{realm} is at war; you are not personally serving.', {
           realm:realm
         });
     }
@@ -17867,10 +17879,7 @@ window.FB = window.FB || {};
     const percent = Math.round(summary.domainMultiplier * 1000) / 10;
     const multiplier = Math.round(summary.domainMultiplier * 10000) / 10000;
     let h = '<div class="governance-domain-summary">' +
-      kv('Held directly', esc(FB.T('{held} of {cap} counties', {
-        held:summary.directCounties.length,
-        cap:summary.domainCap
-      }))) +
+      kv('Held directly', esc(ofCountiesText(s, summary.directCounties.length, summary.domainCap))) +
       kv('Realm-wide territory', esc(countyCountText(
         s, summary.realmCounties.length))) +
       kv('Direct tax & levy multiplier', esc(FB.T(
@@ -17993,7 +18002,7 @@ window.FB = window.FB || {};
         'Independent: no {term:liege} receives an aid or may summon your banner. Neighboring sovereign courts currently in foreign-policy reach: {count}.', {
           count:targets
         })) + '</div>' +
-        kv('Lifetime service under a {term:liege}', esc(String(summary.warService)));
+        kv('Lifetime service under any {term:liege}',esc(String(summary.warService)));
     }
     const liege = s.realms[summary.liegeId];
     const sovereign = summary.sovereignId &&
@@ -18301,11 +18310,10 @@ window.FB = window.FB || {};
           })) + '</div>';
       }
       for (const seat of council.seats) {
-        const def = FB.councilSeat(seat.id, s);
         const realm = seat.holderId && s.realms[seat.holderId];
         h += '<div class="governance-seat' +
           (!realm || !seat.effective ? ' governance-seat-warning' : '') +
-          '"><b>' + (def ? def.icon + ' ' : '') +
+          '"><b>' + councilSeatIcon(seat.id) + ' ' +
           esc(councilSeatName(seat.id)) + '</b><span>' +
           (realm
             ? governanceRealmLink(s, seat.holderId,
@@ -19764,8 +19772,9 @@ window.FB = window.FB || {};
     for (const seat of FB.councilSeats(s)) {
       const rid = seats[seat.id];
       const r = rid ? s.realms[rid] : null;
-      h += '<div class="panelh">' + seat.icon + ' ' + esc(councilSeatName(seat.id)) + '</div>';
-      h += '<div class="cmeta">' + esc(councilSeatDesc(seat.id)) + '</div>';
+      const seatDesc = councilSeatDesc(seat.id);
+      h += '<div class="panelh">' + councilSeatIcon(seat.id) + ' ' + esc(councilSeatName(seat.id)) + '</div>';
+      if (seatDesc) h += '<div class="cmeta">' + esc(seatDesc) + '</div>';
       if (r) {
         const op = FB.standingOf(s, { kind:'realm', id:rid });
         const trait = r.ruler.trait && FBDATA.traits[r.ruler.trait]
@@ -19996,7 +20005,7 @@ window.FB = window.FB || {};
     }
     h += '</div><button class="btn" id="council-candidates-back">' +
       esc(FB.T('Back')) + '</button>';
-    openModal(seat.icon + ' ' + FB.T('Appoint {office}', {
+    openModal(councilSeatIcon(seat.id) + ' ' + FB.T('Appoint {office}', {
       office:councilSeatName(seat.id)
     }), h, {
       historyView:true,
@@ -24887,7 +24896,7 @@ window.FB = window.FB || {};
     const note = FB.T('Permanent transfer; piety +{piety} and community support +{support}. The family loses the property and its future income. A {term:manor} on these plots is surrendered.', {
       piety:A.endowmentPiety, support:A.endowmentSupport });
     function label(g, q) {
-      return g ? FB.T('Endow {count} plots at {place}', { count:g.count, place:g.settlementName })
+      return g ? FB.T('Endow {plots} at {place}', { plots:plotCountText(s, g.count), place:g.settlementName })
         : FB.T('Endow {money:cost}', { cost:q.cost });
     }
     let body = '<div data-abbey-view>';
@@ -30369,8 +30378,8 @@ window.FB = window.FB || {};
   function justiceStandingFacts(actor, loss) {
     const rows = FB.justiceStandingProjection(FB.state, actor, loss);
     if (!rows.length) return '';
-    return kv('{Term:vassal} and {term:liege} standing', esc(FB.T('{amount} each ({count} rulers)', {
-      amount:rows[0].amount, count:rows.length
+    return kv('{Term:vassal} and {term:liege} standing', esc(FB.T('{amount} each ({rulers})', {
+      amount:rows[0].amount, rulers:rulerCountText(FB.state, rows.length)
     })));
   }
   function justiceArrestFacts(p) {
@@ -30388,8 +30397,8 @@ window.FB = window.FB || {};
     if (!p.ready) h += kv('Unavailable', esc(justiceBlocker(p.blocker)));
     if (p.cooldownUntil > FB.state.turn) h += kv('Try again', esc(fortDateText(FB.state, p.cooldownUntil)));
     const caught = FB.justiceStandingProjection(FB.state, p.actorId, p.attemptSupport + p.captureSupport);
-    if (caught.length) h += kv('{Term:vassal} and {term:liege} standing', esc(FB.T('{caught} if caught; {escaped} if escaped ({count} rulers)', {
-      caught:caught[0].amount, escaped:-Math.ceil(Math.abs(p.attemptSupport) / 2), count:caught.length
+    if (caught.length) h += kv('{Term:vassal} and {term:liege} standing', esc(FB.T('{caught} if caught; {escaped} if escaped ({rulers})', {
+      caught:caught[0].amount, escaped:-Math.ceil(Math.abs(p.attemptSupport) / 2), rulers:rulerCountText(FB.state, caught.length)
     })));
     return h;
   }
@@ -30726,8 +30735,8 @@ window.FB = window.FB || {};
     }
     receipt += '</ul>';
     const standingValues = Object.keys(standingChanges).map(function (rid) { return Math.round(standingChanges[rid]); });
-    if (standingValues.length) effects += kv('{Term:vassal} and {term:liege} standing', esc(FB.T('{low} to {high} ({count} rulers)', {
-      low:Math.min.apply(null, standingValues), high:Math.max.apply(null, standingValues), count:standingValues.length
+    if (standingValues.length) effects += kv('{Term:vassal} and {term:liege} standing', esc(FB.T('{low} to {high} ({rulers})', {
+      low:Math.min.apply(null, standingValues), high:Math.max.apply(null, standingValues), rulers:rulerCountText(FB.state, standingValues.length)
     })));
     const roster = view.roster || { query:'', scroll:0 };
     delete roster.receipt;
@@ -31990,7 +31999,7 @@ window.FB = window.FB || {};
       kv('If refused', esc(FB.T('-{standing} Standing', {
         standing:FBDATA.balance.marriageCulturePersuasionRefusalStanding })));
     if (status.heir) facts += kv('Designated heir', esc(FB.T('Chance capped at {cap}%', {
-      cap:FBDATA.balance.marriageCulturePersuasionHeirCap * 100 })));
+      cap:Math.round(FBDATA.balance.marriageCulturePersuasionHeirCap * 100) })));
     if (status.reason) facts += '<div class="progressnote' + (status.ready ? '' : ' warnote') + '">' +
       esc(status.reason) + '</div>';
     const h = reviewFactsCard('', facts, ' data-culture-invitation') +
@@ -32006,8 +32015,8 @@ window.FB = window.FB || {};
       })) + '</p>';
     if (status.heir) rules += '<p>' + esc(FB.T(
       'Designated heir: dynastic resistance lowers the ordinary chance to {percent}% of its value, capped at {cap}%.', {
-        percent:FBDATA.balance.marriageCulturePersuasionHeirMult * 100,
-        cap:FBDATA.balance.marriageCulturePersuasionHeirCap * 100
+        percent:Math.round(FBDATA.balance.marriageCulturePersuasionHeirMult * 100),
+        cap:Math.round(FBDATA.balance.marriageCulturePersuasionHeirCap * 100)
       })) + '</p>';
     rules += '<p>' + esc(FB.T(
       'One invitation per protagonist and prospect. Refusal costs {standing} Standing. Acceptance begins the personal culture-adoption cooldown; marriage remains a separate proposal.', {
@@ -34063,8 +34072,8 @@ window.FB = window.FB || {};
     let h = '', title = FB.T('Your travelling court');
     if (list === 'move') {
       title = FB.T('Move your court');
-      h = '<p>' + esc(FB.T('Your court can go {reach} counties far this season. It goes through your own realm and can move once each season.', {
-        reach:court.reach })) + '</p>' + (reviewActionsHtml(C.choices(s).map(function (q) {
+      h = '<p>' + esc(FB.T('Your court can go {counties} far this season. It goes through your own realm and can move once each season.', {
+        counties:countyCountText(s, court.reach) })) + '</p>' + (reviewActionsHtml(C.choices(s).map(function (q) {
         const pid = q.provinceId, x = q.exchange, w = q.welcome;
         return sheet.card('move-' + pid, county(pid), q, x ? FB.T('Tax given up {money:tax} · Food {money:food} · Support {change}', {
           tax:Math.round(x.tax), food:Math.round(x.food), change:signedNumber(w.change) }) : '', w ? mood(w) : '', x ? exchange(x, w) : '',
@@ -34089,7 +34098,7 @@ window.FB = window.FB || {};
         official:[FB.T('Replace a bad official'), FB.T('An official took more than was owed. You dismiss them and pay the people they wronged.')],
         payment:[FB.T('Collect a late payment'), FB.T('Some dues were never paid. You collect them now, and people resent it.')]
       };
-      let cards = link('court-move', FB.T('Move your court'), FB.T('It can go {reach} counties far this season.', { reach:court.reach }), false,
+      let cards = link('court-move', FB.T('Move your court'), FB.T('It can go {counties} far this season.', { counties:countyCountText(s, court.reach) }), false,
         function (back) { UI.showTravellingCourt({ list:'move', top:0 }, back); });
       if (court.at) {
         const bench = FB.instantStatus(s, 'hold_court'), place = { county:county(court.at) };
@@ -34626,7 +34635,7 @@ window.FB = window.FB || {};
     } else {
       h += '<p><b>' + esc(FB.T('There is no heir.')) + '</b> ' +
         esc(FB.T('The house of {dynasty} passes out of memory, as all things must.',
-          { dynasty: me.dyn || me.name })) + '</p></div>';
+          { dynasty: FB.housePlace(me.dyn) || me.dyn || me.name })) + '</p></div>';
       openModal('☠ The Line is Ended', h + '<button class="btn primary" id="gm-gameover">' +
         esc(FB.T('See the chronicle')) + '</button>', { dismissable: false, noFocus: true });
       const deathDoll = $('death-paperdoll');
@@ -34713,7 +34722,15 @@ window.FB = window.FB || {};
     const years = FB.campaignYears(s);
     const generations = Math.max(1, Number(campaign.generations) ||
       Number(s.generation) || 1);
-    let text = generations === 1
+    const place = FB.housePlace(campaign.dynasty);
+    let text = place && generations === 1
+      ? FB.T('The House of {place} endured for {years} years across one generation, reaching {rank} in Fallowborn.', {
+        place:place, years:years, rank:rank
+      })
+      : place ? FB.T('The House of {place} endured for {years} years across {generations} generations, reaching {rank} in Fallowborn.', {
+        place:place, years:years, generations:generations, rank:rank
+      })
+      : generations === 1
       ? FB.T('House {dynasty} endured for {years} years across one generation, reaching {rank} in Fallowborn.', {
         dynasty:dynasty, years:years, rank:rank
       })
@@ -35411,7 +35428,7 @@ window.FB = window.FB || {};
           icon:'👑',
           id:'k:' + kid,
           name:k.name,
-          context:empName ? FB.T('{Term:kingdom} in {empire}', { empire:empName }) : FB.T('{Term:kingdom} · {count} counties', { count:count }),
+          context:empName ? FB.T('{Term:kingdom} in {empire}', { empire:empName }) : FB.T('{Term:kingdom} · {counties}', { counties:countyCountText(FB.state, count) }),
           x:sumX / count,
           y:sumY / count,
           zoom:1.3,
@@ -35440,7 +35457,7 @@ window.FB = window.FB || {};
           icon:'⚜',
           id:'d:' + did,
           name:d.name,
-          context:kName ? FB.T('{Term:duchy} in {kingdom}', { kingdom:kName }) : FB.T('{Term:duchy} · {count} counties', { count:count }),
+          context:kName ? FB.T('{Term:duchy} in {kingdom}', { kingdom:kName }) : FB.T('{Term:duchy} · {counties}', { counties:countyCountText(FB.state, count) }),
           x:sumX / count,
           y:sumY / count,
           zoom:2.0,
@@ -35488,7 +35505,7 @@ window.FB = window.FB || {};
         const d = pr.duchy && FBDATA.duchies && FBDATA.duchies[pr.duchy];
         const dName = d ? d.name : '';
         const kName = d && d.kingdom && FBDATA.kingdoms && FBDATA.kingdoms[d.kingdom] ? FBDATA.kingdoms[d.kingdom].name : '';
-        const kindIcon = site.kind === 'city' ? '🏙' : (site.kind === 'town' ? '🏘' : '🏡');
+        const kindIcon = settlementKindIcon(site.kind);
         entries.push({
           type:'settlement',
           typeLabel:FB.T('Settlement'),
@@ -36125,7 +36142,7 @@ window.FB = window.FB || {};
         '<button type="button" class="btn shortcut-settings-entry" ' +
         'id="set-shortcuts"><span class="shortcut-settings-title">' +
         esc(FB.T('Keyboard shortcuts…')) + '</span><span class="adesc">' + esc(FB.T(
-          '{count} semantic bindings saved. Number keys remain positional in dialogs.', {
+          'Saved shortcuts: {count}. In dialogs the number keys always choose by position.', {
             count:bindingCount
           })) + '</span></button>';
     }
@@ -36448,7 +36465,7 @@ window.FB = window.FB || {};
       Number(campaign.ended && campaign.ended.year) -
       Number(campaign.started && campaign.started.year));
     return '<div class="chronicle-viewer-summary">' +
-      '<div><b>' + esc(campaign.dynasty || FB.T('Unknown house')) +
+      '<div><b>' + esc(SH.houseTitle(campaign.dynasty) || FB.T('Unknown house')) +
       '</b><span>' + esc(FB.T('House')) + '</span></div>' +
       '<div><b>' + years + '</b><span>' + esc(FB.T('Years')) + '</span></div>' +
       '<div><b>' + (campaign.generations || data.heads.length || 1) +
@@ -36597,9 +36614,7 @@ window.FB = window.FB || {};
       (chronicleViewer.page >= pages - 1 ? ' disabled' : '') + '>' + esc(FB.T('Next')) +
       '</button></div></section><div class="gm-footer"><button type="button" class="btn" id="chronicle-back">' +
       esc(FB.T('Back')) + '</button></div>';
-    openModal(FB.T('Chronicle of {dynasty}', {
-      dynasty:data.campaign.dynasty || FB.T('your line')
-    }), h, {
+    openModal(SH.chronicleTitle(data.campaign.dynasty), h, {
       historyView:!replace,
       replaceView:!!replace,
       modalClass:'fullsheet-modal chronicle-viewer-modal',
@@ -36681,7 +36696,7 @@ window.FB = window.FB || {};
       h += '<button class="actionbtn" id="chronicle-open-recent">' +
         esc(FB.T('Open recent Chronicle')) + '<span class="adesc">' +
         esc(FB.T('{dynasty} · {start}–{end} · {count} entries', {
-          dynasty:recent.campaign.dynasty || FB.T('Unknown house'),
+          dynasty:SH.houseTitle(recent.campaign.dynasty) || FB.T('Unknown house'),
           start:recent.campaign.started.year,
           end:recent.campaign.ended.year,
           count:recent.entries.length

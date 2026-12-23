@@ -360,6 +360,13 @@ Keys, ranges and shapes: docs/MODDING.md (Economy as data). Technology impact: n
 
 ## Presentation
 
+### Council seats
+
+Every surface names a seat through `councilSeatName` and `councilSeatIcon`. The great
+offices use their declared name and icon. A seat of a magnate court belongs to a landed
+interest, so it carries that interest's name, and a seat without an icon shows 🏛. A raw
+seat id never reaches the player.
+
 ### Royal laws & policy
 
 Royal laws & policy shows one `SH.foldHtml` row per level under its policy's

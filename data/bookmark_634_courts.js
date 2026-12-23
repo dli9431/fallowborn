@@ -129,9 +129,9 @@ FBDATA.bookmarkRevisionContent_634_courts = {
       negotiationCost:8,defaultTerms:{revenue:0.75,levy:0.7},minimumRevenue:0.55,minimumLevy:0.4,
       refusalSupport:-20,enforcementSupportCost:8,
       interests:[
-        {id:'provincial_a',name:'Generated Caspian household',dynasty:'Caspian Hearth',actorId:'sasanian_magnate_a_634',
+        {id:'provincial_a',name:'Caspian household',dynasty:'Caspian Hearth',actorId:'sasanian_magnate_a_634',
           provinceId:'qazvin',officeId:'hereditary_interest',weight:3,minimumMartial:0,maximumRevenue:0.8,maximumLevy:0.8},
-        {id:'provincial_b',name:'Generated Spahan household',dynasty:'Spahan Orchard',actorId:'sasanian_magnate_b_634',
+        {id:'provincial_b',name:'Spahan household',dynasty:'Spahan Orchard',actorId:'sasanian_magnate_b_634',
           provinceId:'isfahan',officeId:'hereditary_interest',weight:2,minimumMartial:0,maximumRevenue:0.75,maximumLevy:0.7}]}
   }
 };

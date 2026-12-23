@@ -12,6 +12,7 @@ window.FB = window.FB || {};
   const actionLabel = SH.actionLabel;
   const allianceText = SH.allianceText;
   const countyCountText = SH.countyCountText;
+  const ofCountiesText = SH.ofCountiesText;
   const countyLandmarkRecords = SH.countyLandmarkRecords;
   const countyProjectPolicyEffectText = SH.countyProjectPolicyEffectText;
   const cultureName = SH.cultureName;
@@ -1307,7 +1308,7 @@ window.FB = window.FB || {};
       '<progress max="100" value="' + status.percent + '" aria-label="' +
       esc(FB.T('Siege progress')) + '"></progress> ' + status.percent + '%</div><div>' +
       (status.blocker === 'occupied' ? '' :
-        esc(FB.T('Next seasonal check in {days} days', { days:status.days })) + ' · ') +
+        esc(FB.T('Next seasonal check in {time}', { time:SH.dayCountText(s, status.days) })) + ' · ') +
       esc(blocker) + '</div>' + objectives;
   }
 
@@ -1315,12 +1316,12 @@ window.FB = window.FB || {};
     const preview = FB.playerMusterPreview && FB.playerMusterPreview(s);
     if (!preview) return '';
     const parts = [];
-    if (preview.days) parts.push(FB.T('Primary host ready in {days} days', { days:preview.days }));
+    if (preview.days) parts.push(FB.T('Primary host ready in {time}', { time:SH.dayCountText(s, preview.days) }));
     const detach = FB.musterDelay(s, 'player', true);
-    if (detach) parts.push(FB.T('Detachment ready in {days} days', { days:detach }));
+    if (detach) parts.push(FB.T('Detachment ready in {time}', { time:SH.dayCountText(s, detach) }));
     if (!preview.territory.rally) parts.push(FB.T('Recruitment blocked: no eligible rally county.'));
     else if (preview.territory.blocked.length) parts.push(FB.T(
-      '{count} counties cannot recruit while besieged or occupied.', { count:preview.territory.blocked.length }));
+      '{counties} cannot recruit while besieged or occupied.', { counties:countyCountText(s, preview.territory.blocked.length) }));
     return parts.join(' · ');
   }
 
@@ -3897,9 +3898,7 @@ window.FB = window.FB || {};
 
       h += kv('Rank', esc(FB.styledTitle(s))) +
         kv('Seat', esc(seat ? FB.L(seat.name) : FB.T('None'))) +
-        kv('Held directly', esc(FB.T('{held} of {cap} counties', {
-          held:direct.length, cap:cap
-        }))) +
+        kv('Held directly', esc(ofCountiesText(s, direct.length, cap))) +
         kv('Realm-wide territory', esc(countyCountText(s, realm.length))) +
         kv('Direct {term:vassal.other}', esc(String(vassals.length))) +
         kv('Seasonal tax', esc(FB.T('about {money:gold}', {
@@ -7882,19 +7881,7 @@ window.FB = window.FB || {};
     }
   };
 
-  /* "{have} of {total} counties/kingdoms" fragments — the noun agrees with the
-     whole through a complete-phrase plural selector, never a spliced suffix
-     (docs/designs/i18n.md); modelled on countyCountText above */
-  function ofCountiesText(s, have, total) {
-    return FB.renderMessage(FB.msg('fx.ui.of_total_counties', {
-      forms: {
-        select: 'plural', param: 'total', cases: {
-          one: '{have} of {total} county',
-          other: '{have} of {total} counties'
-        }
-      }
-    }, { have: have, total: total }), { state: s, viewer: s.player.charId });
-  }
+  /* The kingdom twin of the shared ofCountiesText. */
   function ofKingdomsText(s, have, total) {
     return FB.renderMessage(FB.msg('fx.ui.of_total_kingdoms', {
       forms: {
@@ -9656,7 +9643,7 @@ window.FB = window.FB || {};
     const audienceKey = [prefs.newsFamily !== false, prefs.newsRealm !== false, prefs.newsAll === true].join('|');
     const header = '<div class="panelh">' + esc(FB.game && FB.game.observe
       ? FB.T('Chronicle of the realms')
-      : FB.T('Chronicle of {dynasty}', { dynasty: s.chars[s.player.charId].dyn || FB.T('your line') })) +
+      : SH.chronicleTitle(s.chars[s.player.charId].dyn)) +
       '</div>';
     const box = $('tab-log');
     let missingEnglish = false;

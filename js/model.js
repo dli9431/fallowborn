@@ -2468,6 +2468,12 @@ window.FB = window.FB || {};
       default: return 'of ' + provinceName;
     }
   };
+  /* The place in a house name made from one ("of London"), else ''. A sentence
+     that names such a house has its own wording: the House of London. */
+  FB.housePlace = function (dyn) {
+    const match = /^of\s+(\S.*)$/i.exec(dyn || '');
+    return match ? match[1] : '';
+  };
 
   /* House names allow letters of any script, spaces, hyphens, and
      apostrophes. The blacklist rejects digits, ASCII punctuation and
@@ -2556,7 +2562,7 @@ window.FB = window.FB || {};
     FB.touchFamily();
     FB.news(state, FB.msg('news.house.renamed',
       '👑 The house of {old} is henceforth known as {dynasty}.',
-      { old:oldDyn, dynasty:nm }));
+      { old:FB.housePlace(oldDyn) || oldDyn, dynasty:nm }));
     return { ok:true, name:nm, old:oldDyn };
   };
 

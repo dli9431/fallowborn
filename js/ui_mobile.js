@@ -868,13 +868,14 @@
           {access:FB.T('The host must be halted near this county.'),partner:FB.T('This court cannot hire the host now.')});
         };
       };
-      var extractionAction=function (key,label,forms,detail,confirm) {
-        addProposal(key,FB.T('Propose {operation} to members',{operation:label}),'extraction',null,detail,
+      var extractionAction=function (key,label,proposal,forms,detail,confirm) {
+        addProposal(key,proposal,'extraction',null,detail,
           {form:forms(true),confirm:function (v,t) {return FB.T('Propose to members: {action}',{action:confirm(v,t)});}});
         add(key,label,'extract',null,detail,{form:forms(false),confirm:confirm});
       };
       if (extraction.demand) extraction.demand.kinds.forEach(function (kind) {
         extractionAction(WAR,kind==='tribute' ? FB.T('Demand tribute') : FB.T('Demand a protection payment'),
+          kind==='tribute' ? FB.T('Propose to demand tribute') : FB.T('Propose to demand a protection payment'),
           extractionForm(kind==='tribute' ? 'demand-tribute' : 'demand-protection',WAR,'demand',kind),
           FB.T('The outside treasury pays once if its ruler accepts. A halted nearby host backs a declared raid threat. Refusal ends the offer without war. Member assent and the outside decision are separate.'),
           function (v,t) {
@@ -882,11 +883,11 @@
               FB.T('Demand a protection payment from {realm}',{realm:realmName(s,s.holder[t.countyId])});
           });
       });
-      if (extraction.raid) extractionAction(WAR,FB.T('Raid the selected county'),extractionForm('raid-target',WAR,'raid',null),
+      if (extraction.raid) extractionAction(WAR,FB.T('Raid the selected county'),FB.T('Propose a raid on the selected county'),extractionForm('raid-target',WAR,'raid',null),
         FB.T('A halted host at camp makes a local sortie. Existing defenders and forts determine fighter losses; a rout retains ordinary following losses. Only actual holder coin and market food transfer. No claim, occupation or settlement is created.'),
         function (v,t) {return FB.T('Raid {place}',{place:county(t.countyId)});});
       if (extraction.hire) extraction.hire.templateIds.forEach(function (id,index) {
-        extractionAction(AGR,FB.T('Offer the host for paid service'),extractionForm('hire-partner'+(index ? '-'+index : ''),AGR,'hire',id),
+        extractionAction(AGR,FB.T('Offer the host for paid service'),FB.T('Propose to offer the host for paid service'),extractionForm('hire-partner'+(index ? '-'+index : ''),AGR,'hire',id),
           FB.T('Members approve this host and the stated pay and term. The ordinary service contract requires the paying court’s separate consent and real funds. No land is promised.'),
           function (v,t) {return FB.T('Offer the host to {realm}',{realm:realmName(s,t.partnerId)});});
       });
@@ -1021,6 +1022,8 @@
     return null;
   }
   function entries(model,key) {return model.actions.filter(function (e) {return e.sheet===key && !e.omitted;});}
+  // The sheet says once that proposing costs nothing, so its rows need not.
+  function freeProposal(e) {return e.action==='propose' && e.review.review.allowed && !e.review.review.cost;}
   function cardHtml(s,rid,e) {
     var q=e.review.review, note, details;
     if (e.holy) {
@@ -1040,6 +1043,7 @@
         FB.T('Public coin: {money:cost}; food consumed: {food}. Review member support.',{cost:q.cost || 0,food:q.distribution.food}) :
         accessTerms.kind==='access' ? FB.T('On acceptance: {money:price}; capacity {capacity}; term {days} days. No payment now.',
           {price:accessTerms.price,capacity:accessTerms.capacity,days:accessTerms.duration}) :
+        freeProposal(e) ? '' :
         FB.T('Immediate cost: {money:cost}. Review before committing.',{cost:q.cost || 0}) : reason(q.reason);
       if (!q.allowed && q.round) note+=' '+FB.T('Travel: {days} days; food surcharge: {food}.',{days:q.round.days,food:q.round.food});
       // A relief answer costs Standing or the captain's loyalty, never coin.
@@ -1361,6 +1365,7 @@
       var part=sheetFacts(s,rid,model,key);
       title=sheetTitle(model,key);details=part.details || '';commander=part.commander || null;
       body=(part.facts ? SH.reviewFactsCard('',part.facts) : '')+(part.cards || '')+
+        (open.some(freeProposal) ? '<p class="mobile-proposal-note">'+esc(FB.T('The members vote on each proposal. Proposing is free.'))+'</p>' : '')+
         (open.length ? SH.reviewActionsHtml(open.map(function (e) {return cardHtml(s,rid,e);}).join('')) :
           listed.length ? '<p class="mobile-none-available">'+esc(FB.T('No action is available now.'))+'</p>' : '')+
         (blocked.length ? '<section class="mobile-blocked"><button type="button" class="large-list-section-toggle" id="mobile-blocked-toggle" '+

@@ -509,6 +509,9 @@ window.FB = window.FB || {};
     return FB.councilSeatDescription
       ? FB.councilSeatDescription(FB.state, id) : '';
   }
+  function councilSeatIcon(id) {
+    return FB.councilSeatIcon ? FB.councilSeatIcon(FB.state, id) : '🏛';
+  }
   const TERRAIN_NAMES = {
     farmland: 'farmland', forest: 'forest', hills: 'hills', mountains: 'mountains',
     desert: 'desert', steppe: 'steppe', marsh: 'marsh', tundra: 'tundra'
@@ -518,10 +521,17 @@ window.FB = window.FB || {};
     return FB.renderKey('terrain.' + id + '.default', { text: source }, {});
   }
   FB.terrainName = terrainName;
+  /* Village, town and city keep their long-standing catalogue keys. Any other
+     kind is named by its own data row, and a kind without one is a village. */
+  const SETTLEMENT_NAMES = { village:'Village', town:'Town', city:'City' };
   function settlementKindName(id) {
-    const source = id === 'city' ? 'city' : (id === 'town' ? 'town' : 'village');
-    return FB.renderKey('settlement.' + source + '.default', { text: source }, {});
+    const own = !Object.prototype.hasOwnProperty.call(SETTLEMENT_NAMES, id) &&
+      FB.settlementKinds.name(FB.state, id);
+    if (own) return own;
+    const source = id === 'city' || id === 'town' ? id : 'village';
+    return FB.renderKey('settlement.' + source + '.default', { text:SETTLEMENT_NAMES[source] }, {});
   }
+  function settlementKindIcon(id) { return FB.settlementKinds.icon(id); }
   function rarityName(id) {
     const source = id === 'legendary' ? 'legendary' :
       (id === 'famed' ? 'famed' : (id === 'fine' ? 'fine' : 'common'));
@@ -555,6 +565,70 @@ window.FB = window.FB || {};
         select: 'plural', param: 'count', cases: {
           one: '{count} county',
           other: '{count} counties'
+        }
+      }
+    }, { count: Math.round(Number(count) || 0) }), { state: s, viewer: s.player.charId });
+  }
+  /* "{have} of {total} counties" fragments: the noun agrees with the whole
+     through a complete-phrase plural selector, never a spliced suffix
+     (docs/designs/i18n.md) */
+  function ofCountiesText(s, have, total) {
+    return FB.renderMessage(FB.msg('fx.ui.of_total_counties', {
+      forms: {
+        select: 'plural', param: 'total', cases: {
+          one: '{have} of {total} county',
+          other: '{have} of {total} counties'
+        }
+      }
+    }, { have: have, total: total }), { state: s, viewer: s.player.charId });
+  }
+  function plotCountText(s, count) {
+    return FB.renderMessage(FB.msg('fx.ui.plots', {
+      forms: {
+        select: 'plural', param: 'count', cases: {
+          one: '{count} plot',
+          other: '{count} plots'
+        }
+      }
+    }, { count: Math.round(Number(count) || 0) }), { state: s, viewer: s.player.charId });
+  }
+  function rulerCountText(s, count) {
+    return FB.renderMessage(FB.msg('fx.ui.rulers', {
+      forms: {
+        select: 'plural', param: 'count', cases: {
+          one: '{count} ruler',
+          other: '{count} rulers'
+        }
+      }
+    }, { count: Math.round(Number(count) || 0) }), { state: s, viewer: s.player.charId });
+  }
+  function yearCountText(s, count) {
+    return FB.renderMessage(FB.msg('fx.ui.years', {
+      forms: {
+        select: 'plural', param: 'count', cases: {
+          one: '{count} year',
+          other: '{count} years'
+        }
+      }
+    }, { count: Number(count) || 0 }), { state: s, viewer: s.player.charId });
+  }
+  /* A house named after a place reads "House of London" on its own; any
+     other house name stands as it is. */
+  function houseTitle(dyn) {
+    const place = FB.housePlace(dyn);
+    return place ? FB.T('House of {place}', { place:place }) : dyn || '';
+  }
+  function chronicleTitle(dyn) {
+    const place = FB.housePlace(dyn);
+    return place ? FB.T('Chronicle of the House of {place}', { place:place })
+      : FB.T('Chronicle of {dynasty}', { dynasty:dyn || FB.T('your line') });
+  }
+  function dayCountText(s, count) {
+    return FB.renderMessage(FB.msg('fx.ui.days', {
+      forms: {
+        select: 'plural', param: 'count', cases: {
+          one: '{count} day',
+          other: '{count} days'
         }
       }
     }, { count: Math.round(Number(count) || 0) }), { state: s, viewer: s.player.charId });
@@ -747,7 +821,7 @@ window.FB = window.FB || {};
       ? FB.T('{realm} is at war with {opponents}.', {
         realm:name, opponents:opponents
       })
-      : FB.T('{realm} is at war with an unrecorded opponent.', { realm:name });
+      : FB.T('{realm} is at war.', { realm:name });
   };
   FB.warStatusLinkHtml = function (s, rid) {
     const realmId = warStatusRealmId(s, rid);
@@ -766,7 +840,7 @@ window.FB = window.FB || {};
       ? FB.T('{realm} is at war with {opponents}.', {
         realm:realmToken, opponents:opponentTokens.join(', ')
       })
-      : FB.T('{realm} is at war with an unrecorded opponent.', {
+      : FB.T('{realm} is at war.', {
         realm:realmToken
       });
     let html = esc(text);
@@ -5625,6 +5699,15 @@ window.FB = window.FB || {};
   SH.settlementDevelopmentText = settlementDevelopmentText;
   SH.settlementChangeName = settlementChangeName;
   SH.settlementKindName = settlementKindName;
+  SH.settlementKindIcon = settlementKindIcon;
+  SH.councilSeatIcon = councilSeatIcon;
+  SH.houseTitle = houseTitle;
+  SH.chronicleTitle = chronicleTitle;
+  SH.dayCountText = dayCountText;
+  SH.plotCountText = plotCountText;
+  SH.rulerCountText = rulerCountText;
+  SH.yearCountText = yearCountText;
+  SH.ofCountiesText = ofCountiesText;
   SH.signedNumber = signedNumber;
   SH.socialAttentionSummary = socialAttentionSummary;
   SH.standingBand = standingBand;

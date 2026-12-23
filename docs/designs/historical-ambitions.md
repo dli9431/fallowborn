@@ -188,6 +188,9 @@ evaluated only on opening/refresh and activation; no background readiness badge
 is maintained. Descriptions and satisfied prerequisite checks use shared card
 disclosures; county progress and unmet requirements remain visible. Title details
 explain deadline and bonus-scope rules. Expanded disclosures survive completion.
+The title and the recognition cost are fact rows on the card, as are the amount paid and
+the title on the success sheet. Bonus shares are whole percentages and their length is
+given in years.
 
 Declared requirements are ordinary checklist lines: unmet ones stay on the card
 and every one is listed in the disclosure. Each further reward is shown on the

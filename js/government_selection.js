@@ -119,7 +119,7 @@
       FB.T('Payment on confirmation: {money:cost}.',{cost:r.cost || 0}),
       FB.T('Only the current principal can give or withhold its own assent. Admission and designation do not install a ruler or grant land.')];
     if (offer) lines.push(FB.T('Military service: {levy}%; public revenue: {revenue}%.',{
-      levy:offer.levy * 100,revenue:offer.revenue * 100}));
+      levy:Math.round(offer.levy * 100),revenue:Math.round(offer.revenue * 100)}));
     if (q.principalId) lines.push(FB.T('Principal: {person}.',{
       person:s.chars[q.principalId] ? FB.fullName(s.chars[q.principalId]) : FB.T('Unavailable person')}));
     if (r.cost) {

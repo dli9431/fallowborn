@@ -315,6 +315,11 @@ Fresh 1204 papal government uses ecclesiastical_principality and the existing 11
 
 ## Presentation
 
+A date never enables `papacy` in its own `systems.enable`: the Catholic faith enables the
+system for its believers, so a court of another faith at the same date shows no papal deed
+or rule. The holy war call list offers a playing Pope only the faiths under the office the
+Pope holds.
+
 The Papacy deed opens `fullsheet-modal papacy-modal`. Claimant, recognition, authority,
 College size, election phase, ballot number, and investiture effects remain visible;
 patronage, election law, outside assent, enclosure, tactic explanations, elector metadata,

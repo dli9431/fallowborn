@@ -800,6 +800,7 @@ the kind id:
 | Field | Meaning |
 |---|---|
 | `name` | Display name, routed through `FB.dataText` (`FB.settlementKinds.name(state, kind)`) |
+| `icon` | Symbol shown before the settlement's name (`FB.settlementKinds.icon(kind)`); a row without one shows the symbol of its rank |
 | `rank` | 0, 1 or 2: the tier the map marker, settlement taxes, lordships and population read (village 0, town 1, city 2) |
 | `promote` | Ordered `{ to, dev, slot }` steps: the site in slot `slot` (any slot when left out) becomes kind `to`, of higher rank, at development `dev` |
 | `decline` | Ordered `{ to, below, devastated, warDays }` steps: the site becomes kind `to`, of lower rank, while every condition given holds |
@@ -1006,7 +1007,7 @@ Place names, lists the other fields of the row.)
 
 Period presentation uses the existing map markers, crest canvases and purse displays. The map's fixed-size art cache includes style data; retained topbar and player-host crests include the era's emblem style. House identity, names, shape-coded settlement kinds, hit targets and keyboard/mobile flows stay the same. Purse accessible labels use the resolved localized currency label and the normal long money formatter. The title shell always retains the game's own heraldic crest.
 
-Settlement kinds add no new surface. The map draws a site of any kind with the village, town or city marker of its rank. Settlement lists keep their village, town and city icons, and an added kind shows the village icon. The development line names promotions with its existing phrases.
+Settlement kinds add no new surface. The map draws a site of any kind with the village, town or city marker of its rank. Settlement lists, headings, market pickers and search show each kind's own icon and name through `SH.settlementKindIcon` and `SH.settlementKindName`; a kind without an icon shows the village, town or city icon of its rank. The development line names promotions with its existing phrases.
 
 County details and Governance's direct-county rows show Popular support beside its
 tax/levy multiplier. This is the support contribution, not the final tax or levy:

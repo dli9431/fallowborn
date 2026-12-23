@@ -337,7 +337,7 @@
       var lines = FB.officeEventReviews.details(s,a,q);
       lines.push(a.action === 'repay' ?
         FB.T('Repayment transfers the exact arrears from your available purse to the original court once. It does not reaffirm a contested appointment.') :
-        FB.T('Remit {percent}% of the remaining public receipts. Later withholding creates recoverable personal arrears; this review recruits no men.',{percent:a.remittance*100}));
+        FB.T('Remit {percent}% of the remaining public receipts. Later withholding creates recoverable personal arrears; this review recruits no men.',{percent:Math.round(a.remittance * 100)}));
       return lines;
     },
     report:function (s,a,q) {

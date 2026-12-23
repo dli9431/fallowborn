@@ -220,9 +220,9 @@
       kv(FB.T('Dispute'),r && r.adjudicated ? FB.T('The competent temporal court composed the recorded rent.') :
         r && r.status === 'settled' && r.disputed ? FB.T('The parties composed the disputed rent by agreement.') :
         r && r.disputed ? FB.T('The possessor contests the asserted evidence. A temporal hearing is required for an imposed composition.') : FB.T('No objection recorded')) +
-      kv(FB.T('Ordinary rent'),FB.T('{share}% of this holding’s ordinary tax and toll base each season', { share:snap.baselineShare * 100 })) +
+      kv(FB.T('Ordinary rent'),FB.T('{share}% of this holding’s ordinary tax and toll base each season', { share:Math.round(snap.baselineShare * 100) })) +
       kv(FB.T('Negotiated rent'),FB.T('{share}% each season for {seasons} seasons, beginning next season', {
-        share:snap.offeredShare * 100, seasons:p.termSeasons })) +
+        share:Math.round(snap.offeredShare * 100), seasons:p.termSeasons })) +
       kv(FB.T('Alternative compensation'),FB.T('{money:amount} once, replacing rent for {seasons} seasons beginning next season', {
         amount:p.compensation, seasons:p.termSeasons })) +
       kv(FB.T('Payer'),FB.T('The current possessor’s private household or barony account')) +
@@ -231,7 +231,7 @@
       kv(FB.T('Receiving account'),FB.T('The see’s public treasury; the bishop’s private purse receives nothing')) +
       kv(FB.T('Review and court fees'),FB.T('No fee; no arrears are asserted'));
     if (t) facts += kv(FB.T('Proposed immediate transfer'),FB.money(t.cost,s)) +
-      kv(FB.T('Proposed seasonal rent'),FB.T('{share}% of the same rent base', { share:t.share * 100 })) +
+      kv(FB.T('Proposed seasonal rent'),FB.T('{share}% of the same rent base', { share:Math.round(t.share * 100) })) +
       (r.status === 'proposed' ? kv(FB.T('Offer expires'),FB.T('In {days} days', { days:Math.max(0,t.offeredTurn + p.offerDays - s.turn) })) :
         kv(FB.T('Term remaining'),FB.T('{seasons} seasons', { seasons:Math.max(0,t.endSeason - Math.max(t.startSeason,Math.floor(s.turn / 90))) })));
     return SH.reviewFactsCard(FB.T('Exact rent and accounts'),facts);
@@ -467,7 +467,7 @@
       (r && r.offer ? kv(FB.T('Governing fee terms'),r.offer.feeRuleId ? FB.T('The ceiling in effect when offered') :
         FB.T('The customary rate in effect when offered')) : '') +
       kv(t ? r.paid ? FB.T('Compensation paid') : FB.T('Compensation in the offer') : FB.T('Settlement compensation'),
-        t ? FB.money(t.amount,s) : FB.T('{share}% of available private funds, capped at {money:cap}',{share:p.settlementShare * 100,cap:p.settlementMax})) +
+        t ? FB.money(t.amount,s) : FB.T('{share}% of available private funds, capped at {money:cap}',{share:Math.round(p.settlementShare * 100),cap:p.settlementMax})) +
       kv(FB.T('Settlement recipient'),recipient(s,p,snap)) +
       kv(FB.T('Bishop’s private purse'),FB.T('Receives nothing')) +
       kv(FB.T('Selected property'),a ? site ? site.name : FB.world.byId[a.provinceId].name : FB.T('No asset selected; confiscation unavailable')) +

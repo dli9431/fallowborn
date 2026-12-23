@@ -7373,7 +7373,7 @@ window.FB = window.FB || {};
     const owner = tenure && FB.colonatePossessor(state);
     out.owner = owner;
     if (!tenure || !me || me.dead || p.dead) out.reason = FB.T('No living bound estate household can take this route.');
-    else if (!routeDef) out.reason = FB.T('Unknown release route.');
+    else if (!routeDef) out.reason = FB.T('A registered estate household cannot use this way to freedom.');
     else if (!FB.riseFreedom.offered(state, route)) out.reason = FB.riseFreedom.refusal();
     else if (p.travel || p.provinceId !== tenure.provinceId ||
         (p.homeSettlement || 0) !== tenure.settlement) out.reason = FB.T('Return to the registered estate home.');
