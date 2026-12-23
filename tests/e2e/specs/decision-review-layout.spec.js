@@ -19,6 +19,26 @@ test.beforeEach(async function ({ page }, testInfo) {
   await page.evaluate(function () { FB.game.setPaused(true); });
 });
 
+test('action cards never touch, inside or outside the shared stack', async function ({ page }) {
+  const gaps = await page.evaluate(function () {
+    const S = FB.ui._shared;
+    function card(id) { return S.reviewActionCardHtml({ id:id, label:'Review ' + id, note:'Ready' }); }
+    FB.ui.openModal('Action card spacing',
+      '<section class="governance-card review-fact-card">' + S.kv('Status', 'Ready') + card('a') + card('b') +
+        '<button type="button" class="actionbtn" id="c">Refuse</button>' + card('d') + '</section>' +
+      '<div class="gm-list">' + card('e') + card('f') + '</div>' +
+      '<div id="stack">' + S.reviewActionsHtml(card('g') + card('h')) + '</div>');
+    function box(id) {
+      const node = document.getElementById(id);
+      return (node.closest('.modal-action-card') || node).getBoundingClientRect();
+    }
+    return [['a', 'b'], ['b', 'c'], ['c', 'd'], ['e', 'f'], ['g', 'h']].map(function (pair) {
+      return Math.round(box(pair[1]).top - box(pair[0]).bottom);
+    });
+  });
+  expect(gaps).toEqual([8, 8, 8, 8, 8]);
+});
+
 test('journey review shows terms as rows and keeps travel rules behind Details', async function ({ page }) {
   await page.evaluate(function () {
     const s = FB.state;

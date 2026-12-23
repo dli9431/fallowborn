@@ -37,7 +37,7 @@ Label/value rows: SH.kv(label, valueHtml) translates its label; SH.rawKv(label, 
 
 Person rows: SH.reviewPersonHtml(person, role, id) renders a portrait row (a button that opens the character sheet when given an id); SH.reviewPeopleHtml(rows) wraps several. Assignment pickers use UI.personAssignmentCard(opts). Panels use the character row and UI.charCardHtml. UI.openModal paints the portraits of reviewPersonHtml rows itself. Paint every other portrait after insertion with FB.faceTag and FB.paintFaces.
 
-Action cards: SH.reviewActionCardHtml(opts) renders one full-width action card with its short cost, state or first blocker on the face and its audit in Details; SH.reviewActionsHtml(cards) groups them in .modal-body-actions. A disabled card stays focusable and carries its Details, which is the required cost-disclosure wrapper.
+Action cards: SH.reviewActionCardHtml(opts) renders one full-width action card with its short cost, state or first blocker on the face and its audit in Details; SH.reviewActionsHtml(cards) groups them in .modal-body-actions. Cards placed directly in a sheet or fact card keep the same 8px gap from each other through css/style.css, so add no local margins. A disabled card stays focusable and carries its Details, which is the required cost-disclosure wrapper.
 
 Interaction cards: UI.interactionCardHtml(model), SH.wireInteractionCard(model, handler) and UI.interactionActionRow for character and realm interactions. An interaction row is a native button with a stable id; its face shows only the primary label (and the desktop key hint), an unavailable row shows its blocking reason, and activation routes to a confirmation that revalidates.
 

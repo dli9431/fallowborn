@@ -6778,6 +6778,14 @@ div.review-person, .review-static-row {
 .review-actions { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 0; }
 .review-actions + .panelh, .review-fact-card + .panelh { margin-top: 16px; }
 .review-actions .actionbtn canvas { vertical-align: middle; }
+/* Action cards placed straight in a sheet or fact card, outside the spaced
+   .modal-body-actions stack, keep the same gap from what precedes them. */
+.modal-action-card + .modal-action-card, .modal-action-card + .actionbtn,
+.actionbtn + .modal-action-card, .review-actions + .modal-action-card,
+.review-person + .modal-action-card { margin-top: 8px; }
+.kv + .modal-action-card { margin-top: 12px; }
+.gm-list > .modal-action-card:last-child { margin-bottom: 8px; }
+.modal-body-actions > .modal-action-card, .modal-body-actions > .modal-action-card + .actionbtn { margin-top: 0; }
 .adesc.review-note-warn { color: var(--ui-warning-color); }
 /* The ecclesiastical sheet leads with its actions. The office card follows and
    the legal terms sit behind one section toggle. */
