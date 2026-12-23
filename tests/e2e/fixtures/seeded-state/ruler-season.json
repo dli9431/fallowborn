@@ -1,10 +1,10 @@
 {
   "867": {
     "label": "season", "turn": 361, "date": { "year": 868, "season": 0, "day": 2 },
-    "rng": 1963192150, "uid": 88, "hosts": 5, "aiHosts": 4, "wars": 3, "armiesFnv": 2425669520,
+    "rng": 1963192150, "uid": 88, "hosts": 5, "aiHosts": 4, "wars": 3, "armiesFnv": 2478571283,
     "slices": {
-      "market": 1643744218, "armies": 4257326363, "armyLogistics": 2070621203,
-      "treasuryAccounting": 122832441, "council": 3448930103, "realms": 4049911964,
+      "market": 1018597092, "armies": 3548499590, "armyLogistics": 445582873,
+      "treasuryAccounting": 122832441, "council": 3448930103, "realms": 1747113317,
       "player": 3211618019, "fiscalCrisis": 2759407169, "chars": 2185605022,
       "owner": 333448592, "dev": 3846711632
     },
@@ -16,16 +16,16 @@
     },
     "passes": [["day", 350], ["day", 351], ["day", 352], ["day", 353], ["day", 354], ["day", 355],
       ["day", 356], ["day", 357], ["day", 358], ["day", 359], ["season", 360], ["day", 361]],
-    "stateBytes": 2505291,
-    "sha256": "1fe3929897863d4b3a3e0fe4454cc9715569893fc4ca836cb29e8238e9d8b608"
+    "stateBytes": 2505290,
+    "sha256": "4263874f56296741503232bd0ea10fc153e3a55c7793ce3073bc054144283b30"
   },
   "1066": {
     "label": "season", "turn": 361, "date": { "year": 1067, "season": 0, "day": 2 },
-    "rng": 962861898, "uid": 65, "hosts": 6, "aiHosts": 5, "wars": 4, "armiesFnv": 3550411331,
+    "rng": 331026228, "uid": 65, "hosts": 6, "aiHosts": 5, "wars": 4, "armiesFnv": 3550411331,
     "slices": {
-      "market": 600146748, "armies": 2513111564, "armyLogistics": 3048883436,
-      "treasuryAccounting": 1788241966, "council": 1996966820, "realms": 1860831243,
-      "player": 3011606134, "fiscalCrisis": 634287013, "chars": 636451702,
+      "market": 3239150664, "armies": 2960284227, "armyLogistics": 2300532794,
+      "treasuryAccounting": 1788241966, "council": 1996966820, "realms": 3730803631,
+      "player": 3011606134, "fiscalCrisis": 634287013, "chars": 3656207111,
       "owner": 3793793656, "dev": 303307329
     },
     "facts": {
@@ -35,7 +35,7 @@
     },
     "passes": [["day", 350], ["day", 351], ["day", 352], ["day", 353], ["day", 354], ["day", 355],
       ["day", 356], ["day", 357], ["day", 358], ["day", 359], ["season", 360], ["day", 361]],
-    "stateBytes": 2764109,
-    "sha256": "43ed8f3e11d3a79325460e66ed81a27f0f60deea3b9597465c9dffbc064e8c29"
+    "stateBytes": 2764468,
+    "sha256": "7836c0da20ed89e924028ae6983098e39cb7d977168594284d71402e38ae432b"
   }
 }
