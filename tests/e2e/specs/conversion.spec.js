@@ -457,6 +457,28 @@ test('gates culture adoption on prestige/piety, scales by culture distance, and 
   expect(result.newsKey).toBe('news.action.adopt_culture');
 });
 
+test('the culture deed gives the price it lacks, not the custom one culture still needs', async function ({ page }) {
+  const result = await page.evaluate(function () {
+    const state = FB.state, player = state.player, me = state.chars[player.charId];
+    me.culture = 'frankish';
+    me.born = state.date.year - 35;
+    player.prestige = 5;
+    player.piety = 0;
+    const custom = 'Encounter followers of maternal marriage before adopting this culture.';
+    const one = FB.conversionStatus(state, 'culture', 'nubian', 'self');
+    const open = FB.instantStatus(state, 'adopt_culture');
+    // With no other culture left, that one culture's reason is the deed's.
+    const all = FB.cultureIds;
+    FB.cultureIds = function () { return ['frankish', 'nubian']; };
+    let only;
+    try { only = FB.instantStatus(state, 'adopt_culture'); } finally { FB.cultureIds = all; }
+    return { sources:FB.maternalCustomSources(state).length, one:one.reason === custom, can:open.can,
+      reason:open.reason, only:only.reason === custom };
+  });
+  expect(result).toEqual({ sources:0, one:true, can:false,
+    reason:'Requires 120 prestige; currently 5.', only:true });
+});
+
 test('soft gates conversion to encountered traditions and unlocks via gameplay interactions',
   async function ({ page }) {
   const result = await page.evaluate(function () {

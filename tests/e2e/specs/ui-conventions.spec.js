@@ -178,6 +178,66 @@ test('phone sheets show whole labels, spaced choices and full touch targets, and
     })).toBe(true);
   });
 
+test('action buttons fill their row until the details button joins them, and sheet text keeps clear of buttons',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+    await page.evaluate(function () {
+      FB.game.setPaused(true);
+      FB.ui.showTab('actions');
+    });
+    // The room right of each visible main button, and how many ? buttons show beside them.
+    function rows(selector) {
+      return page.locator(selector).evaluateAll(function (nodes) {
+        const seen = nodes.filter(function (node) { return node.offsetWidth; });
+        return { count:seen.length, info:seen.filter(function (node) {
+          const info = node.querySelector('.settcard-info');
+          return info && info.offsetWidth;
+        }).length, room:Math.max.apply(null, seen.map(function (node) {
+          const style = getComputedStyle(node), button = node.querySelector('.actionbtn');
+          return Math.round(node.getBoundingClientRect().right - parseFloat(style.paddingRight) -
+            parseFloat(style.borderRightWidth) - button.getBoundingClientRect().right);
+        })) };
+      });
+    }
+    function openSheet() {
+      return page.evaluate(function () {
+        const S = FB.ui._shared, button = '<button type="button" class="btn">Go</button>';
+        FB.ui.openModal('Sheet spacing', '<div class="gm-body-text">Text</div>' + button +
+          '<p>Text</p>' + button + S.kv('Fact', 'Value') + button + S.kv('Fact', 'Value') + '<div class="gm-list">' +
+          S.reviewActionCardHtml({ id:'spaced', label:'Review', note:'Ready', details:'<p>More</p>' }) + '</div>' +
+          S.kv('Fact', 'Value') + '<input type="text">' + button);
+      });
+    }
+    await page.setViewportSize({ width:1280, height:850 });
+    const wide = await rows('#tab-actions .deed-entry');
+    expect(wide.count).toBeGreaterThan(3);
+    expect(wide).toEqual({ count:wide.count, info:0, room:0 });
+    await openSheet();
+    expect(await rows('#gm-body .modal-action-card .settcard-head')).toEqual({ count:1, info:0, room:0 });
+    // Text, paragraph, fact and field above a button, and a fact on each side of a list.
+    const gaps = await page.evaluate(function () {
+      const nodes = Array.from(document.getElementById('gm-body').children), out = [];
+      nodes.forEach(function (node, i) {
+        const next = nodes[i + 1];
+        if (!next || (!next.matches('.btn, .gm-list') && !node.matches('.gm-list'))) return;
+        out.push(Math.round(next.getBoundingClientRect().top - node.getBoundingClientRect().bottom));
+      });
+      return out;
+    });
+    expect(gaps).toEqual([12, 12, 12, 12, 12, 12]);
+    await page.evaluate(function () { FB.ui.closeModal(); });
+
+    await page.setViewportSize({ width:390, height:844 });
+    const narrow = await rows('#tab-actions .deed-entry');
+    expect(narrow.info).toBeGreaterThan(3);
+    expect(narrow.room).toBeGreaterThanOrEqual(44);
+    await openSheet();
+    const card = await rows('#gm-body .modal-action-card .settcard-head');
+    expect(card.info).toBe(1);
+    expect(card.room).toBeGreaterThanOrEqual(44);
+  });
+
 test('Network section toggles match Deeds and expand a shared Land-style body card', async function ({ page }, testInfo) {
   await openTitle(page, testInfo);
   await startDeterministicGame(page);

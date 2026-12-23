@@ -82,6 +82,8 @@ recorded plus those revisions:
 - `SD03` records the same market gold at the stewardship rolled since each
   creation step draws on its own seeded stream. It changes no other record of a
   pinned list.
+- `UP05` records the prestige the closed deed Adopt a new culture lacks, in place
+  of one culture's maternal custom. It changes no other record of a pinned list.
 
 In every list `SD03` records only amounts that follow re-rolled skills. It adds
 and removes no focus or deed.

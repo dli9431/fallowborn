@@ -1371,6 +1371,7 @@ window.FB = window.FB || {};
   function fitBuildingSummaries() {
     document.querySelectorAll('.bldsummary').forEach(function (summary) {
       const grid = summary.querySelector('.bldgrid');
+      if (!grid) return;
       const header = grid.querySelector('.bldheaders');
       const available = grid.clientWidth;
       if (!available || summary._buildingFitWidth === available) return;
@@ -1515,14 +1516,16 @@ window.FB = window.FB || {};
           (settlementCap.over ? ' &middot; ' + esc(FB.T('Settlement income and levy reduced by {percent}%', {
             percent:Math.round((1 - settlementCap.multiplier) * 100)
           })) : '') + '</div>';
-        /* One row per direct holding, including settlements without buildings.
-           A landmark is one of a kind, so it is named on its own row and is
-           never a column, a count or a missing cell elsewhere. */
+        /* One row per direct holding with buildings or ruins; the others are
+           only counted in one line. A landmark is one of a kind, so it is
+           named on its own row and is never a column, a count or a missing
+           cell elsewhere. */
         const bldByProv = {};
         const bldLandmarks = {};
         const bldTypes = {};
-        const bldSites = FB.directSettlements(s);
-        for (const site of bldSites) {
+        const bldSites = [];
+        let bldEmpty = 0;
+        for (const site of FB.directSettlements(s)) {
           const bp = site.provinceId, cells = {}, landmarks = [];
           for (const e of FB.builtIn(s, bp)) {
             if (e.s !== site.settlement || !FBDATA.buildings[e.id]) continue;
@@ -1533,12 +1536,14 @@ window.FB = window.FB || {};
             else cells[e.id].count++;
             bldTypes[e.id] = true;
           }
+          if (!landmarks.length && !Object.keys(cells).length) { bldEmpty++; continue; }
+          bldSites.push(site);
           bldByProv[bp + ':' + site.settlement] = cells;
           bldLandmarks[bp + ':' + site.settlement] = landmarks;
         }
         const bldCols = [];
         for (const id in FBDATA.buildings) if (bldTypes[id]) bldCols.push(id);
-        if (bldSites.length) {
+        if (bldSites.length || bldEmpty) {
           let grid = '';
           if (bldCols.length) {
             grid += '<div class="bldheaders" aria-hidden="true"><span class="bldname">' +
@@ -1588,12 +1593,19 @@ window.FB = window.FB || {};
                 '"><span aria-hidden="true">' + esc(d.icon) + '</span> ' +
                 esc(e.ruined ? FB.T('Ruins of {building}', { building:name }) : name) + '</span>';
             }
-            if (!Object.keys(cells).length && !landmarks.length) grid += '<span class="bldempty">' +
-              esc(FB.T('No buildings')) + '</span>';
             grid += '</button>';
           }
+          let rest = '';
+          if (bldEmpty) {
+            if (!bldSites.length) rest = bldEmpty === 1
+              ? FB.T('Your settlement has no buildings.') : FB.T('Your settlements have no buildings.');
+            else rest = bldEmpty === 1
+              ? FB.T('1 other settlement has no buildings.')
+              : FB.T('{count} other settlements have no buildings.', { count:bldEmpty });
+          }
           h += '<div class="progressnote bldsummary"><span class="bldhead">🏗 ' +
-            esc(FB.T('Buildings')) + '</span><div class="bldgrid">' + grid + '</div></div>';
+            esc(FB.T('Buildings')) + '</span>' + (grid ? '<div class="bldgrid">' + grid + '</div>' : '') +
+            (rest ? '<p class="bldempty">' + esc(rest) + '</p>' : '') + '</div>';
         }
       }
       break;

@@ -1002,6 +1002,7 @@ window.FB = window.FB || {};
     out.encountered = !FB.conversionTargetEncountered || FB.conversionTargetEncountered(state, kind, targetId);
     if (kind === 'culture' && FB.permitsMatrilinealMarriage(state, targetId) &&
         !FB.maternalCustomSources(state).length) {
+      out.customUnknown = true;
       out.reason = FB.T('Encounter followers of maternal marriage before adopting this culture.');
       return out;
     }
@@ -1394,23 +1395,27 @@ window.FB = window.FB || {};
   };
 
   /* Deed-row probe: the cheapest self-scope target decides whether the row
-     is enabled, and its reason explains why not. */
+     is enabled, and its reason explains why not. A culture whose maternal
+     custom is still unknown is refused before it has a price, so it speaks for
+     the deed only when no other culture is left. */
   function conversionProbe(state, kind) {
     const c = me(state);
     const ids = kind === 'faith'
       ? FB.religionIds(state, true) : (FB.cultureIds
         ? FB.cultureIds(state, true) : Object.keys(FBDATA.cultures));
-    let cheapest = null;
+    let cheapest = null, unpriced = null;
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
       if (id === (kind === 'faith' ? c.religion : c.culture)) continue;
       const st = FB.conversionStatus(state, kind, id, 'self');
       if (!st.targetValid) continue;
       if (st.ok) return true;
+      if (st.customUnknown) { unpriced = unpriced || st; continue; }
       if (!cheapest ||
           (st.pietyCost + st.prestigeCost) <
             (cheapest.pietyCost + cheapest.prestigeCost)) cheapest = st;
     }
+    cheapest = cheapest || unpriced;
     if (cheapest && cheapest.reason) return cheapest.reason;
     return kind === 'faith'
       ? FB.T('There is no other faith to turn to.')

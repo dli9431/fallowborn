@@ -339,7 +339,7 @@ test('raises buildings in two held counties from the narrow county ledger',
     expect(built).toEqual({ home:1, other:1 });
   });
 
-test('deeds building summary includes every held settlement including empty sites',
+test('deeds building summary lists the held settlements with buildings and counts the others',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
@@ -400,18 +400,21 @@ test('deeds building summary includes every held settlement including empty site
 
     // both counties appear as clickable name cells
     const countyCells = grid.locator('button.bldprov');
-    await expect(countyCells).toHaveCount(names.held);
+    await expect(countyCells).toHaveCount(2);
+    expect(names.held).toBeGreaterThan(3);
+    await expect(page.locator('#tab-actions .bldsummary .bldempty'))
+      .toHaveText((names.held - 2) + ' other settlements have no buildings.');
 
     // Visible localized labels carry counts without requiring hover.
     const millPair = grid.locator('.bldstanding').filter({ hasText:'Watermill ×2' });
     await expect(millPair).toHaveCount(1);
     await expect(grid.locator('.bldruined')).toHaveText('Watermill ×1 (ruined)');
     await expect(grid.locator('.bldcell.bldmiss').filter({ hasText:'No Market Square' }))
-      .toHaveCount(names.held - 1);
+      .toHaveCount(1);
     await expect(grid.locator('.bldcell.bldmiss').filter({ hasText:'No Watermill' }))
-      .toHaveCount(names.held - 2);
+      .toHaveCount(0);
     await expect(grid.locator('.bldcell.bldmiss').filter({ hasText:'No Granary' }))
-      .toHaveCount(names.held - 1);
+      .toHaveCount(1);
     await expect(grid.locator('.bldstanding').filter({ hasText:'Market Square ×1' }))
       .toHaveCount(1);
 

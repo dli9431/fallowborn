@@ -351,7 +351,10 @@ so engine and UI grouping cannot drift apart.
   highlighted costs, and interactive doctrine tooltips, previewing the exact cost, distance tier,
   and penalty list before confirming.
 - Deeds: `convert_faith` (Faith group) and `adopt_culture` (Life group), both
-  `noConsume:true`, adult-only, war-locked like other religious deeds.
+  `noConsume:true`, adult-only, war-locked like other religious deeds. A closed deed gives
+  the reason of the cheapest target. A culture whose maternal custom the player has not met
+  is refused before it has a price (`customUnknown` on its status), so it speaks for the
+  deed only when no other culture is left.
 - Technology impact review: `faith_conversion`, `culture_adoption`, and
   `county_community_conversion` are recorded in
   `FBDATA.techImpactReviews` as `mode:'none'` — personal and social acts with no

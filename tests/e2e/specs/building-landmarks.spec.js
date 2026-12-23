@@ -438,7 +438,10 @@ test('Justin II’s 568 summary names Hagia Sophia once, on Constantinople, and 
     async function mentions() {
       return (await summary.textContent()).split('Hagia Sophia').length - 1;
     }
-    await expect(summary.locator('.bldprov')).toHaveCount(held.rows);
+    // Hundreds of settlements: a row only for those with a building or ruin.
+    const rows = await summary.locator('.bldprov').count();
+    expect(rows).toBeLessThan(held.rows);
+    await expect(summary.locator('.bldempty')).toHaveText((held.rows - rows) + ' other settlements have no buildings.');
     await expect(home).toHaveText('⛪ Hagia Sophia');
     expect(await mentions()).toBe(1);
     await expect(summary).not.toContainText('No Hagia Sophia');

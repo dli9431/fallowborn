@@ -4338,7 +4338,13 @@ window.FB = window.FB || {};
       }
     }
     if (FB.state && !$('game').classList.contains('hidden') &&
-      $('eventmodal').classList.contains('hidden')) $('btn-endturn').focus();
+      $('eventmodal').classList.contains('hidden')) {
+      // A settlement that lost its last building has left the Deeds list.
+      const place = back && back.dataset && back.dataset.bldprov;
+      const row = place && (document.querySelector('.bldprov[data-bldprov="' + place + '"]') ||
+        document.querySelector('.bldprov'));
+      (row && row.getClientRects().length ? row : $('btn-endturn')).focus();
+    }
   }
 
   function openModal(title, bodyHtml, opts) {

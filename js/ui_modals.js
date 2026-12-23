@@ -33918,7 +33918,7 @@ window.FB = window.FB || {};
       const q = W.quote(s, kind, choice);
       return sheet.card(id, label, q, result(q), texts[kind][1], facts(q, what), function () { return W.give(s, kind, choice).ok; });
     }
-    let h = '';
+    let h = '', rules = '';
     if (list) {
       const rows = list === 'weapon' ? W.items(s) : W.sites(s);
       h = reviewActionsHtml(rows.map(function (row, i) {
@@ -33953,16 +33953,18 @@ window.FB = window.FB || {};
             note:q.blocker || FB.T('Choose what to give.'), details:'<p>' + esc(texts[kind][1]) + '</p>' });
         }).join('') + (FB.warSpoils.terms(s) ? reviewActionCardHtml({ id:'warband-spoils', label:FB.T('Share the spoils'),
           note:FB.warSpoils.pot(s) ? FB.T('Spoils wait to be shared.') : FB.T('Choose your custom for what war brings in.') }) : '')) +
-        '<p class="hint">' + esc(FB.T(
-          'Below {limit} loyalty, warriors leave you. Some may back a relative whose Standing with you is below {standing}. A lost battle costs {defeat} loyalty.', {
-            limit:B.followerLeave, standing:n.rival.standing, defeat:B.followerDefeat })) + ' ' + esc(n.draw.men ? FB.T(
-          'With {goodwill} goodwill and {loyalty} loyalty, you draw warriors from a weaker neighbor who keeps a warband.', {
-            goodwill:n.draw.goodwill, loyalty:B.followerStart }) : '') + ' ' + esc(FB.T(
-          'A new ruler has to win them again. A child or a disgraced heir keeps fewer.')) + '</p>';
+        '<p class="hint">' + esc(FB.T('Below {limit} loyalty, warriors leave you.', { limit:B.followerLeave })) + '</p>';
+      rules = [FB.T('Warriors who leave may back a relative whose Standing with you is below {standing}.', { standing:n.rival.standing }),
+        FB.T('A lost battle costs {defeat} loyalty.', { defeat:B.followerDefeat }),
+        n.draw.men ? FB.T('With {goodwill} goodwill and {loyalty} loyalty, you draw warriors from a weaker neighbor who keeps a warband.', {
+          goodwill:n.draw.goodwill, loyalty:B.followerStart }) : '',
+        FB.T('A new ruler has to win them again. A child or a disgraced heir keeps fewer.')].filter(Boolean)
+        .map(function (text) { return '<p>' + esc(text) + '</p>'; }).join('');
     }
     openModal(list ? texts[list][0] : FB.T('Your warband'), '<div class="gm-body-text" data-warband-sheet>' + h +
       '</div><div class="gm-footer"><button type="button" class="btn" id="division-close">' + esc(FB.T('Close')) + '</button></div>',
-    { modalClass:'fullsheet-modal', historyView:true, historyBackRender:from, noFocus:!!(view && view.focus) });
+    { modalClass:'fullsheet-modal', titleDetailsHtml:rules || undefined, historyView:true, historyBackRender:from,
+      noFocus:!!(view && view.focus) });
     const body = sheet.wire(view);
     FB.paintFaces(body, s);
     Object.keys(choices).forEach(function (kind) {

@@ -1154,7 +1154,7 @@ a.actionbtn { text-decoration: none; }
 .actionbtn .adesc { display: block; color: var(--helper-text-color); font-size: var(--ui-label-size); line-height: 1.35; }
 .actionbtn.done { border-style: dashed; opacity: .55; }
 .deed-entry {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: minmax(0, 1fr);
   align-items: stretch; gap: 7px; margin-bottom: 7px;
 }
 .deed-entry .deed-main-action,
@@ -1223,7 +1223,7 @@ body:not(.picking) #game:not(.hidden) #btn-endturn.has-focus-art .focus-art.is-p
 .deed-details .action-preview { margin-top: 8px; }
 .deed-details .action-preview > b { display: block; margin-bottom: 3px; }
 .network-action-entry {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: minmax(0, 1fr);
   align-items: stretch; gap: 7px; margin-bottom: 7px;
 }
 .network-action-entry .settcard-actions { align-self: center; }
@@ -1284,7 +1284,7 @@ body:not(.picking) #game:not(.hidden) #btn-endturn.has-focus-art .focus-art.is-p
   color: var(--ui-accent-color); font-size: calc(14px * var(--text-scale)); font-weight: normal;
 }
 .interaction-action-entry {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: minmax(0, 1fr);
   align-items: stretch; gap: 7px; margin-bottom: 7px;
 }
 .interaction-action-entry .interaction-action {
@@ -1451,7 +1451,13 @@ button.ongoing-commitment-row:focus-visible { background: #302619; }
    hidden; touch, tablet-width, and short layouts get the button instead (the
    same switch as eventChoiceUsesDisclosure in ui_misc.js). */
 .settcard-actions .btn.small.settcard-info { display: none; }
+/* Beside an action button the holder has only the ?, so it goes with it and
+   the button reaches the right edge. The entry grids get their second column
+   back together with the ?. */
+.actionbtn + .settcard-actions, .governance-county-protections > .settcard-actions { display: none; }
 @media (pointer: coarse), (max-width: 1100px), (max-height: 520px) {
+  .actionbtn + .settcard-actions, .governance-county-protections > .settcard-actions { display: flex; }
+  .deed-entry, .network-action-entry, .interaction-action-entry { grid-template-columns: minmax(0, 1fr) auto; }
   .settcard-actions .btn.small.settcard-info { display: inline-flex; }
   .settcard-actions .btn.small.settcard-info,
   .settcard-actions .btn.small.sett-demolish {
@@ -2866,7 +2872,9 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
 .bldsummary .bldprov:focus-visible { outline: 2px solid var(--ui-accent-color); outline-offset: -2px; }
 .bldsummary .bldname { min-width: 0; font-weight: bold; }
 .bldsummary .bldassets { display: grid; gap: 4px; min-width: 0; }
-.bldsummary .bldcell, .bldsummary .bldempty { min-width: 0; line-height: 1.4; color: var(--helper-text-color); }
+.bldsummary .bldcell { min-width: 0; line-height: 1.4; color: var(--helper-text-color); }
+.bldsummary .bldempty { margin: 0; line-height: 1.4; color: var(--helper-text-color); }
+.bldsummary .bldgrid + .bldempty { margin-top: var(--ui-space-row); }
 .bldsummary .bldmiss { display: none; }
 .bldsummary .bldassets:empty { display: none; }
 .bldsummary .bldruined { font-style: italic; }
@@ -2880,7 +2888,6 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
 .bldmatrix .bldheaders, .bldmeasuring .bldheaders { padding: 8px 10px; border: 1px solid transparent; }
 .bldmatrix .bldassets, .bldmeasuring .bldassets { display: contents; }
 .bldmatrix .bldmiss, .bldmeasuring .bldmiss { display: block; }
-.bldmatrix .bldempty, .bldmeasuring .bldempty { display: none; }
 .bldmeasuring .bldgrid { width: max-content; }
 .bldmeasuring .bldlandmark { display: none; }
 .bldmeasuring .bldname, .bldmeasuring .bldcell { white-space: nowrap; }
@@ -6828,6 +6835,34 @@ p + .declarative-choice-card, p + .review-fact-card,
 .gm-list > .asset-owned-row + .asset-owned-row { margin-top: var(--ui-space-card); }
 .modal-action-card + p, .modal-action-card + .review-fact-card, .review-actions + .review-fact-card { margin-top: var(--ui-space-card); }
 #shop-goods { margin-bottom: var(--ui-space-card); }
+/* Text, facts and cards in a sheet keep the card gap from the buttons and lists
+   beside them. The sheet body is a flex column, where margins add up, so what
+   has its own bottom margin (.hint, .progressnote) is left out. */
+#gm-body > .gm-body-text + .actionbtn, #gm-body > .gm-body-text + .btn,
+#gm-body > .gm-body-text + .gm-list, #gm-body > .gm-body-text + .kv,
+#gm-body > .gm-body-text + .education-policy-form, #gm-body > .gm-body-text + .conversion-scope-bar,
+#gm-body > p:not(.hint):not(.progressnote) + .actionbtn, #gm-body > p:not(.hint):not(.progressnote) + .btn,
+#gm-body > p:not(.hint):not(.progressnote) + .gm-list,
+#gm-body > p:not(.hint):not(.progressnote) + .modal-action-card,
+#gm-body > p:not(.hint):not(.progressnote) + .education-policy-form,
+#gm-body > p:not(.hint):not(.progressnote) + .large-list-surface,
+#gm-body > .kv + .actionbtn, #gm-body > .kv + .btn, #gm-body > .kv + .gm-list, #gm-body > .kv + div.settcard,
+#gm-body > .gm-list + .btn, #gm-body > .gm-list + .kv, #gm-body > .gm-list + div.settcard,
+#gm-body > .gm-list + .review-fact-card,
+#gm-body > div.settcard + .gm-body-text, #gm-body > div.settcard + .gm-list,
+#gm-body > div.settcard + .governing-identity-fields,
+#gm-body > .charcard + .btn, #gm-body > .charcard + .gm-list, #gm-body > .charcard + .court-strip,
+#gm-body > .character-war-campaign + .court-strip, #gm-body > .cmeta + .person-assignment-shell,
+#gm-body > input + .btn, #gm-body > input + .gm-list, #gm-body > select + .gm-body-text,
+#war-claims-status:not(:empty) ~ .gm-list,
+.gm-body-text > .review-actions + p, .gm-body-text > .review-actions + h3,
+.gm-body-text > .asset-owned-row + .asset-owned-row, .gm-body-text > .asset-owned-row + .kv,
+.gm-body-text > .kv + .asset-owned-row,
+.character-war-campaign > p + .actionbtn, .governance-card > .kv + .actionbtn { margin-top: var(--ui-space-card); }
+.gm-list > .charcard + .charcard, .gm-list > .charcard + .actionbtn,
+.person-assignment-shell + .person-assignment-shell,
+.asset-owned-row > .kv + .btn, .asset-owned-row > .kv + .settcard,
+.asset-owned-row > .settcard + .settcard { margin-top: var(--ui-space-row); }
 /* What ends a sheet, often a button, keeps clear of the footer below it. */
 #genmodal #gm-body > :nth-last-child(2) { margin-bottom: var(--ui-space-card); }
 /* One entry that opens in place: the row and its opened part read as one card. */

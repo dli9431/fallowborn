@@ -59,7 +59,7 @@ Story cards and sheets: UI.showStorySheet and the Deeds story card (see stories.
 
 Modals: UI.openModal(title, bodyHtml, opts) with historyView, historyBack, historyBackRender, replaceView, titleDetailsHtml, modalClass, returnFocus and noHotkeys. normalizeModalFooter builds the footer; do not build your own.
 
-Details disclosure: the settcard-info ? button with a hidden settcard-details body, bound by SH.bindCardInfoToggles (openModal binds it automatically). The layout switch is SH.eventChoiceUsesDisclosure() in JS and the matching media query in css/style.css.
+Details disclosure: the settcard-info ? button with a hidden settcard-details body, bound by SH.bindCardInfoToggles (openModal binds it automatically). The layout switch is SH.eventChoiceUsesDisclosure() in JS and the matching media query in css/style.css. The .settcard-actions holder beside an action button contains only the ?, and both are hidden where Details open in the tooltip, so the button uses the full width.
 
 Text and numbers: FB.T and FB.TC for chrome, FB.money or the {money:x} token for money, SH.signedNumber and the standing helpers for signed values, UI.toast and UI.toastMessage for notices.
 
@@ -81,7 +81,7 @@ Meaning colors: benefit --ui-positive-color (green), risk --ui-warning-color (am
 
 Surfaces: --ui-surface-color for sheets and section bodies, --ui-card-color for raised cards, one quiet --ui-border-color border where a boundary is needed, 8px corners. No gradients or transparency on section backgrounds. Selection uses a gold border and a subtle background, not an extra box.
 
-Spacing: --ui-space-small (4px) within a fact, --ui-space-row (8px) between related rows and controls, --ui-space-card (12px) for card padding and between cards, --ui-space-section (16px) between sections. The last button or card of a sheet keeps 12px above the footer, from css/style.css. Ordinary stat rows use 6px vertical padding and a 12px column gap.
+Spacing: --ui-space-small (4px) within a fact, --ui-space-row (8px) between related rows and controls, --ui-space-card (12px) for card padding and between cards, --ui-space-section (16px) between sections. The last button or card of a sheet keeps 12px above the footer, and text, facts and cards placed straight in a sheet keep 12px from the buttons and lists beside them, both from css/style.css; extend the shared rule there instead of adding a local margin. Ordinary stat rows use 6px vertical padding and a 12px column gap.
 
 Neutral text has two roles, ivory main text and parchment helper text, kept distinct from the gold accent and the meaning colors; the player can adjust both in Settings, so use the custom properties rather than fixed colors.
 

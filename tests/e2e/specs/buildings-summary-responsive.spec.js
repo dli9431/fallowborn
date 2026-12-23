@@ -16,8 +16,10 @@ test.beforeEach(async function ({ page }, testInfo) {
   await startDeterministicGame(page);
 });
 
-async function stageSummary(page, many) {
-  const setup = await page.evaluate(function (many) {
+// Site 1 has buildings and a ruin, site 2 a ruin, and site 3 a mill when asked.
+async function stageSummary(page, many, third) {
+  const setup = await page.evaluate(function (input) {
+    const many = input.many;
     const s = FB.state, p = s.player, pid = p.provinceId;
     FB.game.setPaused(true);
     p.tier = 4; p.provs = [pid]; p.liege = null; p.gold = 100000;
@@ -44,6 +46,7 @@ async function stageSummary(page, many) {
     s.buildings[pid].push({ s:sites[0].settlement, id:'mill' });
     s.buildings[pid].push({ s:sites[0].settlement, id:'mill', ruined:true });
     s.buildings[pid].push({ s:sites[1].settlement, id:'mill', ruined:true });
+    if (input.third) s.buildings[pid].push({ s:sites[2].settlement, id:'mill' });
     FB.invalidateBuildingIndex(s, pid);
     FB.invalidateFortIndex();
     const tech = FB.realmTechRecord(s);
@@ -58,9 +61,16 @@ async function stageSummary(page, many) {
     FB.ui.refresh();
     FB.ui.showTab('actions', { history:false });
     return { pid:pid, sites:sites, types:types };
-  }, many);
-  await expect(page.locator('.bldsummary button.bldprov')).toHaveCount(setup.sites.length);
+  }, { many:!!many, third:!!third });
+  // Rows only for the settlements with buildings or ruins; the rest are counted.
+  setup.rows = third ? 3 : 2;
+  expect(setup.sites.length).toBeGreaterThan(2);
+  await expect(page.locator('.bldsummary button.bldprov')).toHaveCount(setup.rows);
   return setup;
+}
+
+function restLine(count) {
+  return count === 1 ? '1 other settlement has no buildings.' : count + ' other settlements have no buildings.';
 }
 
 for (const width of [320, 360, 390]) {
@@ -86,7 +96,8 @@ for (const width of [320, 360, 390]) {
           }
           chrome('{building} ×{count}', '{building} : {count} exemplaires');
           chrome('{building} ×{count} (ruined)', '{building} : {count} exemplaires en ruines');
-          chrome('No buildings', 'Aucun bâtiment dans cet établissement');
+          chrome('1 other settlement has no buildings.', 'Autres établissements sans bâtiments : 1');
+          chrome('{count} other settlements have no buildings.', 'Autres établissements sans bâtiments : {count}');
           FB.finalizeLocale(loaded);
           FB.world.sitesByProv[setup.pid].list[setup.sites[0].settlement].name =
             'Saint-Établissement-des-Très-Longues-Rives ' + 'LongueRive'.repeat(12);
@@ -102,7 +113,8 @@ for (const width of [320, 360, 390]) {
     await expect(summary).not.toHaveClass(/bldmatrix/);
     await expect(summary.locator('.bldstanding').filter({ hasText:labels.mill })).toHaveText(labels.mill + ' : 2 exemplaires');
     await expect(summary.locator('.bldruined').first()).toHaveText(labels.mill + ' : 1 exemplaires en ruines');
-    await expect(summary.locator('.bldprov').nth(2)).toContainText('Aucun bâtiment dans cet établissement');
+    await expect(summary.locator('.bldempty')).toHaveText(
+      'Autres établissements sans bâtiments : ' + (setup.sites.length - setup.rows));
     await expect(summary).not.toContainText('Absent catalogue workshop');
     const fit = await summary.evaluate(function (summary) {
       const bounds = summary.getBoundingClientRect();
@@ -116,7 +128,7 @@ for (const width of [320, 360, 390]) {
         }),
         labels:rows.every(function (row) {
           const box = row.getBoundingClientRect();
-          return Array.from(row.querySelectorAll('.bldname, .bldstanding, .bldruined, .bldempty')).every(function (label) {
+          return Array.from(row.querySelectorAll('.bldname, .bldstanding, .bldruined')).every(function (label) {
             const text = label.getBoundingClientRect();
             return text.left >= box.left && text.right <= box.right + 1;
           });
@@ -129,7 +141,7 @@ for (const width of [320, 360, 390]) {
 
 test('matrix follows the actual container width while retaining keyboard targets', async function ({ page }) {
   await page.setViewportSize({ width:1280, height:900 });
-  await stageSummary(page, false);
+  await stageSummary(page, false, true);
   const summary = page.locator('.bldsummary');
   const origin = summary.locator('.bldprov').nth(1);
   await origin.focus();
@@ -183,8 +195,10 @@ test('a held landmark is named on its own row only, without a column, count or m
     await expect(summary.locator('.bldlandmark')).toHaveCount(1);
     await expect(landmark).toHaveText('🏛 ' + name);
     await expect(summary).not.toContainText('No ' + name);
-    // Its holder has no ordinary works, yet the row is not reported as empty.
-    await expect(row.locator('.bldempty')).toHaveCount(0);
+    // Its holder has no ordinary works, yet it has a row and is not counted as empty.
+    await expect(summary.locator('.bldprov')).toHaveCount(3);
+    const left = setup.sites.length - 3;
+    await expect(summary.locator('.bldempty')).toHaveText(left ? [restLine(left)] : []);
     expect(await mentions()).toBe(1);
 
     // It spans the matrix row instead of adding or widening a column.
@@ -206,26 +220,40 @@ test('a held landmark is named on its own row only, without a column, count or m
     expect(await mentions()).toBe(1);
   });
 
-test('all-empty holdings show only their localized empty summary', async function ({ page }) {
+test('settlements without buildings are counted in one line instead of taking a row each', async function ({ page }) {
   const setup = await stageSummary(page, false);
+  const summary = page.locator('.bldsummary');
+  await expect(summary.locator('.bldempty')).toHaveText(restLine(setup.sites.length - 2));
+
+  // The last building of a settlement goes while its sheet is open: the row
+  // leaves the list, and closing the sheet focuses the row that is left.
+  await summary.locator('.bldprov').nth(1).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#gm-title')).toContainText('Site 2');
+  await page.evaluate(function (target) {
+    FB.state.buildings[target.pid] = FB.state.buildings[target.pid].filter(function (r) { return r.s !== target.slot; });
+    FB.invalidateBuildingIndex(FB.state, target.pid);
+    FB.ui.refresh();
+  }, { pid:setup.pid, slot:setup.sites[1].settlement });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
+  await expect(summary.locator('.bldprov')).toHaveCount(1);
+  await expect(summary.locator('.bldprov')).toBeFocused();
+  await expect(summary.locator('.bldempty')).toHaveText(restLine(setup.sites.length - 1));
+
   await page.evaluate(function (pid) {
     FB.state.buildings[pid] = [];
     FB.invalidateBuildingIndex(FB.state, pid);
     FB.ui.refresh();
   }, setup.pid);
-  const summary = page.locator('.bldsummary');
-  await expect(summary.locator('.bldprov')).toHaveCount(setup.sites.length);
-  await expect(summary.locator('.bldcolhead')).toHaveCount(0);
+  await expect(summary.locator('.bldprov')).toHaveCount(0);
   await expect(summary.locator('.bldcell')).toHaveCount(0);
-  await expect(summary.locator('.bldempty')).toHaveCount(setup.sites.length);
-  for (const row of await summary.locator('.bldprov').all()) {
-    await expect(row).toContainText('No buildings');
-  }
+  await expect(summary.locator('.bldempty')).toHaveText('Your settlements have no buildings.');
 });
 
 test('settlement and construction returns retain exact site, scroll and focus after redraw', async function ({ page }) {
   await page.setViewportSize({ width:390, height:844 });
-  const setup = await stageSummary(page, false);
+  const setup = await stageSummary(page, false, true);
   const slot = setup.sites[2].settlement;
   const origin = page.locator('[data-bldprov="' + setup.pid + '"][data-bldsett="' + slot + '"]');
   await origin.scrollIntoViewIfNeeded();

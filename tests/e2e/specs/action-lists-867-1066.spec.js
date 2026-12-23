@@ -72,7 +72,9 @@ const PINNED = [
 // declared 867 and 1066 royal courts; nothing else in a pinned list moved.
 // SD03: the same market gold at the stewardship rolled since each creation step
 // draws on its own stream; nothing else in a pinned list moved.
-const PINNED_REVISIONS = ['FR16', 'FX06', 'SD03'];
+// UP05: the closed deed Adopt a new culture gives the prestige it lacks instead
+// of one culture's maternal custom; nothing else in a pinned list moved.
+const PINNED_REVISIONS = ['FR16', 'FX06', 'SD03', 'UP05'];
 // Recorded roles that are a 867 or 1066 start as begun.
 const ROLES = [
   { id:'serf_867', bookmark:'867', scenario:'serf' },

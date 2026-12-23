@@ -422,6 +422,9 @@ test('the warband sheet shows costs and results, lists gifts and comes back to t
   await page.locator('#rank-warband').click();
   const facts = page.locator('[data-warband]');
   await expect(facts).toContainText('0 of 82');
+  await expect(page.locator('[data-warband-sheet] > .hint')).toHaveText('Below 25 loyalty, warriors leave you.');
+  await expect(page.locator('#gm-title-details')).toBeHidden();
+  await expect(page.locator('#gm-title-details')).toContainText('A lost battle costs 8 loyalty.');
   await expect(page.locator('[data-division-decision="treasure"]')).toBeDisabled();
   await expect(page.locator('[data-division-decision="treasure"]')).toContainText('Warriors needed at court: 1. You have 0.');
   const feast = page.locator('[data-division-decision="feast"]');
