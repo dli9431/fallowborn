@@ -2448,7 +2448,8 @@ window.FB = window.FB || {};
   };
 
   FB.patronym = function (parentName, sex) {
-    parentName = String(parentName || '');
+    /* a patronym comes from the given name: Harald Hardrada's son is Haraldsson */
+    parentName = String(parentName || '').split(' ')[0];
     if (sex === 'f') return parentName + 'datter';
     return parentName + (parentName.slice(-1) === 's' ? 'son' : 'sson');
   };
@@ -3200,9 +3201,19 @@ window.FB = window.FB || {};
   FB.fullName = function (c) {
     const surname = Object.prototype.hasOwnProperty.call(c, 'byname') ? c.byname : c.dyn;
     /* A house without a recorded name is called after its founder, and some
-       given names already end in the surname: neither is said twice. */
-    if (!surname || (' ' + c.name).slice(-surname.length - 1) === ' ' + surname) return c.name;
+       names already end in the surname or in a form of it (Theodoric I of the
+       house Theodoric, Harold Godwinson of the house Godwin): none is said
+       twice. */
+    if (!surname) return c.name;
+    const plain = ' ' + FB.unnumberedName(c.name);
+    if (plain.slice(-surname.length - 1) === ' ' + surname ||
+        plain.slice(plain.lastIndexOf(' ')).indexOf(' ' + surname) === 0) return c.name;
     return c.name + ' ' + surname;
+  };
+  /* A name without the number that sets a ruler apart from namesakes:
+     Valentinian III is Valentinian. A number is never part of a house name. */
+  FB.unnumberedName = function (name) {
+    return String(name || '').replace(/(\S) [IVXLC]+$/, '$1');
   };
 
   /* Patronyms describe a person while dyn remains the stable house identity
@@ -3848,6 +3859,21 @@ window.FB = window.FB || {};
       viewer:ctx && ctx.viewer !== undefined ? ctx.viewer : null });
   }
 
+  /* The office that names a realm's ruler before any rank word, such as
+     Caliph, or null. The realm the player has ruled since the start keeps the
+     office of its bookmark realm. */
+  function rulerOfficeRecord(state, realm, religionId, sex, tier) {
+    if (!realm) return null;
+    const sourceId = realm.id === 'player' ? state.start && state.start.rulerRealmId : realm.id;
+    return FB.lexicon.office(state, sourceId, tier, { faith:religionId,
+      sex:sex === 'f' ? 'f' : 'm', viewer:null });
+  }
+  function playerOfficeRecord(state, me) {
+    const realm = state.realms && state.realms.player;
+    return realm && realm.alive && FB.station.isLanded(state.player, state)
+      ? rulerOfficeRecord(state, realm, me.religion, me.sex, state.player.tier) : null;
+  }
+
   function renderRankTitle(record) {
     return FB.lexicon.renderRank(record);
   }
@@ -3920,6 +3946,8 @@ window.FB = window.FB || {};
     if (headed.length) return FB.religiousHeadTitle(state, headed[0]);
     if (FB.castellanyOf && FB.castellanyOf(state)) return FB.T('Castellan');
     if (FB.station.personalRank(state)) return FB.renderTitleSnapshot(FB.titleSnapshot(state));
+    const office = playerOfficeRecord(state, me);
+    if (office) return renderRankTitle(office);
     let t = FB.titleWordFor(state, p.tier);
     if (FB.playerAbbeyOnly && FB.playerAbbeyOnly(state)) return FB.abbeyTitle(FB.abbeyOf(state));
     if (!FB.station.isGentle(p, state) && p.profession && !FB.professionHasRole(p.profession, 'labor')) {
@@ -4005,6 +4033,9 @@ window.FB = window.FB || {};
     }
     const personal = personalRankSnapshot(state, me, group);
     if (personal) return personal;
+    /* An office is not held "of" a place, so its snapshot names none. */
+    const office = playerOfficeRecord(state, me);
+    if (office) return rankSnapshotFields(snap, office);
     if (!FB.station.isGentle(p, state) && p.profession && !FB.professionHasRole(p.profession, 'labor')) {
       const role = faithRoleRecord(state, me.religion, p.profession, me.sex);
       const workRole = FB.professionRole(p.profession);
@@ -4110,9 +4141,14 @@ window.FB = window.FB || {};
 
   FB.realmRulerTitleSnapshot = function (state, realm, c) {
     if (!realm || !c) return null;
-    return FB.characterRankTitleSnapshot(state, c,
-      FB.realmRank.tier(realm, state, 1),
-      FB.realmTitlePlace(realm));
+    const tier = FB.realmRank.tier(realm, state, 1);
+    const office = rulerOfficeRecord(state, realm, c.religion, c.sex, tier);
+    const snap = FB.characterRankTitleSnapshot(state, c, tier,
+      office ? '' : FB.realmTitlePlace(realm));
+    if (office) return rankSnapshotFields(snap, office);
+    const role = FB.mobile && FB.mobile.realmRole ? FB.mobile.realmRole(state, realm.id) : null;
+    if (role) snap.special = role.kind;
+    return snap;
   };
 
   function copyTitleSnapshot(snapshot) {
@@ -4233,7 +4269,7 @@ window.FB = window.FB || {};
       scholar: 'Scholar', monk: 'Monk', nun: 'Nun', imam: 'Imam', godi: 'Godi', priest: 'Priest',
       bishop: 'Bishop', cardinal: 'Cardinal', pope: 'Pope',
       grand_qadi: 'Grand Qadi', abbot: 'Abbot', abbess: 'Abbess', qadi: 'Qadi',
-      castellan:'Castellan'
+      castellan:'Castellan', commander:'Commander', leader:'Leader'
     };
     /* A start's own title for a rank held without land keeps its scenario owner. */
     const title = snapshot.scenarioTitle && snapshot.scenarioWord
@@ -4259,8 +4295,9 @@ window.FB = window.FB || {};
     }) : title;
   };
 
-  /* An AI realm ruler's style: "Emir Yusuf", "High King Ragnarr". Rank and
-     sex select the effective title array inherited by the realm's faith. */
+  /* An AI realm ruler's style: "Emir Yusuf", "High King Ragnarr". A religious
+     head, an office (lexicons.offices) and the head of a mobile following come
+     first; otherwise rank and sex select the lexicon's rank word. */
   function realmTemporalRankTitle(state, realm, sex) {
     const pr = FB.world && FB.world.byId[realm.capital];
     const stored = state && state.realms && state.realms[realm.id];
@@ -4277,6 +4314,12 @@ window.FB = window.FB || {};
     const headed = FB.religionsHeadedBy(state, realm.id);
     if (headed.length) return FB.religiousHeadTitle(state, headed[0]);
     const sex = realm.ruler && realm.ruler.sex === 'f' ? 'f' : 'm';
+    const office = rulerOfficeRecord(state, realm, realm.religion ||
+      FB.realmReligionId && FB.realmReligionId(state, realm.id), sex, FB.realmRank.tier(realm, state, 3));
+    if (office) return renderRankTitle(office);
+    /* The head of a following on the move has a role, not a landed rank. */
+    const role = FB.mobile && FB.mobile.realmRole ? FB.mobile.realmRole(state, realm.id) : null;
+    if (role) return role.kind === 'commander' ? FB.T('Commander') : FB.T('Leader');
     return realmTemporalRankTitle(state, realm, sex);
   };
 

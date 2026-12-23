@@ -169,7 +169,7 @@
     var validInput = inputs[operation] && FB.schema.valid(input,{type:'object',fields:inputs[operation]});
     var self = r && equal(actor,r.holder) && available(s,r), patron = r && court(s,actor,r.institutionId);
     var validActor = FB.schema.valid(actor,{type:'object',fields:{kind:{type:'string',enum:['character','realm']},id:idSpec()}});
-    if (!r || !t || !r.mandate || !validInput || !validActor || !Q.actor(s,actor)) q.reason = FB.T('A declared mandate, original appointment and valid decision are required.');
+    if (!r || !t || !r.mandate || !validInput || !validActor || !Q.actor(s,actor)) q.reason = FB.T('This appointment no longer stands, or it does not allow this decision.');
     else if (!serviceEnabled(s,r.institutionId)) q.reason = FB.T('This court’s office system is disabled.');
     else if (['dismiss','accept_proposal','reject_proposal'].indexOf(operation) >= 0 ? !patron :
         operation === 'accede' ? !self && !patron : operation === 'confirm' ? !self && !patron : !self)
@@ -179,7 +179,7 @@
     else if (operation === 'command') {
       var a = host(s,input.hostId);
       if (!M.command(s,r,input.hostId) && !M.contestedCommand(s,actor,input.hostId) || !FB.world.byId[input.destination])
-        q.reason = FB.T('Command is limited to the declared living forces.');
+        q.reason = FB.T('You can command only the hosts this office was given.');
       else { owner = FB.armyOrderPlan(s,a,input.destination); if (!owner.ok) q.reason = FB.T('No lawful march is available to that destination.'); }
     } else if (['offer','consent','refuse','renew'].indexOf(operation) >= 0) {
       if (operation === 'offer') owner = Q.contractTerms(s,input.templateId,{
@@ -195,7 +195,7 @@
       if (!owner || !obligation || obligation.patronRealmId !== r.institutionId ||
           t.contractTemplates.indexOf(obligation.templateId) < 0 || obligation.recognitionId ||
           (obligation.settlementCountyIds || []).length || (obligation.settlementAwards || []).length)
-        q.reason = FB.T('Choose declared service terms without land or recognition awards.');
+        q.reason = FB.T('Choose service terms that promise no land and no recognition.');
       else if (operation === 'offer' && Q.contracts(s,r.institutionId).some(function (d) {
         return d.hostId && d.hostId === obligation.hostId && (d.effective || d.status === 'offered');
       })) q.reason = FB.T('That force already has an offered or effective service contract.');
@@ -233,7 +233,7 @@
           c.id === s.player.charId && FB.station.rulesRealm(s.player,s) ||
           !active(s,r,'command') && !eligibleLoss || r.endTurn <= s.turn ||
           r.appointerGeneration !== FB.realmRulerGeneration(s,r.institutionId) || M.forces(s,r).indexOf(input.hostId) < 0)
-        q.reason = FB.T('Acclamation needs a declared eligible command or an unanswered dismissal within its response term.');
+        q.reason = FB.T('Your soldiers can acclaim you only while you hold a fitting command, or soon after you are dismissed from one.');
       else if (!FB.treasuryPublicAccountSnapshot(s,r.institutionId)) q.reason = FB.T('The court needs its own public account.');
       else if (rows(s).some(function (p) { return p.officeId === t.acclamation.officeId && p.institutionId === r.institutionId &&
           equal(p.holder,r.holder) && ['active','contested'].indexOf(p.status) >= 0; })) q.reason = FB.T('This person already has a recorded claim.');
@@ -248,9 +248,9 @@
     } else if (operation === 'accede' || operation === 'dispute') {
       var claim = r.mandate.claim;
       if (!claim || claim.status !== 'claimed' || !available(s,r) || !supported(s,r) ||
-          claim.generation !== FB.realmRulerGeneration(s,r.institutionId)) q.reason = FB.T('The claim needs its declared independent recognition and unchanged court.');
+          claim.generation !== FB.realmRulerGeneration(s,r.institutionId)) q.reason = FB.T('The claim needs recognition from others, and the court’s ruler must not have changed.');
       else if (operation === 'dispute') {
-        if (!t.acclamation.dispute || !M.forces(s,r).length || !ruler(s,r.institutionId)) q.reason = FB.T('No living incumbent and declared force are available for a dispute.');
+        if (!t.acclamation.dispute || !M.forces(s,r).length || !ruler(s,r.institutionId)) q.reason = FB.T('A dispute needs a living ruler to oppose and a host that follows you.');
         else if (!FB.warCountyHeldBy(s,s.realms[r.institutionId].capital,r.institutionId)) q.reason = FB.T('The court no longer holds its seat; review current political conditions.');
         else if (FB.administrationProfile(s,r.institutionId)) q.reason = FB.T('This court resolves office candidates through its public recognition procedure.');
       } else {
@@ -328,7 +328,7 @@
         if (nomination.allowed) FB.governmentRecognition.nominate(s,nomination);
       }
       FB.news(s,FB.msg('news.office.mandate_acclaimed',
-        '{person} is acclaimed by a declared host. This records a claim, not automatic accession.',{person:person(s,r).name}));
+        '{person} is acclaimed by a host. This makes a claim to the throne, but does not give it.',{person:person(s,r).name}));
       return true;
     }
     if (op === 'accede') return FB.governmentRecognition.officerAccede(s,q.owner,r);
@@ -455,15 +455,15 @@
       FB.T('Court: {court}.',{court:s.realms[rid] && s.realms[rid].name || ''}),
       a.action === 'consent' ? FB.T('Public funds required for initial payment and one seasonal reserve: {money:cost}.',{cost:q.quote && q.quote.cost || 0}) :
         FB.T('Payment on confirmation: {money:cost}.',{cost:q.quote && q.quote.cost || 0}),
-      a.action === 'petition' ? q.quote && q.quote.input ? FB.T('The public treasury pays the appointment fee; salary and service use the existing source receipts.') :
-        FB.T('The applicant pays the registration fee once. This is a scoped appointment, not a grant of land.') :
-        FB.T('The original appointment and its living holder retain their canonical authority checks.'),
+      a.action === 'petition' ? q.quote && q.quote.input ? FB.T('The public treasury pays the appointment fee. Salary and service come from public income.') :
+        FB.T('The applicant pays the registration fee once. The appointment covers this place only and grants no land.') :
+        FB.T('The appointment must still stand and its holder must be alive.'),
       FB.T('Public account: {money:gold}. Private household money remains separate.',{gold:account ? account.available : 0}),
       FB.T('Required court Standing: {favor}. Maximum term: {days} days.',{favor:m.favor.minimum,days:m.tenureDays}),
       FB.T('Dismissal and expiry end delegated powers. Accepted public obligations remain with the court. Acceptance of loss restores no authority.'),
       q.allowed ? FB.T('Cancel leaves the decision, money and mandate unchanged.') : q.reason];
     if (a.action === 'consent' && q.quote && q.quote.owner) {
-      lines.push(FB.T('Service counterparty: {court}.',{court:s.realms[q.quote.owner.federateRealmId] && s.realms[q.quote.owner.federateRealmId].name || ''}));
+      lines.push(FB.T('Service agreed with {court}.',{court:s.realms[q.quote.owner.federateRealmId] && s.realms[q.quote.owner.federateRealmId].name || ''}));
       lines.push(FB.T('Court payment now: {money:initial}. Seasonal obligation: {money:season}. Term: {days} days. The other court has already consented.',{
         initial:q.quote.owner.initialPaidTurn === undefined ? q.quote.owner.initialPay || 0 : 0,
         season:q.quote.owner.payPerSeason,days:Math.max(0,q.quote.owner.endTurn-s.turn)}));

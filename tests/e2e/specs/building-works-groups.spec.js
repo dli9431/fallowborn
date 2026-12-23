@@ -281,7 +281,7 @@ test('the filter, Raise, profiles, the county picker and Back keep the filter, l
     await profile.focus();
     const kept = await page.locator('#gm-body').evaluate(function (el) { el.scrollTop = 120; return el.scrollTop; });
     await profile.evaluate(function (button) { button.click(); });
-    await expect(page.locator('#gm-title')).toHaveText('Construction profiles');
+    await expect(page.locator('#gm-title')).toHaveText('Building designs');
     await page.locator('#gm-profile-back').click();
     await expect(profile).toBeFocused();
     await expect(all).toHaveAttribute('aria-pressed', 'true');
@@ -291,7 +291,7 @@ test('the filter, Raise, profiles, the county picker and Back keep the filter, l
     }).toBe(kept);
     // Escape takes the same retained path.
     await profile.evaluate(function (button) { button.click(); });
-    await expect(page.locator('#gm-title')).toHaveText('Construction profiles');
+    await expect(page.locator('#gm-title')).toHaveText('Building designs');
     await page.keyboard.press('Escape');
     await expect(profile).toBeFocused();
     await expect(card(page, HALL)).toBeVisible();

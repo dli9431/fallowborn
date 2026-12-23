@@ -820,11 +820,11 @@
         if (op.kind === 'household_expense') return [FB.T('Pay {money:amount} from the private household purse once for this stage.', { amount:terms.amount }),
           FB.T('This buys the described household supplies. It grants no land, workshop holding or income bonus.')];
         if (op.kind === 'set_focus') return [FB.T('Select ordinary paid work. Choosing the focus pays nothing; its normal daily work supplies any income.'),
-          FB.T('The household story acknowledges work only after the focus actually pays at the declared home. Ordinary work eligibility and risks apply.')];
+          FB.T('The story counts the work once it has paid at your home. The usual rules and risks of work apply.')];
         if (op.kind === 'convert_faith') return [FB.T('Cost: {piety} piety and {prestige} prestige.', { piety:terms.pietyCost, prestige:terms.prestigeCost }),
           op.scope === 'self' ? FB.T('Only your own faith changes. Your relatives keep theirs.') : FB.T('Household members adopting this faith: {names}.',
             { names:FB.householdMembers(s).filter(function (c) { return !c.dead; }).map(function (c) { return FB.fullName(c); }).join(', ') }),
-          FB.T('Popular opinion: {n}.', { n:terms.popularOpinion }),
+          FB.T('Popular support: {n}.', { n:terms.popularOpinion }),
           FB.T('Old-fold Standing: {standing} with {n} courts. {Term:vassal} Standing: {vassal} with {count} courts.',
             { standing:terms.foldStanding, n:terms.oldFoldRealmIds.length, vassal:terms.vassalStanding, count:terms.vassalIds.length }),
           op.scope === 'household' && q.facts.modifier ? FB.T('Household unrest for {days} days: {unrest}% unrest, {support} Popular support, {tax}% tax and {levy}% levy.',

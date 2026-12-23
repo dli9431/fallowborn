@@ -27,7 +27,7 @@ FBDATA.events.push(
   text:'Neighbors have begun attending one another’s feasts and instruction. Some ask for baptism; others ask that custom be left to grow at its own pace.',
   options:[
     { label:'Welcome those who come freely.',
-      desc:'A small, bounded group adopts the faith without compulsion.',
+      desc:'A small group adopts the faith without compulsion.',
       effects:{ countyCommunityTransfer:{ kind:'faith', target:'catholic',
         amount:40, cause:'peaceful adoption' } } },
     { label:'Let each hearth decide in its own time.',
@@ -59,7 +59,7 @@ FBDATA.events.push(
   text:'Families seek land across the frontier. A charter could move a modest community without emptying the place they leave.',
   options:[
     { label:'Grant land near home.',
-      desc:'Move a bounded Norse community from the event county to your home county.',
+      desc:'Move a small Norse community from this county to your home county.',
       effects:{ communityResettlement:{ fromProvinceId:'$context',
         toProvinceId:'$home', community:{ culture:'norse' }, rate:0.05,
         cause:'frontier settlement' } } },
@@ -98,7 +98,7 @@ FBDATA.events.push(
       desc:'Stop the county faith project before more people leave.',
       effects:{ stopCountyCommunityProject:'faith' } },
     { label:'Drive the holdouts onward.',
-      desc:'A bounded Norse-pagan community is expelled into a neighboring county.',
+      desc:'A small Norse-pagan community is driven into a neighboring county.',
       effects:{ communityExpulsion:{ fromProvinceId:'$context',
         toProvinceId:'$destination',
         community:{ religion:'norse_pagan' }, rate:0.04,

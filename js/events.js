@@ -4233,7 +4233,7 @@ window.FB = window.FB || {};
     const exact = (person.id && state.chars && state.chars[person.id]) ||
       (person.charId && state.chars && state.chars[person.charId]);
     if (exact) return FB.fullName(exact);
-    if (person.name) return person.name + (person.dyn ? ' ' + person.dyn : '');
+    if (person.name) return FB.fullName(person);
     return '';
   }
   function transitionAuthorityName(state, ctx, former, semantic) {
@@ -4588,7 +4588,7 @@ window.FB = window.FB || {};
         }
         case 'suitor': {
           const suitor = pureRole(state, 'suitor');
-          out[k] = suitor ? suitor.name + (suitor.dyn ? ' ' + suitor.dyn : '') :
+          out[k] = suitor ? FB.fullName(suitor) :
             (semantic ? neutralParam('fx.param.a_stranger') : FB.T('a stranger'));
           break;
         }
@@ -4820,7 +4820,7 @@ window.FB = window.FB || {};
       if (strength) {
         deltas.push(FB.renderKey('fx.warstate.condition_delta',
           { text:'{amount} condition' }, {
-            amount:(strength > 0 ? '+' : '') + strength
+            amount:FB.signedNumber(strength)
           }));
       }
       if (effect.troopTotal) {
@@ -11810,8 +11810,7 @@ window.FB = window.FB || {};
   };
 
   function numberText(value) {
-    const rounded = Math.round(Number(value) * 10) / 10;
-    return (rounded > 0 ? '+' : '') + String(rounded);
+    return FB.signedNumber(Math.round(Number(value) * 10) / 10);
   }
 
   function impactTargetName(state, record) {
@@ -11840,8 +11839,7 @@ window.FB = window.FB || {};
   }
 
   function eventSignedPercent(value) {
-    const rounded = Math.round(Number(value) * 100);
-    return (rounded > 0 ? '+' : '') + rounded;
+    return FB.signedNumber(Math.round(Number(value) * 100));
   }
 
   /* Modifier sheets elsewhere show exact net bonuses. Before an event choice,
@@ -11869,7 +11867,7 @@ window.FB = window.FB || {};
     });
     note(fx.commonVoice, false, FB.T('Popular support'), function (value) {
       return FB.T('{amount} Popular support', {
-        amount:(value > 0 ? '+' : '') + value
+        amount:FB.signedNumber(value)
       });
     });
     note(fx.famine, true, FB.T('famine resilience'), function (value) {
@@ -14253,7 +14251,7 @@ window.FB = window.FB || {};
       const k = state.chars[id];
       if (k && !k.dead && (k.fatherId === sp.id || k.motherId === sp.id)) { heir = k; break; }
     }
-    const ctx = { lateName: sp.name + (sp.dyn ? ' ' + sp.dyn : ''), lateStation: sp.station };
+    const ctx = { lateName: FB.fullName(sp), lateStation: sp.station };
     if (heir) ctx.childId = heir.id;
     FB.queueEvent(state, heir ? 'house_claim' : 'widow_settlement', ctx);
   };

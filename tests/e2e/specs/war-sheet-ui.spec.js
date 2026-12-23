@@ -56,7 +56,7 @@ test('proclaiming a law retains its disclosure and focuses the updated section',
   await expect(proclaim).toHaveText('Proclaim Permission required');
   await expect(proclaim).toHaveClass(/actionbtn/);
   await expect(page.locator('#war-law-action-internal_peace-permission')).toContainText('Cost');
-  await expect(page.locator('#war-law-action-internal_peace-permission')).toContainText('-10');
+  await expect(page.locator('#war-law-action-internal_peace-permission')).toContainText('−10');
   await proclaim.click();
   await expect(page.locator('#war-law-details-internal_peace-section')).toBeFocused();
   await expect(page.locator('#war-law-action-internal_peace-prohibited')).toBeVisible();

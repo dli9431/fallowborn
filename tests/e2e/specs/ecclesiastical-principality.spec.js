@@ -328,7 +328,7 @@ test('institution review is available with retained mobile navigation',
       const s = FB.state; s.player.liege = 'papacy_1204'; s.player.provinceId = 'roma';
       FB.ui.showEcclesiasticalGovernment('papacy_1204');
     });
-    await expect(page.locator('#gm-body')).toContainText('Canonical incumbent');
+    await expect(page.locator('#gm-body')).toContainText('Holder of the church office');
     await expect(page.locator('#gm-body')).toContainText('Public treasury');
     await expect(page.locator('#gm-body')).toContainText('Household money');
     // Someone else's lands can be read but not run.

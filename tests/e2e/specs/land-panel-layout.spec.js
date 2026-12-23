@@ -44,14 +44,14 @@ test('County card shows selected local support including foreign aggression stac
   });
   await waitForUiRefresh(page);
   const value = page.locator('[data-county-popular-support]');
-  await expect(value).toHaveText('-80');
+  await expect(value).toHaveText('−80');
   await expect(value).toHaveAttribute('data-county-popular-support', ids.foreign);
   await expect(page.locator('.land-section').filter({
     has:page.getByRole('heading', { name:'County', exact:true })
   }).locator('[data-county-popular-support]')).toHaveCount(1);
   await page.setViewportSize({ width:390, height:740 });
   await waitForUiRefresh(page);
-  await expect(value).toHaveText('-80');
+  await expect(value).toHaveText('−80');
   const expected = await page.evaluate(function (ids) {
     const s = FB.state;
     FB.ui.selectProvince(ids.home);

@@ -7,13 +7,13 @@
   function reason(id) {
     var labels = {
       missing_person:FB.T('That person is unavailable.'), not_local:FB.T('Local residence is required.'),
-      minor:FB.T('The declared adult age is required.'), not_free:FB.T('A free household member is required.'),
-      service:FB.T('Complete the declared public service.'), skills:FB.T('The declared effective skills are required.'),
-      qualification:FB.T('This person does not meet the office’s declared qualification.'), membership:FB.T('Admission to the civic institution is required separately.'),
+      minor:FB.T('Only an adult can hold this office.'), not_free:FB.T('A free household member is required.'),
+      service:FB.T('More years of public service are required.'), skills:FB.T('Higher skills are required.'),
+      qualification:FB.T('This person does not qualify for the office.'), membership:FB.T('Admission to the civic institution is required separately.'),
       unavailable:FB.T('Captivity or exile prevents holding this office.'), already_holds_office:FB.T('This person already holds another magistracy.'),
       no_vacancy:FB.T('The current office remains occupied.'), already_nominated:FB.T('The candidate is already nominated or the slate is full.'),
       funds:FB.T('The nomination fee is unaffordable.'), reserve:FB.T('The public reserve must remain funded.'),
-      occupied:FB.T('Military occupation prevents this public act.'), no_mandate:FB.T('The declared executive quorum is unavailable.'),
+      occupied:FB.T('Military occupation prevents this public act.'), no_mandate:FB.T('Too few officeholders are in place to decide this.'),
       withheld:FB.T('The required civic interests withhold assent.'), constituency_unresolved:FB.T('A represented interest is unavailable.'),
       unjustified:FB.T('Removal requires present evidence of neglect, overreach or ineligibility.'),
       outside_scope:FB.T('These terms exceed the institution’s public powers.'), partner_withheld:FB.T('The other polity withholds assent or cannot fund this commitment.'),
@@ -29,7 +29,7 @@
     var p = V.profile(s,rid), def = p.offices.filter(function (d) { return d.id === o.id; })[0];
     return FB.dataText(s,s.player.charId,'civicOffice',V.row(s,rid).profileId + '.' + o.id,def,'name',{});
   }
-  function rightName(kind) { return { quarter:FB.T('Foreign quarter'),warehouse:FB.T('Warehouse right'),jurisdiction:FB.T('Scoped jurisdiction'),
+  function rightName(kind) { return { quarter:FB.T('Foreign quarter'),warehouse:FB.T('Warehouse right'),jurisdiction:FB.T('Limited jurisdiction'),
     revenue_share:FB.T('Assigned public receipts'),commercial:FB.T('Commercial agreement') }[kind] || FB.T('Foreign right'); }
   function debtMoney(s,amount) { return FB.money(amount,{ state:s,exact:true }); }
   function debtFacts(s,q) {
@@ -62,7 +62,7 @@
     rights.slice(0,12).forEach(function (right) {
       var power = { ban:FB.T('Military command'),peace:FB.T('Public jurisdiction'),revenue:FB.T('Public receipts'),consent:FB.T('Reserved consent') }[right.power] || FB.T('Public authority');
       var scope = right.scope && (FB.world.byId[right.scope.id] || s.realms[right.scope.id]);
-      html += kv(power,scope ? scope.name : FB.T('Existing scoped grant'));
+      html += kv(power,scope ? scope.name : FB.T('Existing grant'));
     });
     return html;
   }
@@ -332,14 +332,14 @@
         add(FB.T('Seek office: {office}',{ office:officeName(s,rid,o) }),V.officeQuote(s,rid,o.id,'nominate',{ candidateId:s.player.charId }),V.officeApply,
           FB.T('The personal nomination fee buys no office or membership. Civic support and qualification decide selection.'));
         add(FB.T('Review selection: {office}',{ office:officeName(s,rid,o) }),V.officeQuote(s,rid,o.id,'recognize',{}),V.officeApply,
-          FB.T('The declared civic interests assess the current slate. A selected magistrate gains a public mandate; household station and property stay separate.'));
+          FB.T('The city’s interests choose among the people nominated. A chosen magistrate gains the office; household rank and property do not change.'));
       }
       if (c && c.id === s.player.charId) add(FB.T('Resign: {office}',{ office:officeName(s,rid,o) }),V.officeQuote(s,rid,o.id,'resign',{ characterId:c.id }),V.officeApply,
         FB.T('The public office becomes vacant. Your enterprises, household money and family remain yours.'));
       if (o.incumbentId) ['neglect','overreach','ineligible'].forEach(function (cause) {
         var q = V.officeQuote(s,rid,o.id,'remove',{ reason:cause });
         if (q.allowed) add(FB.T('Review lawful removal: {office}',{ office:officeName(s,rid,o) }),q,V.officeApply,
-          FB.T('The declared civic assent and present evidence end this mandate. Public rights and private property survive.'));
+          FB.T('Removal needs evidence and the city’s assent. It ends the office only; public rights and private property stay.'));
       });
     });
     if (p.eligibility.membership && r.citizens.indexOf(s.player.charId) < 0) add(FB.T('Seek civic admission'),
@@ -407,7 +407,7 @@
       cards + SH.reviewFactsCard(FB.T('Represented civic interests'),electorate) + SH.reviewFactsCard(FB.T('Foreign rights'),rights || esc(FB.T('No foreign rights'))) +
       SH.reviewFactsCard(FB.T('Proposal counterpart'),selects) + SH.reviewActionsHtml(actions) +
       '<div id="civic-debts" tabindex="-1">' + (debts || (view.debtReview ? SH.reviewFactsCard('',esc(FB.T('No outstanding public pledges'))) : '')) + '</div></div>',
-      { modalClass:'fullsheet-modal',titleDetailsHtml:'<p>' + esc(FB.T('Political influence, qualification and proposal numbers are simulation rules. Public office, family property, the city treasury and foreign sovereignty have independent owners.')) + '</p>' });
+      { modalClass:'fullsheet-modal',titleDetailsHtml:'<p>' + esc(FB.T('The numbers for influence, qualification and proposals are rules of the game, not historical records. Holding an office does not give you the city’s treasury or anyone’s property.')) + '</p>' });
     var body = SH.$('gm-body'), list = body.querySelector('[data-civic-list]');
     FB.paintFaces(body,s);
     function position() { return { partner:SH.$('civic-partner').value,county:SH.$('civic-county').value,

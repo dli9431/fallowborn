@@ -7,13 +7,13 @@
   function reason(id) {
     var names = {
       missing_person:FB.T('That person is unavailable.'), not_local:FB.T('Residence in this community is required.'),
-      minor:FB.T('The delegate must meet the declared adult age.'), not_free:FB.T('A free household member is required.'),
-      service:FB.T('Complete the declared years of local service.'), skills:FB.T('The declared skills are required.'),
+      minor:FB.T('The delegate must be an adult.'), not_free:FB.T('A free household member is required.'),
+      service:FB.T('More years of local service are required.'), skills:FB.T('Higher skills are required.'),
       funds:FB.T('The nomination fee is unaffordable.'), no_vacancy:FB.T('The current mandate remains in force.'),
       already_nominated:FB.T('The candidate is already nominated.'), no_candidates:FB.T('Nominate an eligible local person first.'),
       constituency_unresolved:FB.T('A represented interest is unavailable. Local rights remain in force.'),
       occupied:FB.T('Military occupation prevents this act. Local rights remain in force.'),
-      outside_scope:FB.T('The proposal exceeds the declared local powers or obligations.'),
+      outside_scope:FB.T('The proposal goes beyond the community’s powers or obligations.'),
       reserve:FB.T('The proposal would spend the community’s protected reserve.'),
       withheld:FB.T('The required represented interests withhold support.'),
       no_mandate:FB.T('A valid delegate mandate is required.'), unjustified:FB.T('Recall requires current evidence of neglect, overreach or ineligibility.'),
@@ -56,11 +56,11 @@
     if (delegate) people += SH.reviewPersonHtml(delegate, FB.T('Accountable representative'), 'assembly-person');
     var facts = SH.reviewPeopleHtml(people) + kv(FB.T('Mandate'), delegate ? FB.T('Active') : FB.T('Vacant or suspended')) +
       kv(FB.T('Duration'), r.mandate && r.mandate.endTurn !== null
-        ? FB.T('{days} days remaining', { days:Math.max(0, r.mandate.endTurn - s.turn) }) : FB.T('No fixed term is declared')) +
+        ? FB.T('{days} days remaining', { days:Math.max(0, r.mandate.endTurn - s.turn) }) : FB.T('No fixed term')) +
       kv(FB.T('Public treasury'), FB.money(FB.treasuryAvailable(s, rid), s)) +
       kv(FB.T('Protected reserve'), FB.money(p.obligations.reserve, s)) +
       kv(FB.T('Local scope'), r.scopes.map(function (pid) { return FB.world.byId[pid].name; }).join(', ')) +
-      kv(FB.T('Public powers'), FB.T('Local defence, arbitration and declared public receipts')) +
+      kv(FB.T('Public powers'), FB.T('Local defence, arbitration and public income')) +
       kv(FB.T('Minimum delegate age'), p.eligibility.minAge) +
       kv(FB.T('Required service'), FB.T('{years} years', { years:p.eligibility.minServiceYears })) +
       kv(FB.T('Required skills'), Object.keys(p.eligibility.skills).map(function (k) {
@@ -74,7 +74,7 @@
     var members = r.members.map(function (m) {
       var available = liveMembers.some(function (q) { return q.id === m.id; });
       if (!available) add(FB.T('Repair represented interest'), C.quote(s, rid, 'repair_member', { memberId:m.id }), C.apply,
-        FB.T('Restore the institutional interest to its declared county scope. Completed selections remain completed.'));
+        FB.T('This interest speaks for its county again. Selections already made stand.'));
       return kv(memberName(s, rid, m), available ? FB.T('Influence {weight}', { weight:m.weight }) : FB.T('Vacant interest; local rights preserved'));
     }).join('') + kv(FB.T('Required support'), FB.T('{percent}% of represented influence', { percent:Math.round(p.selection.threshold * 100) }));
     add(FB.T('Seek nomination'), C.quote(s, rid, 'nominate', { candidateId:s.player.charId }), C.apply,
@@ -86,7 +86,7 @@
     if (r.mandate && r.mandate.status === 'active') {
       var recallReason = !C.eligible(s, rid, r.mandate.delegateId).allowed ? 'ineligible' : r.overreach ? 'overreach' : 'neglect';
       add(FB.T('Review justified recall'), C.quote(s, rid, 'recall', { reason:recallReason, members:C.members(s, rid).map(function (m) { return m.id; }) }),
-        C.apply, FB.T('Current evidence and the declared influence threshold are required. Recall ends only the public mandate.'));
+        C.apply, FB.T('A recall needs evidence and enough influence behind it. It ends only the public mandate.'));
     }
     var partners = Object.keys(s.realms).filter(function (id) { return id !== rid && s.realms[id].alive && !s.realms[id].liege; }).sort();
     var partner = partners.indexOf(view.partner) >= 0 ? view.partner : partners[0];
@@ -107,7 +107,7 @@
     }
     if (delegate && delegate.id === s.player.charId) {
       add(FB.T('Review new local dues'), C.duesQuote(s, rid, { amount:Math.min(5, p.obligations.maxDues), duration:90 }), C.imposeDues,
-        FB.T('Collective assent permits additional public dues for 90 days. Total seasonal public income remains bounded by the declared ceiling. Household property cannot be pledged.'));
+        FB.T('Collective assent permits additional public dues for 90 days. Public income each season still has an upper limit. Household property cannot be pledged.'));
       C.frontierCauses(s, rid).slice(0, 8).forEach(function (cause) {
         var terms = { causes:[cause] }, place = FB.world.byId[cause.target].name;
         add(FB.T('Review campaign consent: {place}', { place:place }), C.assentQuote(s, rid, 'war', terms), C.assent,
@@ -137,7 +137,7 @@
       SH.reviewFactsCard(FB.T('Community mandate'), facts) + SH.reviewFactsCard(FB.T('Represented interests'), members) +
       SH.reviewFactsCard(FB.T('External relations'), select) + SH.reviewActionsHtml(parts) +
       (history ? SH.reviewFactsCard(FB.T('Collective decisions'), history) : '') + '</div>',
-      { modalClass:'fullsheet-modal', titleDetailsHtml:'<p>' + esc(FB.T('Representation weights are simulation choices. Public leadership, military control and household property have independent scopes. The family tree remains your family’s record.')) + '</p>' });
+      { modalClass:'fullsheet-modal', titleDetailsHtml:'<p>' + esc(FB.T('How much each interest counts is a rule of the game, not a historical record. Leading the community does not give you its fighters or anyone’s property.')) + '</p>' });
     var body = SH.$('gm-body'), list = body.querySelector('[data-assembly-list]');
     FB.paintFaces(body, s);
     function position() { return { partner:SH.$('assembly-partner').value, scroll:list.scrollTop, bodyScroll:body.scrollTop,

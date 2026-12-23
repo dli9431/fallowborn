@@ -107,7 +107,7 @@ test('Land aggregates culture and faith independently and explains projects',
     await expect(faith.locator('[data-community-id="norse_pagan"] b'))
       .toHaveText('150 people · 15%');
     await expect(panel.locator('.community-change-note'))
-      .toContainText('35 changed faith · 12 assimilated · -7 net migration');
+      .toContainText('35 changed faith · 12 assimilated · −7 net migration');
     const narrowestBreakdown = await panel.locator('.community-breakdowns')
       .evaluate(function (element) {
         return Math.min.apply(null, Array.prototype.map.call(

@@ -608,7 +608,7 @@ test('the household, heir and conversion screens show followers and what changes
     await expect(summary.locator('.kv').filter({ hasText:'Loyalty of your followers' })).toContainText('60 of 100');
     await expect(summary.locator('.kv').filter({ hasText:'food and lodging each season' })).toContainText(ids.cost);
     await expect(summary.locator('.kv').filter({ hasText:'Followers who go to war with you' })).toContainText('5');
-    await expect(summary).toContainText('Loyalty changes by -2 each season while they are fed, and by -17 if they are not.');
+    await expect(summary).toContainText('Loyalty changes by −2 each season while they are fed, and by −17 if they are not.');
 
     await page.evaluate(function () { FB.ui.showHeirPick(); });
     await expect(page.locator('[data-namedheir="' + ids.heir + '"]')).toContainText(

@@ -61,9 +61,13 @@ Modals: UI.openModal(title, bodyHtml, opts) with historyView, historyBack, histo
 
 Details disclosure: the settcard-info ? button with a hidden settcard-details body, bound by SH.bindCardInfoToggles (openModal binds it automatically). The layout switch is SH.eventChoiceUsesDisclosure() in JS and the matching media query in css/style.css. The .settcard-actions holder beside an action button contains only the ?, and both are hidden where Details open in the tooltip, so the button uses the full width.
 
-Text and numbers: FB.T and FB.TC for chrome, FB.money or the {money:x} token for money, SH.signedNumber and the standing helpers for signed values, UI.toast and UI.toastMessage for notices.
+Text and numbers: FB.T and FB.TC for chrome, FB.money or the {money:x} token for money, FB.signedNumber (js/i18n.js) for a change with its sign, SH.signedNumber for the same rounded to a whole number, the standing helpers for standing, UI.toast and UI.toastMessage for notices.
 
-Known duplication to avoid extending: several local money wrappers, three overlapping signed-number formatters, the ? button markup copied into five helpers, two collapsible toggle classes (actiongroup-toggle and large-list-section-toggle) and per-feature outcome Continue code. Use the canonical helper above; when you touch one of these, prefer converging on it.
+Players see one minus sign, − (U+2212), never a hyphen before a number. FB.T, FB.TC, data text and messages write it for every {token} themselves, and the fact rows write it for a value that starts with one. HTML put together by hand passes the number through FB.signedNumber, or FB.minusSigns when it needs no plus.
+
+Wording: describe the thing as the person playing sees it. Words from the code stay out of player text, such as declared, canonical, scoped, bounded, authored, playable, simulation and profile. Say what someone gains, pays or needs, and who decides.
+
+Known duplication to avoid extending: several local money wrappers, the ? button markup copied into five helpers, two collapsible toggle classes (actiongroup-toggle and large-list-section-toggle) and per-feature outcome Continue code. Use the canonical helper above; when you touch one of these, prefer converging on it.
 
 Visual language
 

@@ -623,9 +623,9 @@ test('succession and child identity explanations use the live family rules',
     expect(result.spouse.eligible).toBe(false);
     expect(result.spouse.code).toBe('spouse');
     expect(result.daughterEligibility).toBe(
-      'Eligible: living daughter of the current playable head.');
+      'Eligible: living daughter of the current head.');
     expect(result.sonEligibility).toBe(
-      'Eligible: living son of the current playable head.');
+      'Eligible: living son of the current head.');
     expect(result.line.dynastyParentId).toBe(
       await page.evaluate(function () { return FB.state.player.charId; }));
     expect(result.collateral.cultureParentId).toBe(result.child.id);

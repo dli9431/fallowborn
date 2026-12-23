@@ -4218,8 +4218,8 @@ window.FB = window.FB || {};
     owner:'holywar',systemId:CAMPAIGN_SYSTEM,args:vowReviewArgs,quote:FB.greatHolyWarVowQuote,
     apply:function (s,a,q) {return FB.greatHolyWarVowApply(s,q);},
     details:function (s,a,q) {return [FB.T('Personal vow: {seasons} seasons. No immediate payment. Military service and later withdrawal keep their ordinary costs.',{seasons:a.seasons}),
-      a.desire === 'honor' ? FB.T('The declared interest is honor, without a claim to land or sacred custody.') : FB.T('No preferred settlement interest is declared.'),
-      FB.T('The existing call, doctrine, current household and military gates apply. This vow grants no troops, supplies, office or territorial result.'),
+      a.desire === 'honor' ? FB.T('You go for honor and claim no land and no holy place.') : FB.T('You ask for nothing in particular if the war is won.'),
+      FB.T('The usual rules for answering a call apply. This vow brings no troops, supplies, office or land.'),
       q.allowed ? FB.T('The household may currently answer this call.') : FB.T('The current call or household no longer permits a vow.')];}
   });
 

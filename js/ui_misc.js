@@ -176,8 +176,8 @@ window.FB = window.FB || {};
       const female = row.character && row.character.sex === 'f';
       const eligible = {
         child:female
-          ? FB.T('Eligible: living daughter of the current playable head.')
-          : FB.T('Eligible: living son of the current playable head.'),
+          ? FB.T('Eligible: living daughter of the current head.')
+          : FB.T('Eligible: living son of the current head.'),
         grandchildren:female ? FB.T('Eligible: living granddaughter of the family.')
           : FB.T('Eligible: living grandson of the family.'),
         parents:female ? FB.T('Eligible: living mother of the current head.')
@@ -203,13 +203,10 @@ window.FB = window.FB || {};
     return blocked[row.code] || FB.T('Not eligible under the current house succession order.');
   }
   function signedPercent(value) {
-    const percent = Math.round((Number(value) || 0) * 100);
-    return (percent > 0 ? '+' : '') + percent;
+    return FB.signedNumber(Math.round((Number(value) || 0) * 100));
   }
   function signedEffectNumber(value) {
-    let rounded = Math.round((Number(value) || 0) * 10) / 10;
-    if (Math.abs(rounded) < 0.05) rounded = 0;
-    return (rounded > 0 ? '+' : '') + rounded;
+    return FB.signedNumber(Math.round((Number(value) || 0) * 10) / 10);
   }
   function modifierEffectText(s, id, scale, partsOnly, record, pid) {
     const def = FBDATA.modifiers && FBDATA.modifiers[id];
@@ -644,7 +641,13 @@ window.FB = window.FB || {};
       }
     }, { count: rounded }), { state: s, viewer: s.player.charId });
   }
+  /* The men a realm can field: a following on the move holds no land to raise
+     them from, so its hosts in the field are counted. */
+  function realmFieldMen(s, rid) {
+    return FB.mobile && FB.mobile.realmRole(s, rid) ? FB.mobile.fieldMen(s, rid) : FB.aiBaseHost(s, rid);
+  }
   function realmHostText(s, rid) {
+    if (FB.mobile && FB.mobile.realmRole(s, rid)) return '~' + menText(s, realmFieldMen(s, rid));
     const strength = FB.realmHostAvailability
       ? FB.realmHostAvailability(s, rid)
       : { current:rid === 'player' ? FB.playerLevy(s) : FB.aiBaseHost(s, rid),
@@ -654,8 +657,7 @@ window.FB = window.FB || {};
       : '~' + menText(s, strength.maximum);
   }
   function signedNumber(value) {
-    const rounded = Math.round(Number(value) || 0);
-    return (rounded > 0 ? '+' : '') + rounded;
+    return FB.signedNumber(Math.round(Number(value) || 0));
   }
   function standingValue(value) {
     return signedNumber(FB.clamp(Math.round(Number(value) || 0), -100, 100));
@@ -884,10 +886,13 @@ window.FB = window.FB || {};
 
   /* localization chokepoints: a labeled stat row and a panel header. Each wraps
      its (translatable) label through FB.T once, so every row/header is covered at
-     a single site rather than per literal. The value is caller-controlled HTML
-     and is passed through untouched. */
+     a single site rather than per literal. The value is caller-controlled HTML;
+     only the hyphen of a negative amount at its start becomes a minus sign. */
   function kv(label, value) {
-    return '<div class="kv"><span>' + esc(FB.T(label)) + '</span><b>' + value + '</b></div>';
+    return '<div class="kv"><span>' + esc(FB.T(label)) + '</span><b>' + leadingMinus(value) + '</b></div>';
+  }
+  function leadingMinus(value) {
+    return String(value).replace(/^-(?=\d)/, '−');
   }
   function panelh(title, id) {
     return '<div class="panelh"' +
@@ -5508,8 +5513,7 @@ window.FB = window.FB || {};
   };
 
   function signedTraitEffect(value) {
-    const rounded = Math.round(value * 1000) / 1000;
-    return (rounded > 0 ? '+' : '') + rounded;
+    return FB.signedNumber(Math.round(value * 1000) / 1000);
   }
 
   function siblingCourtshipTraitEffect(key, value) {
@@ -5591,10 +5595,10 @@ window.FB = window.FB || {};
   function traitFxText(t) {
     const parts = [];
     for (const k of FB.SKILLS) if (t[k]) parts.push(FB.T('{amount} {skill}', {
-      amount: (t[k] > 0 ? '+' : '') + t[k], skill: FB.skillName(k)
+      amount: FB.signedNumber(t[k]), skill: FB.skillName(k)
     }));
     if (t.opinion) parts.push(FB.T('Standing {amount}',
-      { amount: (t.opinion > 0 ? '+' : '') + t.opinion }));
+      { amount: FB.signedNumber(t.opinion) }));
     if (t.health) parts.push(FB.T(t.health > 0 ? 'hardier' : 'frailer'));
     if (t.fert && t.fert !== 1) {
       parts.push(FB.T(t.fert > 1 ? 'more fertile' : 'less fertile'));
@@ -5656,6 +5660,7 @@ window.FB = window.FB || {};
   SH.largeListViews = largeListViews;
   SH.menText = menText;
   SH.realmHostText = realmHostText;
+  SH.realmFieldMen = realmFieldMen;
   SH.mobileLayoutNow = mobileLayoutNow;
   SH.mobileNavClosed = mobileNavClosed;
   SH.mobileNavClosedAll = mobileNavClosedAll;
@@ -5715,6 +5720,7 @@ window.FB = window.FB || {};
   SH.yearCountText = yearCountText;
   SH.ofCountiesText = ofCountiesText;
   SH.signedNumber = signedNumber;
+  SH.leadingMinus = leadingMinus;
   SH.socialAttentionSummary = socialAttentionSummary;
   SH.standingBand = standingBand;
   SH.standingClass = standingClass;

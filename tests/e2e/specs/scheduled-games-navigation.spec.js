@@ -46,7 +46,7 @@ test('withdrawal confirmation returns to a refreshed gathering',async function({
   const r=await runningEntry(page,info,'watch');
   await page.evaluate(function(id){FB.ui.showTournament(id);},r.id);
   await page.locator('#games-withdraw').click();
-  await expect(page.locator('#games-confirm')).toContainText('Circuit reputation -1');
+  await expect(page.locator('#games-confirm')).toContainText('Circuit reputation −1');
   await page.locator('#games-confirm').click();
   await expect(page.locator('#games-confirm')).toHaveCount(0);
   await expect(page.locator('#games-withdraw')).toHaveCount(0);

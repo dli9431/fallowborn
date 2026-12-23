@@ -94,7 +94,7 @@
     if (q.terms.fund) h += kv(FB.T('Receiving fund'), fundName(s, q, q.terms.fund));
     if (q.project) h += kv(FB.T('Project location'), place(q.terms.provinceId)) +
       kv(FB.T('Project scope'), q.terms.settlement === null ? FB.T('County') : FB.T('Settlement {number}', { number:q.terms.settlement + 1 }));
-    return h + kv(FB.T('Ongoing cost'), FB.T('Services consume their declared prepaid funds. No additional recurring income or upkeep is created.'));
+    return h + kv(FB.T('Ongoing cost'), FB.T('Services use up the money already paid in. There is no other income or upkeep.'));
   }
   UI.showReligiousActivities = function (view) {
     var s = FB.state; if (!s) return;
@@ -141,7 +141,7 @@
       kv(FB.T('Days remaining'), Math.max(0, active.dueTurn - s.turn)) + kv(FB.T('Location'), place(active.location))) +
       SH.reviewActionCardHtml({ id:'activity-cancel', label:FB.T('Review cancellation'),
         note:FB.T('Paid costs remain spent. Institution property is retained.') });
-    if (!entries.length && !active) h += '<p>' + esc(FB.T('No declared activity is available to this household participant.')) + '</p>';
+    if (!entries.length && !active) h += '<p>' + esc(FB.T('This person can take part in no activity here now.')) + '</p>';
     h += '</div>';
     UI.openModal(FB.T('Religious activities'), h, { modalClass:'fullsheet-modal', historyView:!!view.returnTo,
       historyBack:!!view.returnTo, historyBackRender:view.returnTo,

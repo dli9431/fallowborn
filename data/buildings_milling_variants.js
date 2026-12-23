@@ -3,7 +3,7 @@ window.FBDATA = window.FBDATA || {};
 FBDATA.siteResourceProfiles_milling_variants = {
   horizontal_mill_head:{
     name:'Horizontal mill water head',
-    desc:'Finite local flow at a declared source with a usable gradient. No source or opening machine is inferred.',
+    desc:'A local stream with enough fall to turn a wheel. It carries only so much water.',
     kind:'flow', unit:'water', capacity:4, periodDays:7
   }
 };

@@ -589,10 +589,10 @@
       commitment:FB.T('An existing commitment or earned milestone prevents another start.'),
       capacity:FB.T('The active activity or service capacity is full.'),
       travel:FB.T('The participant is already traveling.'),
-      route:FB.T('The declared journey is unavailable.'),
+      route:FB.T('This journey cannot be made now.'),
       funds:FB.T('The actual payer cannot cover the payment and reserve.'),
       service:FB.T('The existing restricted service has insufficient matching funding.'),
-      recipient:FB.T('The declared receiving house is unavailable.'),
+      recipient:FB.T('The receiving house is unavailable.'),
       fund:FB.T('The gift does not fit the existing fund capacity.'),
       property:FB.T('The original property is unavailable.'),
       project:FB.T('The existing sponsored project no longer qualifies.')

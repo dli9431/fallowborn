@@ -481,7 +481,7 @@
           { id:'decline', label:FB.T('Decline the agreement'), detail:FB.T('Close this opportunity without a payment or territorial grant.') }];
       },
       quote:function (s, rec, choice) { return quote(s, rec, effective(s), choice); },
-      blocker:function () { return FB.T('The agreement requires its living rulers, declared territory, date window, peaceful courts and sufficient funds.'); },
+      blocker:function () { return FB.T('The agreement needs both rulers alive and at peace, the promised land still theirs, the right date and enough money.'); },
       review:function (s, rec, choice, reviewed) {
         var d = effective(s), lines = choice === 'decline' ? [FB.T('This opportunity closes without payment, recognition or a territorial grant.')] :
           [FB.dataText(s, null, 'storyCampaign', d.id, d, 'desc', {})];

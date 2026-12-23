@@ -226,7 +226,7 @@
     var p = profileId === undefined ? {} : own(FBDATA.buildingProfiles,profileId) && FBDATA.buildingProfiles[profileId];
     var d = P.definition(buildingId,profileId), a = FB.settlementActor(s,payer);
     function blocked(reason) { return {ready:false,reason:reason}; }
-    if (!p || !d) return blocked(FB.T('This construction profile is unavailable.'));
+    if (!p || !d) return blocked(FB.T('This building design is unavailable.'));
     var who = FB.political.actor(s,a), person = who && s.chars[who.characterId];
     if (!person || person.dead || person.captive || person.unfree || person.imprisoned || person.prisonerOf || person.exiled ||
         FB.ageOf(person,s.date.year) < 16 || FB.justiceCustodyOf(s,person.id) ||
@@ -243,11 +243,11 @@
     for (var i=0; i<technologies.length; i++) if (!FB.techRequirementMet(s,technologies[i],realm))
       return blocked(FB.T('Requires {technology}.',{technology:FB.dataText(s,s.player.charId,'tech',technologies[i],FBDATA.tech[technologies[i]],'name',{})}));
     if (p.siteResourceProfile) {
-      if (!P.siteReady(s,pid,slot,p)) return blocked(FB.T('The declared physical mechanism is incompatible with this site.'));
+      if (!P.siteReady(s,pid,slot,p)) return blocked(FB.T('This kind of works cannot be built at this site.'));
       var site = FB.settlementsOf(s,pid)[slot];
       if (!site || !site.site || !FB.siteResources.snapshot(s,pid,site.site,a).some(function (r) {
         return r.profileId === p.siteResourceProfile && r.allowed && r.available > 0;
-      })) return blocked(FB.T('A lawful available source of the declared kind is required at this exact site.'));
+      })) return blocked(FB.T('This site has no suitable source that you may lawfully use.'));
     }
     return {ready:true,reason:''};
   };
@@ -259,7 +259,7 @@
   P.quote = function (s,r) {
     // Existing fiscal and construction readers can normalize legacy records.
     s = copy(s);
-    var q = {allowed:false,reason:FB.T('This construction profile is unavailable.'),request:object(r) ? copy(r) : null};
+    var q = {allowed:false,reason:FB.T('This building design is unavailable.'),request:object(r) ? copy(r) : null};
     if (!requestValid(r) || r.actor.kind === 'realm' && r.actor.id === 'player' || !FB.world.byId[r.countyId] || FB.world.byId[r.countyId].wasteland ||
         !FB.settlementsOf(s,r.countyId)[r.settlement]) return q;
     var d = P.definition(r.buildingId,r.profileId);

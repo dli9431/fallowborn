@@ -91,15 +91,15 @@ window.FB = window.FB || {};
     if (v === undefined || v === null) return '';
     const r = Math.abs(v) < 10 ? Math.round(v * 10) / 10 : Math.round(v);
     if (!r) return '';
-    const value = money ? FB.money(r, { omitPrimarySymbol:true }) : String(r);
-    return ' <span class="net ' + (r > 0 ? 'op-good' : 'op-bad') + '">' +
-      (r > 0 ? '+' : '') + esc(value) + '</span>';
+    const value = money ? (r > 0 ? '+' : '') + FB.money(r, { omitPrimarySymbol:true }) :
+      FB.signedNumber(r);
+    return ' <span class="net ' + (r > 0 ? 'op-good' : 'op-bad') + '">' + esc(value) + '</span>';
   }
 
   /* a source amount in the breakdown: same rounding as the net badge */
   function fmtAmt(v, money) {
     const r = Math.abs(v) < 10 ? Math.round(v * 10) / 10 : Math.round(v);
-    return (r > 0 ? '+' : '') + (money ? FB.money(r) : r);
+    return money ? (r > 0 ? '+' : '') + FB.money(r) : FB.signedNumber(r);
   }
 
   /* the topbar stat breakdown (hover on desktop, tap for the modal): what

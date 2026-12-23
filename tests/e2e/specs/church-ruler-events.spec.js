@@ -175,11 +175,11 @@ test('every ruler event comes to an abbess who rules, and its choices move the p
     expect(r.freed).toEqual([null, -6, true]);
     expect(r.charter).toEqual({ before:['The townspeople press for a charter'], after:['The townspeople press for a charter'] });
     expect(r.asked).toEqual(['charter', false, false]);
-    expect(r.barns).toEqual({ before:['The convent thinks less of you (-15)'], after:['The convent thinks less of you (-15)'] });
+    expect(r.barns).toEqual({ before:['The convent thinks less of you (−15)'], after:['The convent thinks less of you (−15)'] });
     expect(r.grain).toEqual({ before:[], after:[] });
     expect(r.oath).toEqual({ before:['The local families may think better of you'], after:['The local families think better of you (+12)'] });
-    expect(r.altar.after).toEqual(['The local families think less of you (-15)']);
-    expect(r.relics.after).toEqual(['The convent thinks less of you (-15)']);
+    expect(r.altar.after).toEqual(['The local families think less of you (−15)']);
+    expect(r.relics.after).toEqual(['The convent thinks less of you (−15)']);
     expect(r.chapter.after).toEqual(['The convent thinks better of you (+12)']);
     expect(r.moods).toEqual([52, 70, 67]);
     expect(r.money).toEqual([true, -30]);

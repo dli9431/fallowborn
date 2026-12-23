@@ -568,7 +568,7 @@
     });
     FB.authorityRecognitionTransition(s,claim.recognitionId,'reaffirm');
     FB.news(s,FB.msg('news.office.mandate_dispute',
-      '{person} disputes the court’s rule with the existing declared forces. An ordinary campaign will decide the outcome.',{person:c.name}));
+      '{person} disputes the court’s rule with the forces already at hand. War will decide the outcome.',{person:c.name}));
     FB.invalidateRealmCache(); FB.assignCampaignHosts(s);
     return war;
   };

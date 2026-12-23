@@ -305,7 +305,7 @@ test('Batu’s command shows a captain’s loyalty, names the request and grants
   await expect(view).toContainText('10% less battle strength');
   await expect(view).toContainText('Open; days left to answer: 90');
   const grant=page.locator('#'+staged.relieve.id);
-  await expect(grant).toContainText('Standing with '+staged.name+': -5.');
+  await expect(grant).toContainText('Standing with '+staged.name+': −5.');
   await grant.click();
   await expect(page.locator('#mobile-confirm')).toBeEnabled();
   await page.locator('#mobile-confirm').click();

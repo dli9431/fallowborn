@@ -30,12 +30,12 @@ FBDATA.householdTracks_rhineland_1096 = {
       protection:{name:'An exact shelter request',text:'The temporary shelter card names Archbishop Ruthard, the current civil custodian and available places. First invite exact relatives in the household party card, then separately consent to shelter. Each request needs civil authorization and the living archbishop’s offer. Only an explicit local entry admits its selected people.',choices:[
         {id:'review_actual',label:'Keep the actual shelter terms under review',detail:'Continue to a reminder about present protection. Use the separate shelter card for real requests, consent, entry or leaving.',operation:{kind:'record_decision'},next:'protection_review'},
         {id:'decline_plans',label:'Set these refuge plans aside',detail:'Close this personal plan only. Any existing request or protection keeps its actual terms until separately ended.',operation:{kind:'record_decision'},next:'continuing'}],transitions:[]},
-      protection_review:{name:'Protection has its own limits',text:'Use the temporary shelter card to inspect the actual named people and status. The disclosed simulation allows eight places for thirty days, with a fifteen-day reply window and no household fee. Capacity, refusal, changed authority, departure or expiry can end an offer or protection. An ended term does not move anyone or certify safety.',choices:[
+      protection_review:{name:'Protection has its own limits',text:'The temporary shelter card shows who is sheltered and how things stand. There are eight places for thirty days, a reply comes within fifteen days, and the household pays no fee. These numbers are the game’s, not recorded facts. Capacity, refusal, changed authority, departure or expiry can end an offer or protection. An ended term does not move anyone or certify safety.',choices:[
         {id:'continue',label:'Continue household life',detail:'Finish this opening plan without ending protection, changing residence, moving relatives or paying a reward.',operation:{kind:'record_decision'},next:'continuing'},
         {id:'reconsider',label:'Reconsider the request process',detail:'Return to the explanation. No request, payment or renewed term is created.',operation:{kind:'record_decision'},next:'protection'}],transitions:[]},
       continuing:{name:'Life continues',text:'Ordinary work, worship, family and lawful travel remain your choices. Any real shelter agreement, temporary site presence and household residence retain their actual state.',terminal:true,choices:[],transitions:[]},
       elsewhere:{name:'The household’s circumstances changed',text:'These Mainz opening plans close. Actual residence, travel, relatives and any shelter agreement remain with their ordinary owners.',terminal:true,choices:[],transitions:[]},
-      deferred:{name:'The opening is set aside',text:'The opening period passed quietly. This records no attack, loss, safe return or reward. Work and family life remain playable.',terminal:true,choices:[],transitions:[]},
+      deferred:{name:'The opening is set aside',text:'The opening period passed quietly. There was no attack, loss, safe return or reward. Work and family life go on.',terminal:true,choices:[],transitions:[]},
       interrupted:{name:'This person’s opening has ended',text:'Death or succession ends this personal plan. It does not enrol an heir, move relatives or alter existing communal life.',terminal:true,choices:[],transitions:[]}
     }},
   mainz_party_1096:{id:'mainz_party_1096',type:'household_party',title:'The Mainz Household’s Named Party',
@@ -45,7 +45,7 @@ FBDATA.householdTracks_rhineland_1096 = {
 
 FBDATA.householdRefuges_rhineland_1096 = {
   mainz_refuge_1096:{id:'mainz_refuge_1096',type:'household_refuge',title:'Temporary Refuge at Mainz',
-    intro:'Archbishop Ruthard’s residence is a disclosed locality abstraction. Eight places, thirty days of protection and a fifteen-day reply window are simulation terms, with no fee or promise of historical safety. Civil and episcopal permission remain separate.',
+    intro:'Archbishop Ruthard may shelter eight people at his residence for thirty days. He replies within fifteen days and asks no fee. The place and the numbers are the game’s, not recorded facts, and shelter does not promise safety. The town and the archbishop each give their own permission.',
     locality:{provinceId:'mainz',siteId:'mainz_refuge_1096'},
     provider:{institutionId:'mainz_see_1096',officeId:'mainz_archbishop_1096',realmId:'mainz_custody_1096'},
     capacity:8,acceptanceDays:15,termDays:30,funding:{perPersonDay:0},

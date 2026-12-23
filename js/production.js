@@ -505,11 +505,11 @@
   };
   P.reason = function (q) {
     if (q.reason === 'season') return FB.T('This batch needs a current local seasonal operating term.');
-    if (q.allowed) return FB.T('Current terms are available. Processing costs are non-refundable; only completed paid work can produce the declared output.');
+    if (q.allowed) return FB.T('You can start this batch. Processing costs are not refunded, and the goods come only when the work is finished.');
     if (q.reason === 'tech') return FB.T('Missing technology: {tech}.',{tech:(q.missingTech || []).map(function (key) { return FB.dataText(FB.state,FB.state.player.charId,'tech',key,FBDATA.tech[key],'name',{}); }).join(', ')});
     if (q.reason === 'inputs') return FB.T('The actual asset needs enough owned, unreserved input lots and lawful water.');
     if (q.reason === 'work') return FB.T('One available local adult must spend an ordinary action day, without enterprise, service or military work.');
-    if (q.reason === 'outlet') return FB.T('Store this batch for a declared real buyer with current cash, reserves and remaining demand. Immediate use grants no sale or benefit.');
+    if (q.reason === 'outlet') return FB.T('Store this batch for a buyer who has the money and still wants the goods. Using it at once brings no sale and no benefit.');
     if (q.reason === 'disposition') return FB.T('This recipe requires stored output.');
     if (q.reason === 'sameDisposition') return FB.T('This batch already has that output choice.');
     if (q.reason === 'outputRoom') return FB.T('Production storage or receipt space is full.');
@@ -657,7 +657,7 @@
         P.eventPayment(s,q.request.actor,args.operation === 'reserve' && recipe ? recipe.workPrice : 0),
         FB.T('Processing payment: {money:cost}. Required work: {days} action days; this review performs no workday.',{
         cost:args.operation === 'reserve' && recipe ? recipe.workPrice : 0,days:recipe ? recipe.workDays : 0}),
-        FB.T('Cancellation releases unused inputs without refunding paid processing. Completion creates only the declared output, stored or consumed as originally chosen.')];
+        FB.T('Cancelling returns unused materials but not the processing costs. The finished goods are stored or used as you chose at the start.')];
     }
   });
 

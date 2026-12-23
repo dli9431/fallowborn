@@ -47,7 +47,7 @@ FBDATA.aristocraticOffices = {
   provincial_commander:{ name:'Royal host commander', desc:'Command of one existing host, independent of private land.',
     powers:['ban'], scopes:['host'], succession:'continues', publicRole:'commander',
     appointment:{ gold:0, prestige:30, skill:'mar', minimum:6 } },
-  sasanian_shahrab:{ name:'Shahrab', desc:'Provincial public administration. This county scope is a map abstraction, not a reconstructed provincial boundary.',
+  sasanian_shahrab:{ name:'Shahrab', desc:'Governs a province for the king. The counties shown only stand for the province; its real borders are not known.',
     powers:['peace','revenue'], scopes:['county'], succession:'continues', publicRole:'governor',
     appointment:{ gold:0, prestige:30, skill:'ste', minimum:6 } },
   sasanian_receiver:{ name:'Royal revenue officer', desc:'Public receipts under a personal commission, with no later fiscal reform presumed.',

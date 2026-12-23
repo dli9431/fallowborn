@@ -1328,6 +1328,10 @@ class LexiconPlaceholderTests(unittest.TestCase):
         self.assertEqual(
             entries['lexicon.eras.late_antique.rank.m.4.default']['text'], 'Comes')
         self.assertEqual(
+            entries['lexicon.cultures.norse.rulerTitles.late_antique.m.0.default']['text'], 'Jarl')
+        self.assertEqual(
+            entries['lexicon.offices.rashidun_634.title.default']['text'], 'Caliph')
+        self.assertEqual(
             entries['lexicon.eras.late_antique.labels.career.soldier.'
                     'ranks.apprentice.default']['text'],
             'New recruit')

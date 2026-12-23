@@ -348,7 +348,7 @@ test('matching pasture saves reject forged stock and missing provenance',async f
 test('phone construction cards explain seasonal inputs and funding without horizontal overflow',async function({page},info){
   await page.setViewportSize({width:390,height:844});await boot(page,info,'faroes',null,'new_works');
   await page.evaluate(function(){FB.ui.showBuildings(FB.state.player.provinceId);});
-  await expect(page.locator('#gm-body')).toContainText('Requires a declared seasonal site, a permitted local season, lawful water or grazing, available care and work, real deliverable inputs, and construction and processing funds.');
+  await expect(page.locator('#gm-body')).toContainText('Requires a seasonal site in its working season, water or grazing you may lawfully use, people to do the work, the materials, and money to build and run it.');
   expect(await page.locator('#gm-body').evaluate(function(el){return el.scrollWidth>el.clientWidth+1;})).toBe(false);
 });
 

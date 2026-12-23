@@ -396,16 +396,16 @@
       }), funds:available(s, request.actor), turn:s.turn });
   }
   S.reason = function (id) {
-    var text = { missing_state:FB.T('This campaign has no declared political constituency.'), invalid_actor:FB.T('A current ruler or eligible candidate must propose this decision.'),
+    var text = { missing_state:FB.T('This realm has no one entitled to choose its ruler.'), invalid_actor:FB.T('A current ruler or eligible candidate must propose this decision.'),
       no_vacancy:FB.T('Open a lawful vacancy before seeking a successor.'), ruler_alive:FB.T('Death cannot open a vacancy while the ruler lives.'),
-      ineligible:FB.T('The candidate must meet the declared age, ancestry, legal status and office requirements, free of captivity and exile.'),
+      ineligible:FB.T('The candidate must meet the age, ancestry, legal status and office requirements, and be neither captive nor in exile.'),
       nomination_refused:FB.T('A living selection interest must nominate a qualified local person. Existing rulers and other courts’ royal members retain their current roles.'),
       designation_refused:FB.T('This profile does not permit this designation. Designation never replaces political assent.'),
-      terms_refused:FB.T('The offered obligations exceed a local interest’s declared limit.'), funds:FB.T('The paying treasury cannot afford the displayed cost.'),
+      terms_refused:FB.T('You ask more than a local interest will accept.'), funds:FB.T('The paying treasury cannot afford the displayed cost.'),
       no_consensus:FB.T('No eligible candidate has the required local recognition.'), stale:FB.T('Current facts changed. Review this decision again.'),
       already_resolved:FB.T('This ruler generation already has a resolved accession.'), principal_unavailable:FB.T('A required local principal or scope is unavailable.'),
       external_coercion:FB.T('External subordination prevents free local acclamation.'), local_refusal:FB.T('Local support is too low for recognition.'),
-      candidate_refusal:FB.T('The candidate does not meet this interest’s service requirement.'), invalid_terms:FB.T('Choose bounded levy and revenue obligations.'),
+      candidate_refusal:FB.T('The candidate does not meet this interest’s service requirement.'), invalid_terms:FB.T('Choose levy and revenue obligations within the limits shown.'),
       invalid_form:FB.T('Choose a different registered government form.'), no_mandate:FB.T('Only this interest’s living principal may record its recognition.'),
       removal_refused:FB.T('Lawful displacement requires judicial custody or a current lawful deposition judgment.'), missing_assent:FB.T('The current ruler must obtain local assent before exercising these powers.') };
     return id && own(text, id) ? text[id] : '';

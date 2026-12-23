@@ -424,22 +424,22 @@ test('the household steward or the council treasurer sets the forecast skill',
       expect(staged.next.kind).toBe('storms');
       expect(staged.next.accuracy).toBe(1);
       // march, supply and battles are the averages of a usual season's days
-      expect(staged.textWet).toContain('march speed -22%');
-      expect(staged.textWet).toContain('in battle -11%');
-      expect(staged.textStorms).toContain('march speed -15%');
-      expect(staged.textStorms).toContain('in battle -15%');
+      expect(staged.textWet).toContain('march speed −22%');
+      expect(staged.textWet).toContain('in battle −11%');
+      expect(staged.textStorms).toContain('march speed −15%');
+      expect(staged.textStorms).toContain('in battle −15%');
       // an average that its days hardly move is left out
       expect(staged.textFair).toBe('harvest +5%');
-      expect(staged.textDrought).toBe('harvest -25%, supply use +10%, water -40%, grazing -40%');
+      expect(staged.textDrought).toBe('harvest −25%, supply use +10%, water −40%, grazing −40%');
       // snow adds to the supply of a hard frost where it falls and slows marches where it lies
       expect(staged.frostNoSnow).toContain('supply use +13%');
       expect(staged.frostNoSnow).not.toContain('march');
       expect(staged.frostSteppe).toContain('supply use +15%');
-      expect(staged.frostSteppe).toContain('march speed -12%');
-      expect(staged.key).toEqual(['harvest -25%, supply use +10%', 'harvest +5%', 'march speed -22%, harvest -15%',
-        'march speed -15%, no tournaments', 'harvest -10%, supply use +13%']);
+      expect(staged.frostSteppe).toContain('march speed −12%');
+      expect(staged.key).toEqual(['harvest −25%, supply use +10%', 'harvest +5%', 'march speed −22%, harvest −15%',
+        'march speed −15%, no tournaments', 'harvest −10%, supply use +13%']);
       expect(staged.vary).toEqual([false, false, true, true, true]);
-      expect(staged.textWet).toContain('harvest -15%');
+      expect(staged.textWet).toContain('harvest −15%');
       expect(staged.textWet).toContain('water +20%');
       expect(staged.textStorms).toContain('no tournaments');
       expect(staged.pure).toBe(true);
@@ -450,7 +450,7 @@ test('the household steward or the council treasurer sets the forecast skill',
       await expect(forecastCard.locator('[data-county-forecast-confidence]')).toHaveText('100% chance');
       const effects = page.locator('[data-county-weather-effects="' + pid + '"]');
       const forecastEffects = page.locator('[data-county-forecast-effects="' + pid + '"]');
-      await expect(effects).toContainText('march speed -22%, harvest -15%');
+      await expect(effects).toContainText('march speed −22%, harvest −15%');
       await expect(forecastEffects).toContainText('no tournaments');
       await expect(page.locator('[data-county-weather-average="' + pid + '"]')).toContainText('averages over the season');
       const todayCard = page.locator('[data-county-today-card="' + pid + '"]');
@@ -462,7 +462,7 @@ test('the household steward or the council treasurer sets the forecast skill',
       if (viewport.name === 'desktop') {
         await card.locator('.land-kv').hover();
         await expect(page.locator('#tooltip')).toBeVisible();
-        await expect(page.locator('#tooltip')).toContainText('harvest -15%');
+        await expect(page.locator('#tooltip')).toContainText('harvest −15%');
         await forecastCard.locator('.land-kv').hover();
         await expect(page.locator('#tooltip')).toContainText('no tournaments');
         await expect(page.locator('#tooltip')).toContainText('the forecast is certain');
@@ -479,7 +479,7 @@ test('the household steward or the council treasurer sets the forecast skill',
           await expect(info).toHaveAttribute('aria-expanded', 'true');
           await expect(details).not.toHaveClass(/hidden/);
           await expect(details).toContainText(
-            { today:staged.dayText, outlook:'the outlook is a rough guess', weather:'harvest -15%',
+            { today:staged.dayText, outlook:'the outlook is a rough guess', weather:'harvest −15%',
               forecast:'no tournaments' }[which]);
           await info.dispatchEvent('click');
           await expect(details).toHaveClass(/hidden/);

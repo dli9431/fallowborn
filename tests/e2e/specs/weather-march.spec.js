@@ -198,7 +198,7 @@ test('the host card names today’s weather while it slows the host or raises it
     const row = page.locator('#tab-prov [data-host-weather="e2e_host"]');
     await expect(row).toBeVisible();
     await expect(row.locator('span')).toHaveText('Weather today');
-    await expect(row.locator('b')).toHaveText('Rain in ' + names.goal + ': march speed -29%');
+    await expect(row.locator('b')).toHaveText('Rain in ' + names.goal + ': march speed −29%');
 
     // the weather turns while the card stays open
     async function turn(kind, day, standing) {
@@ -218,7 +218,7 @@ test('the host card names today’s weather while it slows the host or raises it
     const quiet = { pure:true, kept:true };
     // snow slows the march and raises the use where the host stands
     expect(await turn('fair', 'snow')).toEqual(quiet);
-    await expect(row.locator('b')).toHaveText('Snow in ' + names.goal + ': march speed -29%; Snow in ' +
+    await expect(row.locator('b')).toHaveText('Snow in ' + names.goal + ': march speed −29%; Snow in ' +
       names.home + ': supply use +8%');
     // frost makes the road better, so only the supply is named
     expect(await turn('fair', 'frost')).toEqual(quiet);
@@ -282,14 +282,14 @@ test('snow on the ground slows a march on the clear and frost days after it fell
       expect(row.left, kind).toBeCloseTo(Math.round((row.clock - 1 / row.factor) * 1000) / 1000, 9);
       // the quote counts the snow on the ground among its usual days
       expect(row.expected, kind).toBeGreaterThan((row.own + row.snow) / 2);
-      expect(row.ground, kind).toBe('Snow on the ground: march speed -20% on top, until more falls or it thaws.');
+      expect(row.ground, kind).toBe('Snow on the ground: march speed −20% on top, until more falls or it thaws.');
     });
     expect(result.bare).toBe('');
-    expect(result.rows.clear.text).toContain('Clear · Snow on the ground in ' + result.goal + ': march speed -14%');
-    expect(result.rows.clear.sheet).toBe('march speed -14%');
+    expect(result.rows.clear.text).toContain('Clear · Snow on the ground in ' + result.goal + ': march speed −14%');
+    expect(result.rows.clear.sheet).toBe('march speed −14%');
     expect(result.rows.clear.alone).toBe('march speed +8%');
-    expect(result.rows.frost.text).toContain('Frost · Snow on the ground in ' + result.goal + ': march speed -11%');
-    expect(result.rows.frost.sheet).toBe('march speed -11%, supply use +30%');
+    expect(result.rows.frost.text).toContain('Frost · Snow on the ground in ' + result.goal + ': march speed −11%');
+    expect(result.rows.frost.sheet).toBe('march speed −11%, supply use +30%');
     expect(result.rows.frost.alone).toBe('march speed +11%, supply use +30%');
   });
 

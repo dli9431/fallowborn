@@ -1,0 +1,29 @@
+{
+  "changes": [
+    {
+      "file": "data/political_institutions.js",
+      "before": "desc:'A county receives a bounded remission after coercive collection.',",
+      "after": "desc:'A county pays less for a time after taxes were taken by force.',"
+    },
+    {
+      "file": "data/aristocratic_courts.js",
+      "before": "Provincial public administration. This county scope is a map abstraction, not a reconstructed provincial boundary.",
+      "after": "Governs a province for the king. The counties shown only stand for the province; its real borders are not known."
+    },
+    {
+      "file": "data/story_households_rhineland_1096.js",
+      "before": "Use the temporary shelter card to inspect the actual named people and status. The disclosed simulation allows eight places for thirty days, with a fifteen-day reply window and no household fee.",
+      "after": "The temporary shelter card shows who is sheltered and how things stand. There are eight places for thirty days, a reply comes within fifteen days, and the household pays no fee. These numbers are the game’s, not recorded facts."
+    },
+    {
+      "file": "data/story_households_rhineland_1096.js",
+      "before": "This records no attack, loss, safe return or reward. Work and family life remain playable.",
+      "after": "There was no attack, loss, safe return or reward. Work and family life go on."
+    },
+    {
+      "file": "data/story_households_rhineland_1096.js",
+      "before": "Archbishop Ruthard’s residence is a disclosed locality abstraction. Eight places, thirty days of protection and a fifteen-day reply window are simulation terms, with no fee or promise of historical safety. Civil and episcopal permission remain separate.",
+      "after": "Archbishop Ruthard may shelter eight people at his residence for thirty days. He replies within fifteen days and asks no fee. The place and the numbers are the game’s, not recorded facts, and shelter does not promise safety. The town and the archbishop each give their own permission."
+    }
+  ]
+}

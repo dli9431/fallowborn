@@ -740,7 +740,7 @@ test('Land relocation confirmation supports cancel, keyboard focus, and the life
     await expect(capitalFacts).toContainText('London');
     await expect(capitalFacts).toContainText('Canterbury');
     await expect(capitalFacts).toContainText('Popular support');
-    await expect(capitalFacts).toContainText('-15');
+    await expect(capitalFacts).toContainText('−15');
     await expect(page.locator('#capital-relocation-confirm')).toContainText(
       'only voluntary move');
     await expect(page.locator('#capital-relocation-confirm-details')).toBeHidden();

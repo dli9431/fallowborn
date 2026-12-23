@@ -451,7 +451,7 @@
     var row = government(s,q.realmId);
     row.recognition = {}; delete row.lastAccession; delete row.publicVacancy;
     FB.refreshRealmSuccession(s,q.realmId); G.invalidate();
-    FB.news(s,FB.msg('news.aristocratic.conversion','{court} changes its declared government. Surviving provincial rights and household estates retain their holders.',
+    FB.news(s,FB.msg('news.aristocratic.conversion','{court} changes its form of government. Surviving provincial rights and household estates retain their holders.',
       {court:FB.realmNameParam(s,q.realmId)}));
     return true;
   };

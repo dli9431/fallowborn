@@ -1245,9 +1245,9 @@
     if (q.amount > 0) out.push(FB.T('Collects {money:amount} now: {percent}% of a season’s tax.',
       { amount:q.amount, percent:Math.round(numeric(entry.row.yield) * 100) }));
     if (q.standing && q.realmId === 'player') out.push(FB.T('Standing with each of your {term:vassal.other}: {amount}.',
-      { amount:(q.standing > 0 ? '+' : '') + q.standing }));
+      { amount:FB.signedNumber(q.standing) }));
     if (q.support) out.push(FB.T('Popular support in your {term:county.other}: {amount} for {days} days.',
-      { amount:(q.support > 0 ? '+' : '') + q.support, days:q.days }));
+      { amount:FB.signedNumber(q.support), days:q.days }));
     if (entry.row.consent && own(LEVY_CONSENT, entry.row.consent) && LEVY_CONSENT[entry.row.consent] === LEVY_CONSENT.council)
       out.push(FB.T('Needs the consent of your {term:council}.'));
     else if (entry.row.consent && own(LEVY_CONSENT, entry.row.consent))

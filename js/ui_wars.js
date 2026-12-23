@@ -69,9 +69,8 @@
         (w.unlawful ? ' · ' + FB.T('Unlawful') : '');
     });
   };
-  function signed(value) { return (value > 0 ? '+' : '') + value; }
   function balanceText(balance) {
-    return FB.T('{value} · {state}', { value:signed(balance.total),
+    return FB.T('{value} · {state}', { value:FB.signedNumber(balance.total),
       state:balance.total >= 25 ? FB.T('winning') : balance.total <= -25 ? FB.T('losing') : FB.T('even') });
   }
   function percent(chance) { return Math.round(chance * 100); }
@@ -197,9 +196,9 @@
     const balance = FB.warBalance(s, id);
     if (balance) h += section('campaign-balance-details', FB.T('War balance'),
       fact(FB.T('War balance'), balanceText(balance)),
-      SH.kv('From objectives', esc(signed(balance.occupation))) +
-      SH.kv('From field battles', esc(signed(balance.battles))) +
-      SH.kv('From relative strength', esc(signed(balance.strength))) +
+      SH.kv('From objectives', esc(FB.signedNumber(balance.occupation))) +
+      SH.kv('From field battles', esc(FB.signedNumber(balance.battles))) +
+      SH.kv('From relative strength', esc(FB.signedNumber(balance.strength))) +
       '<p>' + esc(FB.T('From −100 to +100. Positive values favor you. The enemy weighs it, along with the length of the war, when answering your offers.')) + '</p>');
     let objectives = '';
     w.objectives.forEach(function (o) {

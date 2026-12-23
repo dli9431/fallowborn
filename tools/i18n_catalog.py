@@ -2686,6 +2686,16 @@ def extract_lexicons(inv: Inventory) -> None:
             entry = node_object(entry_node)
             if entry is not None:
                 entries.append((staged_path.relative_to(ROOT).as_posix(), f"{layer}.{layer_id}", entry))
+    for realm_id, office_node in (node_object(lexicon_root().get("offices")) or {}).items():
+        title = (node_object(office_node) or {}).get("title")
+        if title is not None and title.kind == "string":
+            inv.add(
+                f"lexicon.offices.{realm_id}.title.default",
+                {"text": title.value},
+                f"{rel}:{title.line}",
+                f"Title of the office that the ruler of {realm_id} holds.",
+                ("rank_title",),
+            )
     for rel, source, entry in entries:
         prefix = f"lexicon.{source}"
         for term_id, term_node in (node_object(entry.get("terms")) or {}).items():
@@ -2721,6 +2731,18 @@ def extract_lexicons(inv: Inventory) -> None:
                         f"Lexicon {source}, {sex} rank title, tier {index}.",
                         ("rank_title",),
                     )
+        for era, titles_node in (node_object(entry.get("rulerTitles")) or {}).items():
+            titles = node_object(titles_node) or {}
+            for sex in ("m", "f"):
+                for index, value in enumerate(node_array(titles.get(sex)) or []):
+                    if value.kind == "string":
+                        inv.add(
+                            f"{prefix}.rulerTitles.{era}.{sex}.{index}.default",
+                            {"text": value.value},
+                            f"{rel}:{value.line}",
+                            f"Lexicon {source}, {sex} title of a ruler of rank {index + 4} in {era}.",
+                            ("rank_title",),
+                        )
         labels = node_object(entry.get("labels")) or {}
         for kind, by_id_node in labels.items():
             for item_id, fields_node in (node_object(by_id_node) or {}).items():

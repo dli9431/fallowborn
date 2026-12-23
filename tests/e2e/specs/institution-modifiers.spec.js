@@ -604,7 +604,7 @@ test('Land, Governance, detail, previews, and autoresolve share the same records
       'Event: The Charter at the Exchequer');
     await expect(page.locator('#gm-body')).toContainText('+8% county tax');
     await expect(page.locator('#gm-body')).toContainText(
-      '-8% construction cost');
+      '−8% construction cost');
     await expect(page.locator('#gm-body')).toContainText(
       'Stays with the county when political control changes');
     await page.locator('#mm-close').click();
@@ -628,7 +628,7 @@ test('Land, Governance, detail, previews, and autoresolve share the same records
     await expect(eventTooltip).toContainText('Improved county tax');
     await expect(eventTooltip).toContainText('Improved construction costs');
     await expect(eventTooltip).not.toContainText('+8% county tax');
-    await expect(eventTooltip).not.toContainText('-8% construction cost');
+    await expect(eventTooltip).not.toContainText('−8% construction cost');
     await expect(eventTooltip).toContainText('each season');
     await expect(eventTooltip).toContainText('Stays with county');
     await firstOption.click();

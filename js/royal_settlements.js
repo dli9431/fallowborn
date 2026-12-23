@@ -511,6 +511,8 @@
       if (links[row.spouseId] || wives[row.id]) row.spouseId = null;
       return row;
     });
+    // Read while the links still stand: a shared father makes brothers of one house.
+    out.house = FB.royalCourtHouse(court);
     return out;
   }
 

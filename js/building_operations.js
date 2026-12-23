@@ -489,7 +489,7 @@
     }).join(', ');
     if (q.allowed && q.mode === 'store') return FB.T('Store {amount} actual water units and pay {money:cost} for work and upkeep through day {day}. Storage grants no operating benefit.',{amount:q.amount,cost:q.cost,day:q.untilTurn});
     if (q.allowed && q.inputs) return FB.T('Consume {materials}, use {amount} water units and pay {money:cost} for work and upkeep through day {day}. Materials and water are spent once; the service expires at the stated day.',{materials:materials,amount:q.amount,cost:q.cost,day:q.untilTurn});
-    if (q.allowed) return FB.T('Use {amount} water units and pay {money:cost} for work and upkeep through day {day}. The declared service benefits are available only for this funded term.',{amount:q.amount,cost:q.cost,day:q.untilTurn});
+    if (q.allowed) return FB.T('Use {amount} water units and pay {money:cost} for work and upkeep through day {day}. The benefits last only for the time you have paid for.',{amount:q.amount,cost:q.cost,day:q.untilTurn});
     if (q.reason === 'season') return FB.T('Review the local seasonal operating term before funding this service.');
     if (q.reason === 'inputs') return FB.T('Requires {materials} as owned, unreserved, unexpired production materials at this exact site.',{materials:materials});
     if (q.reason === 'water') return FB.T('The lawful connected route needs enough unreserved water and storage room.');

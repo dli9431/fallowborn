@@ -1927,8 +1927,7 @@ window.FB = window.FB || {};
           esc(FB.T('Daily effects')) +
           '</b><div class="event-impact-chips">';
         for (const record of preview.daily) {
-          const rounded = Math.round(record.amount * 1000) / 1000;
-          const change = (rounded > 0 ? '+' : '') + String(rounded);
+          const change = FB.signedNumber(Math.round(record.amount * 1000) / 1000);
           html += '<span class="event-impact-chip ' +
             receiptImpactClass(record) + '">' + esc(FB.T(
               'Health {change} per day', { change:change })) + '</span>';
@@ -4267,7 +4266,7 @@ window.FB = window.FB || {};
         'id="self-rename-house" aria-label="' + esc(FB.T('Rename house')) +
         '" title="' + esc(FB.T('Rename house')) + '"><span aria-hidden="true">&#x270e;</span>' +
         '</button></span></div>'
-      : kv('House', esc('—'));
+      : kv('House', esc(FB.T('None')));
     let h =
       '<div class="panelh self-name">' + esc(FB.fullName(me)) + '</div>' +
       '<div class="self-overview"><div class="self-portrait-tools">' +
@@ -6323,7 +6322,7 @@ window.FB = window.FB || {};
         title:networkLevyLabel(s, entry),
         meta:[
           networkUnitName(s, entry.unit),
-          (displayed > 0 ? '+' : '') + displayed
+          FB.signedNumber(displayed)
         ]
       };
       record.html = networkReadableStaticRow(record);
@@ -6689,7 +6688,7 @@ window.FB = window.FB || {};
     if (!founder && s.legends && s.legends.length) {
       for (const legend of s.legends) {
         const candidate = legend && s.chars[legend.id];
-        if (candidate && candidate.dyn === me.dyn) {
+        if (candidate && me.dyn && candidate.dyn === me.dyn) {
           founder = candidate;
           break;
         }
@@ -8228,7 +8227,7 @@ window.FB = window.FB || {};
 
   function landKv(label, value, detail) {
     return '<div class="kv land-kv' + (detail ? ' land-kv-detail' : '') +
-      '"><span>' + esc(FB.T(label)) + '</span><b>' + value + '</b></div>';
+      '"><span>' + esc(FB.T(label)) + '</span><b>' + SH.leadingMinus(value) + '</b></div>';
   }
 
   /* The county's season and weather rows in a wrapper of their own, so a live
@@ -9225,7 +9224,7 @@ window.FB = window.FB || {};
       const migDelta = popRec ? (popRec.migration || 0) : 0;
       const lossDelta = popRec ? (popRec.losses || 0) : 0;
       const netDelta = natDelta + migDelta + lossDelta;
-      const netText = (netDelta > 0 ? '+' : '') + netDelta.toLocaleString();
+      const netText = (netDelta > 0 ? '+' : '') + FB.minusSigns(netDelta.toLocaleString());
       const breakdownText = FB.T('{natural} natural, {migration} migration, {losses} losses', {
         natural: (natDelta >= 0 ? '+' : '') + natDelta.toLocaleString(),
         migration: (migDelta >= 0 ? '+' : '') + migDelta.toLocaleString(),

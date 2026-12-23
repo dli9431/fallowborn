@@ -352,7 +352,7 @@ test('the rank sheet opens the three answers and confirms one', async function (
   await expect(sheet.locator('[data-court-decision="follow"]')).toContainText('+15 Standing with your ruler');
   await expect(sheet.locator('[data-court-decision="quiet"]')).toBeDisabled();
   await sheet.locator('[data-court-decision="resist"]').click();
-  await expect(page.locator('#gm-body')).toContainText('-15 Standing with your ruler · -3 popular support in London');
+  await expect(page.locator('#gm-body')).toContainText('−15 Standing with your ruler · −3 popular support in London');
   await expect(page.locator('#gm-body')).toContainText('This starts no war.');
   expect(await page.evaluate(function () { return LC.answers(); })).toEqual({});
   await page.locator('#court-decision-confirm').click();

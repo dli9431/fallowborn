@@ -2880,7 +2880,7 @@ window.FB = window.FB || {};
   { id: 'attend_auction', opensChoices:true, noConsume:true, requiresAdult:true,
     desc: function (s) {
       let description = FB.T(
-        'Attend a bounded market auction for one rare lot. Three bids decide the sale; losing spends no coin.');
+        'Attend a market auction for one rare lot. Three bids decide the sale; losing spends no coin.');
       const claimTechnology = FB.station.rulesRealm(s.player, s) && FB.auctionLotTypeStatus
         ? FB.auctionLotTypeStatus(s, 'claim') : null;
       if (claimTechnology && !claimTechnology.ready) {
@@ -3693,13 +3693,12 @@ window.FB = window.FB || {};
       const status = FB.guildMonopolyIssueStatus(s);
       if (!status.ready) return status.reason;
       return FB.T(
-        'Grant one local Craft or Trade monopoly for {years} years: receive {money:fee}, gain +{tax}% tax, and change popular opinion by {opinion}.',
+        'Grant one local Craft or Trade monopoly for {years} years: receive {money:fee}, gain +{tax}% tax, and change popular support by {opinion}.',
         {
           years:status.terms.years,
           fee:status.terms.rulerFee,
           tax:Math.round(status.terms.taxBonus * 100),
-          opinion:status.terms.popularOpinion > 0
-            ? '+' + status.terms.popularOpinion : status.terms.popularOpinion
+          opinion:FB.signedNumber(status.terms.popularOpinion)
         });
     },
     guard: holdsLandGuard,

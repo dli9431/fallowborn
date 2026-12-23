@@ -664,6 +664,17 @@ Compact succession members retain the generation in which they reigned, allowing
 court. This household review capability has technology impact **none** because political
 subordination is an existing condition rather than an optional researched action.
 
+## Titles of rulers
+
+A ruler is called by what they are before how high they stand. FB.realmRankTitle, FB.titleFor and the title snapshots ask in this order:
+
+1. The religious head a realm carries, such as Pope.
+2. The office of the realm's ruler (FB.lexicon.office, the `offices` table of data/lexicons.js), such as Caliph or Doge. An office is not held "of" a place, so its snapshot names none. A consort does not share it. The table is keyed by the realm's id in its bookmark, and a player who opened as that realm's ruler keeps the office.
+3. The role of someone who heads a following on the move, also while it still gathers its people: Commander under a superior's commission, otherwise Leader (FB.mobile.realmRole). A following has no landed rank.
+4. The rank word. A government's institutional ranks come first, then a rise path for ranks 0 to 3, then the titles the ruler's culture uses for its rulers in the campaign's era (`rulerTitles`), then the rank ladders of culture, faith, government, era and base.
+
+`rulerTitles` exist because a late antique ladder in Latin fits only the Roman world and its successors. A Berber or Hunnic governor in 476 takes a word from their own people, while a Frankish or Gothic one keeps Comes, Dux and Rex. The words are display text: they change no rank, eligibility or saved identity. A saved title snapshot keeps the word it was made with.
+
 ## Dynastic realm identity
 
 Every living dynastic rank-1 through rank-4 AI realm carries `realm.succession`: lightweight

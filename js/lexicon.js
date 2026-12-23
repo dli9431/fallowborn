@@ -15,6 +15,8 @@ window.FB = window.FB || {};
   var LAYERS = ['cultures', 'faiths', 'governments', 'eras'];
   var FORMS = { one:true, other:true, title:true };
   var ID = /^[a-z][a-z0-9_]*$/;
+  /* The lowest rank that rules land; a culture's rulerTitles start here. */
+  var RULER_RANK = 4;
   /* Terms whose faith layer also derives from faith properties when no
      explicit FBDATA.lexicons.faiths entry defines them. */
   var FAITH_TERMS = {
@@ -45,6 +47,16 @@ window.FB = window.FB || {};
     var table = FBDATA.faithLexicons;
     return plain(table) && own(table, id) && plain(table[id]) && plain(table[id].terms)
       ? table[id].terms : null;
+  }
+
+  /* The titles a culture gives its landed rulers in one era: its own lexicon
+     entry, or the entry kept for a culture that a dated source declares
+     (FBDATA.cultureLexicons, data/lexicons.js). null when it has none. */
+  function rulerTitles(cultureId, era) {
+    var dated = FBDATA.cultureLexicons, table = entry('cultures', cultureId);
+    var titles = table && table.rulerTitles;
+    if (!titles && plain(dated) && own(dated, cultureId)) titles = dated[cultureId].rulerTitles;
+    return era && plain(titles) && own(titles, era) && plain(titles[era]) ? titles[era] : null;
   }
 
   L.reset = function () { index = null; };
@@ -305,8 +317,10 @@ window.FB = window.FB || {};
      (js/rise_paths.js) and the layers name the rest. Faith-layer entries come
      from FBDATA.lexicons.faiths or, for a modded or runtime faith, from its
      own properties.rankTitles. A culture's ladder with a faiths list names
-     only people of those faiths and their branches. Returns { source, faithId,
-     sex, tier, word }. */
+     only people of those faiths and their branches. From rank 4 up, the titles
+     a culture gives its rulers in the campaign's era come before its ladder
+     and every less specific layer. Returns { source, faithId, sex, tier,
+     word }. */
   L.rank = function (state, tier, ctx) {
     var r = resolver(state, ctx);
     var sex = r('sex') === 'f' ? 'f' : 'm';
@@ -332,6 +346,13 @@ window.FB = window.FB || {};
         culture:r('cultures'), religion:lineage[0] });
       if (pathId) found = { source:'risePaths.' + pathId, titles:FBDATA.risePaths[pathId].rank, faithId:null };
     }
+    var line = !found && bandIndex >= RULER_RANK ? r('cultureLine') : [];
+    for (var ci = 0; ci < line.length; ci++) {
+      var era = r('eras'), ruler = rulerTitles(line[ci], era);
+      if (!ruler || (ruler.notFaiths || []).some(function (id) { return lineage.indexOf(id) >= 0; })) continue;
+      return { source:'cultures.' + line[ci] + '.rulerTitles.' + era, faithId:null,
+        sex:sex, tier:bandIndex, word:ruler[sex][bandIndex - RULER_RANK] };
+    }
     for (var li = 0; li < LAYERS.length && !found; li++) {
       var layer = LAYERS[li];
       if (!only[layer] && !(layer === 'faiths' && legacySource)) continue;
@@ -352,9 +373,26 @@ window.FB = window.FB || {};
     return { source:found.source, faithId:found.faithId, sex:sex, tier:index, word:list[index] };
   };
 
+  /* The office a realm's ruler is known by, such as Caliph, in the shape of a
+     rank record, or null. realmId is the realm's id in its bookmark. An office
+     with a faiths list belongs only to rulers of those faiths and their
+     branches. */
+  L.office = function (state, realmId, tier, ctx) {
+    var table = data().offices, office = plain(table) && realmId && own(table, realmId) ? table[realmId] : null;
+    if (!plain(office)) return null;
+    var r = resolver(state, ctx), lineage = r('faiths');
+    if (office.faiths && !office.faiths.some(function (id) { return lineage.indexOf(id) >= 0; })) return null;
+    return { source:'offices.' + realmId, faithId:null, sex:r('sex') === 'f' ? 'f' : 'm',
+      tier:Math.max(0, Math.min(FB.station.bandCount - 1, Math.floor(Number(tier) || 0))), word:office.title };
+  };
+
   /* The catalog key of a rank word from L.rank or a saved title snapshot. */
   L.rankKey = function (source, sex, tier) {
     var s = sex === 'f' ? 'f' : 'm';
+    if (String(source).indexOf('offices.') === 0) return 'lexicon.' + source + '.title.default';
+    if (String(source).indexOf('.rulerTitles.') > 0) {
+      return 'lexicon.' + source + '.' + s + '.' + (tier - RULER_RANK) + '.default';
+    }
     if (String(source).indexOf('religion.') === 0) {
       return source + '.rankTitles.' + s + '.' + tier + '.default';
     }
@@ -432,6 +470,31 @@ window.FB = window.FB || {};
         fault(where, 'rank needs m and f labels for every used ladder band.');
       }
     }
+    /* Known faiths for a list on a title; a dated faith counts through its
+       registered words, since its own world may not be published yet. */
+    function faithList(list) {
+      return Array.isArray(list) && list.length > 0 && list.every(function (id, i) {
+        return typeof id === 'string' && list.indexOf(id) === i &&
+          (own(FBDATA.religions, id) || own(FBDATA.faithLexicons || {}, id) || !!extra && own(extra.faiths, id));
+      });
+    }
+    function labelRow(list, count) {
+      return Array.isArray(list) && list.length === count &&
+        list.every(function (word) { return typeof word === 'string' && !!word; });
+    }
+    function checkRulerTitles(where, titles, layer) {
+      if (titles === undefined) return;
+      if (layer !== 'cultures' || !plain(titles)) { fault(where, 'rulerTitles must be an object of eras on a culture.'); return; }
+      for (var era in titles) if (own(titles, era)) {
+        var row = titles[era], count = FB.station.bandCount - RULER_RANK;
+        if (!own(FBDATA.eras, era)) fault(where, 'rulerTitles names an unknown era: ' + era + '.');
+        if (!plain(row) || !labelRow(row.m, count) || !labelRow(row.f, count)) {
+          fault(where, 'rulerTitles.' + era + ' needs ' + count + ' m and f labels, for ranks ' + RULER_RANK + ' and up.');
+        } else if (row.notFaiths !== undefined && !faithList(row.notFaiths)) {
+          fault(where, 'rulerTitles.' + era + '.notFaiths must list known faiths, once each.');
+        }
+      }
+    }
     if (!plain(lex) || !plain(lex.base) || !plain(lex.base.terms) || !plain(lex.base.rank)) {
       return ['Lexicon base terms and rank ladder are missing.'];
     }
@@ -454,7 +517,23 @@ window.FB = window.FB || {};
         checkTerms(where, e.terms, false);
         checkRank(where, e.rank, layer === 'eras' ? FB.station.definition({ era:id }, null) :
           layer === 'governments' ? FB.station.definition({ formId:id }, null) : undefined, layer);
+        checkRulerTitles(where, e.rulerTitles, layer);
         if (e.labels !== undefined && !plain(e.labels)) fault(where, 'labels must be an object.');
+      }
+    }
+    if (lex.offices !== undefined && !plain(lex.offices)) fault('offices', 'must be an object.');
+    else for (var realmId in lex.offices || {}) if (own(lex.offices, realmId)) {
+      var office = lex.offices[realmId];
+      if (!ID.test(realmId) || !plain(office) || typeof office.title !== 'string' || !office.title ||
+          Object.keys(office).some(function (key) { return key !== 'title' && key !== 'faiths'; }) ||
+          office.faiths !== undefined && !faithList(office.faiths)) {
+        fault('offices.' + realmId, 'an office needs a title and may list known faiths, once each.');
+      }
+    }
+    /* A dated culture's titles are checked with the worlds that publish it. */
+    for (var cultureId in FBDATA.cultureLexicons || {}) {
+      if (own(FBDATA.cultures, cultureId)) {
+        checkRulerTitles('cultures.' + cultureId, FBDATA.cultureLexicons[cultureId].rulerTitles, 'cultures');
       }
     }
     /* A dated faith's words are checked with the worlds that publish it. */

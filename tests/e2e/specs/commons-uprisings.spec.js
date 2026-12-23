@@ -286,12 +286,12 @@ for (const width of [390, 1280]) {
       FB.ui.runEvents([item]);
     });
     await expect(page.locator('#ev-text')).toContainText('90 days');
-    await expect(page.locator('#ev-text')).toContainText('Popular support above -10');
+    await expect(page.locator('#ev-text')).toContainText('Popular support above −10');
     await expect(page.locator('#ev-title')).toHaveText('A final petition');
     await expect(page.locator('#ev-text')).toContainText('25 to 100%');
     await expect(page.locator('#event-choice-details-0 .event-concession-terms')).toHaveCount(2);
     await expect(page.locator('#event-choice-details-1 .event-impact-chip')).toHaveCount(4);
-    await expect(page.locator('#event-choice-details-1')).toContainText('If unresolved: tax and levies -25% to -100%');
+    await expect(page.locator('#event-choice-details-1')).toContainText('If unresolved: tax and levies −25% to −100%');
     await expect(page.locator('#event-choice-details-1')).toContainText('Disruption: up to 180 days');
     await expect(page.locator('#event-choice-details-0 .event-concession-terms > :not(.event-impact-chip)')).toHaveCount(0);
     await expect(page.locator('#event-choice-details-0')).not.toContainText('No seasonal upkeep');
@@ -314,7 +314,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('#commons-uprising-status')).toContainText('90 days to grant the concession');
     await expect(page.locator('#commons-uprising-status')).toContainText('Five-year concessions');
     await page.locator('#commons-uprising-concede').click();
-    await expect(page.locator('[data-uprising-result]')).toContainText('Prestige -10');
+    await expect(page.locator('[data-uprising-result]')).toContainText('Prestige −10');
     expect(await page.evaluate(function () { return FB.state.player.prestige; })).toBe(90);
     await expect(page.locator('#uprising-result-details')).toBeHidden();
     expect(await page.locator('[data-uprising-result] .event-impact-chip').evaluateAll(function (chips) {
@@ -455,8 +455,8 @@ test('effective support scales resistance after county bonuses and recovery pres
   expect(result.shut.support).toBe(-100);
   expect(result.shut.tax).toBe(-1);
   expect(result.shut.levy).toBe(-1);
-  expect(result.shut.text).toContain('-100% county tax');
-  expect(result.shut.text).toContain('-100% county levy');
+  expect(result.shut.text).toContain('−100% county tax');
+  expect(result.shut.text).toContain('−100% county levy');
   expect(result.recovering.support).toBe(-60);
   expect(result.recovering.tax).toBeCloseTo(1.04 * 0.4 * 0.375 - 1);
   expect(result.recovering.levy).toBeCloseTo(1.15 * 0.4 * 0.375 - 1);
@@ -1062,7 +1062,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('#ev-text')).toContainText('180 days');
     await expect(page.locator('#event-choice-details-0 .event-concession-terms')).toHaveCount(2);
     await expect(page.locator('#event-choice-details-0')).toContainText('1080 days');
-    await expect(page.locator('#event-choice-details-0')).toContainText('-8% county tax');
+    await expect(page.locator('#event-choice-details-0')).toContainText('−8% county tax');
     await expect(page.locator('#event-choice-details-1 .event-concession-terms')).toHaveCount(2);
     await expect(page.locator('#event-choice-details-1')).toContainText('Grievance settled');
     await expect(page.locator('#event-choice-details-1')).toContainText('Disruption continues');

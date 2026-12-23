@@ -3,7 +3,7 @@
   'use strict';
   FBDATA.productionGoods = {
     heating_fuel:{name:'Prepared heating fuel',unit:'fuel_bundle',mass:1,
-      desc:'Finite prepared fuel from an actual declared producer or owned lot. No historical supply or automatic opening stock is inferred.'},
+      desc:'Prepared fuel, bought from someone who makes it or taken from your own stock.'},
     boathouse_timber:{name:'Boat-work timber',desc:'Finite owned timber for maintained boat work.',unit:'timber_units',mass:1},
     boathouse_cordage:{name:'Boat-work cordage',desc:'Finite owned cordage for maintained boat work.',unit:'cordage_units',mass:1},
     boathouse_work:{name:'Prepared boat work',desc:'Actual completed paid work, reserved only once toward an ordinary enterprise invoice.',unit:'boat_work_units',mass:1}

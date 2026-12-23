@@ -662,7 +662,7 @@ test('ford import narrows mediate and swear friendship and adds a deed reading S
   expect(result.wilderness).toBe(false);
   expect(result.chance).toBeCloseTo(result.expected, 10);
   expect(result.noRivalChance).toBeCloseTo(0.3, 10);
-  expect(result.notes).toContain('On success: Rivalry heat -5');
+  expect(result.notes).toContain('On success: Rivalry heat −5');
   expect(result.notes).toContain('On failure: Rivalry heat +6');
   expect(result.held.prestige).toBe(3);
   expect(result.held.heat).toBe(Math.max(0, result.held.before - 5) - result.held.before);

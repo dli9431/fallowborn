@@ -597,7 +597,7 @@ FBDATA.privileges = {
   },
   tax_concession: {
     name:'Tax Concession', icon:'🌾', order:5,
-    desc:'A county receives a bounded remission after coercive collection.',
+    desc:'A county pays less for a time after taxes were taken by force.',
     holderTypes:['county'], scopeTypes:['county'],
     rights:['A recorded remission limits extraordinary collection.'],
     exemptions:['Part of the ordinary local tax burden.'],

@@ -1428,8 +1428,8 @@
         FB.T('Proposed operating terms in {province}: {money:fee} per {days} days; law duration {duration} days; existing-business transition {transition} days.',{
           province:FB.world.byId[h.terms.provinceId].name,fee:h.terms.fee,days:h.terms.permitDays,
           duration:h.terms.durationDays,transition:h.terms.transitionDays}),
-        h.terms.mode === 'prohibition' ? FB.T('The proposal prohibits operation except where its declared exemptions supply permission.') :
-          FB.T('The proposal requires paid permission except where its declared exemptions supply coverage.'),
+        h.terms.mode === 'prohibition' ? FB.T('The proposal forbids this business, except for those it exempts.') :
+          FB.T('The proposal requires a paid license, except for those it exempts.'),
         FB.T('Quorum: {quorum}%; support must exceed {threshold}% of cast influence.',{quorum:rules.quorum * 100,threshold:rules.threshold * 100}),
         FB.T('Opening spends the existing annual session. A ballot speaks only for your current seat. Withdrawal retains the spent session. This review enacts and repeals nothing.'),h.reason];
     }
@@ -1494,7 +1494,7 @@
       return [FB.T('Answer or pursue an existing material-evidence complaint. This requests the ordinary arrest demand and hearing; it imposes no judgment.'),
         FB.T('Possible fine after a separate judgment: {money:amount}.',{amount:penalty.amount}),
         penalty.closure || penalty.penalty !== 'fine' ? FB.T('A separate judgment may also close or suspend the operation. Ownership is retained.') :
-          FB.T('These declared terms do not close the operation on a fine judgment.'),
+          FB.T('Under these terms a fine does not close the business.'),
         FB.T('Payment: {money:amount}. The operator may answer through the existing justice procedure.',{amount:0})];
     }
   });

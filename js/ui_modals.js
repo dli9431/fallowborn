@@ -38,7 +38,7 @@ window.FB = window.FB || {};
         if (button.disabled) return;
         const q = decisions[button.dataset.electiveConversion];
         UI.openModal(FB.T('Review government conversion'), reviewFactsCard(FB.T('Consequences'),
-          '<p>' + esc(FB.T('The existing crown adopts this electoral profile. Political accession can pass to another house; private property and the public treasury retain their owners.')) + '</p>') +
+          '<p>' + esc(FB.T('The crown becomes elective under these rules. It can then pass to another house; private property and the public treasury retain their owners.')) + '</p>') +
           reviewActionCardHtml({id:'elective-convert-confirm',label:FB.T('Confirm conversion'),note:FB.T('No payment.'),
             detailsId:'elective-convert-details',details:'<p>' + esc(FB.T('Only current reviewed facts can create the constituency.')) + '</p>'}),
           {modalClass:'fullsheet-modal',historyView:true,historyBack:true});
@@ -101,23 +101,23 @@ window.FB = window.FB || {};
         kv('Minimum age', String(p.eligibility.minAge)) +
         kv('Candidate ancestry', esc(p.eligibility.ancestry === false ? FB.T('Other houses may stand') : FB.T('Recognized ancestry required'))) +
         kv('Political assent required', esc(FB.T('{amount}% of active political weight', { amount:Math.round(p.consensus * 100) }))) +
-        kv('Quorum', esc(FB.T('{amount}% of declared political weight', { amount:Math.round(p.quorum * 100) }))) +
+        kv('Quorum', esc(FB.T('{amount}% of all political weight', { amount:Math.round(p.quorum * 100) }))) +
         kv('Tie outcome', esc(FB.T('Divided assent leaves a contested vacancy'))) +
-        kv('Designation', esc(p.procedure.designation ? FB.T('A preference requiring the same assent') : FB.T('Unavailable in this profile'))) +
+        kv('Designation', esc(p.procedure.designation ? FB.T('A preference requiring the same assent') : FB.T('Not possible here'))) +
         kv('Nomination', esc(p.procedure.livingNomination ?
           FB.T('A living interest may admit a candidate before a vacancy; designation and accession remain separate.') :
           FB.T('A lawful vacancy is required'))) +
         kv('Vacancy administration', esc(p.procedure.interimRevenue ? FB.T('Local receipts and courts continue') : FB.T('Public receipts await accession'))) +
         kv('Vacancy defense', esc(p.procedure.defensiveLevy ? FB.T('May defend against an actual attack') : FB.T('Public levy awaits accession'))) +
         kv('Public treasury', esc(FB.T('{money:amount}', { amount:FB.treasuryAvailable(s, rid) }))) +
-        '<p>' + esc(FB.T('Nominations require a living political principal. Candidate death, captivity, exile or changed qualifications interrupts accession. Vacancy powers follow the declared procedure. Secular selection does not perform anointing or imperial coronation.')) + '</p>');
+        '<p>' + esc(FB.T('Only a living elector can nominate. If the candidate dies, is captured, goes into exile or no longer qualifies, the accession stops. The election does not anoint a king or crown an emperor.')) + '</p>');
       const pool = p.candidatePool;
       h += reviewFactsCard(FB.T('Who can stand'),
         kv('Legal status', esc(pool.gentle ? FB.T('Free adult of gentle standing') : FB.T('Free adult'))) +
         kv('Sex requirement', esc(p.eligibility.sex === 'm' ? FB.T('Male') : p.eligibility.sex === 'f' ? FB.T('Female') : FB.T('Any'))) +
         kv('Cultures', esc(pool.cultures.length ? pool.cultures.map(function (key) { return FB.L(FBDATA.cultures[key].name); }).join(', ') : FB.T('Any'))) +
         kv('Faiths', esc(pool.religions.length ? pool.religions.map(function (key) { return FB.L(FBDATA.religions[key].name); }).join(', ') : FB.T('Any'))) +
-        kv('Religious service', esc(pool.excludedRoles.length ? FB.T('Declared religious roles are excluded') : FB.T('Religious roles may stand'))) +
+        kv('Religious service', esc(pool.excludedRoles.length ? FB.T('Some religious roles may not stand') : FB.T('Religious roles may stand'))) +
         '<p>' + esc(FB.T('Existing rulers and royal members of other courts keep their current roles. Local qualified people can be nominated without transferring any private property.')) + '</p>');
       const openVacancy = data.vacancy && data.vacancy.status !== 'resolved';
       if (openVacancy || p.procedure.livingNomination) {
@@ -221,11 +221,11 @@ window.FB = window.FB || {};
         q.responses.forEach(function (row) { facts += kv(interestName(row.memberId), esc(row.reason ? S.reason(row.reason) : FB.T('Recognizes this candidate on the offered terms'))); });
         const consequence = q.request.action === 'nominate' ? FB.T('This qualified person joins the candidate pool. Nomination grants no crown, vote, land or household wealth.') :
           q.request.action === 'designate' ? FB.T('This candidate becomes the court’s preference. Accession still requires a lawful vacancy and current political assent.') :
-          q.request.action === 'open' ? (elective ? FB.T('The crown becomes vacant. Private inheritance continues; public administration follows the declared interim powers and reserved royal decisions await accession.') :
+          q.request.action === 'open' ? (elective ? FB.T('The crown becomes vacant. Private inheritance continues; officials keep the realm running, and decisions reserved to the crown wait for the next ruler.') :
             FB.T('Opening a vacancy begins selection immediately. Private property stays with its owners; royal demands stop until accession.')) :
           q.request.action === 'withdraw' ? FB.T('This interest withdraws recognition without payment. Public demands stop wherever the remaining assent is insufficient.') :
           q.request.action === 'support' ? FB.T('This interest records its support or refusal without payment. Recognition creates no private land rights.') :
-          q.request.action === 'transform' ? FB.T('The court adopts the reviewed government. Existing households, rights, institutions and commitments retain their records. The target form’s declared systems become available.') :
+          q.request.action === 'transform' ? FB.T('The court takes up the new form of government and gains what it offers. Households, rights, institutions and commitments stay as they are.') :
           q.request.action === 'enroll' ? FB.T('This county gains a local interest in the constituency. Enrollment grants no tax right or leadership; obtain assent separately.') :
           q.request.action === 'resolve' ? FB.T('The recognized eligible candidate accedes once. No private land or household property is awarded.') :
           FB.T('The quoted payment funds negotiation even if interests withhold support. Only accepted local obligations can authorize public demands.');
@@ -337,7 +337,7 @@ window.FB = window.FB || {};
         body += '<button type="button" class="actionbtn" data-court-mandate="' + esc(term.id) + '">' + esc(FB.T('Review court mandate')) + '</button>';
       }
       return body + '</div>';
-    }).join('') : '<p>' + esc(FB.T('You hold no scoped public appointment. Land and private property remain separate.')) + '</p>');
+    }).join('') : '<p>' + esc(FB.T('You hold no public office. Your land and property do not depend on one.')) + '</p>');
     if (actor.kind === 'realm') (s.authority.appointments || []).filter(function (r) {
       return r.mandate && r.institutionId === actor.id && r.holder.id !== me.id;
     }).forEach(function (r) {
@@ -502,7 +502,7 @@ window.FB = window.FB || {};
     view = view || {};
     FB.game.setPaused(true);
     const r = snap.appointment, me = {kind:'character',id:s.player.charId}, courtActor = officeActor(s);
-    const labels = {command:FB.T('Command declared forces'),negotiate:FB.T('Negotiate federate service'),
+    const labels = {command:FB.T('Command assigned forces'),negotiate:FB.T('Negotiate federate service'),
       pay:FB.T('Commit court payment'),propose:FB.T('Propose qualified appointments')};
     const claim = r.mandate.claim, forces = claim && claim.status === 'disputed' ? claim.forces.map(function (f) { return f.hostId; }) : snap.forces;
     const claimLabels = {claimed:FB.T('Claim recorded'),disputed:FB.T('Disputed campaign'),succeeded:FB.T('Accession completed'),failed:FB.T('Claim ended without accession')};
@@ -550,8 +550,8 @@ window.FB = window.FB || {};
       kv('Term',esc(FB.T('{days} days remaining; reaffirmation follows the office’s succession terms.',{days:Math.max(0,r.endTurn-s.turn)}))) +
       kv('Public account',esc(snap.publicAccount ? FB.T('{money:amount} available',{amount:snap.publicAccount.available}) : FB.T('Unavailable'))) +
       kv('Private household',esc(FB.T('No office grants land or access to the court treasury as private cash.'))) +
-      kv('On dismissal',esc(FB.T('Delegated powers and future office pay stop. Accepted court contracts, arrears and private property remain. A declared acclamation response lasts {days} days.',{days:snap.terms.responseDays})))) +
-      '<div class="governing-identity-fields">' + select('force',FB.T('Declared force'),forces,forceId,function (hid) { return officeScopeName(s,{kind:'host',id:hid}); }) +
+      kv('On dismissal',esc(FB.T('Delegated powers and future office pay stop. Accepted court contracts, arrears and private property remain. For {days} days your soldiers may still answer by acclaiming you.',{days:snap.terms.responseDays})))) +
+      '<div class="governing-identity-fields">' + select('force',FB.T('Assigned force'),forces,forceId,function (hid) { return officeScopeName(s,{kind:'host',id:hid}); }) +
       select('destination',FB.T('March destination'),destinations,destination,function (pid) { return FB.world.byId[pid].name; }) + '</div>' +
       action('command',FB.T('Review command'),{hostId:forceId || '',destination:destination || ''}) +
       action('confirm',FB.T('Review reaffirmation')) + action('dismiss',FB.T('Review lawful dismissal')) + action('accept_loss',FB.T('Accept loss of mandate'));
@@ -586,7 +586,7 @@ window.FB = window.FB || {};
     if (snap.terms.acclamation) h += reviewFactsCard(FB.T('Acclamation'),
       (claim ? kv('Claim status',esc(claimLabels[claim.status])) : '') +
       kv('Recognition',esc(FB.T('{count} independent records; at least {minimum} sources required.',{count:snap.support.length,minimum:snap.terms.acclamation.minimumSources}))) +
-      '<p>' + esc(FB.T('An acclamation records a claim. A living ruler must consent to lawful accession. Disputing rule revokes lawful spending powers and risks an ordinary war with the existing declared forces; defeat or withdrawal restores no mandate.')) + '</p>' +
+      '<p>' + esc(FB.T('An acclamation makes a claim. A living ruler must agree before you can lawfully take the throne. If you dispute the throne, you lose the right to spend public money and risk war with the forces you have now. Defeat or withdrawal does not give the office back.')) + '</p>' +
       action('acclaim',FB.T('Review army acclamation'),{hostId:forceId || ''}) + action('accede',FB.T('Review lawful accession')) +
       action('dispute',FB.T('Review disputed acclamation')) + action('withdraw',FB.T('Withdraw disputed acclamation')) + action('renounce',FB.T('Renounce the claim')));
     function capture() {
@@ -636,7 +636,7 @@ window.FB = window.FB || {};
         }
         if (['acclaim','accede','dispute','withdraw','renounce'].includes(q.operation)) facts +=
           kv('Claimed office',esc(FB.officeText(s,snap.terms.acclamation.officeId,'name'))) +
-          kv('Existing forces',esc(FB.T('{count} declared living hosts',{count:forces.length}))) +
+          kv('Existing forces',esc(FB.T('{count} hosts',{count:forces.length}))) +
           kv('Independent recognition',esc(FB.T('{count} current records',{count:snap.support.length})));
         if (q.operation === 'dismiss') facts += kv('Public arrears retained',esc(FB.T('{money:amount}',{amount:r.publicTerms && r.publicTerms.arrears || 0})));
         UI.openModal(FB.T('Review mandate decision'),reviewPeopleHtml(decisionPeople) + reviewFactsCard(FB.T('Decision terms'),facts +
@@ -763,10 +763,10 @@ window.FB = window.FB || {};
         values.map(function (item) { return '<option value="' + esc(item.id) + '"' + (item.id === current ? ' selected' : '') + '>' + esc(item.name) + '</option>'; }).join('') + '</select>';
     }
     let h = '<div data-public-list data-modal-scroll>';
-    h += reviewFactsCard(FB.T('Public court'),kv('Profile',esc(FB.dataText(s,s.player.charId,'administrationProfile',profileId,profile,'name',{}))) +
+    h += reviewFactsCard(FB.T('Public court'),kv('Government',esc(FB.dataText(s,s.player.charId,'administrationProfile',profileId,profile,'name',{}))) +
       kv('Available treasury',esc(FB.T('{money:amount}',{amount:FB.treasuryAvailable(s,rid)}))) +
       kv('Office commitments per season',esc(FB.T('{money:amount}',{amount:FB.publicOfficeBudget(s,rid)}))) +
-      '<p>' + esc(FB.T('Appointments grant public powers within an exact scope. Household estates, businesses and sovereign ownership stay with their existing holders. Vacant jurisdictions retain local administration.')) + '</p>');
+      '<p>' + esc(FB.T('An office gives public powers over one place or host only. It does not change who owns land, estates or businesses. Places without an officeholder run their own affairs.')) + '</p>');
     let fields = '<div class="governing-identity-fields">' +
       select('public-court',FB.T('Court'),courts.map(function (id) { return {id:id,name:s.realms[id].name}; }),rid) +
       select('public-office',FB.T('Office'),profile.offices.map(function (id) { return {id:id,name:FB.officeText(s,id,'name')}; }),officeId) +
@@ -863,7 +863,7 @@ window.FB = window.FB || {};
     if (candidate) {
       if (candidate.charId) succession += reviewPeopleHtml(reviewPersonHtml(s.chars[candidate.charId],FB.T('Sovereign candidate'),null));
       succession += kv('Minority',esc(candidate.minor ? royalProfile ? FB.T('A living adult hereditary principal must steward the public court. Provincial and household rights continue separately.') :
-        FB.T('Permitted; public officers retain their declared continuity and powers.') : FB.T('Adult candidate')));
+        FB.T('Permitted; public officers stay in place and keep their powers.') : FB.T('Adult candidate')));
       members.forEach(function (member) {
         const support = R.supportQuote(s,actor,rid,member.id,candidate.id,terms || undefined);
         succession += card('support-' + member.id,support,
@@ -877,7 +877,7 @@ window.FB = window.FB || {};
       });
     }
     const accession = FB.publicAccessionQuote(s,actor,rid,government.publicVacancy ? government.publicVacancy.cause : 'abdication');
-    succession += kv('Accession policy',esc(profile.accession.mode === 'designation' ? FB.T('Designation claim with declared eligibility') :
+    succession += kv('Accession policy',esc(profile.accession.mode === 'designation' ? FB.T('The ruler names an eligible successor') :
       profile.accession.mode === 'dynastic' ? FB.T('Dynastic eligibility') : FB.T('More than {share}% of current recognition weight',{share:percent(profile.accession.threshold)}))) +
       card('accession',accession,FB.T('Review sovereign accession'),FB.T('One political transition. Religious office eligibility is rechecked separately. Public and private property keep their existing owners.'));
     h += reviewFactsCard(FB.T('Sovereign accession'),succession) + '</div>';
@@ -1130,7 +1130,7 @@ window.FB = window.FB || {};
         detailsId:'church-council-' + q.faithId, disabled:!q.allowed,
         label:FB.dataText(s, s.player.charId, 'religion', q.faithId, FB.religionOf(q.faithId, s), 'name', {}),
         note:q.reason && !refusal ? bishops + ' · ' + q.reason : bishops,
-        details:'<p>' + esc(FB.T('Bishops meet within your lands under protected worship. Their recognition is county-scoped and lapses on replacement. Congregations, doctrine, law and county ownership keep their existing identities.')) + '</p>' });
+        details:'<p>' + esc(FB.T('Bishops meet within your lands under protected worship. A bishop’s recognition counts in his own county and ends when he is replaced. Congregations, doctrine, law and county ownership do not change.')) + '</p>' });
     }).join('')) + '</div>';
     openModal(FB.T('Provincial church councils'), h, { modalClass:'fullsheet-modal',
       titleDetailsHtml:'<p>' + esc(FB.T('A ruler may protect a council of another communion. Two living bishops of one communion must hold sees in the ruler’s lands. This is a provincial gathering, with no power to impose a universal creed.')) + '</p>' });
@@ -1146,7 +1146,7 @@ window.FB = window.FB || {};
           kv('Commitment', esc(FB.T('Another council in 720 days.')));
         const body = reviewFactsCard('', facts, ' data-church-council-review') + reviewPeopleHtml(people) +
           reviewActionsHtml(reviewActionCardHtml({ id:'church-council-confirm',
-            label:FB.T('Convene council'), disabled:!q.allowed, note:q.reason || FB.T('Record scoped church support.'),
+            label:FB.T('Convene council'), disabled:!q.allowed, note:q.reason || FB.T('Each bishop supports you in his own county.'),
             details:'<p>' + esc(FB.T('Each participating bishop issues church support in their own county. Replacement of the bishop ends that recognition. No population converts.')) + '</p>' }));
         openModal(FB.T('Review church council'), body, { modalClass:'fullsheet-modal', historyView:true });
         $('church-council-confirm').onclick = function () {
@@ -1483,6 +1483,7 @@ window.FB = window.FB || {};
   const markActionsDirty = SH.markActionsDirty;
   const menText = SH.menText;
   const realmHostText = SH.realmHostText;
+  const realmFieldMen = SH.realmFieldMen;
   const mobileLayoutNow = SH.mobileLayoutNow;
   const mobileNavEnsure = SH.mobileNavEnsure;
   const mobileNavClosed = SH.mobileNavClosed;
@@ -2818,13 +2819,13 @@ window.FB = window.FB || {};
       esc(FB.T('Abandoned objective: {objective}.', {
         objective:objectiveText })) + '</p>' +
       '<p>' + esc(FB.T('Gold change: {gold}. Prestige change: {prestige}.', {
-        gold:(terms.gold > 0 ? '+' : '') + terms.gold,
-        prestige:(terms.prestige > 0 ? '+' : '') + terms.prestige })) + '</p>' +
+        gold:FB.signedNumber(terms.gold),
+        prestige:FB.signedNumber(terms.prestige) })) + '</p>' +
       (opt.effects && opt.effects.custom === 'war_submit' ? '<p>' +
         esc(FB.T('Your new {term:liege} will be {enemy}.', {
           enemy:enemy ? enemy.name : war.enemy })) + '</p><p>' +
         esc(FB.T('Standing with the new {term:liege}: {standing}. Your lands remain held from them; sovereign titles may lapse.', {
-          standing:(terms.standing > 0 ? '+' : '') + terms.standing })) + '</p>' : '');
+          standing:FB.signedNumber(terms.standing) })) + '</p>' : '');
     let finished = false;
     function restore() {
       if (finished) return;
@@ -3335,7 +3336,7 @@ window.FB = window.FB || {};
     }
     if (FB.religiousActivityVisible(s, s.player.charId)) h += SH.reviewActionCardHtml({
       id:'travel-religious-activities', label:FB.T('Religious activities'),
-      note:FB.T('Review declared journeys, local participation and patronage.') });
+      note:FB.T('Pilgrimages, local worship and patronage.') });
     h += '</div><div class="gm-footer"><button class="btn" id="travel-purpose-cancel">' +
       esc(FB.T('Cancel')) + '</button></div>';
     openModal('🧭 Take to the road…', h, {
@@ -3431,7 +3432,7 @@ window.FB = window.FB || {};
       ? FB.T('Choose a developed market on the map or from the list. The stake and route overhead are charged separately.')
       : FB.travelPurposeKind(opts.purpose) === 'frontier' && FB.world.provs.some(function (pr) { return pr.settlementPolicy === 'protected'; })
       ? FB.T('Choose a frontier destination. Protected scenic regions cannot become counties; this does not imply that they are uninhabited. Routes through inhabited counties remain available.')
-      : FB.T('Tap a marked county or choose it from the list. Routes use settled counties and authored straits.');
+      : FB.T('Tap a marked county or choose it from the list. Routes pass through settled counties and cross narrow straits.');
     $('travel-picker-continue').disabled = true;
     $('travel-picker-back').disabled = !opts.cancelAction;
     document.querySelectorAll('[data-travel-destination]').forEach(function (button) {
@@ -3783,7 +3784,7 @@ window.FB = window.FB || {};
         date:financeFullDate(preview.dueDate), days:preview.durationDays
       }))) +
       kv('Captured roll adjustment', esc(FB.T('{amount}%', {
-        amount:(modifier > 0 ? '+' : '') + modifier
+        amount:FB.signedNumber(modifier)
       })));
     const h = (warning ? '<p class="warnote" role="status">' + esc(warning) + '</p>' : '') +
       reviewFactsCard(FB.T('Your venture to {destination}', { destination:pr.name }),
@@ -5524,7 +5525,7 @@ window.FB = window.FB || {};
       ? (heir
         ? names ? FB.T('{heir} receives {realm}; {name} keeps the marriage and household possessions, but holds no land in {destination} and takes the rank of {rank}.', selfTerms)
           : FB.T('{heir} receives {realm}; {name} keeps the marriage and household possessions, but becomes landless gentry in {destination}.', selfTerms)
-        : FB.T('{name} can remain playable only if a living lawful heir can receive the realm.', selfTerms))
+        : FB.T('You can go on playing {name} only if a living lawful heir can receive the realm.', selfTerms))
       : names ? FB.T('{name} gives up the present rank, holds no land in {destination} and takes the rank of {rank}.', selfTerms)
         : FB.T('{name} relinquishes the barony to the local count and becomes landless gentry in {destination}.', selfTerms);
     const outlook = heir ? FB.heirOutlook(s, heir) : null;
@@ -6282,7 +6283,7 @@ window.FB = window.FB || {};
           : FB.T('Take up the {target} way of life?', { target:name });
       }
       if (st.popularOpinion) {
-        lines.push(FB.T('Popular opinion {amount}.', {
+        lines.push(FB.T('Popular support {amount}.', {
           amount:st.popularOpinion
         }));
       }
@@ -7673,10 +7674,10 @@ window.FB = window.FB || {};
           'Accepting attaches this foreign grant to your existing sovereign realm.');
       } else if (s.player.provs && s.player.provs.length) {
         consequence = FB.T(
-          'Accepting returns your old demesne and title to its {term:liege}, then relocates your playable household to the new grant.');
+          'Accepting returns your old demesne and title to its {term:liege}, then moves your household to the new grant.');
       } else {
         consequence = FB.T(
-          'Accepting founds a new playable landed realm for your household.');
+          'Accepting founds a new landed realm for your household.');
       }
       const h = reviewFactsCard(FB.T('Council offer'), kv('Award', esc(greatHolyWarRewardName(pending.kind))) +
         kv('Counties', esc(counties.join(', '))), ' data-ghw-settlement') +
@@ -7842,10 +7843,10 @@ window.FB = window.FB || {};
         'Accepting attaches this foreign grant to your existing sovereign realm.');
     } else if (s.player.provs && s.player.provs.length) {
       consequence = FB.T(
-        'Accepting returns your old demesne and title to its {term:liege}, then relocates your playable household to the new grant.');
+        'Accepting returns your old demesne and title to its {term:liege}, then moves your household to the new grant.');
     } else {
       consequence = FB.T(
-        'Accepting founds a new playable landed realm for your household.');
+        'Accepting founds a new landed realm for your household.');
     }
     const h = reviewFactsCard(FB.T('Your share'), kv('Award', esc(greatHolyWarRewardName(award.kind))) +
       kv('Counties', esc(counties.join(', '))), ' data-ghw-settlement') +
@@ -10110,14 +10111,14 @@ window.FB = window.FB || {};
     }
     if (d.seasonProfile && !FB.settlementsOf(s,pid).some(function (v,idx) {
       return FB.buildingSeasons.constructionReady(s,pid,idx,id,FB.settlementActor(s),d);
-    })) return blocked('season', FB.T('Requires a declared seasonal site, a permitted local season, lawful water or grazing, available care and work, real deliverable inputs, and construction and processing funds.'));
+    })) return blocked('season', FB.T('Requires a seasonal site in its working season, water or grazing you may lawfully use, people to do the work, the materials, and money to build and run it.'));
     if (d.operationProfile && !FB.settlementsOf(s,pid).some(function (v,idx) {
       return FB.buildingOperations.constructionReady(s,pid,idx,id,FB.settlementActor(s));
-    })) return blocked('operation', FB.T('Requires a declared lawful water route, actual available water, and funded construction, work and upkeep.'));
+    })) return blocked('operation', FB.T('Requires a water route you may lawfully use, enough water in it, and money for building, work and upkeep.'));
     if (d.productionRecipeIds && !FB.settlementsOf(s,pid).some(function (v,idx) {
       return FB.production.industrialConstructionReady(s,pid,idx,id,FB.settlementActor(s));
-    })) return blocked('production', d.maritimeWorkProfileId ? FB.T('Requires an empty declared boat-work site, lawful launching capacity, finite inputs, available work, and private funds for construction, processing and the remaining enterprise invoice.') :
-      FB.T('Requires an empty declared production site, lawful finite inputs, available work and water, a funded buyer, and construction and processing reserves.'));
+    })) return blocked('production', d.maritimeWorkProfileId ? FB.T('Requires a free site for boat work, a lawful place to launch, the materials, people to do the work, and your own money to build, work and pay what the business still costs.') :
+      FB.T('Requires a free production site, the materials, people and water for the work, a buyer with money, and money to build and work.'));
     if (d.devMin && (s.dev[pid] || 1) < d.devMin) {
       return blocked('development', FB.T('Requires development {development}.', { development: d.devMin }));
     }
@@ -10217,7 +10218,7 @@ window.FB = window.FB || {};
     for (const buildingId in FBDATA.buildings) {
       if (!FB.buildingProfiles.ids(buildingId).length) continue;
       h += '<button type="button" class="actionbtn" data-profile-building="' + esc(buildingId) + '">' +
-        esc(FB.T('Choose a construction profile for {building}', {building:dt(s,'building',buildingId,FBDATA.buildings[buildingId],'name')})) + '</button>';
+        esc(FB.T('Choose a design for {building}', {building:dt(s,'building',buildingId,FBDATA.buildings[buildingId],'name')})) + '</button>';
     }
     return h;
   }
@@ -10245,16 +10246,16 @@ window.FB = window.FB || {};
     sites.forEach(function (site,slot) { if (idx == null || idx === slot) h += '<option value="' + slot + '"' +
       (slot === selected.slot ? ' selected' : '') + '>' + esc(FB.L(site.name)) + '</option>'; });
     h += '</select></label>' + reviewFactsCard(FB.T('Selected works'),
-      kv('Profile',esc(dt(s,'buildingProfile',selected.profileId,p,'name'))) +
+      kv('Design',esc(dt(s,'buildingProfile',selected.profileId,p,'name'))) +
       kv('Description',esc(dt(s,'buildingProfile',selected.profileId,p,'desc'))) +
       kv('Construction price',esc(FB.T('{money:cost}',{cost:q.cost || 0}))) +
       kv('Maintenance',esc(assetSeasonalMoneyCost(d.fort ? FB.fortLevelDef(q.targetLevel || (q.context && q.context.fort && q.context.fort.targetLevel) || 1).upkeep : d.upkeep))) +
       kv('Technology',esc((q.requirements || d.requiresTech || []).map(function (id) { return dt(s,'tech',id,FBDATA.tech[id],'name'); }).join(', ') || FB.T('None'))) +
-      kv('Effects',esc(d.fort ? FB.T('Canonical fort tier, construction duration and work requirements apply.') : buildingEffects(d,buildingId).join(' / ') || FB.T('None')))) +
+      kv('Effects',esc(d.fort ? FB.T('Uses the usual fort level, building time and work.') : buildingEffects(d,buildingId).join(' / ') || FB.T('None')))) +
       '<p class="hint">' + esc(FB.T('One physical asset. Shared site and county limits include default buildings and ruins.')) + '</p>' +
       reviewActionsHtml(reviewActionCardHtml({id:'gm-profile-review',label:FB.T('Review construction'),disabled:!q.allowed,note:q.reason || FB.T('Pay the quoted price once from your household account.')})) +
       '<button type="button" class="btn" id="gm-profile-back">' + esc(FB.T('Back')) + '</button>';
-    openModal(FB.T('Construction profiles'),h,{replaceView:!!replace,historyView:true,historyBack:true});
+    openModal(FB.T('Building designs'),h,{replaceView:!!replace,historyView:true,historyBack:true});
     $('gm-profile-back').onclick = UI.backModal;
     function change() {
       const values = {profileId:$('gm-profile-choice').value,slot:Number($('gm-profile-site').value)};
@@ -10266,7 +10267,7 @@ window.FB = window.FB || {};
     $('gm-profile-choice').onchange = change; $('gm-profile-site').onchange = change;
     $('gm-profile-review').onclick = function () {
       const body = reviewFactsCard(FB.T('Construction terms'),
-        kv('Profile',esc(dt(s,'buildingProfile',selected.profileId,p,'name'))) +
+        kv('Design',esc(dt(s,'buildingProfile',selected.profileId,p,'name'))) +
         kv('Settlement',esc(FB.L(sites[selected.slot].name))) +
         kv('Price',esc(FB.T('{money:cost}',{cost:q.cost})))) +
         '<p class="hint">' + esc(FB.T('Construction retains one asset at this site. Operating inputs and maintenance remain separate requirements.')) + '</p>' +
@@ -10814,8 +10815,7 @@ window.FB = window.FB || {};
   }
 
   function marketSignedPercent(value) {
-    const amount = Math.round((Number(value) || 0) * 100);
-    return (amount > 0 ? '+' : '') + amount + '%';
+    return signedNumber((Number(value) || 0) * 100) + '%';
   }
 
   UI.showMarket = function (pid, goodId, view) {
@@ -11944,7 +11944,7 @@ window.FB = window.FB || {};
         UI.refresh();modalHistoryBack(restore);
       };
     }
-    let h='<p class="hint">'+esc(FB.T('Batches reserve actual owned materials and pay the full processing cost upfront. Work replaces the ordinary daily focus. Cancellation releases materials but does not refund processing costs. Completed lots can be exchanged only with a declared funded counterparty.'))+'</p>';
+    let h='<p class="hint">'+esc(FB.T('A batch sets aside materials you own, and you pay the whole processing cost at the start. The work takes the place of the daily focus. Cancelling frees the materials but does not refund the processing cost. Finished goods can be sold only to a buyer who has the money.'))+'</p>';
     rows.forEach(function (row) {
       h+='<div class="governance-card review-fact-card"><div class="panelh">'+esc(dt(s,'building',row.site.buildingId,FBDATA.buildings[row.site.buildingId],'name'))+'</div>';
       row.lots.forEach(function (lot) { h+=kv(name('productionGood',lot.goodId,FBDATA.productionGoods),esc(FB.T('{available} available / {remaining} remaining ({unit})',{
@@ -12085,7 +12085,7 @@ window.FB = window.FB || {};
         kv('Available',String(row.available)) + kv('Reserved',String(row.reserved)) +
         (row.kind === 'storage' ? kv('Stored water',String(row.stock)) : kv('Used this period',String(row.consumed))) +
         (p.desc ? '<p class="hint">' + esc(dt(s,'siteResourceProfile',row.profileId,p,'desc')) + '</p>' : '') +
-        '<p class="hint">' + esc(row.periodDays ? FB.T('Capacity renews every {days} days. Unused reservations expire at the period boundary.',{days:row.periodDays}) :
+        '<p class="hint">' + esc(row.periodDays ? FB.T('Capacity renews every {days} days. Reservations not used by then expire.',{days:row.periodDays}) :
           FB.T('Stored water does not renew. Reservations remain until used or released.')) + '</p>' +
         '<label for="resource-amount-' + esc(row.id) + '">' + esc(FB.T('Amount to reserve')) + '</label>' +
         '<input type="number" min="1" max="' + row.capacity + '" step="1" id="resource-amount-' + esc(row.id) +
@@ -13677,7 +13677,7 @@ window.FB = window.FB || {};
     for (const rid of targets) {
       const r = s.realms[rid];
       const standing = FB.standingOf(s, { kind:'realm', id:rid });
-      const men = FB.aiBaseHost(s, rid);
+      const men = realmFieldMen(s, rid);
       h += '<button class="actionbtn" data-policy-target="' + esc(rid) + '">🕊 ' + esc(r.name) +
         '<span class="adesc">' + esc(FB.T(
           '{title} {ruler} · Standing {standing} · fields ~{men} · {stance} · {status}', {
@@ -14404,8 +14404,8 @@ window.FB = window.FB || {};
       enabled:status.can,
       blockedReason:status.reason || null,
       consequence:status.action.noConsume
-        ? FB.T('Opens the existing review or confirmation; opening it costs no day.')
-        : FB.T('The existing deed revalidates its gates and spends the day.'),
+        ? FB.T('You see the terms first. Looking costs no day.')
+        : FB.T('This deed takes the day.'),
       route:'instant',
       actionId:id
     };
@@ -15692,8 +15692,7 @@ window.FB = window.FB || {};
       kv('Tax income', esc(FB.T('+{tax}%', { tax:Math.round(status.terms.taxBonus * 100) }))) +
       kv('Matching enterprises', esc(FB.T('+{enterprise}% profit', {
         enterprise:Math.round(status.terms.enterpriseBonus * 100) }))) +
-      kv('Popular support', esc(status.terms.popularOpinion > 0
-        ? '+' + status.terms.popularOpinion : String(status.terms.popularOpinion))) +
+      kv('Popular support', esc(FB.signedNumber(status.terms.popularOpinion))) +
       kv('Scope', esc(scope));
     const h = reviewFactsCard(FB.T('Charter terms'), facts, ' data-monopoly-review') +
       reviewActionsHtml(reviewActionCardHtml({
@@ -15701,14 +15700,13 @@ window.FB = window.FB || {};
         label:FB.T('Grant the {profession} monopoly', { profession:professionName(profession) }),
         note:FB.T('Takes 1 day · cannot be revoked before it ends'),
         details:'<p>' + esc(FB.T(
-          'The treasury receives {money:fee} immediately. For {years} years, your tax income rises by {tax}% and matching staffed family enterprises gain {enterprise}% profit. Popular opinion changes by {opinion}.',
+          'The treasury receives {money:fee} immediately. For {years} years, your tax income rises by {tax}% and matching staffed family enterprises gain {enterprise}% profit. Popular support changes by {opinion}.',
           {
             fee:status.terms.rulerFee,
             years:status.terms.years,
             tax:Math.round(status.terms.taxBonus * 100),
             enterprise:Math.round(status.terms.enterpriseBonus * 100),
-            opinion:status.terms.popularOpinion > 0
-              ? '+' + status.terms.popularOpinion : status.terms.popularOpinion
+            opinion:FB.signedNumber(status.terms.popularOpinion)
           })) + '</p><p>' + esc(FB.T(
           'The charter spends the day and cannot be renewed, revoked, or replaced before it ends. It ends early only if the dynasty loses landed authority.')) + '</p>' +
           (advocate ? '<p>' + esc(FB.T(
@@ -15737,7 +15735,7 @@ window.FB = window.FB || {};
 
   UI.showGuildLawGrants = function (slot, replaceView, restorePosition) {
     const s = FB.state, L = FB.industryLaws, record = s.player.guildMonopolies && s.player.guildMonopolies[slot];
-    let h = '<p>' + esc(FB.T('Enforceable terms name one county and one business type. Membership, a declared exemption or a paid license supplies lawful access. Existing owners keep their property.')) + '</p>';
+    let h = '<p>' + esc(FB.T('Each law covers one kind of business in one county. Guild members, those the law exempts and those who pay for a license may run one. Existing owners keep their property.')) + '</p>';
     L.grantList(s).forEach(function (id) {
       const d = FBDATA.industryLaws[id], def = FBDATA.localCouncilMotions[d.motionId];
       h += reviewActionCardHtml({data:{guildLaw:id},label:dt(s,'localCouncilMotion',d.motionId,def,'name'),
@@ -15759,7 +15757,7 @@ window.FB = window.FB || {};
     });
     if (!record || !record.lawId) h += reviewActionCardHtml({id:'guild-financial-only',label:FB.T('Review financial-only charter'),
       note:FB.T('The existing charter path changes financial benefits without restricting other businesses.')});
-    h += '<p>' + esc(FB.T('Affected owners can seek guild admission through Work & Enterprises, pay a license where offered, use a declared exemption, petition the original grantor, pause or change trade, or review deliberate unauthorized operation in the business manager. Wages continue while operation is paused.')) + '</p>' +
+    h += '<p>' + esc(FB.T('Affected owners can seek guild admission through Work & Enterprises, pay a license where offered, use an exemption in the law, petition the original grantor, pause or change trade, or review deliberate unauthorized operation in the business manager. Wages continue while operation is paused.')) + '</p>' +
       '<div class="gm-footer"><button type="button" class="btn" id="guild-law-close">' + esc(FB.T('Not now')) + '</button></div>';
     openModal(FB.T('Guild monopoly terms'),h,{historyView:true,replaceView:!!replaceView});
     document.querySelectorAll('[data-guild-law]').forEach(function (b) { b.addEventListener('click',function () {
@@ -16122,7 +16120,7 @@ window.FB = window.FB || {};
         '<p>' + esc(m.kind === 'guild' ? FB.T('Exposure: access to the targeted trade and resident trading privilege; no NPC stall ownership is assumed.') :
           m.kind === 'notable' ? FB.T('Exposure: local receipts and access to civic trade; no private assets are granted.') :
             FB.T('Exposure: the actual public payee or an existing household business in this county. Unexposed members abstain.')) + '</p>';
-      if (m.represented) body += '<p>' + esc(FB.T('Bounded county representation: no named historical delegate is asserted.')) + '</p>';
+      if (m.represented) body += '<p>' + esc(FB.T('Someone speaks for the county here. History does not record a name.')) + '</p>';
       if (v && !completed && m.actorId === s.player.charId) {
         ['support','oppose','abstain'].forEach(function (posture) {
           body += action('industry-ballot-' + m.id + '-' + posture, industryPosture(posture),
@@ -17191,13 +17189,7 @@ window.FB = window.FB || {};
   }
 
   function politicalSigned(value) {
-    value = Math.round(Number(value) || 0);
-    return (value > 0 ? '+' : '') + value;
-  }
-
-  // A real minus sign before each negative amount of a finished text.
-  function minusSigns(text) {
-    return String(text).replace(/(^|[\s(+])-(?=\d)/g, '$1−');
+    return signedNumber(value);
   }
 
   function politicalNumber(value) {
@@ -18295,7 +18287,7 @@ window.FB = window.FB || {};
           council.averageVassalStanding));
       if (!council.formed) {
         h += '<div class="progressnote">' + esc(FB.T(
-          'The great offices have not formed yet; the next simulation boundary will establish them.')) + '</div>';
+          'The council has not met yet. Its offices are filled next season.')) + '</div>';
       }
       if (council.needsConsent) {
         h += '<div class="progressnote warnote">' + esc(FB.T(
@@ -18686,8 +18678,7 @@ window.FB = window.FB || {};
     }).join('') + '</tbody></table>';
   }
   function annualSupportText(value) {
-    value = Math.round(value * 100) / 100 || 0;
-    return minusSigns((value > 0 ? '+' : '') + value);
+    return FB.signedNumber(Math.round(value * 100) / 100);
   }
   // What all counties share is said once; the table keeps what differs between them.
   function localCommunitiesHtml(s, rid) {
@@ -18752,8 +18743,8 @@ window.FB = window.FB || {};
       esc(FB.T('Back')) + '</button></div>';
     openModal(FB.T('Governing identity'), h, { modalClass:'fullsheet-modal', historyView:true,
       historyBackRender:function () { UI.showGovernance('position'); },
-      titleDetailsHtml:'<p>' + esc(minusSigns(FB.T(
-        'Elite identity belongs to the governing institution. This decision does not convert people or replace county and settlement communities. Personal law follows the parties; mixed cases use the declared tradition’s mixed court. Civic bargains are opposed below -25 support.'))) + '</p>' });
+      titleDetailsHtml:'<p>' + esc(FB.T(
+        'Elite identity belongs to the governing institution. This decision does not convert people or replace county and settlement communities. Personal law follows the parties; mixed cases use the mixed court of your legal tradition. Civic bargains are opposed below -25 support.')) + '</p>' });
     $('identity-back').onclick = function () { UI.backModal(); };
     if ($('identity-review')) $('identity-review').onclick = function () {
       var value = {};
@@ -18775,8 +18766,8 @@ window.FB = window.FB || {};
       if (changed.length < quote.counties.length) facts += '<p class="hint">' + esc(changed.length
         ? FB.T('Annual support stays the same in the other counties.')
         : FB.T('Annual support stays the same in every county.')) + '</p>';
-      facts += '<div class="progressnote">' + esc(minusSigns(FB.T(
-        'Each year: confessional preference -1, protected worship +2, persecution -6 per other-faith share; discriminatory burdens -3 and elite law -2 per other-culture share. No payment or time cost.'))) + '</div>';
+      facts += '<div class="progressnote">' + esc(FB.T(
+        'Each year: confessional preference -1, protected worship +2, persecution -6 per other-faith share; discriminatory burdens -3 and elite law -2 per other-culture share. No payment or time cost.')) + '</div>';
       openModal(FB.T('Review governing identity'), reviewFactsCard(FB.T('Governing identity'), facts) +
         reviewActionsHtml(reviewActionCardHtml({ id:'identity-confirm', label:FB.T('Confirm governing identity'),
           note:FB.T('No payment or time cost'),
@@ -19327,8 +19318,7 @@ window.FB = window.FB || {};
   };
 
   function realmPolicySignedPercent(value) {
-    const percent = Math.round((Number(value) || 0) * 100);
-    return (percent > 0 ? '+' : '') + percent;
+    return signedNumber((Number(value) || 0) * 100);
   }
 
   function realmPolicyEnactText(s, enact) {
@@ -19440,7 +19430,7 @@ window.FB = window.FB || {};
     if (level.developmentGrowth) ongoing.push(FB.T('Chance of county development each season'));
     if (level.privilege) ongoing.push(FB.T('Charter protection for minority congregations'));
     let h = '<div class="realm-policy-facts">';
-    if (ongoing.length) h += kv('Ongoing', esc(minusSigns(ongoing.join(' · '))));
+    if (ongoing.length) h += kv('Ongoing', esc(ongoing.join(' · ')));
     if (level.modifier) h += kv('Applies to', esc(level.modifierScope === 'minority'
       ? FB.T('{count} minority-faith counties', { count:summary.minorityCountyIds.length })
       : FB.T('All directly held counties')));
@@ -19457,7 +19447,7 @@ window.FB = window.FB || {};
       if (enact[key]) changes.push(FB.T('{label}: {amount}', {
         label:labels[key], amount:politicalSigned(enact[key]) }));
     }
-    if (changes.length) h += kv('On proclamation', esc(minusSigns(changes.join(' · '))));
+    if (changes.length) h += kv('On proclamation', esc(changes.join(' · ')));
     if (enact.mistreatment) h += '<p class="realm-policy-warning">' +
       esc(FB.T('Mistreatment; may trigger collective demands.')) + '</p>';
     if (level.protectedTerm) h += kv('Protected term', esc(FB.T('{days} days', {
@@ -19511,7 +19501,7 @@ window.FB = window.FB || {};
           '<div class="settcard-details hidden" id="' + detailsId + '"><p>' +
           esc(dt(s, 'policy', policy.id, policyDef, 'desc')) + '</p>';
         for (const line of realmPolicyLevelEffectLines(s, policy, level, summary)) {
-          body += '<p>' + esc(minusSigns(line)) + '</p>';
+          body += '<p>' + esc(line) + '</p>';
         }
         body += '</div>';
         if (!levelRow.current) {
@@ -20626,7 +20616,7 @@ window.FB = window.FB || {};
       kv('Defaults remembered', esc(e.defaults)) +
       kv('Price index', esc(financeAmount(e.price))) +
       kv('Last annual movement', esc(FB.T('{rate}%', {
-        rate:(e.lastRate > 0 ? '+' : '') + financeAmount(e.lastRate * 100)
+        rate:FB.signedNumber(financeAmount(e.lastRate * 100))
       }))) +
       kv('Coin and prices this year', signedMoney(e.lastAdjustment)) + '</div>' +
       (producer && !producerActive ? '<p class="hint" data-finance-quiet="producer">' +
@@ -25462,7 +25452,7 @@ window.FB = window.FB || {};
           candidateId:candidateId || null,
           candidate:candidate || null,
           name:candidate ? FB.papalDisplayName(s, candidate) :
-            FB.T('No declared lean'),
+            FB.T('Favors no one yet'),
           voters:[]
         };
         orderedGroups.push(groups[key]);
@@ -25554,8 +25544,7 @@ window.FB = window.FB || {};
           const scoreLabel = usesBallot ? FB.T('Ballot score') : FB.T('Lean score');
           details += kv(voteLabel, esc(group.name)) +
             kv(scoreLabel, String(row.score)) +
-            kv('Relevant opinion', esc((row.opinion > 0 ? '+' : '') +
-              row.opinion));
+            kv('Relevant opinion', esc(FB.signedNumber(row.opinion)));
         } else {
           details += kv('Ballot status', esc(FB.T('No vote or lean recorded')));
         }
@@ -25604,7 +25593,7 @@ window.FB = window.FB || {};
       ? FB.T('Two-thirds of all electors') : FB.T('Simple majority');
     const titleDetails = '<p>' + esc(FB.T(
       'This sheet follows the Papal obedience recognized by your character. Rival obediences retain separate claimants, Colleges, authority, supporters, sanctions, and elections.')) +
-      '</p><p><b>' + esc(FB.T('Authority gates')) + '</b><br>' +
+      '</p><p><b>' + esc(FB.T('Authority needed')) + '</b><br>' +
       esc(FB.T(
         '{sanctions} enables justified sanctions and investiture demands; {arbitrary} enables arbitrary sanctions and great holy wars; {council} enables a general council.', {
           sanctions:FBDATA.papacy.authority.gates.sanctions,
@@ -25794,7 +25783,7 @@ window.FB = window.FB || {};
         'Tax {tax}% · realm strength {strength}% · seasonal piety {piety}', {
           tax:Math.round(policy.tax * 100),
           strength:Math.round(policy.strength * 100),
-          piety:(policy.piety > 0 ? '+' : '') + policy.piety
+          piety:FB.signedNumber(policy.piety)
         })) + '</div>';
       const policyAction = FB.isPlayerSovereign(s)
         ? 'data-set-investiture' : s.player.liege
@@ -26123,8 +26112,7 @@ window.FB = window.FB || {};
           'Age {age} · Learning {learning} · Curial opinion {opinion}', {
             age:FB.ageOf(c, s.date.year),
             learning:FB.skillOf(c, 'lea'),
-            opinion:(c.curialOpinion > 0 ? '+' : '') +
-              Math.round(c.curialOpinion || 0)
+            opinion:signedNumber(c.curialOpinion)
           })) + '</small></span></label>';
     }
     h += '</div><div class="modal-actions"><button class="btn primary" ' +
@@ -27595,7 +27583,7 @@ window.FB = window.FB || {};
         return material.levels[level].indexOf(id) >= 0;
       });
       if (techRequiresId(effective.requiresTech,id) || materialRequirement) add('buildingProfile:' + profileId,
-        FB.T('Construction profile: {profile} ({building})',{
+        FB.T('Building design: {profile} ({building})',{
           profile:dt(s,'buildingProfile',profileId,profile,'name'),
           building:dt(s,'building',profile.buildingId,FBDATA.buildings[profile.buildingId],'name')
         }));
@@ -28362,7 +28350,7 @@ window.FB = window.FB || {};
         const def = FBDATA.traits[item.id];
         const value = percent ? Math.round(item.value * 100) : item.value;
         out.push(dt(s, 'trait', item.id, def, 'name') + ' ' +
-          (value > 0 ? '+' : '') + value + (percent ? '%' : ''));
+          FB.signedNumber(value) + (percent ? '%' : ''));
       }
       return out.length ? out.join(' · ') : FB.T('No trait modifier');
     }
@@ -28436,8 +28424,8 @@ window.FB = window.FB || {};
       kv('Acceptance chance', esc(FB.T('{chance}%', { chance:chance }))) +
       kv('Cost', esc(costs));
     if (status.route === 'illicit') {
-      facts += kv('Popular support', esc('-' + status.commonVoice)) +
-        kv('{Term:liege} Standing', esc('-' + status.liegeStanding)) +
+      facts += kv('Popular support', esc('−' + status.commonVoice)) +
+        kv('{Term:liege} Standing', esc('−' + status.liegeStanding)) +
         kv('Both spouses', esc(FB.T('Scandalous Union')));
     }
     facts += kv('Dowry, compact or alliance', esc(FB.T('None')));
@@ -29170,7 +29158,7 @@ window.FB = window.FB || {};
           }),
           enabled:true,
           blockedReason:null,
-          consequence:FB.T('Creates the one canonical active rivalry.'),
+          consequence:FB.T('Makes this person your rival. You can have one rival at a time.'),
           route:'rival-declare'
         });
       }
@@ -30831,11 +30819,11 @@ window.FB = window.FB || {};
   function serviceQualificationHtml(s, status) {
     const fit = status.qualification;
     if (!fit.skills.length) return '';
-    const bonus = (fit.traitBonus > 0 ? '+' : '') + fit.traitBonus;
+    const bonus = FB.signedNumber(fit.traitBonus);
     const traits = fit.traits.map(function (item) {
       return FB.T('{trait} {amount}', {
         trait:dt(s, 'trait', item.id, FBDATA.traits[item.id], 'name'),
-        amount:(item.amount > 0 ? '+' : '') + item.amount
+        amount:FB.signedNumber(item.amount)
       });
     });
     let h = '<div data-service-qualification>' + kv('Trait fit', esc(bonus));
@@ -32332,19 +32320,19 @@ window.FB = window.FB || {};
     const parts = [];
     for (const k of FB.SKILLS) {
       if (fx[k]) parts.push(FB.T('{amount} {skill}', {
-        amount: (fx[k] > 0 ? '+' : '') + fx[k], skill: FB.skillName(k)
+        amount: FB.signedNumber(fx[k]), skill: FB.skillName(k)
       }));
     }
     if (fx.battle) parts.push(FB.T('{amount}% battle odds',
-      { amount: (fx.battle > 0 ? '+' : '') + Math.round(fx.battle * 100) }));
+      { amount: signedNumber(fx.battle * 100) }));
     if (fx.prestige) parts.push(FB.T('{amount} prestige a season',
-      { amount: (fx.prestige > 0 ? '+' : '') + fx.prestige }));
+      { amount: FB.signedNumber(fx.prestige) }));
     if (fx.piety) parts.push(FB.T('{amount} piety a season',
-      { amount: (fx.piety > 0 ? '+' : '') + fx.piety }));
+      { amount: FB.signedNumber(fx.piety) }));
     if (fx.gold) parts.push(FB.T('{money:amount} a season',
       { amount:fx.gold }));
     if (fx.health) parts.push(FB.T('{amount}% health protection', {
-      amount:(fx.health > 0 ? '+' : '') + Math.round(fx.health * 10000) / 100
+      amount:FB.signedNumber(Math.round(fx.health * 10000) / 100)
     }));
     return parts.join(' · ');
   }
@@ -34431,7 +34419,7 @@ window.FB = window.FB || {};
     let fx = '';
     for (const k of FB.SKILLS) {
       if (t[k]) fx += '<div class="kv"><span>' + esc(FB.skillName(k)) + '</span><b>' +
-        (t[k] > 0 ? '+' : '') + t[k] + '</b></div>';
+        FB.signedNumber(t[k]) + '</b></div>';
     }
     if (t.health) fx += kv('Constitution', esc(FB.T(t.health > 0 ? 'hardier' : 'frailer')));
     if (t.fert && t.fert !== 1) {
@@ -37193,7 +37181,7 @@ window.FB = window.FB || {};
         title:FB.T('{Term:emperor}'),
         summary:FB.T('Several {term:kingdom.other} answer to an imperial crown.'),
         resources:FB.T('Imperial {term:vassal.other}, national institutions, diplomacy, and succession determine whether the realm endures.'),
-        duties:FB.T('Hold the summit: contain powerful subjects, preserve legitimacy, and keep the dynasty playable.'),
+        duties:FB.T('Hold the summit: contain powerful subjects, preserve legitimacy, and keep the dynasty alive.'),
         actions:[FB.T('Review every Governance section.'), FB.T('Protect the successor and crown.'), FB.T('Choose long-range diplomatic and research priorities.')]
       }
     ];
@@ -37227,7 +37215,7 @@ window.FB = window.FB || {};
       },
       bishop:{
         title:FB.T('Bishop'),
-        summary:FB.T('A bishop governs a non-hereditary church see beside the playable dynasty.'),
+        summary:FB.T('A bishop governs a church see, which his family cannot inherit.'),
         resources:FB.T('See income, retinue, piety, church Standing, and appointment authority matter.'),
         duties:FB.T('Govern the see without confusing it with hereditary family land.'),
         actions:[FB.T('Open the Bishopric.'), FB.T('Review investiture and episcopal powers.'), FB.T('Prepare for Cardinal eligibility when available.')]
@@ -37241,7 +37229,7 @@ window.FB = window.FB || {};
       },
       pope:{
         title:FB.T('Pope'),
-        summary:FB.T('The Pope directs an obedience while remaining the playable member of the dynasty.'),
+        summary:FB.T('The Pope leads those who obey him, and you go on playing him and his family.'),
         resources:FB.T('Papal authority, Curial opinion, investiture law, piety, and international Standing matter.'),
         duties:FB.T('Govern the church, appointments, sanctions, and any rival obedience.'),
         actions:[FB.T('Open Papacy.'), FB.T('Review authority and investiture.'), FB.T('Use appointments and diplomacy before coercive powers.')]
@@ -37290,8 +37278,8 @@ window.FB = window.FB || {};
     add('resources', 'resources', FB.T('Resources and reputation'),
       FB.T('Money pays; prestige legitimizes; piety supports faith; Standing belongs to a relationship.'),
       guideBody([
-        FB.T('Money belongs to the playable household and pays costs, upkeep, wages, gifts, and contracts. Prestige supports social and political advancement. Piety supports religious acts and offices.'),
-        FB.T('Standing is scoped: a person, realm, lord, Pope, guild, or institution can each hold a different opinion. Popular support belongs to each county and affects its taxes, levies, and unrest. View it on the Land tab. Guild Standing belongs to an active vocational guild record.'),
+        FB.T('Money belongs to your household and pays costs, upkeep, wages, gifts, and contracts. Prestige supports social and political advancement. Piety supports religious acts and offices.'),
+        FB.T('Standing is kept separately: a person, realm, lord, Pope, guild, or institution can each hold a different opinion of you. Popular support belongs to each county and affects its taxes, levies, and unrest. View it on the Land tab. Guild Standing belongs to an active vocational guild record.'),
         s ? FB.T('Current household: {money:gold}; prestige {prestige}; piety {piety}.', {
           gold:Math.floor(s.player.gold),
           prestige:Math.floor(s.player.prestige),
@@ -37353,19 +37341,19 @@ window.FB = window.FB || {};
     }
 
     add('family-scopes', 'family', FB.T('Family, house, and household scope'),
-      FB.T('Visible kin, a dynasty, the managed household, and the playable line are different sets.'),
+      FB.T('Your visible kin, your dynasty, the household you manage, and the line you play are not the same people.'),
       guideBody([], [
-        FB.T('Playable line: the current protagonist and the eligible successor you can continue as. The chronicle, family property, enterprises, contracts, role-orientation history, and most money survive; prestige, piety, and Popular support are reduced. Personal Standing, courtship, plots, attention, cooldowns, and the named-heir choice reset for the new life.'),
-        FB.T('House or dynasty: characters sharing the house identity. A chosen relative joins the playable house at succession; house membership by itself does not make someone controllable or resident.'),
-        FB.T('Managed household: the playable head, resident spouses and descendants, family dependents retained through succession, and hired retainers. Inherited siblings and widowed parents keep their education, work, and equipment controls while dependent; noble birth alone does not make them independent. Marriage, a separate ruling household, vows, or moving away ends inherited dependency. Other eligible unwed siblings at home may help with work and equipment.'),
+        FB.T('The line you play: the person you play now and the successor you can continue as. The chronicle, family property, enterprises, contracts, role-orientation history, and most money survive; prestige, piety, and Popular support are reduced. Personal Standing, courtship, plots, attention, cooldowns, and the named-heir choice reset for the new life.'),
+        FB.T('House or dynasty: characters sharing the house identity. A chosen relative joins your house at succession; belonging to the house does not by itself put someone under your control or in your home.'),
+        FB.T('Managed household: the person you play, resident spouses and descendants, family dependents retained through succession, and hired retainers. Inherited siblings and widowed parents keep their education, work, and equipment controls while dependent; noble birth alone does not make them independent. Marriage, a separate ruling household, vows, or moving away ends inherited dependency. Other eligible unwed siblings at home may help with work and equipment.'),
         FB.T('Visible family: the broader family tree, including dead kin and relatives living elsewhere. Visibility is not control.'),
-        FB.T('Royal branch: the designated crown successor’s branch. A marriage tie alone does not redirect a crown into the playable line.')
+        FB.T('Royal branch: the designated crown successor’s branch. A marriage tie alone does not bring a crown to the line you play.')
       ]), 'dynasty house kin relatives resident controllable assignable work royal branch');
     add('inheritance', 'family', FB.T('Succession and inheritance'),
       FB.T('Living children lead the order, while every living relative in the tracked family remains a valid successor.'),
       guideBody([
         FB.T('A named heir moves an already eligible candidate to the front. It cannot make a spouse without a qualifying family tie, retired former head, dead relative, or step-relative eligible.'),
-        FB.T('Living sons then daughters lead the default order, followed by grandchildren, parents, siblings, grandparents, nieces and nephews, uncles and aunts, cousins, then the rest of the family tree by nearest link. Every listed living blood or adopted relative remains selectable and joins the playable house when chosen.'),
+        FB.T('Living sons then daughters lead the default order, followed by grandchildren, parents, siblings, grandparents, nieces and nephews, uncles and aunts, cousins, then the rest of the family tree by nearest link. Every listed living blood or adopted relative can be chosen and then joins your house.'),
         FB.T('The successor picker shows the current reason beside every reviewed candidate. Territorial, office, debt, item, and household transfers then follow their own succession rules.'),
         FB.T('A head aged {age} or older may instead retire through the Hand over the house deed: an adult successor takes over without death dues, and the retired elder remains visible family at home, no longer under your control.', {
           age: FBDATA.balance.retirementAge !== undefined ?
@@ -37375,7 +37363,7 @@ window.FB = window.FB || {};
     add('child-identity', 'family', FB.T('Child culture, faith, and house'),
       FB.T('Marriage previews show which parent supplies each identity.'),
       guideBody([
-        FB.T('Children in the protagonist line take culture, faith, and house from the recorded playable-line parent, preserving the line across succession.'),
+        FB.T('Children in the line you play take culture, faith, and house from the parent who belongs to that line, so the line goes on after succession.'),
         FB.T('Collateral births take culture and faith from the managed family parent. Their house follows the father: a son keeps his house, while a daughter’s child normally belongs to her spouse’s house.'),
         FB.T('These identity rules do not change the child’s recorded mother and father.')
       ]), 'birth culture religion faith dynasty house father mother collateral protagonist marriage');
@@ -37408,17 +37396,17 @@ window.FB = window.FB || {};
         provinceId ? settlementDevelopmentText(s, provinceId) :
           FB.T('Start a life to see the next threshold for the current county.'),
         provinceId ? bookmarkDevelopmentText(s, provinceId) :
-          FB.T('The county screen separates its authored bookmark start from later growth.'),
+          FB.T('The county screen shows separately what the county began with and what grew later.'),
         FB.T('Zoom in on the map to reveal settlement markers: county heads and great cities first, every place at the closest zoom. Tap a marker for its sheet — buildings, and any household property in that exact place. Ordinary construction and demolition require direct settlement ownership. Delegated settlements belong to their {term:baron.other}; strategic forts remain under county control.'),
         FB.T('Buildings that grant development identify the immediate amount when raised. National technologies can raise every county’s development ceiling in that nation above its base of 10.')
       ]), 'county village town city threshold growth bookmark historical buildings development ceiling map markers');
 
     if (s && FB.techUiRelevant(s)) {
       add('technology', 'technology', FB.T('Technology and research'),
-        FB.T('Technology belongs to the sovereign nation and unlocks authored content.'),
+        FB.T('Technology belongs to the sovereign nation and unlocks buildings, deeds and businesses.'),
         guideBody([
           FB.T('National research fills sovereign research slots. Knowledge follows sovereign allegiance, not the player’s dynasty or ownership of one county.'),
-          FB.T('Catalogue search includes technology names, descriptions, effects, prerequisite labels, and every authored unlock. Details distinguish prerequisites that require all listed technologies from those that accept any one.'),
+          FB.T('The search looks through technology names, descriptions, effects, prerequisites, and everything a technology unlocks. Details distinguish prerequisites that require all listed technologies from those that accept any one.'),
           FB.T('Locked enterprises and deeds link back to their prerequisite technology.')
         ]), 'research national tech unlock prerequisite all any press house lever oil');
       for (const id in (FBDATA.tech || {})) {
@@ -37432,15 +37420,15 @@ window.FB = window.FB || {};
           def.icon + ' ' + dt(s, 'tech', id, def, 'name'),
           dt(s, 'tech', id, def, 'desc'),
           guideBody([dt(s, 'tech', id, def, 'desc')],
-            discovery.length ? discovery : [FB.T('No separate gameplay unlock is authored.')]),
+            discovery.length ? discovery : [FB.T('It unlocks nothing else.')]),
           id + ' ' + discovery.join(' '), { kind:'tech', id:id });
       }
     }
 
     add('travel', 'travel', FB.T('Travel and journeys'),
-      FB.T('Choose a purpose first; valid destinations and the route are then derived.'),
+      FB.T('Choose a purpose first. You then see where you can go and by what route.'),
       guideBody([
-        FB.T('Travel uses settled county adjacency and authored straits. Purpose, destination, route length, cost, and current eligibility are shown before departure.'),
+        FB.T('Journeys go from one settled county to the next and cross narrow straits. Purpose, destination, route length, cost, and current eligibility are shown before departure.'),
         FB.T('A journey has outbound, stay, and return phases. The Deeds commitment row shows its current state, and some purposes add decisions while away.')
       ]), 'journey road destination purpose pilgrimage trade court marriage route');
     add('intrigue', 'intrigue', FB.T('Plots, leverage, and captivity'),
@@ -37724,7 +37712,7 @@ window.FB = window.FB || {};
 
   UI.showLegacyHelp = function () {
     openModal('How to Play', '<div class="gm-body-text">' +
-      '<p><b>Fallowborn</b> is a life-and-dynasty game. You begin in an authored medieval world — most likely poor — and try to raise your family through the ranks of society before old age claims each generation.</p>' +
+      '<p><b>Fallowborn</b> is a life-and-dynasty game. You begin in a medieval world, most likely poor, and try to raise your family through the ranks of society before old age claims each generation.</p>' +
       '<h4>Day by day</h4><ul>' +
       '<li>Set a <b>focus</b> in the Deeds tab — it is pursued every day until you change it (work the land, drill, haggle, pray, court…).</li>' +
       '<li><b>Deeds</b> are one-shot acts (poach, scheme, propose, petitions…) — each spends the day, and some need time before they can be repeated.</li>' +

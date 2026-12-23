@@ -244,11 +244,11 @@
     if(q.allowed)return FB.T('Use finite supplies once at the reached stop. This grants no movement or replacement troops.');
     if(q.reason==='authority')return FB.T('The original supplier, recipient or current host command is unavailable.');
     if(q.reason==='consent')return FB.T('A current finite supplier consent for this exact host is required.');
-    if(q.reason==='location')return FB.T('Halt at this stop after the declared real route. A fresh unused arrival is required.');
+    if(q.reason==='location')return FB.T('The host must march to this stop and halt here. Each arrival can be used once.');
     if(q.reason==='stock')return FB.T('The exact unreserved provisions or agreed quantity are unavailable.');
     if(q.reason==='capacity')return FB.T('The host cannot carry the complete quantity.');
     if(q.reason==='funds')return FB.T('The current payer must cover the price and retain its reserves.');
-    return FB.T('The relay declaration or bounded journal is unavailable.');
+    return FB.T('This relay stop cannot be used now.');
   };
   R.validate=function(s) {
     var r=ledger(s),out={ids:[],used:{},revision:0};

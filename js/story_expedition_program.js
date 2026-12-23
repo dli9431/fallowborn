@@ -280,7 +280,7 @@
         if (v.status==='preparing') return FB.stories.get(def.preparationId).choices(s,e.prep);
         if (actor!==e.t.actorId) return out;
         e.d.mobile.expeditionProgram.steps.forEach(function (a,i) {out.push({id:'step:'+a.id,
-          label:FB.T('Review program step {number}',{number:i+1}),detail:FB.T('Use the current canonical operation and observe actual arrival. No outcome is promised.')});});
+          label:FB.T('Review program step {number}',{number:i+1}),detail:FB.T('Give the order for this step. Nothing promises how it turns out.')});});
         out.push({id:v.status==='paused' ? 'resume' : 'pause',label:v.status==='paused' ? FB.T('Resume intent') : FB.T('Pause intent'),
           detail:FB.T('Retain the existing host and all current commitments.')});
         return out.concat([{id:'wait',label:FB.T('Wait'),detail:FB.T('Use this day without dispatch, payment or departure.')},
@@ -294,7 +294,7 @@
         var reasons={daily_limit:FB.T('This day’s program action has already been attempted.'),
           closed:FB.T('This finite program opportunity has ended.'),authority:FB.T('The original living command or provider is unavailable.'),
           paused:FB.T('Intent is paused. Review resuming it or keep waiting.'),funds:FB.T('The paying account lacks the exact public cost.'),
-          resources:FB.T('The actual host lacks the declared people, carried provisions or public funds.'),
+          resources:FB.T('The host has too few people, too little food or too little public money.'),
           access:FB.T('The current route requires lawful access.'),consent:FB.T('The original participants or provider have not given current consent.'),
           provisions:FB.T('The local market lacks the required provisions at the accepted price.'),
           population:FB.T('The local source cannot supply the required actual residents.'),window:FB.T('This opportunity has not opened yet.'),

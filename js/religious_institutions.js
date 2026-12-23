@@ -794,11 +794,11 @@
     var reasons = {
       qualification:FB.T('The participant no longer meets the role qualifications.'),
       membership:FB.T('This membership is already held or its capacity is full.'),
-      unavailable:FB.T('The declared institution is currently unavailable.'),
-      funds:FB.T('The authorized payer cannot cover the declared fee.'),
+      unavailable:FB.T('The institution is currently unavailable.'),
+      funds:FB.T('The payer cannot afford the fee.'),
       rights:FB.T('The current participant has no right to make this decision.')
     };
-    return reasons[reason] || FB.T('The current declaration or procedural terms do not permit this decision.');
+    return reasons[reason] || FB.T('The institution’s rules do not permit this decision now.');
   }
   function eventPaymentReport(s,amount) {
     var preview = FB.previewEventOption(s,null,{effects:{gold:amount}},{});

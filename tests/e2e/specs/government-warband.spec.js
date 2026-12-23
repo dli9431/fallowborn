@@ -449,5 +449,5 @@ test('the warband sheet shows costs and results, lists gifts and comes back to t
   }, heir);
   await expect(page.locator('[data-warband-rival]')).toContainText('2 of 8');
   await page.evaluate(function () { FB.ui.closeModal(); FB.ui.showHeirPick(); });
-  await expect(page.locator('[data-namedheir="' + heir + '"]')).toContainText('disgrace -30');
+  await expect(page.locator('[data-namedheir="' + heir + '"]')).toContainText('disgrace −30');
 });

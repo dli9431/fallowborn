@@ -2294,6 +2294,19 @@
     var rid = s && s.player && s.chars && s.chars[s.player.charId] ? M.headedFollowing(s) : null;
     return rid ? roleOf(openingDefinition(s,rid),rid,s.realms[rid].name) : null;
   };
+  /* The role of whoever heads one following, the player or not, or null when
+     the realm is none. A following still gathering its people has no mobile
+     record yet, but its head already leads it. Pure. */
+  M.realmRole = function (s,rid) {
+    if (!s || !s.realms || !s.realms[rid] || !s.realms[rid].alive) return null;
+    var r = M.row(s,rid), d = openingDefinition(s,rid);
+    if (r ? r.status !== 'active' || !M.active(s,rid) : !d || !d.mobile || !d.mobile.preparationId) return null;
+    return roleOf(d,rid,s.realms[rid].name);
+  };
+  /* Everyone the following has in the field, over all its hosts. */
+  M.fieldMen = function (s,rid) {
+    return (s.armies || []).reduce(function (n,a) { return a.realm === rid ? n + (Number(a.men) || 0) : n; },0);
+  };
   /* The same role for a start before its campaign exists, from the bookmark's
      authored opening: the start's person takes the opening leadership. */
   M.startRole = function (sc,bookmark) {

@@ -158,8 +158,8 @@
     apply:function(s,a,q) {return FB.federateResolveSettlement(s,q.migrationId,q.canonical);},
     details:function(s,a,q) {return [FB.T('Resolve the existing county claim at {province}.',{province:FB.world.byId[q.record.target].name}),
       FB.T('No payment now. The existing consent or won county, living court and arrived host are required.'),
-      FB.T('Confirmation ends this moving court, adopts its declared territorial government and closes its settlement contract. Existing communities and household property remain.'),
-      q.allowed ? FB.T('The ordinary claims session will decide the declared award.') : FB.T('The current court, host, county or contract no longer permits settlement.')];}
+      FB.T('Confirming ends the life on the move: the court settles, takes up a landed government and closes its settlement contract. Existing communities and household property remain.'),
+      q.allowed ? FB.T('The next session on claims will decide this award.') : FB.T('The current court, host, county or contract no longer permits settlement.')];}
   });
   function noticeParams(s, row) {
     return { realm:FB.realmNameParam(s, row.realmId),

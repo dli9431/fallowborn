@@ -2957,16 +2957,20 @@ window.FBMODS = window.FBMODS || [];
   }
 
   /* Lexicon entries merge into FBDATA.lexicons: a layer entry merges its
-     terms by term id and its labels by kind and id, and a supplied rank
-     ladder replaces the old one. The composed table is checked before
-     anything is applied; faiths and cultures the same mod adds count as
-     known. */
+     terms by term id, its labels by kind and id and its ruler titles by era,
+     and a supplied rank ladder replaces the old one. Offices merge by realm.
+     The composed table is checked before anything is applied; faiths and
+     cultures the same mod adds count as known. */
   const LEXICON_LAYERS = ['eras', 'governments', 'faiths', 'cultures'];
   function mergeLexiconEntry(target, addition) {
     if (plainObject(addition.terms)) {
       target.terms = Object.assign({}, target.terms, addition.terms);
     }
     if (own(addition, 'rank')) target.rank = addition.rank;
+    if (own(addition, 'rulerTitles')) {
+      target.rulerTitles = plainObject(addition.rulerTitles)
+        ? Object.assign({}, target.rulerTitles, addition.rulerTitles) : addition.rulerTitles;
+    }
     if (plainObject(addition.labels)) {
       const labels = target.labels = Object.assign({}, target.labels);
       for (const kind in addition.labels) {
@@ -2980,6 +2984,7 @@ window.FBMODS = window.FBMODS || [];
   function composeLexicons(base, additions) {
     const out = { base:mergeLexiconEntry(Object.assign({}, base.base),
       additions.base || {}) };
+    if (base.offices || additions.offices) out.offices = Object.assign({}, base.offices, additions.offices);
     for (const layer of LEXICON_LAYERS) {
       out[layer] = Object.assign({}, base[layer]);
       const extra = additions[layer];
@@ -2995,7 +3000,8 @@ window.FBMODS = window.FBMODS || [];
   function validateLexicons(mod) {
     if (!plainObject(mod.lexicons)) fail('lexicons', 'must be an object keyed by layer.');
     for (const key in mod.lexicons) {
-      if (own(mod.lexicons, key) && key !== 'base' && LEXICON_LAYERS.indexOf(key) < 0) {
+      if (own(mod.lexicons, key) && key !== 'base' && key !== 'offices' &&
+          LEXICON_LAYERS.indexOf(key) < 0) {
         fail('lexicons.' + key, 'is not a lexicon layer.');
       }
       if (own(mod.lexicons, key) && !plainObject(mod.lexicons[key])) {

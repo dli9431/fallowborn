@@ -824,8 +824,8 @@
       var lines = E.details(s,a,q), input = q.input || q.terms, d = FBDATA.authorityOffices[input.officeId];
       if (d.appointment) lines.push(FB.T('Qualification: {skill} {minimum}; retained prestige {prestige}.',{
         skill:FB.T(FB.SKILL_NAMES[d.appointment.skill]),minimum:d.appointment.minimum,prestige:d.appointment.prestige}));
-      lines.push(q.input ? FB.T('The public treasury pays the appointment fee; salary and service use the existing source receipts.') :
-        FB.T('The applicant pays the registration fee once. This is a scoped appointment, not a grant of land.'));
+      lines.push(q.input ? FB.T('The public treasury pays the appointment fee. Salary and service come from public income.') :
+        FB.T('The applicant pays the registration fee once. The appointment covers this place only and grants no land.'));
       if (q.endTurn !== null) lines.push(FB.T('Appointment ends in {days} days.',{days:Math.max(0,q.endTurn-s.turn)}));
       return lines;
     },report:E.report
@@ -1511,7 +1511,7 @@
     if (!row) return false;
     officeFee(s, q.actor, q.cost);
     FB.news(s, FB.msg('news.office.appointment',
-      '🏛 {court} grants a scoped appointment to {person}. Land remains with its current holder.',
+      '🏛 {court} appoints {person} to an office. Land stays with its current holder.',
       { court:FB.realmNameParam(s, t.institutionId), person:s.chars[t.holder.id].name }));
     return row;
   };

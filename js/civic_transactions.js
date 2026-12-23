@@ -314,7 +314,7 @@
     if (def) lines.push(FB.T('Office: {office}.',{office:FB.dataText(s,s.player.charId,'civicOffice',p && V.row(s,rid).profileId + '.' + def.id,def,'name',{})}),
       FB.T('Admission grants membership only. Nomination pays from your personal purse and grants no office. Resignation ends only your own mandate.'));
     if (def) lines.push(def.termDays === null ? FB.T('This office has no fixed term.') :
-      FB.T('Declared office term: {days} days.',{days:def.termDays}));
+      FB.T('Term of office: {days} days.',{days:def.termDays}));
     var current = q.stamp && q.stamp.civic && q.stamp.civic.offices.filter(function (o) {return o.id === q.officeId;})[0];
     if (current && current.endTurn !== null) lines.push(FB.T('Remaining term: {days} days.',{days:Math.max(0,current.endTurn - s.turn)}));
     if (q.reason) {
@@ -324,12 +324,12 @@
         no_vacancy:FB.T('This office has no open selection.'),
         already_nominated:FB.T('This person is already nominated, or the nomination list is full.'),
         membership:FB.T('The current citizenship requirements are not satisfied.'),
-        funds:FB.T('The payer lacks the declared nomination fee.'),
+        funds:FB.T('The payer cannot afford the nomination fee.'),
         reserve:FB.T('The public treasury must retain its protected reserve.'),
-        partner_withheld:FB.T('The outside counterparty lacks funds or withholds the required assent.'),
+        partner_withheld:FB.T('The other side has too little money or does not agree.'),
         withheld:FB.T('The represented interests withhold the required assent.'),
         no_mandate:FB.T('A current mandate is required for this decision.'),
-        outside_scope:FB.T('These terms exceed the institution’s declared limits.'),
+        outside_scope:FB.T('These terms go beyond what this institution may agree to.'),
         existing_dues:FB.T('An extraordinary due is already active.'),
         commitment_limit:FB.T('The institution has reached its live commitment limit.')
       };

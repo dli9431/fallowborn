@@ -306,7 +306,7 @@ test('Papacy sheet groups the saved ballot and moves supporting detail to toolti
     await expect(heading.locator('..')).toHaveClass(/has-modal-title-details/);
     await expect(page.locator('#gm-title-details')).toBeHidden();
     await heading.hover();
-    await expect(page.locator('#tooltip')).toContainText('Authority gates');
+    await expect(page.locator('#tooltip')).toContainText('Authority needed');
     await expect(page.locator('#tooltip')).toContainText(
       'Candidate columns group every elector');
 

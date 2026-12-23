@@ -903,8 +903,7 @@ window.FB = window.FB || {};
   };
 
   function changeText(mult) {
-    const percent = Math.round((Number(mult) - 1) * 100);
-    return (percent > 0 ? '+' : '') + percent + '%';
+    return FB.signedNumber(Math.round((Number(mult) - 1) * 100)) + '%';
   }
   function changed(mult) {
     return typeof mult === 'number' && isFinite(mult) && mult > 0 &&

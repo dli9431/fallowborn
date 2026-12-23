@@ -279,6 +279,17 @@ window.FBDATA = window.FBDATA || {};
     }
     return (amount < 0 && total ? '−' : '') + parts.join(' ');
   };
+  /* Players see one minus sign, −. minusSigns writes it before each negative
+     amount of a finished text and leaves every other hyphen alone. */
+  FB.minusSigns = function (text) {
+    const value = String(text);
+    return value.indexOf('-') < 0 ? value : value.replace(/(^|[\s(+])-(?=\d)/g, '$1−');
+  };
+  /* A change with its sign: +5, −5 or 0. Round the value before passing it. */
+  FB.signedNumber = function (value) {
+    const amount = Number(value) || 0;
+    return (amount > 0 ? '+' : '') + FB.minusSigns(amount);
+  };
   function localeDef(code) {
     for (let i = 0; i < LOCALES.length; i++) if (LOCALES[i].code === code) return LOCALES[i];
     return null;
@@ -465,7 +476,7 @@ window.FBDATA = window.FBDATA || {};
      it terms resolve for the live game's player. */
   function renderRecord(record, params, catalog, scope) {
     const text = record.forms ? selectLeaf(record.forms, params || {}, catalog, 0) : record.text;
-    return FB.tsub(text, params, scope);
+    return FB.minusSigns(FB.tsub(text, params, scope));
   }
   function displayMessageParams(params, context) {
     const out = {};

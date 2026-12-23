@@ -46,9 +46,9 @@
       population:FB.T('The transfer exceeds available people or would deplete the local population floor.'),
       award:FB.T('Settlement requires owned land or an ordinary consented land award.'), food:FB.T('The relevant food stock cannot cover this transaction.'),
       funding:FB.T('Funding requires consent, a permitted source, distinct available accounts and an active command.'),
-      policy:FB.T('The profile does not permit these operation terms.'),
+      policy:FB.T('This following cannot act on these terms.'),
       cooldown:FB.T('This host must finish the interval after its last raid.'),
-      ground:FB.T('Select a declared neighboring seasonal ground.'),
+      ground:FB.T('Choose a neighboring seasonal ground.'),
       guard:FB.T('Release requires the original available hosting ruler, unchanged lawful local authority and presence with the original party.'),
       captain_request:FB.T('A captain’s relief request must be answered first.'),
       relief_request:FB.T('No relief request is open for this answer.'),
@@ -78,7 +78,7 @@
       {strained:p.bands.strained,lowest:p.bands.lowest,percent:Math.round(p.readiness*100),days:p.waitDays});
     if (read.source==='member') rules+=' '+FB.T('This following tracks member support, so the captain’s member support is the loyalty.');
     var rows=read.reasons.slice().reverse().map(function (x) {
-      return kv(loyaltyCause(x.cause),FB.T('{amount}, {days} days ago',{amount:(x.amount>0 ? '+' : '')+loyaltyNumber(x.amount),days:s.turn-x.turn}));
+      return kv(loyaltyCause(x.cause),FB.T('{amount}, {days} days ago',{amount:FB.signedNumber(loyaltyNumber(x.amount)),days:s.turn-x.turn}));
     }).join('');
     var pressures=(read.pressures.hungry ? kv(FB.T('Hunger'),FB.T('Carried food is below {days} days of rations',{days:p.hunger.days})) : '')+
       (read.source==='column' ? kv(FB.T('Seasons without gain'),FB.T('{count} of {limit}',{count:read.pressures.idleSeasons,limit:read.pressures.idleLimit})) : '');
@@ -151,7 +151,7 @@
     if (t.duration) text += kv(FB.T('Duration'),FB.T('{days} days',{days:t.duration}));
     if (t.price !== undefined) text += kv(FB.T('Payment on acceptance'),FB.money(t.price,s));
     if (t.levy) text += kv(FB.T('Fighters promised'),t.levy);
-    if (t.kind==='demand' || t.extraction) text+=kv(FB.T('Declared threat'),FB.T('A local raid; refusal starts no war'))+
+    if (t.kind==='demand' || t.extraction) text+=kv(FB.T('Threat'),FB.T('A local raid; refusal starts no war'))+
       kv(FB.T('Paying account'),FB.T('Outside public treasury'));
     if (t.final !== undefined) text += kv(FB.T('Settlement'),t.final ? FB.T('Entire following and territorial government') : FB.T('Partial civilian settlement; mobile court continues'));
     if (t.candidateId) text += kv(FB.T('Candidate'),s.chars[t.candidateId].name);
@@ -470,7 +470,7 @@
       // Answering a captain's relief request is not a declared command operation.
       if (r.command && !transition && !opts.relief && command.operations.indexOf(permission)<0) return;
       var commanded=r.command && !campReview && opts.commandLabel;
-      if (commanded) details=FB.T('The commander acts within the declared mandate. Ordinary local rights, outside consent, existing service, conserved people, supplies and public funds are checked again.');
+      if (commanded) details=FB.T('The commander acts within the orders given. Local rights, the consent of others, people, supplies and public money still set limits.');
       var entry={label:label,action:action,details:details,distinct:opts.distinct,form:opts.form || null,confirm:opts.confirm || null,
         travel:!!opts.travel,army:opts.army || null,missing:!!opts.missing,fn:transition ? 'command' : campReview ? 'camp' : columnReview ? 'columns' : 'review'};
       entry.run=function (t) {
@@ -529,11 +529,11 @@
       profile.seasonalRound.grounds.forEach(function (g) {
         var name=groundName(s,rid,g), pasture=M.roundPasture(s,rid,g.countyId), access=M.roundAccessTerms(s,rid,g.id);
         add(SUP,FB.T('Review ground: {name}',{name:name}),'round',{groundId:g.id},
-          FB.T('Stay here or move along a declared neighboring route. Current access, food and the ordinary route must permit departure. Cancellation spends nothing.'),
+          FB.T('Stay here or move to a neighboring ground. Leaving needs access, food and an open road. Cancelling costs nothing.'),
           {confirm:function () {return FB.T('Choose {name} for this season',{name:name});}});
         if (!pasture.access) {
           add(SUP,FB.T('Propose ground access: {name}',{name:name}),'propose',{operation:'agreement',proposal:access},
-            FB.T('Members review the ground’s declared capacity, price, recruitment permission and finite term. The actual local holder decides separately.'));
+            FB.T('Members look at how many the ground can feed, its price, whether recruiting is allowed and how long the stay may last. The local holder decides separately.'));
           add(SUP,FB.T('Seek approved ground access: {name}',{name:name}),'offer',access,
             FB.T('Record the approved offer without moving or paying. Only outside acceptance transfers the stated public payment and grants finite access; refusal leaves another ground to choose.'),
             {commandLabel:FB.T('Offer ground access: {name}',{name:name})});
@@ -664,7 +664,7 @@
           {commitment:FB.T('Both hosts must be halted at the same place with the same war commitment.')}),
         confirm:function (v,t) {return FB.T('Reunite {other} into {column}',{other:model.columnLabels[t.otherColumnId] || t.otherColumnId,column:name});}});
       add(key,FB.T('Demuster selected column'),'demuster',{columnId:chosen},FB.T('After actual camp reunion and completion of military service, surviving fighters enter their member resting pools and carried food returns to camp.'),{column:true});
-      add(key,FB.T('Recruit for selected column'),'recruit',null,FB.T('Train the selected class from currently pledged people at camp, paying the public treasury cost. Normal equipment and technology gates apply. A remote host cannot receive replacements.'),
+      add(key,FB.T('Recruit for selected column'),'recruit',null,FB.T('Train the selected class from currently pledged people at camp, paying the public treasury cost. They need the usual equipment and technology. A remote host cannot receive replacements.'),
         {column:true,missing:true,form:form(key,'column-train',[trainUnit(),countField(FB.T('Fighters to train'),'count',50)],
           function (v) {return {columnId:chosen,unitId:v['mobile-unit'],count:num(v['mobile-count'])};},
           {technology:'mobile-unit',following:'mobile-count',funds:'mobile-count'}),
@@ -796,7 +796,7 @@
         return form(HOST,formName,[countyField(s,FB.T('Destination'),{origin:hostOrigin,army:host,order:true})],
           function (v) {return {countyId:v['mobile-county']};},{access:'mobile-county'});
       };
-      add(HOST,FB.T('Recruit fighters'),'recruit',null,FB.T('The fighters leave civilian or resting pools. Deployment creates no extra people; ordinary equipment gates and upkeep still apply.'),
+      add(HOST,FB.T('Recruit fighters'),'recruit',null,FB.T('The fighters leave civilian or resting pools. They need the usual equipment and upkeep.'),
         {missing:true,form:form(HOST,'host-train',[trainUnit(),countField(FB.T('Fighters to train'),'count',50)],
           function (v) {return {count:num(v['mobile-count']),unitId:v['mobile-unit']};},{technology:'mobile-unit',following:'mobile-count',funds:'mobile-count'}),
         confirm:function (v,t) {
@@ -829,13 +829,13 @@
     function parties(v,t) {return {realm:realmName(s,t.partnerId),place:county(v['mobile-county'])};}
     addProposal(AGR,FB.T('Propose seasonal access to members'),'agreement',null,FB.T('Members review capacity, payment, recruitment rights and duration. The outside owner must then accept the exact offer.'),
       {form:agreementForm('propose-access','access'),confirm:function (v,t) {return FB.T('Propose access in {place} to members',parties(v,t));}});
-    add(AGR,FB.T('Offer approved seasonal access'),'offer',null,FB.T('This creates a bounded offer. Access starts only after the outside court accepts and the treasury pays.'),
+    add(AGR,FB.T('Offer approved seasonal access'),'offer',null,FB.T('Access starts only after the outside court accepts and the treasury pays.'),
       {form:agreementForm('offer-access','access'),commandLabel:FB.T('Offer seasonal access'),
       confirm:function (v,t) {return FB.T('Offer access in {place} to {realm}',parties(v,t));}});
     add(AGR,FB.T('Propose tribute to members'),'propose',null,FB.T('This pays the outside treasury once on acceptance and binds the coalition for the stated duration.'),
       {form:agreementForm('propose-tribute','tribute'),wrap:function (t) {return {operation:'agreement',proposal:t};},
       confirm:function (v,t) {return FB.T('Propose tribute to {realm} to members',parties(v,t));}});
-    add(AGR,FB.T('Offer approved tribute'),'offer',null,FB.T('Both living courts must accept the exact bounded commitment.'),
+    add(AGR,FB.T('Offer approved tribute'),'offer',null,FB.T('Both courts must accept these terms.'),
       {form:agreementForm('offer-tribute','tribute'),commandLabel:FB.T('Offer tribute'),
       confirm:function (v,t) {return FB.T('Offer tribute to {realm}',parties(v,t));}});
     add(AGR,FB.T('Propose protection service'),'propose',null,FB.T('The outside treasury pays once for the stated troop commitment. The same fighters cannot be pledged beyond the host’s actual strength.'),
@@ -877,7 +877,7 @@
         extractionAction(WAR,kind==='tribute' ? FB.T('Demand tribute') : FB.T('Demand a protection payment'),
           kind==='tribute' ? FB.T('Propose to demand tribute') : FB.T('Propose to demand a protection payment'),
           extractionForm(kind==='tribute' ? 'demand-tribute' : 'demand-protection',WAR,'demand',kind),
-          FB.T('The outside treasury pays once if its ruler accepts. A halted nearby host backs a declared raid threat. Refusal ends the offer without war. Member assent and the outside decision are separate.'),
+          FB.T('The outside treasury pays once if its ruler accepts. The threat of a raid needs a host halted nearby. Refusal ends the offer without war. Your members and the outside ruler decide separately.'),
           function (v,t) {
             return kind==='tribute' ? FB.T('Demand tribute from {realm}',{realm:realmName(s,s.holder[t.countyId])}) :
               FB.T('Demand a protection payment from {realm}',{realm:realmName(s,s.holder[t.countyId])});
@@ -961,7 +961,7 @@
       confirm:function (v,t) {return FB.T('Propose to members: {action}',{action:settleConfirm(v,t)});}});
     add(SET,FB.T('Settle the approved civilians'),'settle',null,FB.T('The county gains exactly the people who leave the following. The mobile government and court continue.'),
       {form:settling('settle-partial'),commandLabel:FB.T('Review partial civilian settlement'),confirm:settleConfirm});
-    add(SET,FB.T('Propose final settlement'),'propose',{operation:'settle',proposal:final},FB.T('All remaining civilians and fighters enter the county. The coalition changes to its declared territorial form after member assent.'));
+    add(SET,FB.T('Propose final settlement'),'propose',{operation:'settle',proposal:final},FB.T('All remaining civilians and fighters settle in the county. Once the members agree, the coalition becomes a landed realm.'));
     add(SET,FB.T('Complete approved settlement'),'settle',final,FB.T('Settlement preserves local inhabitants, food, treasury and the living leader. Current military service must finish first.'),
       {commandLabel:FB.T('Review final settlement')});
     uniqueLabels(model);

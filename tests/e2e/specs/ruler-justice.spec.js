@@ -894,8 +894,8 @@ test('punishment support previews show whole numbers without changing stored fra
   await page.locator('.justice-card').filter({ has:page.locator('#justice-arrest') }).locator('.settcard-info').click();
   const disclosure = page.locator('#gm-body details').filter({ hasText:'Affected counties' });
   await disclosure.locator('summary').click();
-  await expect(disclosure).toContainText(before.homeName + ': 4 → -16');
-  await expect(disclosure).toContainText(before.secondName + ': -96 → -100');
+  await expect(disclosure).toContainText(before.homeName + ': 4 → −16');
+  await expect(disclosure).toContainText(before.secondName + ': −96 → −100');
   expect(await page.evaluate(function () {
     const s = FB.state, f = window.justiceFixture;
     return { home:FB.countySupportBase(s, f.home), second:FB.countySupportBase(s, f.second) };

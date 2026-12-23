@@ -245,7 +245,7 @@
       {quantity:FBDATA.siegeSupportProfiles[q.request.profileId].quantityPerPulse*FBDATA.siegeSupportProfiles[q.request.profileId].pulses,days:q.termDays});
     if(q.recordLimit)return FB.T('The equipment receipt limit has been reached. Ordinary siege remains available.');
     if(q.missingTech && q.missingTech.length)return FB.T('Requires: {technologies}. Ordinary siege remains available.',{technologies:q.missingTech.map(function(k){return FB.dataText(FB.state,null,'tech',k,FBDATA.tech[k],'name',{});}).join(', ')});
-    if(q.reason==='stock')return FB.T('Requires unreserved equipment from the declared completed paid batch at this host’s actual location.');
+    if(q.reason==='stock')return FB.T('Requires free siege equipment from a finished batch, at the place where this host stands.');
     return FB.T('Requires the current commander, an assigned living host, a lawful local workshop and one current ordinary siege.');
   };
 })();

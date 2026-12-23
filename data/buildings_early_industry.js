@@ -6,7 +6,7 @@ FBDATA.buildings_early_industry = {
     cost:65, upkeep:1, devMin:4, maxCounty:1, settlementDraw:false,
     requiresTech:'paper_making', applicability:{yearMin:800,countyIds:['baghdad']},
     productionRecipeIds:['workshop_papermaking'],
-    desc:'A maintained workshop turns actual fiber and water into paper through paid batches. Needs a declared supplied site, available work and a funded buyer; grants no passive income or research.'
+    desc:'A workshop that turns fiber and water into paper, one paid batch at a time. Needs a supplied site, people to work and a buyer with money. It gives no income or research by itself.'
   },
   bloomery_smithy:{
     name:'Bloomery and Smithy', icon:'🔨', role:'industry', aiBuildOrder:31,

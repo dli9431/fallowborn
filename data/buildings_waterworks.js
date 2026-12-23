@@ -17,7 +17,7 @@ FBDATA.buildings_waterworks = {
     requiresTech:'qanat_construction', aiBuildOrder:24,
     applicability:{yearMin:476,yearMax:1300,traditions:['persianate','islamic']},
     operationProfile:'qanat_delivery',
-    desc:'Maintained underground groundwater works with a declared aquifer, gradient, lawful route and connected destination. Paid finite delivery supplies capacity; desert terrain and national knowledge create no source.'
+    desc:'An underground channel that brings groundwater to a settlement. Needs water in the ground, a slope and a lawful route. It delivers a set amount for a fee and needs upkeep. A dry county or the right technology alone gives no water.'
   },
   urban_cisterns:{
     name:'Maintained Urban Cisterns', icon:'💧', role:'civic',

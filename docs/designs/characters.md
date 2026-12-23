@@ -1090,8 +1090,18 @@ for work or training. A spouse who
 remains an external political household authority is excluded from that managed scope.
 A visible relative outside the managed household is not assignable. Each present but
 unavailable row states the applicable age, station, faith, career, or landed-head rule. The Guide
-separately defines playable line, house, managed household, visible kin, and royal
+separately defines the line you play, house, managed household, visible kin, and royal
 branch.
+
+**A court shares a house only through blood.** A declared royalCourt gives its house
+name to the founder, the ruler, the line between them, their full siblings and everyone
+who descends from these through fathers (`FB.royalCourtHouse`, js/world.js). Someone who
+came by marriage, a daughter's child and an official at the court are not in it. They
+keep the `dynasty` their own declaration names, or have no house, and the Self panel and
+character sheet then read None. A generated court person is named after the seat of the
+realm. A number that sets a ruler apart from namesakes is never part of a house name:
+the family of Valentinian III is Valentinian (`FB.unnumberedName`), and `FB.fullName`
+says no house that the name already ends in. Saved people keep the house they have.
 
 **Resident family dependents survive succession.** The household passes with its
 home, property, and obligations; changing protagonists does not turn its former

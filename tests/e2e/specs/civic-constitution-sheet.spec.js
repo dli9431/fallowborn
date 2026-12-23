@@ -267,7 +267,7 @@ test('offices start with the best qualified, a person serves once and an empty o
   await expect(page.locator('[data-civic-taken="1"]')).toHaveCount(2);
   for (const button of await page.locator('[data-civic-taken="1"]').all()) await expect(button).toBeDisabled();
   await expect(page.locator('[data-civic-unqualified] [data-civic-candidate="' + ids.residents[3] + '"]')).toBeDisabled();
-  await expect(page.locator('[data-civic-unqualified]')).toContainText('Complete the declared public service.');
+  await expect(page.locator('[data-civic-unqualified]')).toContainText('More years of public service are required.');
   await expect(page.locator('[data-civic-candidate="' + ids.ruler + '"]')).toContainText('Present ruler');
   expect(await page.evaluate(function () {
     const body = document.getElementById('gm-body'); return body.scrollWidth > body.clientWidth + 1;

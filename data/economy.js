@@ -549,7 +549,7 @@ FBDATA.localCouncilMotions = {
   },
   london_market_levy: {
     name:'London market levy hearing', icon:'⚖', fx:{},
-    desc:'Review a levy of {money:3} per 90 days on London market stalls, exempting resident households. Town trading and civic interests or the controlling court’s Estates must consent. This is a bounded reconstruction, not a historical fee schedule.'
+    desc:'Review a levy of {money:3} per 90 days on London market stalls, exempting resident households. Town trading and civic interests or the controlling court’s Estates must consent. The amounts are the game’s, not a historical list of fees.'
   },
   london_market_restriction: {
     name:'London market restriction hearing', icon:'⚖', fx:{},

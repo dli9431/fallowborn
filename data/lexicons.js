@@ -26,9 +26,17 @@
      rank: { m:[8], f:[8] } the station ladder labels, tiers 0 to 7. On a
        culture, rank.faiths may list faith ids; the labels then name only
        people of those faiths and their branches.
+     rulerTitles (cultures only): era id -> { m:[4], f:[4], notFaiths? }, the
+       titles of landed rulers of ranks 4 to 7 in that era. They come before
+       every rank ladder except a government's institutionalRanks. notFaiths
+       lists faiths whose people keep their own titles.
      labels: kind -> id -> field path -> English. Display relabels for
        structured data text (FB.dataText). The unitRole kind names a unit
        role (FB.unitClassRole) and relabels that role's default class.
+
+   Beside the layers, offices holds the title of an office that the ruler of
+   one realm holds, such as Caliph: realm id -> { title, faiths? }. An office
+   comes before every rank title.
 
    Only display text lives here. Ids, mechanics and saved records never
    change with the lexicon.
@@ -1169,8 +1177,113 @@ FBDATA.lexicons = {
         faiths:['norse_pagan'],
         m:['Thrall','Karl','Huscarl','Hersir','Jarl','High Chief','King','High King'],
         f:['Thrall','Free Woman','Great Householder','Lady','Jarl','High Chief','Queen','High Queen']
-      }
-    }
+      },
+      rulerTitles:{ late_antique:{
+        m:['Jarl','High Chief','King','High King'],
+        f:['Jarl','High Chief','Queen','High Queen'] } }
+    },
+
+    /* Rulers outside the Roman world in late antiquity. Without these rows
+       they would carry the era's Latin titles. Peoples whose own courts wrote
+       Latin or Greek (Franks, Goths, Vandals, Burgundians, Suebi, Lombards)
+       keep those. The four labels name ranks 4 to 7. Muslim rulers keep the
+       titles of their faith. */
+    abyssinian:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Negus','Great Negus','High Negus','Negusa Nagast'],
+      f:['Negist','Great Negist','High Negist','Negista Nagastat'] } } },
+    arabic:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Sheikh','Amir','Malik','King of Kings'],
+      f:['Sheikha','Amira','Malika','Queen of Queens'] } } },
+    armenian:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Nakharar','Ishkhan','Arkay','King of Kings'],
+      f:['Tikin','Great Tikin','Taguhi','Queen of Queens'] } } },
+    basque:{ rulerTitles:{ late_antique:{
+      m:['Jaun','Buruzagi','Errege','High King'],
+      f:['Andere','Buruzagi','Erregina','High Queen'] } } },
+    berber:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Amghar','Great Amghar','Agellid','Great Agellid'],
+      f:['Tamghart','Great Tamghart','Tagellidt','Great Tagellidt'] } } },
+    brezhon:{ rulerTitles:{ late_antique:{
+      m:['Tywysog','Gwledig','Brenin','High King'],
+      f:['Tywysoges','Great Tywysoges','Brenhines','High Queen'] } } },
+    english:{ rulerTitles:{ late_antique:{
+      m:['Ealdorman','Underking','King','High King'],
+      f:['Lady','Underqueen','Queen','High Queen'] } } },
+    gaelic:{ rulerTitles:{ late_antique:{
+      m:['Rí','Ruirí','Rí Ruirech','Ard Rí'],
+      f:['Rígain','Great Rígain','Over-Queen','High Queen'] } } },
+    georgian:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Eristavi','Great Eristavi','Mepe','King of Kings'],
+      f:['Eristavi','Great Eristavi','Queen','Queen of Queens'] } } },
+    nubian:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Ourou','Great Ourou','High Ourou','King of Kings'],
+      f:['Lady','Great Lady','Queen','Queen of Queens'] } } },
+
+    /* Cultures declared by dated bookmark sources (see FBDATA.cultureLexicons
+       at the end of this file). Child cultures inherit these rows too. */
+    alamannic:{ rulerTitles:{ late_antique:{
+      m:['Chieftain','Herzog','King','High King'],
+      f:['Chieftain','Herzogin','Queen','High Queen'] } } },
+    alan_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Aldar','Great Aldar','King','King of Kings'],
+      f:['Lady','Great Lady','Queen','Queen of Queens'] } } },
+    avar_568:{ rulerTitles:{ late_antique:{
+      m:['Tudun','Great Tudun','Khagan','Great Khagan'],
+      f:['Lady','Great Lady','Khatun','Great Khatun'] } } },
+    bactrian_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Khar','Great Khar','Shah','Shah of Shahs'],
+      f:['Lady','Great Lady','Queen','Queen of Queens'] } } },
+    central_steppe_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Bek','Yabghu','Khan','Khagan'],
+      f:['Lady','Great Lady','Khatun','Great Khatun'] } } },
+    dnieper_476:{ rulerTitles:{ late_antique:{
+      m:['Zhupan','Voivode','Knyaz','Great Knyaz'],
+      f:['Lady','Great Lady','Knyaginya','Great Knyaginya'] } } },
+    horn_coastal_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Garad','Great Garad','Boqor','High Boqor'],
+      f:['Lady','Great Lady','Queen','High Queen'] } } },
+    hunnic_451:{ rulerTitles:{ late_antique:{
+      m:['Bek','Great Bek','King','King of Kings'],
+      f:['Lady','Great Lady','Queen','Queen of Queens'] } } },
+    indus_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Samanta','Mahasamanta','Raja','Maharaja'],
+      f:['Lady','Great Lady','Rani','Maharani'] } } },
+    makran_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Local Shah','Shah','Great Shah','Shah of Shahs'],
+      f:['Lady','Great Lady','Queen','Queen of Queens'] } } },
+    oghuric_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Bek','Great Bek','Khan','Khagan'],
+      f:['Lady','Great Lady','Khatun','Great Khatun'] } } },
+    sahelian_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Fama','Great Fama','Mansa','Great Mansa'],
+      f:['Lady','Great Lady','Queen','High Queen'] } } },
+    sogdian_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Khuv','Afshin','Ikhshid','King of Kings'],
+      f:['Lady','Great Lady','Queen','Queen of Queens'] } } },
+    south_arabian_476:{ rulerTitles:{ late_antique:{ notFaiths:['muslim'],
+      m:['Qayl','Great Qayl','Malik','King of Kings'],
+      f:['Lady','Great Lady','Malika','Queen of Queens'] } } },
+    vistula_476:{ rulerTitles:{ late_antique:{
+      m:['Zhupan','Voivode','Knyaz','Great Knyaz'],
+      f:['Lady','Great Lady','Knyaginya','Great Knyaginya'] } } }
+  },
+
+  /* Offices that name a realm's ruler ahead of any rank word: the realm's id
+     in its bookmark -> { title, faiths? }. The office is the ruler's own, so a
+     consort keeps the rank word. With faiths, only a ruler of those faiths or
+     their branches holds it. */
+  offices:{
+    rashidun_634:{ title:'Caliph', faiths:['muslim'] },
+    fatimid_1066:{ title:'Caliph', faiths:['muslim'] },
+    fatimid_1096:{ title:'Caliph', faiths:['muslim'] },
+    abbasid_1204:{ title:'Caliph', faiths:['muslim'] },
+    almohad_1204:{ title:'Caliph', faiths:['muslim'] },
+    almohad_1241:{ title:'Caliph', faiths:['muslim'] },
+    venice:{ title:'Doge' },
+    venice_1066:{ title:'Doge' },
+    venice_1096:{ title:'Doge' },
+    venice_1204:{ title:'Doge' },
+    venice_1241:{ title:'Doge' }
   }
 };
 
@@ -1187,4 +1300,14 @@ Object.keys(FBDATA.lexicons.faiths).forEach(function (id) {
   if (Object.prototype.hasOwnProperty.call(FBDATA.religions || {}, id)) return;
   FBDATA.faithLexicons[id] = FBDATA.lexicons.faiths[id];
   delete FBDATA.lexicons.faiths[id];
+});
+
+/* Ruler titles of cultures that dated bookmark sources declare: culture id ->
+   { rulerTitles }, kept apart for the same reason. The resolver reads this
+   table when the culture's own lexicon entry has no rulerTitles. */
+FBDATA.cultureLexicons = {};
+Object.keys(FBDATA.lexicons.cultures).forEach(function (id) {
+  if (Object.prototype.hasOwnProperty.call(FBDATA.cultures || {}, id)) return;
+  FBDATA.cultureLexicons[id] = FBDATA.lexicons.cultures[id];
+  delete FBDATA.lexicons.cultures[id];
 });

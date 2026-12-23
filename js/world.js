@@ -1161,6 +1161,7 @@ window.FB = window.FB || {};
             m.died > year || m.alive !== false) ||
           m.mar !== undefined && (typeof m.mar !== 'number' || !isFinite(m.mar) || m.mar < 0) ||
           m.trait !== undefined && !ownKey(FBDATA.traits, m.trait) ||
+          m.dynasty !== undefined && (typeof m.dynasty !== 'string' || !m.dynasty.trim()) ||
           m.homeProvinceId !== undefined && (!provinces[m.homeProvinceId] || provinces[m.homeProvinceId].wasteland)) {
         fault('invalid person ' + m.id + '.');
       }
@@ -4602,6 +4603,75 @@ window.FB = window.FB || {};
     return courtCharId(courtMemberId(definition,definition.royalCourt ? 'authored_ruler' : 'g'+generation+'_ruler'));
   };
 
+  /* The declared people of a court who belong to its house: the founder, the
+     ruler, the line between them, their full siblings and everyone who
+     descends from these through fathers. A person who came by marriage, a
+     child of a daughter and an official who stands at court are not in it.
+     Without a founder above the ruler, the oldest recorded forefather counts
+     as one. A member that links to another court is known here by id only. */
+  FB.royalCourtHouse = function (court) {
+    const people = Object.create(null), inHouse = Object.create(null);
+    for (const person of court.members) people[person.id] = person;
+    people.ruler = { fatherId:court.rulerFatherId, motherId:court.rulerMotherId,
+      siblingIds:court.rulerSiblingIds };
+    function add(id) {
+      const m = people[id];
+      if (!m || inHouse[id]) return;
+      inHouse[id] = true;
+      for (const key in people) {
+        const p = people[key];
+        if (p.fatherId ? p.fatherId === id : id === 'ruler' && p.motherId === id) add(key);
+        else if ((m.fatherId || m.motherId) && p.fatherId === m.fatherId && p.motherId === m.motherId) add(key);
+      }
+      for (const siblingId of m.siblingIds || []) {
+        const p = people[siblingId];
+        if (p && (!p.fatherId || p.fatherId === m.fatherId)) add(siblingId);
+      }
+    }
+    /* the people from the ruler up to the founder, through either parent */
+    function line(id, seen) {
+      if (!id || !people[id] || seen[id]) return null;
+      if (id === court.founderId) return [id];
+      seen[id] = true;
+      const above = line(people[id].fatherId, seen) || line(people[id].motherId, seen);
+      return above && above.concat(id);
+    }
+    let path = line('ruler', {});
+    if (!path) {
+      path = [];
+      const climb = function (from) {
+        for (let id = from; id && people[id] && path.indexOf(id) < 0; id = people[id].fatherId) path.push(id);
+      };
+      climb('ruler');
+      if (court.founderId) path.push(court.founderId);
+      /* A ruler without recorded parents whose children have a father here
+         holds the crown of that marriage, as Irene did: the house is his. */
+      else if (!court.rulerFatherId && !court.rulerMotherId) for (const id in people) {
+        if (people[id].motherId === 'ruler' && people[id].fatherId) climb(people[id].fatherId);
+      }
+    }
+    path.forEach(add);
+    return inHouse;
+  };
+
+  /* The house of a court member. An authored member without one has none;
+     a generated person is named after the seat of the realm. */
+  function memberHouse(r, m) {
+    return m.dyn || (m.localId ? null : realmSeatHouse(r));
+  }
+  /* Hugh of Toulouse, for a realm called Toulouse or the Kingdom of Toulouse.
+     The Ostrogothic Kingdom gives the name of its capital instead, unless
+     that is a description and not a name. */
+  function realmSeatHouse(r) {
+    const within = / of (?!.* of )(\S.*)$/.exec(r.name);
+    let place = r.nameStyle ? r.nameStyle.place : within ? within[1] : r.name;
+    if (!r.nameStyle && !within && place.indexOf(' ') > 0) {
+      const seat = FB.world.byId[r.capital];
+      if (seat && seat.name && !/ [a-z]/.test(seat.name)) place = seat.name;
+    }
+    return 'of ' + place;
+  }
+
   /* Creation only. Restore consumes saved compact records, never this data. */
   FB.initializeRoyalCourts = function (state, definitions) {
     for (const definition of definitions) {
@@ -4614,20 +4684,22 @@ window.FB = window.FB || {};
       }
       const root = { id:s.rulerMemberId, localId:'ruler', name:r.ruler.name,
         sex:r.ruler.sex || 'm', born:r.ruler.born, alive:true, parentId:null,
-        childIds:[], charId:null, role:null, dyn:court.dynasty || r.dynasty || r.ruler.name,
+        childIds:[], charId:null, role:null, dyn:court.dynasty || r.dynasty || FB.unnumberedName(r.ruler.name),
         fatherId:resolve(court.rulerFatherId), motherId:resolve(court.rulerMotherId),
         siblingIds:(court.rulerSiblingIds || []).map(resolve),
         spouseDeclared:ownKey(court, 'spouseId'), spouseMemberId:resolve(court.spouseId) };
       root.parentId = root.fatherId || root.motherId;
       r.dynasty = root.dyn;
       s.members[root.id] = root;
+      const house = court.house || FB.royalCourtHouse(court);
       for (const person of court.members) {
         const id = resolve(person.id);
         const name = person.generated === true ? FB.withSeed(courtScope(state, r.id, id + ':name'),
           function () { return FB.randomName(person.culture, person.sex, null, state); }) : person.name;
         const m = { id:id, localId:person.id, name:name, generated:person.generated === true,
           sex:person.sex, born:person.born, alive:person.alive !== false,
-          culture:person.culture, religion:person.religion, dyn:root.dyn,
+          culture:person.culture, religion:person.religion,
+          dyn:person.dynasty || (house[person.id] ? root.dyn : null),
           fatherId:resolve(person.fatherId), motherId:resolve(person.motherId),
           siblingIds:(person.siblingIds || []).map(resolve),
           spouseDeclared:ownKey(person, 'spouseId'), spouseMemberId:resolve(person.spouseId),
@@ -4730,8 +4802,7 @@ window.FB = window.FB || {};
     return {
       id:courtMemberId(realm, opts.key),
       name: person.name,
-      dyn:dynastySource ? dynastySource.dyn : (realm.dynasty ||
-        'of ' + (realm.nameStyle ? realm.nameStyle.place : realm.name)),
+      dyn:dynastySource ? dynastySource.dyn : (realm.dynasty || realmSeatHouse(realm)),
       sex: person.sex,
       born: person.born,
       alive: true,
@@ -5582,7 +5653,7 @@ window.FB = window.FB || {};
         culture: m.culture || r.ruler.culture,
         religion: m.religion || courtReligion(state, r, cap),
         born: m.born,
-        dyn: m.dyn || 'of ' + (r.nameStyle ? r.nameStyle.place : r.name),
+        dyn: memberHouse(r, m),
         station: FB.realmRank.isRoyal(r, state) ? 4 : 3,
         quality: Math.max(2, r.rank + 1),
         traits:m.trait ? [m.trait] : undefined,
@@ -5669,7 +5740,7 @@ window.FB = window.FB || {};
           culture:m.culture || r.ruler.culture,
           religion:m.religion || courtReligion(state, r, cap),
           born:m.born,
-          dyn:m.dyn || 'of ' + (r.nameStyle ? r.nameStyle.place : r.name),
+          dyn:memberHouse(r, m),
           station:FB.realmRank.isRoyal(r, state) ? 4 : 3,
           quality:Math.max(2, r.rank + 1),
           traits:m.trait ? [m.trait] : undefined,
@@ -5915,7 +5986,7 @@ window.FB = window.FB || {};
         culture:r.ruler.culture || (cap && cap.culture),
         religion:courtReligion(state, r, cap),
         born:m.born,
-        dyn:m.dyn || 'of ' + (r.nameStyle ? r.nameStyle.place : r.name),
+        dyn:memberHouse(r, m),
         station:FB.realmRank.isRoyal(r, state) ? 4 : 3,
         quality:Math.max(2, r.rank + 1),
         traits:trait,
@@ -6251,7 +6322,7 @@ window.FB = window.FB || {};
       generation:generation
     };
     realm.religion = c.religion || realm.religion;
-    realm.dynasty = c.dyn || c.name;
+    realm.dynasty = c.dyn || FB.unnumberedName(c.name);
     c.station = Math.max(c.station || 0, FB.realmRank.isRoyal(realm, state) ? 4 : 3);
     if (!c.royalLine) c.royalLine = { realmId:realmId, memberId:rootId };
     indexRuler(c.id, realmId);
@@ -6767,7 +6838,7 @@ window.FB = window.FB || {};
       generation: (s.rulerGeneration || 1) + 1
     };
     s.rulerGeneration = r.ruler.generation;
-    if (policy.publicCrown) r.dynasty = c.dyn || c.name;
+    if (policy.publicCrown) r.dynasty = c.dyn || FB.unnumberedName(c.name);
     c.realmStanding = writeStoredRealmStanding(state, rid, heirStanding);
     c.opinion = c.realmStanding;
     if (FB.markRealmStandingFaithBaseline) {

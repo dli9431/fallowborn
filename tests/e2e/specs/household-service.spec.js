@@ -648,8 +648,8 @@ for (const width of [1280, 390]) {
     await setServiceTraits(page, ['deceitful'], {ste:3});
     await page.locator('#service-confirm').click();
     await expect(page.locator('#service-confirm')).toBeDisabled();
-    await expect(fit).toContainText('Deceitful -1');
-    await expect(fit).toContainText('2 / 4 required (skill 3, trait fit -1)');
+    await expect(fit).toContainText('Deceitful −1');
+    await expect(fit).toContainText('2 / 4 required (skill 3, trait fit −1)');
     await expect(page.locator('.service-requirements')).toContainText(
       'Requires Stewardship 4 after trait fit; current 2.');
     expect(await page.evaluate(function () {

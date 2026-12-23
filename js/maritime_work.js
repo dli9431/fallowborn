@@ -255,7 +255,7 @@
     if(q.allowed)return FB.T('Reserve completed owned work, then pay the remaining enterprise invoice once. Ordinary staffing and technology requirements still apply.');
     if(q.reason==='account')return FB.T('This private enterprise needs work owned and paid for by the same household. Public funds cannot subsidize it.');
     if(q.reason==='launch')return FB.T('A current lawful launching place with spare capacity is required.');
-    if(q.reason==='stock')return FB.T('Complete the declared paid batch and keep enough owned, unreserved output at this facility.');
+    if(q.reason==='stock')return FB.T('Finish a paid batch here and keep enough of its goods free for this work.');
     if(q.reason==='terms')return FB.T('The invoice changed or expired. Cancel it and review current terms; the original materials remain yours.');
     if(q.reason==='funds')return FB.T('The household needs enough money for the remaining ordinary invoice.');
     if(q.reason==='pending')return FB.T('Complete or cancel the existing invoice at this facility first.');

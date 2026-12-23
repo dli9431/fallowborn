@@ -52,7 +52,7 @@ FBDATA.bookmarkRevisionContent_451_governments = {
 };
 FBDATA.bookmarkOffices451 = {
   senior_command_451:{name:'Magister utriusque militiae',
-    desc:'Senior field service under the appointing court. Only commissioned forces and declared court business fall within the mandate; household property remains separate.',
+    desc:'Senior field service under the appointing court. The office covers only the forces and business the court assigns; household property stays separate.',
     powers:['ban'],scopes:['host'],succession:'reaffirm',
     recognitionSources:['imperial_commission','army_acclamation'],
     appointment:{gold:15,prestige:20,skill:'mar',minimum:6},

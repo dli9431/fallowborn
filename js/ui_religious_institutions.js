@@ -5,7 +5,7 @@
   function esc(v) { return FB.esc(String(v)); }
   function kv(k, v) { return SH.kv(k, esc(v)); }
   function reason(code) {
-    return { rights:FB.T('The declared rights do not permit this decision.'),
+    return { rights:FB.T('You have no right to make this decision here.'),
       terms:FB.T('Review the current terms again.'), unavailable:FB.T('The community is unavailable at this place or date.'),
       property:FB.T('The institution’s recorded property is unavailable.'),
       qualification:FB.T('Age, household, skills, residence or religious qualification prevents this role.'),
@@ -13,7 +13,7 @@
       affiliation:FB.T('A current affiliation conflicts with this teaching or the affiliation limit is reached.'),
       occupied_office:FB.T('Leadership already has an incumbent.'), consent:FB.T('The required members have not assented.'),
       consent_bound:FB.T('The community already has its maximum outstanding decisions.'),
-      scope:FB.T('This decision lies outside the institution’s declared jurisdiction.'),
+      scope:FB.T('This lies outside the area the institution looks after.'),
       protection:FB.T('Worship is not protected in this county.'),
       recognition:FB.T('The proposed recognition is already current or no longer exists.'),
       funds:FB.T('The payer cannot meet this cost.'), unsupported:FB.T('This community does not offer that decision.')
@@ -58,7 +58,7 @@
       var snap = FB.religiousInstitutionSnapshot(s, iid), def = snap.definition;
       return snap.members[personId] || def.religion === s.chars[personId].religion;
     });
-    if (!institutions.length) h += '<p>' + esc(FB.T('No declared religious community is available to this household participant.')) + '</p>';
+    if (!institutions.length) h += '<p>' + esc(FB.T('This person can join no religious community here.')) + '</p>';
     institutions.forEach(function (iid) {
       var snap = FB.religiousInstitutionSnapshot(s, iid), def = snap.definition, p = snap.profile;
       var m = snap.members[personId], active = m && m.status === 'active';
@@ -103,10 +103,10 @@
         var chooser = p.selection.policy === 'patron' && personId === s.player.charId ?
           { kind:'realm', id:FB.realmIdForRulerCharacter(s, personId) || 'player' } : actor;
         if (p.actions.indexOf('appoint') >= 0) add(iid, FB.T('Review appointing {name}', { name:s.chars[cid].name }), chooser, 'appoint', { candidateId:cid },
-          FB.T('Selection reuses the canonical spiritual office. It grants no county ownership or public appointment.'));
+          FB.T('This gives the religious office only. It brings no county and no public office.'));
       });
       if (holder && holder.id === personId && p.actions.indexOf('vacate') >= 0)
-        add(iid, FB.T('Review resignation'), actor, 'vacate', {}, FB.T('The canonical office becomes vacant; its property remains.'));
+        add(iid, FB.T('Review resignation'), actor, 'vacate', {}, FB.T('The office becomes vacant; its property remains.'));
       var subject = { kind:'character', id:s.player.charId }, pid = scope.indexOf(s.player.provinceId) >= 0 ? s.player.provinceId : scope[0];
       if (p.actions.indexOf('assent') >= 0 && p.actions.indexOf('recognize') >= 0)
         add(iid, FB.T('Assent to local recognition'), actor, 'assent', { decision:'recognize', subject:subject },
@@ -115,15 +115,15 @@
         if (p.actions.indexOf(action) >= 0 && p.recognition.sources.length && pid)
           add(iid, action === 'mediate' ? FB.T('Review local mediation') : FB.T('Review local recognition'), actor, action,
             { subject:subject, provinceId:pid, source:p.recognition.sources[0] },
-            FB.T('Qualified support is scoped to the named county. Worship protection and current consent are checked again.'));
+            FB.T('The support counts only in the named county, and only while worship is protected there and the members agree.'));
       });
       snap.recognitions.forEach(function (r) {
         if (r.status !== 'active' || p.actions.indexOf('dispute') < 0) return;
         if (p.actions.indexOf('assent') >= 0) add(iid, FB.T('Assent to disputing recognition'), actor, 'assent',
-          { decision:'dispute', subject:r.subject }, FB.T('A dispute needs the same declared constituency and quorum.'));
+          { decision:'dispute', subject:r.subject }, FB.T('A dispute needs the same members, and as many of them, as the recognition did.'));
         add(iid, FB.T('Review disputing recognition'), actor, 'dispute',
           { subject:r.subject, provinceId:r.scope.id, source:r.source, recognitionId:r.id },
-          FB.T('Dispute revokes this scoped support only. It removes no people or property.'));
+          FB.T('A dispute takes back this support only. It removes no people or property.'));
       });
       h += '</section>';
     });
@@ -204,7 +204,7 @@
   }
   function rentPeople(s,snap) {
     var seen = {}, html = '';
-    [[snap.bishopId,FB.T('Canonical bishop')],[snap.possessorId,FB.T('Current private possessor')],
+    [[snap.bishopId,FB.T('Bishop')],[snap.possessorId,FB.T('Current private possessor')],
       [snap.courtId,FB.T('Competent temporal ruler')]].forEach(function (entry) {
       var c = s.chars[entry[0]];
       if (c && !seen[c.id]) { html += SH.reviewPersonHtml(c,entry[1],null); seen[c.id] = true; }
@@ -449,7 +449,7 @@
     var p = FBDATA.religiousCases[snap.profileId], r = snap.record, x = r ? r.principals : snap.principals;
     var people = '', seen = {};
     [[snap.defendantId,FB.T('Defendant')],[snap.victimId,FB.T('Recorded victim')],
-      [x.bishopId,FB.T('Canonical bishop')],[x.courtId,FB.T('Competent temporal ruler')]].forEach(function (entry) {
+      [x.bishopId,FB.T('Bishop')],[x.courtId,FB.T('Competent temporal ruler')]].forEach(function (entry) {
       var c = s.chars[entry[0]];
       if (c && !seen[c.id]) { people += SH.reviewPersonHtml(c,entry[1],null); seen[c.id] = true; }
     });
@@ -501,7 +501,7 @@
       dismiss:FB.T('Close only this matter and release its provisional custody, without a penalty.'),
       decline:FB.T('Reject the offer without payment; the accusation still requires resolution.'),
       refuse:FB.T('Popular support loss: 3 in this {term:county}, with political standing loss. Refusal supplies no new finding of guilt.'),
-      submit:FB.T('Enter provisional custody through the canonical court. No sentence is imposed by submission.'),
+      submit:FB.T('Enter the custody of the church court until it decides. Submitting brings no sentence by itself.'),
       refer:FB.T('The actual secular authority may accept or refuse; no property or money transfers on referral.'),
       accept_referral:FB.T('Accept jurisdiction over the same matter. The enforcing court must obtain its own actual custody.'),
       reject_referral:FB.T('Return the matter to the bishop. Popular support loss: 1; relations between distinct courts worsen by 5.'),

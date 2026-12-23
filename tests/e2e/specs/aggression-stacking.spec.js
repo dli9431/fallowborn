@@ -69,7 +69,7 @@ for (const player of [true, false]) {
     expect(result.savedCount).toBe(3);
     expect(result.savedSequences).toEqual([1,2,3]);
     expect(result.roundTrip).toBe(true);
-    expect(result.tooltip).toContain('-60 Popular support');
+    expect(result.tooltip).toContain('−60 Popular support');
     [-110,-90,-60].forEach(function (value, i) { expect(result.beforeExpiry[i]).toBeCloseTo(value / 12); });
     expect(result.expired).toEqual([0,0,0]);
     expect(result.homeExpired).toBe(0);

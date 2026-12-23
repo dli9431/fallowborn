@@ -7,25 +7,25 @@
   function reason(id) {
     return {
       occupied:FB.T('The institution does not control this jurisdiction.'),
-      vacancy:FB.T('The canonical spiritual office is vacant.'),
+      vacancy:FB.T('The church office is vacant.'),
       recognition:FB.T('The selected incumbent still needs temporal recognition.'),
       chapter:FB.T('The chapter has not assented to the current government.'),
       canonical_election:FB.T('Selection belongs to the existing religious election.'),
-      qualification:FB.T('The candidate must meet the declared spiritual office requirements and reside at the see.'),
+      qualification:FB.T('The candidate must qualify for the church office and live at the see.'),
       occupied_office:FB.T('The spiritual office already has an incumbent.'),
       petition_required:FB.T('File your candidacy through Bishoprics for the next institution session.'),
       no_incumbent:FB.T('Only the current incumbent may resign.'),
-      no_cause:FB.T('Removal requires loss of the canonical office qualification.'),
+      no_cause:FB.T('Only someone who no longer qualifies for the church office can be removed.'),
       funds:FB.T('The public treasury cannot pay this cost while retaining its reserve.'),
-      rights:FB.T('The declared institution rights do not permit this decision.'),
+      rights:FB.T('You have no right to make this decision here.'),
       consent:FB.T('The required members have not assented.'),
       unavailable:FB.T('The religious community is unavailable at this place or date.'),
       lay_refusal:FB.T('The lay superior cannot or will not recognize these temporal rights.'),
       already_recognized:FB.T('No new temporal recognition is required.'),
-      different_incumbent:FB.T('The current territorial ruler must already be the canonical spiritual incumbent.'),
+      different_incumbent:FB.T('The ruler of this land must already hold the church office.'),
       outside_scope:FB.T('Resolve occupation, war, subordinate courts or an existing managed constitution first.'),
-      missing_binding:FB.T('A valid spiritual office, institution and temporal scope are required.'),
-      duplicate_binding:FB.T('This spiritual office already binds another temporal government.'),
+      missing_binding:FB.T('This needs a church office, its institution and land to govern.'),
+      duplicate_binding:FB.T('This church office already governs other land.'),
       withheld:FB.T('The existing government withholds consent.')
     }[id] || FB.T('Review the current terms again.');
   }
@@ -107,7 +107,7 @@
         kv(FB.T('Vacancy powers'),p.interim.map(powerName).join(', ')) +
         kv(FB.T('Chapter assent'),!p.chapter ? FB.T('Not separately required') : E.chapter(s,rid) ? FB.T('Assent') : FB.T('Withheld')) +
         kv(FB.T('Lay superior'),s.realms[rid].liege ? s.realms[s.realms[rid].liege].name : FB.T('None'));
-      if (c) people = SH.reviewPeopleHtml(SH.reviewPersonHtml(c,FB.T('Canonical incumbent'),'ecclesiastical-person'));
+      if (c) people = SH.reviewPeopleHtml(SH.reviewPersonHtml(c,FB.T('Holder of the church office'),'ecclesiastical-person'));
       r.scope.forEach(function (pid) { facts += kv(FB.world.byId[pid].name,E.controlled(s,rid,pid) ? FB.T('Institutional public jurisdiction') : FB.T('Outside current temporal control')); });
       var rights = (s.authority.rights || []).filter(function (right) { return right.beneficiary && right.beneficiary.kind === 'realm' && right.beneficiary.id === rid && right.status === 'active'; });
       facts += kv(FB.T('Existing institutional rights'),rights.length) + kv(FB.T('Succession'),FB.T('Office and public property are not inherited by the incumbent’s household'));

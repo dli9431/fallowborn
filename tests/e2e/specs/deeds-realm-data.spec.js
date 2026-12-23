@@ -446,7 +446,7 @@ test('a vassal duke keeps the Standing and prestige reasons with their current v
       expectSame(measured[standing]);
       expect(measured[standing].compared).toEqual(expect.arrayContaining(['buy_county', 'declare_independence']));
     }
-    expect(measured.reasons.buy).toMatch(/ must at least tolerate you \(Standing 20\+, now -12\)\.$/);
+    expect(measured.reasons.buy).toMatch(/ must at least tolerate you \(Standing 20\+, now −12\)\.$/);
     expect(measured.reasons.independence).toBe(
       'You need at least 200 prestige to rally men to your banner (now 120).');
   });
@@ -608,7 +608,7 @@ test('exile court import uses the new condition fields and measured reasons',
     expect(r.rallyLive).toBe(true);
     expect(r.rallyRestored).toBe(true);
     expect(r.buyLive).toBe(true);
-    expect(r.buyDistrusted).toMatch(/^Only a \S+ who trusts you sells land \(Standing -40\+, now -55\)\.$/);
+    expect(r.buyDistrusted).toMatch(/^Only a \S+ who trusts you sells land \(Standing −40\+, now −55\)\.$/);
     expect(r.rallyHumble).toMatch(/^Exiles follow renown: 150 prestige and Standing 10 with your \S+ \(now 100 and 0\)\.$/);
     expect(r.rallyUnfavored).toMatch(/^Exiles follow renown: 150 prestige and Standing 10 with your \S+ \(now 200 and 5\)\.$/);
     expect(r.rallyReady).toBe(true);

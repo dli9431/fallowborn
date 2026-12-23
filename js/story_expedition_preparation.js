@@ -629,7 +629,7 @@
     },quote:function (s,t,id) {return P.review(s,def.id,id,s.player.charId);},
     apply:function (s,t,id,q) {return !!q && q.id===def.id && q.action===id && q.actorId===s.player.charId && P.commit(s,q);},
     blocker:function (s,t,reason) {
-      if (reason==='provisions' && def.provisions.targetDays!==undefined) return FB.T('The current ration target must fit field carrying capacity and available local food at the declared maximum price.');
+      if (reason==='provisions' && def.provisions.targetDays!==undefined) return FB.T('The host cannot carry that much food, or the county cannot sell it at the highest price you set.');
       if (reason==='authority' && t.openingJurisdiction) return FB.T('Formation needs the original direct holder and sovereign relationship, living local authority or the exact civil deputy, and unchanged control of the origin.');
       if (reason==='private_funds') return FB.T('This voluntary gift needs the quoted amount in your private purse and a remaining shortfall within the command funding limit.');
       if (reason==='household') return FB.T('Only a living free adult household at the origin, without a journey, can make this private contribution.');
