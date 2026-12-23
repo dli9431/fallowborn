@@ -766,6 +766,14 @@ final confirmation whose first action receives focus; every term and default con
 visible above the buttons. The money source sheet also carries a non-recurring **Coin and
 prices this year** line.
 
+The sheet is a stack of cards. On a screen wider than 700px the household means fill two
+columns inside one card, and the remaining cards pair up: army trade income beside field
+army expenses, loans beside the player's own venture. A last unpaired card takes the full
+width. Narrower screens use one column. Each label keeps its amount on the same line at
+the right edge. When army trade or field expenses are all zero, their card is replaced by
+one line under the household means. The backed-venture stakes share a row and one
+explanation.
+
 Finance lists government administration and official court expenses separately, with
 the distinction from private household costs behind the shared Details control. Its
 field-expense card separates current seasonal projections from non-food payments made.

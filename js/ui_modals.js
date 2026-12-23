@@ -20447,39 +20447,65 @@ window.FB = window.FB || {};
       }
     }
 
+    /* An army account with nothing in it is one line under the household
+       means instead of a card of zeros. */
     const producer = s.armyLogistics && s.armyLogistics.producerLast;
-    if (producer) {
-      h += '<div class="settcard" id="finance-producer" tabindex="0"><div class="settcard-head"><h4>' +
-        esc(FB.T('Last season’s army trade')) + '</h4>' + cardInfoButton('finance-producer-details') + '</div>' +
+    const field = FB.playerHostUpkeepParts(s);
+    const accounting = s.treasuryAccounting || {};
+    const fieldCosts = [
+      field.total - field.reinforcement - FB.playerReinforcementUpkeepParts(s).campaignModifier,
+      FB.playerProvisionEstimate(s), accounting.playerMilitaryLast || 0, accounting.playerMilitary || 0
+    ];
+    const producerActive = !!producer && !!(producer.gain || producer.loss);
+    const fieldActive = fieldCosts.some(function (amount) { return Math.abs(amount) > 0.0001; });
+    h += '<div class="settcard finance-card" id="finance-means" tabindex="0"><div class="settcard-head">' +
+      panelh('Coin and household means') + cardInfoButton('finance-credit-details') + '</div>' +
+      '<div class="finance-facts">' +
+      kv('Purse', esc(FB.T('{money:amount}', { amount:financeAmount(s.player.gold) }))) +
+      kv('Reliable seasonal net', signedMoney(FB.reliableGoldIncome(s))) +
+      kv('Unsecured credit capacity', esc(FB.T('{money:amount}', {
+        amount:financeAmount(FB.financeCreditCapacity(s, null, false))
+      }))) +
+      kv('Defaults remembered', esc(e.defaults)) +
+      kv('Price index', esc(financeAmount(e.price))) +
+      kv('Last annual movement', esc(FB.T('{rate}%', {
+        rate:(e.lastRate > 0 ? '+' : '') + financeAmount(e.lastRate * 100)
+      }))) +
+      kv('Coin and prices this year', signedMoney(e.lastAdjustment)) + '</div>' +
+      (producer && !producerActive ? '<p class="hint" data-finance-quiet="producer">' +
+        esc(FB.T('Army trade did not change your income last season.')) + '</p>' : '') +
+      (fieldActive ? '' : '<p class="hint" data-finance-quiet="field">' +
+        esc(FB.T('No field army expenses now or last season.')) + '</p>') +
+      '<div class="settcard-details hidden" id="finance-credit-details">' + esc(FB.T(
+        'Borrowing limits depend on income, standing, debt and collateral. You can pledge eligible treasures, permanent holdings or complete groups of family plots. Household standards cannot be pledged.')) +
+      '</div></div>';
+
+    // What army trade brought in stands beside what field armies cost.
+    h += '<div class="finance-columns">';
+    if (producerActive) {
+      h += '<div class="settcard finance-card" id="finance-producer" tabindex="0"><div class="settcard-head">' +
+        panelh('Last season’s army trade') + cardInfoButton('finance-producer-details') + '</div>' +
         kv('Additional producer income', signedMoney(producer.gain)) +
         kv('Requisition income loss', signedMoney(-producer.loss)) +
         kv('Net household adjustment', signedMoney(producer.gain - producer.loss)) +
         '<div class="settcard-details hidden" id="finance-producer-details">' +
         esc(FB.T('These adjustments are already settled with household income. Purchases exclude ruler dues and replace the baseline revenue for the attributed output. Gains are capped at 25% of baseline producer income; seizure losses at 50%.')) + '</div></div>';
     }
-    h += '<div class="settcard" tabindex="0"><div class="settcard-head">' +
-      panelh('Coin and household means') + cardInfoButton('finance-credit-details') + '</div>' +
-      '<div class="gm-body-text">' +
-      kv('Purse', esc(FB.T('{money:amount}', { amount:financeAmount(s.player.gold) }))) +
-      kv('Price index', esc(financeAmount(e.price))) +
-      kv('Last annual movement', esc(FB.T('{rate}%', {
-        rate:(e.lastRate > 0 ? '+' : '') + financeAmount(e.lastRate * 100)
-      }))) +
-      kv('Coin and prices this year', signedMoney(e.lastAdjustment)) +
-      kv('Reliable seasonal net', signedMoney(FB.reliableGoldIncome(s))) +
-      kv('Unsecured credit capacity', esc(FB.T('{money:amount}', {
-        amount:financeAmount(FB.financeCreditCapacity(s, null, false))
-      }))) +
-      kv('Defaults remembered', esc(e.defaults)) +
-      '</div><div class="settcard-details hidden" id="finance-credit-details">' + esc(FB.T(
-        'Borrowing limits depend on income, standing, debt and collateral. You can pledge eligible treasures, permanent holdings or complete groups of family plots. Household standards cannot be pledged.')) +
-      '</div></div>';
-
+    if (fieldActive) {
+      h += '<div class="settcard finance-card" id="finance-field-costs" tabindex="0"><div class="settcard-head">' +
+        panelh('Field army expenses') + cardInfoButton('finance-field-details') + '</div>' +
+        kv('Projected seasonal non-food deployment', signedMoney(-fieldCosts[0])) +
+        kv('Projected seasonal provisions', signedMoney(-fieldCosts[1])) +
+        kv('Non-food deployment paid last season', signedMoney(-fieldCosts[2])) +
+        kv('Non-food deployment paid this season', signedMoney(-fieldCosts[3])) +
+        '<div class="settcard-details hidden" id="finance-field-details">' + esc(FB.T(
+          'Deployment is paid daily at each host’s location. Provisions are bought separately; filling carried reserves can cost more than the consumption forecast.')) + '</div></div>';
+    }
     if (FB.station.isLanded(s.player, s)) {
       const government = FB.playerGovernmentCosts(s);
       const distribution = FB.publicDistributionQuote(s, 'player');
-      h += '<div class="settcard" id="finance-government" tabindex="-1"><div class="settcard-head"><h4>' +
-        esc(FB.T('Government each season')) + '</h4>' + cardInfoButton('finance-government-details') + '</div>' +
+      h += '<div class="settcard finance-card" id="finance-government" tabindex="-1"><div class="settcard-head">' +
+        panelh('Government each season') + cardInfoButton('finance-government-details') + '</div>' +
         kv('Government administration', signedMoney(-government.administration)) +
         kv('Official court expenses', signedMoney(-government.court)) +
         '<div class="settcard-details hidden" id="finance-government-details">' + esc(FB.T(
@@ -20492,18 +20518,11 @@ window.FB = window.FB || {};
           FB.T('From {money:amount}: +5 Popular support in {count} counties for one year. Once per year.',
             { amount:distribution.minimum, count:distribution.counties.length })) + '</span></button></div>';
     }
-    const field = FB.playerHostUpkeepParts(s);
-    const accounting = s.treasuryAccounting || {};
-    h += '<div class="settcard" id="finance-field-costs"><h4>' + esc(FB.T('Field army expenses')) + '</h4>' +
-      kv('Projected seasonal non-food deployment', signedMoney(-(field.total - field.reinforcement - FB.playerReinforcementUpkeepParts(s).campaignModifier))) +
-      kv('Projected seasonal provisions', signedMoney(-FB.playerProvisionEstimate(s))) +
-      kv('Non-food deployment paid last season', signedMoney(-(accounting.playerMilitaryLast || 0))) +
-      kv('Non-food deployment paid this season', signedMoney(-(accounting.playerMilitary || 0))) +
-      '<p class="hint">' + esc(FB.T('Deployment is paid daily at each host’s location. Provisions are bought separately; filling carried reserves can cost more than the consumption forecast.')) + '</p></div>';
+    h += '</div>';
 
-    h += panelh('Loans');
+    h += '<div class="finance-columns"><div class="finance-card">' + panelh('Loans');
     if (!loans.length) {
-      h += '<div class="progressnote">' + esc(FB.T('No active obligations.')) + '</div>';
+      h += '<p class="hint">' + esc(FB.T('No active obligations.')) + '</p>';
     }
     h += '<div class="gm-list"><button class="actionbtn" id="finance-borrow"' +
       (offers.length ? '' : ' disabled') + '>📜 ' + esc(FB.T('Seek a loan…')) +
@@ -20512,9 +20531,9 @@ window.FB = window.FB || {};
         : (FB.financeHasDefault(s)
           ? FB.T('Defaults block new loans.')
           : FB.T('No loan offer fits this household.'))) +
-      '</span></button></div>';
+      '</span></button></div></div>';
 
-    h += panelh('Your trade venture');
+    h += '<div class="finance-card">' + panelh('Your trade venture');
     if (ventures.length) {
       for (const inv of ventures) {
         const destination = FB.world.byId[inv.destinationId];
@@ -20535,8 +20554,7 @@ window.FB = window.FB || {};
           })) + '</span></div>';
       }
     } else {
-      h += '<div class="progressnote">' +
-        esc(FB.T('No active venture.')) + '</div>';
+      h += '<p class="hint">' + esc(FB.T('No active venture.')) + '</p>';
     }
     h += '<div class="gm-list"><button class="actionbtn" id="finance-own-venture"' +
       (ventureEligible === true ? '' : ' disabled') + '>⚖ ' +
@@ -20544,9 +20562,9 @@ window.FB = window.FB || {};
       '<span class="adesc">' + esc(ventureEligible === true
         ? FB.T('Choose a stake and developed market, then dispatch it or travel with it.')
         : ventureEligible) +
-      '</span></button></div>';
+      '</span></button></div></div>';
 
-    h += panelh('Back another merchant’s venture');
+    h += '<div class="finance-card">' + panelh('Back another merchant’s venture');
     if (partnerships.length) {
       for (const inv of partnerships) {
         h += '<div class="progressnote"><b>' + esc(FB.tradePartnershipName(s)) + '</b> · ' +
@@ -20555,25 +20573,25 @@ window.FB = window.FB || {};
           })) + '</div>';
       }
     } else {
-      h += '<div class="progressnote">' +
-        esc(FB.T('No backed ventures.')) + '</div>';
+      h += '<p class="hint">' + esc(FB.T('No backed ventures.')) + '</p>';
     }
     if (stakes.length) {
-      h += '<div class="gm-list">';
+      // One explanation serves every stake; the buttons share a row.
+      h += '<p class="hint">' + esc(FB.T(
+        'Back another merchant’s four-season venture for a share of its profit or loss.')) +
+        '</p><div class="gm-list finance-choices">';
       for (const stake of stakes) {
         const can = FB.canStartTradeInvestment(s, stake);
         h += '<button class="actionbtn" data-finance-invest="' + stake + '"' +
           (can ? '' : ' disabled') + '>🧭 ' +
-          esc(FB.T('Back with {money:stake}…', { stake:stake })) +
-          '<span class="adesc">' + esc(FB.T(
-            'Back another merchant’s four-season venture for a share of its profit or loss.')) +
-          '</span></button>';
+          esc(FB.T('Back with {money:stake}…', { stake:stake })) + '</button>';
       }
       h += '</div>';
     }
+    h += '</div>';
 
     if (FB.station.isRoyal(s.player, s) && !s.player.liege) {
-      h += panelh('The crown’s coinage') + '<div class="gm-list">' +
+      h += '<div class="finance-card">' + panelh('The crown’s coinage') + '<div class="gm-list">' +
         '<button class="actionbtn" id="finance-debase"' +
         (FB.financeCanDebase(s) ? '' : ' disabled') + '>💰 ' +
         esc(FB.T('Debase the coinage…')) +
@@ -20586,13 +20604,14 @@ window.FB = window.FB || {};
             '<span class="adesc">' + esc(FB.T(
               'Pay to call in light coin, restore weight, and press prices back toward stability.')) +
             '</span></button>'
-          : '') + '</div>';
+          : '') + '</div></div>';
     }
+    h += '</div>';
 
     h += '<div class="gm-footer"><button class="btn" id="finance-close">' +
       esc(FB.T('Close')) + '</button></div>';
     openModal(FB.T('💰 Coin & Credit'), h, {
-      modalClass:'fullsheet-modal',
+      modalClass:'fullsheet-modal finance-modal',
       guide:guideModalOption('finance-guide', 'resources', 'Guide: resources and credit')
     });
     $('finance-close').addEventListener('click', UI.closeModal);

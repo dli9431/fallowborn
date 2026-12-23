@@ -6786,6 +6786,31 @@ div.review-person, .review-static-row {
 .kv + .modal-action-card { margin-top: 12px; }
 .gm-list > .modal-action-card:last-child { margin-bottom: 8px; }
 .modal-body-actions > .modal-action-card, .modal-body-actions > .modal-action-card + .actionbtn { margin-top: 0; }
+/* Coin & Credit: short facts and paired sections share the width. Each label
+   and its amount stay on one line, with the amounts in a right-hand column. */
+.finance-modal .modalcard { width: min(96vw, 780px); }
+.finance-card {
+  min-width: 0; padding: var(--ui-space-card); margin: 0 0 var(--ui-space-card);
+  border: 1px solid var(--ui-border-color); border-radius: 8px; background: var(--ui-card-color);
+}
+.finance-card > .panelh, .finance-card > .settcard-head > .panelh { flex: 1 1 auto; margin: 0 0 8px; }
+.finance-card .kv { flex-wrap: nowrap; padding: 3px 0; }
+.finance-card .kv > :first-child { flex: 1 1 auto; }
+.finance-card .kv > :last-child { flex: 0 0 auto; text-align: right; white-space: nowrap; }
+.finance-card > .hint { margin: 8px 0 0; }
+.finance-card > .gm-list, .finance-card > .actionbtn { margin-top: 8px; }
+.finance-card > .actionbtn, .finance-card > .gm-list > .actionbtn:last-child { margin-bottom: 0; }
+.finance-facts, .finance-columns, .finance-choices { display: grid; grid-template-columns: minmax(0, 1fr); }
+.finance-columns > .finance-card { box-sizing: border-box; }
+.finance-choices { gap: 8px; }
+.finance-choices > .actionbtn { margin: 0; }
+@media (min-width: 701px) {
+  .finance-facts, .finance-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-facts { column-gap: 32px; }
+  .finance-columns { column-gap: var(--ui-space-card); }
+  .finance-columns > .finance-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .finance-choices { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+}
 .adesc.review-note-warn { color: var(--ui-warning-color); }
 /* The ecclesiastical sheet leads with its actions. The office card follows and
    the legal terms sit behind one section toggle. */
