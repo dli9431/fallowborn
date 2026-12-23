@@ -157,6 +157,25 @@ test('management surfaces share a side-by-side navigation-only footer at mobile 
   }
 });
 
+test('the changelog opens on the newest versions and adds the older ones in place', async function ({ page }) {
+  const total = await page.evaluate(function () {
+    FB.ui.showChangelog();
+    const body = document.getElementById('gm-body');
+    body.scrollTop = body.scrollHeight;
+    return FB.CHANGELOG.length;
+  });
+  const versions = page.locator('[data-changelog] h4'), older = page.locator('#changelog-older');
+  const recent = await versions.count();
+  expect(recent).toBeLessThan(total);
+  await expect(older).toContainText(String(total - recent));
+  const top = await page.locator('#gm-body').evaluate(function (body) { return body.scrollTop; });
+  await older.click();
+  await expect(versions).toHaveCount(total);
+  await expect(older).toHaveCount(0);
+  await expect(versions.nth(recent)).toBeFocused();
+  expect(await page.locator('#gm-body').evaluate(function (body) { return body.scrollTop; })).toBe(top);
+});
+
 test('Close dismisses the equipment picker and its underlying sheet in one click', async function ({ page }) {
   await page.evaluate(function () {
     FB.grantItem(FB.state, 'keen_seax', { quality:'plain' });

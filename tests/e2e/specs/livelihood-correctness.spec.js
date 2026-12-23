@@ -1505,14 +1505,29 @@ test('local income estimate is deterministic and leaves state untouched', async 
   expect(result.unchanged).toBe(true);
 });
 
-test('empty staffing summary disables both batch actions', async function ({ page }) {
-  await page.evaluate(function () {
+test('an Enterprise Plan without enterprises says so and leads to opening one', async function ({ page }) {
+  const settlements = await page.evaluate(function () {
     FB.state.player.enterpriseMigration = 1;
     FB.state.player.enterprises = [];
     FB.ui.showEnterpriseStaffingPreview();
+    return FB.settlementsOf(FB.state, FB.state.player.provinceId).length;
   });
-  await expect(page.locator('.enterprise-staffing-summary')).toContainText('No whole vacancies to fill');
-  await expect(page.locator('#enterprise-staffing-apply')).toBeDisabled();
-  await expect(page.locator('#enterprise-staffing-local')).toBeDisabled();
+  const empty = page.locator('[data-enterprise-plan-empty]');
+  await expect(empty).toContainText('You have no enterprise');
+  await expect(page.locator('.enterprise-staffing-summary')).toHaveCount(0);
+  await expect(empty.locator('[data-enterprise-settlement]')).toHaveCount(settlements);
+  await expect(empty.locator('button:disabled')).toHaveCount(0);
+  await empty.locator('[data-enterprise-settlement]').first().click();
+  await expect(page.locator('.enterprise-market-content')).toBeVisible();
+  await page.locator('[data-modal-nav="back"]').click();
+  await expect(empty).toBeVisible();
+
+  await page.evaluate(function () {
+    const offered = FB.enterprisesOffered;
+    FB.enterprisesOffered = function () { return false; };
+    try { FB.ui.showEnterpriseStaffingPreview(); } finally { FB.enterprisesOffered = offered; }
+  });
+  await expect(empty).toContainText('your position does not open new ones');
+  await expect(empty.locator('[data-enterprise-settlement]')).toHaveCount(0);
 });
 });

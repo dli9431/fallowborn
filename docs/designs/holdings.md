@@ -363,6 +363,9 @@ Work & Enterprises list, preserving its view state, scroll, and originating focu
 Managers opened from Household Plan or the staffing preview return to that source instead.
 Failed actions and worker removal keep the enterprise manager open.
 
+Enterprise Plan for a household without an enterprise shows one line and the same
+Open an enterprise buttons as Work & Enterprises, whose Back returns to the plan. A
+position that opens no new enterprises gets the line alone. Otherwise
 Enterprise Plan uses three cards: Household plan, Local workers, and Upgrades.
 The two staffing cards contain their action, idle enterprise count before/after (including
 partial crews), upfront payment, new seasonal wages, and extra seasonal income.

@@ -1811,6 +1811,9 @@ portrait rows, then the appointment, pay, completed working days and status as
 label/value rows, with the first blocker as a warning note. Each service path is
 a collapsible large-list section with All, Available and Unavailable filters.
 Role cards show icon, name, pay, the first blocker or progress, and a state label.
+A blocker of the whole household stays in the fact card, and one that every role of a
+path shares stands once under the path's heading; the roles do not repeat either. How to
+become Lettered is likewise said once under the letters path.
 The review sheet repeats the patron portrait, keeps pay, training, Daily Focus
 and term Standing as rows, and lists unmet requirements in their own card. Term
 rules, duty coverage and role descriptions live in the title Details control.

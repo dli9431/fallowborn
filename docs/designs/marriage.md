@@ -640,7 +640,8 @@ can reopen the same live-validated decision.
 The local Seeking a Match shortlist shows each generated candidate's procedural
 portrait, five effective skills and localized trait buttons alongside identity,
 Standing requirements and dowry in every distribution. Each portrait uses that
-candidate's own saved gender and appearance. Skills and traits wrap across the card; on compact
+candidate's own saved gender and appearance. When every candidate asks for the same
+Standing, the introduction says it once and the cards leave it out. Skills and traits wrap across the card; on compact
 screens, trait buttons and action controls retain 44px targets. Meet spans the
 available action row and shows its one-day cost; the shared Details control keeps
 fertility and family consequences accessible. Opening a trait retains the list DOM,

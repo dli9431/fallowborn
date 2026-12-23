@@ -1679,8 +1679,10 @@ helper or hint text belongs immediately below the dropdown when a selection is p
 Two families break only the bottom-sheet framing: the Changelog
 (`.changelog-modal`) stays an evenly margined centered panel, while the Menu, Automation,
 Work & Enterprises, Enterprise staffing preview, and end-game dialogs (`.fullsheet-modal`) fill the whole screen edge to edge.
-Work list disclosure controls stay in the list's stacking context, below pinned navigation,
-so scrolling cards cannot draw help buttons over the footer.
+The Changelog opens on the 20 newest versions; Show older versions adds the rest below them,
+keeps the scroll position and focuses the first added version.
+Disclosure controls of a large list on a full sheet stay in the list's stacking context, below
+pinned navigation, so scrolling cards cannot draw help buttons over the footer.
 Action buttons never flex-shrink inside these columns, so wrapped descriptions and expanded
 translations remain inside their button borders and contribute their full height to scrolling.
 Ordinary modals (including event, settlement, and resource dialogs), the nested equipment

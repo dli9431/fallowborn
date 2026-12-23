@@ -1098,24 +1098,36 @@ window.FB = window.FB || {};
     $('court-change-close').addEventListener('click', UI.closeModal);
     return true;
   };
+  /* The refusal every quote in a list gives, or '' when one is allowed or they
+     differ. A list says a shared refusal once instead of on every row. */
+  function sharedReason(quotes) {
+    const first = quotes.length ? quotes[0].reason : '';
+    return first && quotes.every(function (q) { return q.reason === first; }) ? first : '';
+  }
   UI.showChurchCouncils = function () {
     const s = FB.state;
     if (!s || !FB.systemEnabled(s, 'church_councils', { realm:'player' })) return;
     FB.game.setPaused(true);
-    let h = '<div data-church-council-list data-modal-scroll>';
-    (FBDATA.rulerFaithTargets || []).forEach(function (faith) {
-      const q = FB.churchCouncilQuote(s, 'player', faith);
-      const name = FB.dataText(s, s.player.charId, 'religion', faith, FB.religionOf(faith, s), 'name', {});
-      h += reviewFactsCard(name, kv('Bishops', String(q.bishops.length)) +
-        kv('Cost', esc(FB.T('{money:cost}', { cost:q.goldCost }))) +
-        kv('Popular support', esc(FB.T('+{amount} in each participating county', { amount:q.support }))),
-        ' data-church-council-faith="' + esc(faith) + '"') +
-        reviewActionsHtml(reviewActionCardHtml({ data:{ churchCouncilReview:faith },
-          detailsId:'church-council-' + faith, label:FB.T('Review council'), disabled:!q.allowed,
-          note:q.reason || FB.T('Church support at {count} sees; another council in 720 days.', { count:q.bishops.length }),
-          details:'<p>' + esc(FB.T('Bishops meet within your lands under protected worship. Their recognition is county-scoped and lapses on replacement. Congregations, doctrine, law and county ownership keep their existing identities.')) + '</p>' }));
+    const quotes = (FBDATA.rulerFaithTargets || []).map(function (faith) {
+      return FB.churchCouncilQuote(s, 'player', faith);
     });
-    h += '</div>';
+    if (!quotes.length) return;
+    /* The terms are the same for every communion, and often the refusal is
+       too. Say each once, then give one row per communion. */
+    const refusal = sharedReason(quotes);
+    let h = '<div data-church-council-list data-modal-scroll>' + reviewFactsCard('',
+      kv('Cost', esc(FB.T('{money:cost}', { cost:quotes[0].goldCost }))) +
+      kv('Popular support', esc(FB.T('+{amount} in each participating county', { amount:quotes[0].support }))) +
+      kv('Commitment', esc(FB.T('Another council in 720 days.'))) +
+      (refusal ? '<div class="progressnote warnote" data-church-council-refusal>' + esc(refusal) + '</div>' : ''));
+    h += reviewActionsHtml(quotes.map(function (q) {
+      const bishops = FB.T('Bishops: {count}', { count:q.bishops.length });
+      return reviewActionCardHtml({ data:{ churchCouncilReview:q.faithId },
+        detailsId:'church-council-' + q.faithId, disabled:!q.allowed,
+        label:FB.dataText(s, s.player.charId, 'religion', q.faithId, FB.religionOf(q.faithId, s), 'name', {}),
+        note:q.reason && !refusal ? bishops + ' · ' + q.reason : bishops,
+        details:'<p>' + esc(FB.T('Bishops meet within your lands under protected worship. Their recognition is county-scoped and lapses on replacement. Congregations, doctrine, law and county ownership keep their existing identities.')) + '</p>' });
+    }).join('')) + '</div>';
     openModal(FB.T('Provincial church councils'), h, { modalClass:'fullsheet-modal',
       titleDetailsHtml:'<p>' + esc(FB.T('A ruler may protect a council of another communion. Two living bishops of one communion must hold sees in the ruler’s lands. This is a provincial gathering, with no power to impose a universal creed.')) + '</p>' });
     $('gm-body').querySelectorAll('[data-church-council-review]').forEach(function (button) {
@@ -23696,6 +23708,27 @@ window.FB = window.FB || {};
     });
   };
 
+  // One button per settlement of the home county, for Work & Enterprises and an empty Enterprise Plan.
+  function openEnterpriseButtonsHtml(s) {
+    return FB.settlementsOf(s, s.player.provinceId).map(function (place, i) {
+      const catalogue = FB.enterpriseCatalogue(s, s.player.provinceId, i);
+      let available = 0;
+      for (const option of catalogue) if (option.ready) available++;
+      return '<button class="actionbtn" data-enterprise-settlement="' + i + '">🏪 ' +
+        esc(FB.T('Open an enterprise in {settlement}…', { settlement:place.name })) +
+        '<span class="adesc">' + esc(FB.T('{available} available now · {unavailable} unavailable', {
+          available:available, unavailable:catalogue.length - available
+        })) + '</span></button>';
+    }).join('');
+  }
+  function bindOpenEnterpriseButtons(returnContext) {
+    $('gm-body').querySelectorAll('[data-enterprise-settlement]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        UI.showEnterpriseMarket(parseInt(b.dataset.enterpriseSettlement, 10), returnContext);
+      });
+    });
+  }
+
   UI.showLivelihoods = function (returnContext, replaceView) {
     if (returnContext && typeof returnContext.preventDefault === 'function') {
       returnContext = null;
@@ -23958,23 +23991,9 @@ window.FB = window.FB || {};
     const staffedHint = enterpriseFooter;
     enterpriseFooter = '';
     const offered = FB.enterprisesOffered(s);
-    const settlements = offered ? FB.settlementsOf(s, s.player.provinceId) : [];
-    if (!offered) {
-      enterpriseFooter = '<div class="hint">' + esc(FB.T(
+    enterpriseFooter = offered ? openEnterpriseButtonsHtml(s) :
+      '<div class="hint">' + esc(FB.T(
         'Your household keeps the enterprises it owns, but opens no new ones in your position.')) + '</div>';
-    }
-    for (let i = 0; i < settlements.length; i++) {
-      const catalogue = FB.enterpriseCatalogue(s, s.player.provinceId, i);
-      let available = 0;
-      for (const option of catalogue) if (option.ready) available++;
-      enterpriseFooter += '<button class="actionbtn" data-enterprise-settlement="' + i + '">🏪 ' +
-        esc(FB.T('Open an enterprise in {settlement}…', { settlement:settlements[i].name })) +
-        '<span class="adesc">' + esc(FB.T(
-          '{available} available now · {unavailable} unavailable. Review every enterprise and its requirements.', {
-            available:available, unavailable:catalogue.length - available
-          })) +
-        '</span></button>';
-    }
     const enterpriseSections = [];
     const groupMode = largeListViews.work.enterpriseGroup;
     if (groupMode === 'none' || !enterpriseModels.length) {
@@ -24047,12 +24066,7 @@ window.FB = window.FB || {};
         UI.showEnterpriseManage(b.dataset.enterprise, returnContext);
       });
     });
-    document.querySelectorAll('[data-enterprise-settlement]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        UI.showEnterpriseMarket(parseInt(b.dataset.enterpriseSettlement, 10),
-          returnContext);
-      });
-    });
+    bindOpenEnterpriseButtons(returnContext);
     if ($('enterprise-staffing-preview')) {
       $('enterprise-staffing-preview').addEventListener('click', function () {
         UI.showEnterpriseStaffingPreview(returnContext);
@@ -26124,31 +26138,74 @@ window.FB = window.FB || {};
     });
   };
 
+  /* The papal target sheets can each name every Catholic ruler. They share the
+     large list: greatest realms first, a search field and Show all. A sheet
+     closes after one choice, so each opening starts from a fresh view. A
+     portrait is painted when its row is first shown, not for the whole list. */
+  function papalRulerFace(target, title, note) {
+    return '<span class="large-list-row-main">' +
+      FB.faceTag(target.c, 34, 40).replace('class="pface"', 'class="pface-waiting"') +
+      '<span class="large-list-row-copy"><span class="large-list-row-title">' + esc(title) +
+      '</span><span class="adesc">' + esc(note) + '</span></span></span>';
+  }
+  function papalRulerRow(kind, target, title, note, disabled) {
+    return { html:'<button type="button" class="actionbtn large-list-row" data-papal-' + kind + '="' +
+      esc(target.realmId) + '"' + largeListRowAttrs({ identity:target.realmId }) + (disabled ? ' disabled' : '') +
+      '>' + papalRulerFace(target, title, note) + '</button>' };
+  }
+  function openPapalRulerList(title, intro, sections, obedienceId) {
+    const view = largeListViews.papalRulers;
+    view.stateRef = FB.state;
+    view.search = '';
+    view.sections = {};
+    view.scrollTop = 0;
+    view.focusKey = null;
+    openModal(title, '<div class="gm-body-text">' + intro.map(function (line) {
+      return '<p>' + esc(line) + '</p>';
+    }).join('') + '</div>' + largeListSurfaceHtml('papalRulers', sections) +
+      '<button class="btn" id="gm-cancel">' + esc(FB.T('Back')) + '</button>', {
+      modalClass:'fullsheet-modal', historyView:true
+    });
+    initLargeListSurface('papalRulers');
+    const list = $('gm-body').querySelector('[data-large-list-surface]');
+    function paintShown() {
+      const waiting = Array.from(list.querySelectorAll('[data-large-list-row]:not([hidden]) .pface-waiting'));
+      // The portrait queue holds 128 faces and draws any beyond that at once, so Show all goes in parts.
+      waiting.slice(0, 100).forEach(function (canvas) { canvas.className = 'pface'; });
+      FB.paintFaces(list, FB.state);
+      if (waiting.length > 100) setTimeout(function () { if (document.body.contains(list)) paintShown(); }, 500);
+    }
+    // Both run after the list's own handlers have shown or hidden its rows.
+    list.addEventListener('input', paintShown);
+    list.addEventListener('click', paintShown);
+    paintShown();
+    $('gm-cancel').addEventListener('click', function () {
+      UI.showPapacy(obedienceId);
+    });
+  }
+
   UI.showPapalAudienceTargets = function (obedienceId) {
     const s = FB.state;
     const papacy = FB.ensurePapacy(s);
     const obedience = papacy.obediences[obedienceId];
-    let h = '<div class="gm-list">';
+    const open = [], used = [];
     for (const target of FB.papalRulerTargets(s)) {
       if (obedience && target.c.id === obedience.claimantId) continue;
       const key = obedienceId + ':' + target.realmId;
-      const used = papacy.audiences && papacy.audiences[key] === s.date.year;
-      h += '<button class="actionbtn" data-papal-audience="' +
-        esc(target.realmId) + '"' + (used ? ' disabled' : '') + '>' +
-        esc(FB.fullName(target.c)) + '<span class="adesc">' +
-        esc(papalRealmLabel(s, target.realmId)) + '</span></button>';
+      const received = !!(papacy.audiences && papacy.audiences[key] === s.date.year);
+      (received ? used : open).push(papalRulerRow('audience', target, FB.fullName(target.c),
+        papalRealmLabel(s, target.realmId), received));
     }
-    h += '</div><button class="btn" id="gm-cancel">' +
-      esc(FB.T('Back')) + '</button>';
-    openModal(FB.T('Ruler audiences'), h, { historyView:true });
+    const sections = [{ id:'open', title:FB.T('Rulers to receive'), rows:open,
+      empty:FB.T('No ruler is left to receive this year.') }];
+    if (used.length) sections.push({ id:'used', title:FB.T('Received this year'), rows:used });
+    openPapalRulerList(FB.T('Ruler audiences'),
+      [FB.T('Each ruler may be received once a year.')], sections, obedienceId);
     document.querySelectorAll('[data-papal-audience]').forEach(function (b) {
       b.addEventListener('click', function () {
         FB.papalAudience(s, b.dataset.papalAudience, obedienceId);
         UI.showPapacy(obedienceId);
       });
-    });
-    $('gm-cancel').addEventListener('click', function () {
-      UI.showPapacy(obedienceId);
     });
   };
 
@@ -26156,29 +26213,28 @@ window.FB = window.FB || {};
     const s = FB.state;
     const papacy = FB.ensurePapacy(s);
     const cost = FBDATA.papacy.balance.recognitionBargainGold;
-    let h = '<div class="gm-body-text"><p>' + esc(FB.T(
+    const intro = [FB.T(
       'A bargain costs {money:gold}. Success moves the realm publicly into your obedience and creates a patronage promise that costs authority.', {
         gold:cost
-      })) + '</p></div><div class="gm-list">';
+      }) + ' ' + FB.T('Each ruler may be approached once a year.')];
+    if (s.player.gold < cost) {
+      intro.push(FB.T('You have {money:gold}, so no bargain can be offered now.', { gold:s.player.gold }));
+    }
+    const open = [], used = [];
     for (const target of FB.papalRecognitionTargets(s, obedienceId)) {
       const key = obedienceId + ':' + target.realmId;
-      const used = papacy.recognitionBargains &&
-        papacy.recognitionBargains[key] === s.date.year;
-      h += '<button class="actionbtn" data-papal-recognition="' +
-        esc(target.realmId) + '"' +
-        (used || s.player.gold < cost ? ' disabled' : '') + '>' +
-        esc(papalRealmLabel(s, target.realmId)) +
-        '<span class="adesc">' + esc(FB.T(
-          '{ruler} · Standing {standing}', {
-            ruler:FB.fullName(target.c),
-            standing:standingText(FB.standingOf(s, {
-              kind:'realm', id:target.realmId
-            }))
-          })) + '</span></button>';
+      const tried = !!(papacy.recognitionBargains &&
+        papacy.recognitionBargains[key] === s.date.year);
+      (tried ? used : open).push(papalRulerRow('recognition', target,
+        papalRealmLabel(s, target.realmId), FB.T('{ruler} · Standing {standing}', {
+          ruler:FB.fullName(target.c),
+          standing:standingText(FB.standingOf(s, { kind:'realm', id:target.realmId }))
+        }), tried || s.player.gold < cost));
     }
-    h += '</div><button class="btn" id="gm-cancel">' +
-      esc(FB.T('Back')) + '</button>';
-    openModal(FB.T('Recognition bargaining'), h, { historyView:true });
+    const sections = [{ id:'open', title:FB.T('Rulers to approach'), rows:open,
+      empty:FB.T('No ruler is left to approach this year.') }];
+    if (used.length) sections.push({ id:'used', title:FB.T('Approached this year'), rows:used });
+    openPapalRulerList(FB.T('Recognition bargaining'), intro, sections, obedienceId);
     document.querySelectorAll('[data-papal-recognition]').forEach(function (b) {
       b.addEventListener('click', function () {
         const result = FB.papalRecognitionBargain(
@@ -26188,27 +26244,21 @@ window.FB = window.FB || {};
           'The sovereign refuses to change obedience.', obedienceId);
       });
     });
-    $('gm-cancel').addEventListener('click', function () {
-      UI.showPapacy(obedienceId);
-    });
   };
 
   UI.showPapalInvestitureTargets = function (obedienceId) {
     const s = FB.state;
-    let h = '<div class="gm-list">';
+    const rows = [];
     for (const target of FB.papalRulerTargets(s)) {
       const policy = FB.investiturePolicyForRealm(s, target.realmId);
       if (!policy || policy.policy !== 'lay') continue;
-      h += '<button class="actionbtn" data-papal-investiture-target="' +
-        esc(target.realmId) + '">' + esc(papalRealmLabel(s, target.realmId)) +
-        '<span class="adesc">' + esc(FB.T(
-          '{ruler} retains lay investiture.', {
-            ruler:FB.fullName(target.c)
-          })) + '</span></button>';
+      rows.push(papalRulerRow('investiture-target', target,
+        papalRealmLabel(s, target.realmId), FB.fullName(target.c)));
     }
-    h += '</div><button class="btn" id="gm-cancel">' +
-      esc(FB.T('Back')) + '</button>';
-    openModal(FB.T('Demand canonical investiture'), h, { historyView:true });
+    openPapalRulerList(FB.T('Demand canonical investiture'), [], [{
+      id:'open', title:FB.T('Rulers who keep lay investiture'), rows:rows,
+      empty:FB.T('No ruler keeps lay investiture.')
+    }], obedienceId);
     document.querySelectorAll('[data-papal-investiture-target]')
       .forEach(function (b) {
         b.addEventListener('click', function () {
@@ -26217,53 +26267,55 @@ window.FB = window.FB || {};
           UI.showPapacy(obedienceId);
         });
       });
-    $('gm-cancel').addEventListener('click', function () {
-      UI.showPapacy(obedienceId);
-    });
   };
 
   UI.showPapalSanctionTargets = function (obedienceId) {
     if (!FB.systemEnabled(FB.state, 'excommunication')) return;
     const s = FB.state;
-    let h = '<div class="gm-body-text"><p>' + esc(FB.T(
-      'A justified sentence needs a recorded ground. An arbitrary sentence needs 50 authority, costs 300 piety, and damages authority and Standing with Catholic rulers.')) +
-      '</p></div><div class="gm-list">';
+    const obedience = FB.ensurePapacy(s).obediences[obedienceId];
+    const grounds = [], others = [];
     for (const target of FB.papalRulerTargets(s)) {
-      if (FB.excommunicationOf(s, target.c.id, obedienceId)) continue;
-      const justified = FB.papalSanctionStatus(
-        s, target.c, obedienceId, false);
-      const arbitrary = FB.papalSanctionStatus(
-        s, target.c, obedienceId, true);
-      h += '<div class="papacy-sanction-row"><b>' +
-        esc(FB.fullName(target.c)) + '</b><small>' +
-        esc(papalRealmLabel(s, target.realmId)) + '</small>' +
-        '<div><button class="btn small" data-papal-sanction="' +
-        esc(target.c.id) + '" data-arbitrary="no"' +
-        (justified.ready ? '' : ' disabled title="' +
-          esc(justified.reason) + '"') + '>' +
-        esc(FB.T('Justified · {piety} piety', {
-          piety:justified.cost
-        })) + '</button><button class="btn small danger" ' +
-        'data-papal-sanction="' + esc(target.c.id) +
-        '" data-arbitrary="yes"' +
-        (arbitrary.ready ? '' : ' disabled title="' +
-          esc(arbitrary.reason) + '"') + '>' +
-        esc(FB.T('Arbitrary · {piety} piety', {
-          piety:arbitrary.cost
-        })) + '</button></div></div>';
+      if (obedience && target.c.id === obedience.claimantId ||
+          FB.excommunicationOf(s, target.c.id, obedienceId)) continue;
+      const entry = { target:target,
+        justified:FB.papalSanctionStatus(s, target.c, obedienceId, false),
+        arbitrary:FB.papalSanctionStatus(s, target.c, obedienceId, true) };
+      (entry.justified.cause ? grounds : others).push(entry);
     }
-    h += '</div><button class="btn" id="gm-cancel">' +
-      esc(FB.T('Back')) + '</button>';
-    openModal(FB.T('Excommunication'), h, { historyView:true });
+    /* Only sentences that can be passed get a button. A refusal that covers
+       every ruler is said once, above the list. */
+    const arbitraryRefusal = sharedReason(grounds.concat(others).map(function (entry) { return entry.arbitrary; }));
+    const justifiedRefusal = sharedReason(grounds.map(function (entry) { return entry.justified; }));
+    const intro = [FB.T(
+      'A justified sentence needs a recorded ground. An arbitrary sentence needs 50 authority, costs 300 piety, and damages authority and Standing with Catholic rulers.')];
+    if (justifiedRefusal) intro.push(FB.T('No justified sentence can be passed now. {reason}', { reason:justifiedRefusal }));
+    if (arbitraryRefusal) intro.push(FB.T('No arbitrary sentence can be passed now. {reason}', { reason:arbitraryRefusal }));
+    function sentence(entry, status, arbitrary, stated) {
+      if (!status.ready) return stated ? '' : '<small>' + esc(status.reason) + '</small>';
+      return '<button type="button" class="btn small' + (arbitrary ? ' danger' : '') + '" data-papal-sanction="' +
+        esc(entry.target.c.id) + '" data-arbitrary="' + (arbitrary ? 'yes' : 'no') + '">' +
+        esc(arbitrary ? FB.T('Arbitrary · {piety} piety', { piety:status.cost }) :
+          FB.T('Justified · {piety} piety', { piety:status.cost })) + '</button>';
+    }
+    function row(entry) {
+      const actions = (entry.justified.cause ? sentence(entry, entry.justified, false, justifiedRefusal) : '') +
+        sentence(entry, entry.arbitrary, true, arbitraryRefusal);
+      return { html:'<div class="papacy-sanction-row"' + largeListRowAttrs({ identity:entry.target.realmId }) +
+        '>' + papalRulerFace(entry.target, FB.fullName(entry.target.c), papalRealmLabel(s, entry.target.realmId)) +
+        (actions ? '<div>' + actions + '</div>' : '') + '</div>' };
+    }
+    const sections = [{ id:'grounds', title:FB.T('Recorded grounds'), rows:grounds.map(row),
+      empty:FB.T('No ruler has a recorded ground.') }];
+    if (others.length && !arbitraryRefusal) {
+      sections.push({ id:'others', title:FB.T('No recorded ground'), rows:others.map(row) });
+    }
+    openPapalRulerList(FB.T('Excommunication'), intro, sections, obedienceId);
     document.querySelectorAll('[data-papal-sanction]').forEach(function (b) {
       b.addEventListener('click', function () {
         FB.papalExcommunicate(s, b.dataset.papalSanction,
           obedienceId, b.dataset.arbitrary === 'yes');
         UI.showPapacy(obedienceId);
       });
-    });
-    $('gm-cancel').addEventListener('click', function () {
-      UI.showPapacy(obedienceId);
     });
   };
 
@@ -27082,8 +27134,26 @@ window.FB = window.FB || {};
     showPicker(false);
   }
 
+  // A household with no enterprise has nobody to assign or hire: one line and the way to open one.
+  function showEmptyEnterprisePlan(s, returnContext) {
+    const offered = FB.enterprisesOffered(s);
+    const options = livelihoodsHistoryOptions(returnContext);
+    options.modalClass = 'enterprise-staffing-modal fullsheet-modal';
+    openModal(FB.T('⚙ Enterprise Plan'), '<div data-enterprise-plan-empty><div class="gm-body-text"><p>' + esc(offered ?
+      FB.T('You have no enterprise, so there is nobody to assign or hire.') :
+      FB.T('You have no enterprise, and your position does not open new ones.')) + '</p></div>' +
+      (offered ? '<div class="gm-list">' + openEnterpriseButtonsHtml(s) + '</div>' : '') +
+      '</div><div class="gm-footer"><button type="button" class="btn" id="enterprise-staffing-back">' +
+      esc(FB.T('Back')) + '</button></div>', options);
+    bindOpenEnterpriseButtons({ view:ENTERPRISE_STAFFING_RETURN, returnContext:returnContext });
+    $('enterprise-staffing-back').addEventListener('click', function () {
+      finishLivelihoodsReturn(returnContext);
+    });
+  }
+
   UI.showEnterpriseStaffingPreview = function (returnContext, notice) {
     const s = FB.state;
+    if (!FB.enterpriseList(s).length) { showEmptyEnterprisePlan(s, returnContext); return; }
     const plan = FB.enterpriseStaffingPlan(s);
     const local = enterpriseLocalStaffQuote(s);
     if (enterpriseStaffingPosition.state !== s) {
@@ -30766,7 +30836,8 @@ window.FB = window.FB || {};
       details:kv('Time', esc(FB.T('1 day'))) + kv('Gold', esc(FB.T('None'))) + detailsHtml
     }));
   }
-  function serviceRoleCardHtml(s, id, record, employed) {
+  // stated: a refusal already given above the roles, which no role repeats.
+  function serviceRoleCardHtml(s, id, record, employed, stated) {
     const def = FBDATA.householdServiceRoles[id], offer = FB.householdServiceStatus(s, id);
     const current = employed && record.roleId === id && !offer.renewal;
     let state = 'unavailable', label = FB.T('Unavailable'), note;
@@ -30779,7 +30850,7 @@ window.FB = window.FB || {};
       state = 'available';
       label = offer.renewal ? FB.T('Renewal available') : FB.T('Available');
       note = offer.renewal ? FB.T('Ask the new patron to renew') : FB.T('Requirements met');
-    } else note = offer.missing[0];
+    } else note = offer.missing[0] === stated ? '' : offer.missing[0];
     const detailsId = 'service-details-' + id;
     let details = '<b>' + esc(label) + '</b><div>' + esc(serviceRoleDescription(s, id)) + '</div>' +
       '<div>' + esc(FB.T('Pay: {pay}; paid daily.', { pay:servicePayText(def) })) + '</div>' +
@@ -30798,9 +30869,9 @@ window.FB = window.FB || {};
       '<span class="large-list-enterprise-icon" aria-hidden="true">' + esc(serviceRoleIcon(id)) +
       '</span><span class="large-list-row-copy"><span class="large-list-row-title">' +
       esc(FB.householdServiceName(s, id)) + '</span><span class="adesc">' +
-      esc(servicePayText(def)) + '</span><span class="adesc' +
+      esc(servicePayText(def)) + '</span>' + (note ? '<span class="adesc' +
       (state === 'unavailable' ? ' service-blocker' : '') + '">' + esc(note) +
-      '</span>' + (def.path === 'letters' ? '<span class="adesc" data-service-literacy>' +
+      '</span>' : '') + (def.path === 'letters' ? '<span class="adesc" data-service-literacy>' +
         esc(serviceLiteracyProgressText(s)) + '</span>' : '') +
       '</span></span><span class="large-list-face-state' +
       (state === 'current' ? ' service-current' : '') + '">' + esc(label) + '</span></button>' +
@@ -30852,14 +30923,29 @@ window.FB = window.FB || {};
       const def = FBDATA.householdServiceRoles[id];
       if (!byPath[def.path]) {
         byPath[def.path] = { id:'service-path-' + def.path,
-          title:SERVICE_PATH_ICONS[def.path] + ' ' + FB.householdServicePathName(def.path), rows:[] };
+          title:SERVICE_PATH_ICONS[def.path] + ' ' + FB.householdServicePathName(def.path), ids:[] };
         sections.push(byPath[def.path]);
       }
-      const card = serviceRoleCardHtml(s, id, r, employed);
-      if (card.available) available++;
-      byPath[def.path].rows.push(card);
+      byPath[def.path].ids.push(id);
     });
-    sections[0].summary = kv('Appointments available now', esc(FB.T('{count} of {total}', {
+    sections.forEach(function (section) {
+      // A first requirement that every role of a path lacks is said once, under the path's heading.
+      const shared = !status.reason && section.ids.length > 1 ? sharedReason(section.ids.map(function (id) {
+        return { reason:FB.householdServiceStatus(s, id).missing[0] };
+      })) : '';
+      section.summary = shared ? '<div class="progressnote" data-service-shared-blocker>' + esc(shared) + '</div>' : '';
+      section.rows = section.ids.map(function (id) {
+        const card = serviceRoleCardHtml(s, id, r, employed, status.reason || shared);
+        if (card.available) available++;
+        return card;
+      });
+    });
+    const progress = FB.householdServiceProgress(s);
+    if (byPath.letters && !status.reason && !progress.lettered) {
+      byPath.letters.summary += '<div class="progressnote" data-service-letters-hint>' + esc(FB.T(
+        'Tally assistance teaches letters after {days} working days.', { days:progress.letteredDaysRequired })) + '</div>';
+    }
+    sections[0].summary += kv('Appointments available now', esc(FB.T('{count} of {total}', {
       count:available, total:Object.keys(FBDATA.householdServiceRoles).length
     })));
     h += largeListSurfaceHtml('service', sections, [
@@ -32110,34 +32196,39 @@ window.FB = window.FB || {};
     const ps = FB.playerStation(s);
     const province = FB.world.byId[
       cands[0].suitorProvinceId || s.player.provinceId];
+    // Suitors who all ask for the same Standing say it once, above the list.
+    const thresholds = cands.map(function (m) { return FB.courtshipStandingThreshold(s, m); });
+    const sharedThreshold = cands.length > 1 && thresholds.every(function (value) {
+      return value === thresholds[0];
+    }) ? thresholds[0] : null;
     let h = '<div class="gm-body-text"><p>' + esc(FB.T(
       'Kin and gossips name {count} people who would hear your suit:', {
         count:cands.length
       })) + '</p><p>' + esc(FB.T(
         'These prospects reflect the communities currently living in {county}.', {
           county:province ? province.name : FB.T('this county')
-        })) +
-      '</p></div><div class="gm-list suitor-list">';
+        })) + '</p>' + (sharedThreshold === null ? '' : '<p data-suitor-threshold>' +
+        esc(FB.T('Each one requires +{standing} Standing.', { standing:sharedThreshold })) + '</p>') +
+      '</div><div class="gm-list suitor-list">';
     for (const m of cands) {
       const st = FB.stationOf(m);
       const gap = FB.socialStation.gap(m, ps, s);
       const age = FB.ageOf(m, s.date.year);
       const detId = 'suitor-details-' + m.id;
-      const threshold = FB.courtshipStandingThreshold(s, m);
       const identity = cultureName(s, m.culture) + ' · ' +
         religionName(s, m.religion);
-      const essentials = [FB.T('Requires +{standing} Standing', {
-        standing:threshold
-      })];
+      const essentials = sharedThreshold === null ? [FB.T('Requires +{standing} Standing', {
+        standing:FB.courtshipStandingThreshold(s, m)
+      })] : [];
       const details = [];
       const marriage = FB.marriageTerms(s,
         s.chars[s.player.charId], m);
       if (marriage.amount) {
         essentials.push(marriage.playerPays
-          ? FB.T('your house would provide exactly {money:gold}', {
+          ? FB.T('Your house would provide exactly {money:gold}', {
             gold:marriage.amount
           })
-          : FB.T('their house would provide exactly {money:gold}', {
+          : FB.T('Their house would provide exactly {money:gold}', {
             gold:marriage.amount
           }));
       }
@@ -32182,8 +32273,8 @@ window.FB = window.FB || {};
         '<div class="suitor-traits" role="group" aria-label="' +
         esc(FB.T('Traits')) + '">' + (traits || '<span class="cmeta">' +
           esc(FB.T('No notable traits.')) + '</span>') + '</div>' +
-        '<div class="suitor-essentials">' + esc(essentials.join(' · ')) +
-        '</div><div class="suitor-actions"><button type="button" class="actionbtn" ' +
+        (essentials.length ? '<div class="suitor-essentials">' + esc(essentials.join(' · ')) + '</div>' : '') +
+        '<div class="suitor-actions"><button type="button" class="actionbtn" ' +
         'data-suitor="' + esc(m.id) + '" aria-label="' +
         esc(FB.T('Meet {name}', { name:m.name })) + '">' +
         esc(FB.T('Meet')) + '<span class="adesc">' +
@@ -37652,17 +37743,34 @@ window.FB = window.FB || {};
     UI.showGuide();
   };
 
-  UI.showChangelog = function () {
-    let h = '<div class="gm-body-text" data-i18n-ignore>';
-    for (const rel of FB.CHANGELOG) {
-      h += '<h4>v' + esc(rel.v) + (rel.date ? ' &mdash; ' + esc(rel.date) : '') + '</h4><ul>';
+  const CHANGELOG_RECENT = 20;
+  function changelogHtml(releases) {
+    let h = '';
+    for (const rel of releases) {
+      h += '<h4 tabindex="-1">v' + esc(rel.v) + (rel.date ? ' &mdash; ' + esc(rel.date) : '') + '</h4><ul>';
       for (const c of rel.changes) h += '<li>' + esc(c) + '</li>';
       h += '</ul>';
     }
-    h += '</div><div class="gm-footer"><button class="btn primary" id="gm-ok">' + esc(FB.T('Close')) + '</button></div>';
+    return h;
+  }
+  // The newest versions first; the rest of the history is built only when asked for.
+  UI.showChangelog = function () {
+    const older = FB.CHANGELOG.slice(CHANGELOG_RECENT);
+    const h = '<div class="gm-body-text" data-changelog data-i18n-ignore>' +
+      changelogHtml(FB.CHANGELOG.slice(0, CHANGELOG_RECENT)) + '</div>' +
+      (older.length ? '<div class="modal-body-actions review-actions"><button type="button" class="actionbtn" id="changelog-older">' +
+        esc(FB.T('Show older versions ({count})', { count:older.length })) + '</button></div>' : '') +
+      '<div class="gm-footer"><button class="btn primary" id="gm-ok">' + esc(FB.T('Close')) + '</button></div>';
     openModal('Changelog', h, {
       modalClass:'changelog-modal',
       historyView:true
+    });
+    if (older.length) $('changelog-older').addEventListener('click', function () {
+      const list = $('gm-body').querySelector('[data-changelog]');
+      list.insertAdjacentHTML('beforeend', changelogHtml(older));
+      this.parentNode.parentNode.removeChild(this.parentNode);
+      // The reader stays in place, with the focus on the first version that was added.
+      list.querySelectorAll('h4')[CHANGELOG_RECENT].focus({ preventScroll:true });
     });
     $('gm-ok').addEventListener('click', function () {
       modalHistoryBack(function () { if (FB.state) UI.showMenu(); else UI.closeModal(); });

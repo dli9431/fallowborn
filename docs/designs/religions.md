@@ -766,6 +766,10 @@ shows the exact percentage following it in the home settlement and offers **Spre
 home settlement...**. This explicit shortcut opens the existing local policy step with the
 branch and settlement already identified; it never starts a project by itself.
 
+### Provincial church councils
+
+The council sheet states the cost, Popular support and commitment once, since every communion shares them, then gives one action card per communion with its bishop count and first blocker. A blocker that every communion shares moves into the shared card. Review, Back and the conclusion keep the list's scroll, open Details and focus.
+
 ### Religious office review facts
 
 Religious head claim, restoration and absolution reviews use the effective localized office title, resolved seat and referenced prices. Papal absolution shows the actual rank-scaled offering from the eligibility quote. These sheets retain the shared facts, decision cards, Details controls and modal return behavior; opening or cancelling a review never spends resources or transfers an office. Conversion group labels come from effective conversionCategory data.

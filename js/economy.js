@@ -8849,7 +8849,7 @@ window.FB = window.FB || {};
     else {
       if (r && r.status === 'active' && r.roleId === roleId && matching) out.missing.push(FB.T('You already hold this appointment.'));
       if (def.maleOnly && c && c.sex !== 'm') out.missing.push(FB.T('This household guard appointment is available to men.'));
-      if (def.lettered && c && !FB.traitMechanic(c, 'literacy')) out.missing.push(FB.T('Requires Lettered. Tally assistance teaches letters after {days} working days.', {days:householdLetteredDays()}));
+      if (def.lettered && c && !FB.traitMechanic(c, 'literacy')) out.missing.push(FB.T('Requires Lettered.'));
       for (const check of out.qualification.skills) {
         if (!check.met) {
           const names = {ste:FB.T('Stewardship'),lea:FB.T('Learning'),mar:FB.T('Martial'),dip:FB.T('Diplomacy')};
