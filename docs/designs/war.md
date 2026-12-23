@@ -453,6 +453,8 @@ bordering county inside a de jure duchy, kingdom, or empire the player actually 
 neither right applies, that same reachable neighboring county is offered explicitly as
 an `aggression` cause. It is never labeled or saved as a fabricated or de jure right.
 An existing ordinary campaign against the same opponent, peace pacts, truces, and alliances remain declaration blocks. Unrelated wars do not prevent a declaration.
+A player ruler under 16 cannot declare any war (`FB.minorRulerRestriction`,
+[characters.md](characters.md)); wars declared on them and wars already under way continue.
 `FB.warTargets` and string calls to
 `FB.startPlayerWar` remain compatibility surfaces, while a new war stores the selected
 record in `player.war.casus`. Old in-progress wars without that field keep their legacy

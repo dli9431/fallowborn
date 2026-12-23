@@ -14874,19 +14874,21 @@ window.FB = window.FB || {};
       for (const cause of availableCauses) {
         if (targetIds.indexOf(cause.target) < 0) targetIds.push(cause.target);
       }
-      const blockedReason = !availableCauses.length && FB.warCauseBlockedReason
-        ? FB.warCauseBlockedReason(s, causes[0]) : null;
+      const minorReason = FB.minorRulerRestriction(s);
+      const blockedReason = minorReason || (!availableCauses.length && FB.warCauseBlockedReason
+        ? FB.warCauseBlockedReason(s, causes[0]) : null);
+      const canDeclare = !minorReason && !!availableCauses.length;
       addInteractionAction(model, {
         id:'war.declare',
         group:'war',
         label:FB.T('Declare war…'),
-        detail:availableCauses.length
+        detail:canDeclare
           ? FB.T(
             'Choose among {count} available targets in {realm}.', {
               count:targetIds.length, realm:realm.name
             })
           : blockedReason,
-        enabled:!!availableCauses.length,
+        enabled:canDeclare,
         blockedReason:blockedReason,
         consequence:FB.T(
           'The conquest picker is limited to this ruler’s realm; a final review chooses the war justification before declaration.'),
@@ -34191,9 +34193,10 @@ window.FB = window.FB || {};
         q.support ? FB.T('−{support} popular support in each county you hold', { support:q.support }) : FB.T('Free');
     }
     function warCard(rid, label, why) {
-      const causes = FB.realmWarCauses(s, rid, false).filter(function (cause) { return cause.type !== 'aggression'; });
-      return reviewActionCardHtml({ data:{ brotherWar:rid }, label:label, disabled:!causes.length, warn:!causes.length,
-        note:causes.length ? FB.T('Opens the war screen.') : FB.truceText(s, 'player', rid) || why });
+      const minorReason = FB.minorRulerRestriction(s);
+      const can = !minorReason && FB.realmWarCauses(s, rid, false).some(function (cause) { return cause.type !== 'aggression'; });
+      return reviewActionCardHtml({ data:{ brotherWar:rid }, label:label, disabled:!can, warn:!can,
+        note:can ? FB.T('Opens the war screen.') : minorReason || FB.truceText(s, 'player', rid) || why });
     }
     function rulerHtml(row) {
       let cards = '';

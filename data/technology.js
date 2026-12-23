@@ -1009,6 +1009,10 @@ window.FBDATA = window.FBDATA || {};
       professional_replacement_cohorts:{
         mode:'none',
         rationale:'Re-drilling slain professionals at a reinforcement premium is core war play owned by the realm; the unit classes themselves already carry their technology gates, so a second gate on replacing them would double-lock the same content.'
+      },
+      minor_ruler_limits:{
+        mode:'none',
+        rationale:'A ruler under 16 cannot start a war or levy an extra tax. The limit is the ruler’s age, and no discovery shortens or removes it.'
       }
     }
   };

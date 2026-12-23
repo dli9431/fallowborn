@@ -21,6 +21,11 @@ window.FB = window.FB || {};
   function adultDeedReason() {
     return FB.T('You can do this when you come of age at 16.');
   }
+  /* Why a player ruler under 16 cannot start a war or levy an extra tax, or
+     null. Wars already under way and wars declared on them are not affected. */
+  FB.minorRulerRestriction = function (state) {
+    return me(state) && !adult(state) ? adultDeedReason() : null;
+  };
   function female(state) { return me(state).sex === 'f'; }
   /* A deed name for households on a rise path (js/rise_paths.js). Others keep
      the authored label. */
@@ -3671,7 +3676,7 @@ window.FB = window.FB || {};
       return host ? { locationId:host } : {};
     },
     guard: holdsLandGuard },
-  { id: 'squeeze_taxes', automatableRecurring:true,
+  { id: 'squeeze_taxes', automatableRecurring:true, requiresAdult:true,
     guard: holdsLandGuard },
   { id: 'grant_monopoly', opensChoices:true, noConsume: true,
     desc: function (s) {
@@ -3976,7 +3981,7 @@ window.FB = window.FB || {};
       }),
       { state: s, viewer: s.player.charId });
     } },
-  { id: 'declare_war', opensChoices:true, noConsume: true,
+  { id: 'declare_war', opensChoices:true, noConsume: true, requiresAdult:true,
     // War needs land to fight from or a right to restore.
     guard: function (s) {
       const me = s.chars[s.player.charId];
@@ -4029,7 +4034,7 @@ window.FB = window.FB || {};
       return pr ? FB.T('Renounce your claim to {province}.',
         { province: pr.name }) : FB.T('Renounce the claim.');
     } },
-  { id: 'declare_independence', opensChoices:true, noConsume: true,
+  { id: 'declare_independence', opensChoices:true, noConsume: true, requiresAdult:true,
     desc: function (s) {
       const lg = s.realms[s.player.liege];
       return lg
@@ -4086,7 +4091,7 @@ window.FB = window.FB || {};
         FB.ui.showGrantLand(options && options.returnContext);
       }
     } },
-  { id: 'demand_taxes', automatableRecurring:true,
+  { id: 'demand_taxes', automatableRecurring:true, requiresAdult:true,
     desc: function (s) { return FB.T('Demand extraordinary taxes from eligible {term:vassal.other}. Their Standing falls by 15. During a fiscal crisis, their directly held counties also lose 10 Popular support for one year; repeated extraction refreshes this penalty.'); } },
   { id: 'revoke_county', opensChoices:true, noConsume: true,
     guard: vassalsGuard,
@@ -10326,6 +10331,7 @@ window.FB = window.FB || {};
   /* several seasons' taxes squeezed out of every vassal at once — a skilled
      steward (demandTaxPerSte) wrings out meaningfully more */
   FB.demandTaxes = function (state) {
+    if (FB.minorRulerRestriction(state)) return false;
     if (FB.fiscalRestriction && FB.fiscalRestriction(state)) return false;
     const B = FBDATA.balance;
     const p = state.player;
@@ -15092,6 +15098,7 @@ window.FB = window.FB || {};
   };
 
   FB.startPlayerWar = function (state, causeOrTarget, opts) {
+    if (FB.minorRulerRestriction(state)) return false;
     if (FB.fiscalRestriction && FB.fiscalRestriction(state)) return false;
     // Reject an unconfirmed review without repairing campaign save records.
     if (causeOrTarget && causeOrTarget.type === 'aggression' &&

@@ -749,6 +749,9 @@
     const out = { valid:false, reason:'', unlawful:false, law:null, key:null };
     function fail(text) { out.reason = text; return out; }
     if (!FB.political.consent(state, { kind:'realm', id:rid }, 'war', { causes:causes }).allowed) return fail(FB.T('The required consent to this war is missing.'));
+    // A war already under way is not a declaration, so a ruler's age cannot end it.
+    if (rid === 'player' && !(inspection && inspection.existingConflict === true) &&
+        FB.minorRulerRestriction(state)) return fail(FB.minorRulerRestriction(state));
     if (rid === 'player' && FB.fiscalRestriction && FB.fiscalRestriction(state)) return fail(FB.fiscalRestriction(state));
     if (causes && causes.some(function (cause) {
       return !FB.governments.call(state, rid, 'diplomacy', 'goalAllowed', { cause:cause });

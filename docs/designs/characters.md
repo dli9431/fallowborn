@@ -386,6 +386,14 @@ remain visible in their ordinary groups but are disabled with an exact age-16 ex
 so succession does not make the family's established options disappear. Existing
 age-neutral management and resolution deeds retain their authored availability.
 
+A player ruler under 16 cannot start a war or levy an extra tax, whatever their realm's
+government and even while a steward governs for them. `FB.minorRulerRestriction` gives the
+reason. It closes Declare war, Declare independence, a baron's county challenge, Squeeze the
+taxes, Demand extraordinary taxes and every extraordinary levy, both in the deeds and in the
+calls that carry them out. Ordinary taxes still come in, and a child still defends, continues
+and ends wars. AI rulers are not affected. Technology impact: none, since the limit is the
+ruler's age.
+
 **Starting families are authored presets, not an editor.** The character screen offers
 `FBDATA.familyPresets` (`data/starts.js`): `standard` (sixteen, unmarried, parents and
 siblings — the historical start), `established` (thirty, spouse and young children),

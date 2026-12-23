@@ -1227,7 +1227,7 @@
     if (record && state.turn < record.end)
       return blocked(FB.T('It is already being collected for {days} more days.', { days:record.end - state.turn }));
     if (rid === 'player') {
-      const restriction = FB.fiscalRestriction && FB.fiscalRestriction(state);
+      const restriction = FB.minorRulerRestriction(state) || FB.fiscalRestriction && FB.fiscalRestriction(state);
       if (restriction) return blocked(restriction);
       const refusal = own(LEVY_CONSENT, row.consent) ? LEVY_CONSENT[row.consent](state) : null;
       if (refusal) return blocked(refusal);

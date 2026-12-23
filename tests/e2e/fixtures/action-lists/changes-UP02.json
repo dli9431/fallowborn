@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "card": "UP02",
+  "lists": {
+    "start:634:yazdegerd_634": {
+      "deeds": {
+        "squeeze_taxes": {
+          "can": false,
+          "label": "💰 Squeeze the taxes",
+          "reason": "You can do this when you come of age at 16.",
+          "section": "realm",
+          "typeSection": "deeds"
+        },
+        "declare_war": {
+          "can": false,
+          "label": "⚔ Declare war…",
+          "reason": "You can do this when you come of age at 16.",
+          "section": "war",
+          "typeSection": "ruler"
+        },
+        "demand_taxes": {
+          "can": false,
+          "label": "💰 Demand extraordinary taxes",
+          "reason": "You can do this when you come of age at 16.",
+          "section": "realm",
+          "typeSection": "deeds"
+        }
+      }
+    }
+  }
+}

@@ -14522,6 +14522,7 @@ window.FB = window.FB || {};
 
   FB.doIndependence = function (state) {
     const p = state.player;
+    if (FB.minorRulerRestriction(state)) return false;
     if (FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(state)) return false;
     const oldLiege = p.liege ? FB.topRealm(state, p.liege) : state.owner[p.provinceId];
     // The war is fought against the sovereign, but a failed rebellion returns
