@@ -47,6 +47,7 @@ async function arrange(page, testInfo) {
     Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {
       delete FBDATA.dayWeatherKinds[id].marchMult;
     });
+    delete FBDATA.dayWeatherKinds.snow.lying.marchMult;
     FB.weatherReset();
     const war = FB.registerOrdinaryWar(s, 'player', { enemy:realms[0],
       target:counties[3], legacy:false, casus:{ type:'aggression' } });

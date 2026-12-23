@@ -231,9 +231,9 @@ test('the county sheet shows the outlook on two lines with their days, and follo
     async function shows(days) {
       const wanted = await page.evaluate(function (id) {
         return FB.dayWeatherOutlook(FB.state, id).map(function (entry) {
-          const march = FBDATA.dayWeatherKinds[entry.kind].marchMult || 1, change = Math.round((march - 1) * 100);
+          const march = FBDATA.dayWeatherKinds[entry.kind].marchMult || 1, change = Math.round((1 / march - 1) * 100);
           return { name:FBDATA.dayWeatherKinds[entry.kind].name,
-            march:change ? 'march ' + (change > 0 ? '+' : '') + change + '%' : 'no effect on march' };
+            march:change ? 'march speed ' +(change > 0 ? '+' : '') + change + '%' : 'no effect on march' };
         });
       }, pid);
       expect(wanted.length).toBe(2);
@@ -424,18 +424,20 @@ test('the household steward or the council treasurer sets the forecast skill',
       expect(staged.next.kind).toBe('storms');
       expect(staged.next.accuracy).toBe(1);
       // march, supply and battles are the averages of a usual season's days
-      expect(staged.textWet).toContain('march +28%');
+      expect(staged.textWet).toContain('march speed -22%');
       expect(staged.textWet).toContain('in battle -11%');
-      expect(staged.textStorms).toContain('march +18%');
+      expect(staged.textStorms).toContain('march speed -15%');
       expect(staged.textStorms).toContain('in battle -15%');
       // an average that its days hardly move is left out
       expect(staged.textFair).toBe('harvest +5%');
       expect(staged.textDrought).toBe('harvest -25%, supply use +10%, water -40%, grazing -40%');
-      // snow adds to the supply of a hard frost where it falls
+      // snow adds to the supply of a hard frost where it falls and slows marches where it lies
       expect(staged.frostNoSnow).toContain('supply use +13%');
+      expect(staged.frostNoSnow).not.toContain('march');
       expect(staged.frostSteppe).toContain('supply use +15%');
-      expect(staged.key).toEqual(['harvest -25%, supply use +10%', 'harvest +5%', 'march +28%, harvest -15%',
-        'march +18%, no tournaments', 'harvest -10%, supply use +13%']);
+      expect(staged.frostSteppe).toContain('march speed -12%');
+      expect(staged.key).toEqual(['harvest -25%, supply use +10%', 'harvest +5%', 'march speed -22%, harvest -15%',
+        'march speed -15%, no tournaments', 'harvest -10%, supply use +13%']);
       expect(staged.vary).toEqual([false, false, true, true, true]);
       expect(staged.textWet).toContain('harvest -15%');
       expect(staged.textWet).toContain('water +20%');
@@ -448,7 +450,7 @@ test('the household steward or the council treasurer sets the forecast skill',
       await expect(forecastCard.locator('[data-county-forecast-confidence]')).toHaveText('100% chance');
       const effects = page.locator('[data-county-weather-effects="' + pid + '"]');
       const forecastEffects = page.locator('[data-county-forecast-effects="' + pid + '"]');
-      await expect(effects).toContainText('march +28%, harvest -15%');
+      await expect(effects).toContainText('march speed -22%, harvest -15%');
       await expect(forecastEffects).toContainText('no tournaments');
       await expect(page.locator('[data-county-weather-average="' + pid + '"]')).toContainText('averages over the season');
       const todayCard = page.locator('[data-county-today-card="' + pid + '"]');
@@ -497,6 +499,7 @@ test('the route preview adds the days today’s weather costs', async function (
     Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {
       delete FBDATA.dayWeatherKinds[id].marchMult;
     });
+    delete FBDATA.dayWeatherKinds.snow.lying.marchMult;
     FBDATA.weatherKinds.wet.marchMult = 1.35;
     function landRoute(id) {
       const pr = FB.world.byId[id];

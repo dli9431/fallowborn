@@ -911,13 +911,18 @@ window.FB = window.FB || {};
       Math.round((mult - 1) * 100) !== 0;
   }
 
+  /* The march speed a factor of march days leaves: half the speed for twice
+     the days. The player reads speed, like the march speed of modifiers, so a
+     minus is always the slower march. */
+  function marchSpeed(march) { return 1 / march; }
+
   /* Phrases for the effects on hosts and harvests, in a fixed order: march
-     days, harvest, supply use, then battle quality by unit class, classes
-     with the same change together. battleOf gives a class's multiplier; null
-     leaves battles out. */
+     speed, harvest, supply use, then battle quality by unit class, classes
+     with the same change together. march is a factor of march days. battleOf
+     gives a class's multiplier; null leaves battles out. */
   function changeParts(state, march, harvest, supply, battleOf) {
-    const out = [];
-    if (changed(march)) out.push(FB.T('march {change}', { change:changeText(march) }));
+    const out = [], speed = marchSpeed(march);
+    if (changed(speed)) out.push(FB.T('march speed {change}', { change:changeText(speed) }));
     if (changed(harvest)) out.push(FB.T('harvest {change}', { change:changeText(harvest) }));
     if (changed(supply)) out.push(FB.T('supply use {change}', { change:changeText(supply) }));
     if (!battleOf) return out;
@@ -951,7 +956,7 @@ window.FB = window.FB || {};
   }
 
   /* What a usual season of a weather kind does, as short phrases in a fixed
-     order: march days, harvest, supply use, battle quality by unit class,
+     order: march speed, harvest, supply use, battle quality by unit class,
      site capacity, then the hardship and tournament flags. March, supply and
      battles are averages with the kinds of day of such a season. A kind that
      changes nothing gives an empty list. options.zone and options.season (a
@@ -979,7 +984,7 @@ window.FB = window.FB || {};
     if (kind.fairWeather === false) out.push(FB.T('no tournaments'));
     return out;
   };
-  /* The same phrases on one line, for example "march +28%, harvest -15%". */
+  /* The same phrases on one line, for example "march speed -22%, harvest -15%". */
   FB.weatherEffectsText = function (state, id, options) {
     return FB.weatherEffectParts(state, id, options).join(', ');
   };
@@ -1047,10 +1052,25 @@ window.FB = window.FB || {};
     }).join(', ');
   };
 
+  /* What the kind that lies on the ground in a county today adds to the days
+     that follow, for the outlook, whose figures leave it out: "Snow on the
+     ground: march speed -20% on top, until more falls or it thaws."; '' when
+     nothing lies or it changes nothing. */
+  FB.lyingWeatherText = function (state, countyId) {
+    const id = FB.snowLiesAt(state, countyId);
+    const lying = id ? FBDATA.dayWeatherKinds[id].lying : null;
+    const effects = lying ? changeParts(state, factorOf(lying, 'marchMult'), 1, factorOf(lying, 'drainMult'),
+      function (classId) { return battleFactorOf(lying, classId); }).join(', ') : '';
+    return effects ? FB.T('{lying} on the ground: {effects} on top, until more falls or it thaws.', {
+      lying:FB.dayWeatherKindName(state, id), effects:effects
+    }) : '';
+  };
+
   /* The weather that makes a march into a county longer (marchMult) or a host
      there use more supply (drainMult) today, with its cost, for example "Rain
-     in Kent: march +41%"; '' when today's weather costs nothing there. It
-     names the kind of day, or the season's weather when only that costs. */
+     in Kent: march speed -29%"; '' when today's weather costs nothing there.
+     It names the kind of day, the season's weather when only that costs, or
+     the day with what lies on the ground when it is the ground that costs. */
   FB.weatherBurdenText = function (state, countyId, field) {
     const total = FB.weatherFactor(state, countyId, field);
     if (!changed(total) || total < 1) return '';
@@ -1060,9 +1080,9 @@ window.FB = window.FB || {};
       weather:costs ? FB.dayWeatherKindName(state, day)
         : factorOf(FB.weatherKind(season), field) > 1 ? FB.weatherKindName(state, season)
           : FB.dayWeatherText(state, countyId),
-      place:countyName(countyId), change:changeText(total)
+      place:countyName(countyId), change:changeText(field === 'marchMult' ? marchSpeed(total) : total)
     };
-    return field === 'marchMult' ? FB.T('{weather} in {place}: march {change}', text)
+    return field === 'marchMult' ? FB.T('{weather} in {place}: march speed {change}', text)
       : FB.T('{weather} in {place}: supply use {change}', text);
   };
 

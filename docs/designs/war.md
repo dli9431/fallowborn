@@ -1025,9 +1025,10 @@ faster), times the destination's weather this season — the day-weighted search
 therefore detours around bad going and mud on its own. A leg is quoted with the march
 factor to expect of this season's weather there (`FB.weatherExpectedAt` in
 `js/weather.js`: the season kind's `marchMult` times the average of its kinds of day,
-see [time.md](time.md), Weather; about 1.28 in a wet season and 1.18 in one of storms),
-so a route planned in a wet autumn is priced by that
-autumn and a quote never depends on the day it is made or tells which days are bad.
+see [time.md](time.md), Weather; about 1.28 in a wet season, 1.18 in one of storms and
+1.12 to 1.14 in a fair winter where snow lies), so a route planned in a wet autumn is
+priced by that autumn and a quote never depends on the day it is made or tells which
+days are bad.
 `FB.armyOrderPlan` also returns `weatherDays`: the days that expected weather adds to the
 route it chose, counted leg by leg against the same leg in ordinary weather (`clockDays`
 of the quote, the same rounding; a sea crossing adds none). It can fall below zero where
@@ -1037,11 +1038,12 @@ the search.
 **A march follows the weather of each day.** A host starts a leg with `clockDays`, its
 days in ordinary weather, in `moveLeft`. Each day on the road takes off 1 divided by
 today's march factor in the county being entered (`FB.weatherFactor`; the kinds of day in
-`FBDATA.dayWeatherKinds`: clear 0.93, rain and snow 1.41, storm 1.2, frost 0.9), so a
-wet spell delays a host and its end frees it, whatever the day it set out. Hosts that
-march together enter the same county and stay together. A leg ends on the day nearest to
-its true end: once less than half a day's march is left, the host arrives, as the quote
-rounds its days. Sea legs take off one a day in any weather. `moveLeft` is kept to the
+`FBDATA.dayWeatherKinds`: clear 0.93, rain and snow 1.41, storm 1.2, frost 0.9; a clear
+or a frost day counts 1.25 times that while snow lies on the ground), so a wet spell
+delays a host and its end frees it, whatever the day it set out. Hosts that march together
+enter the same county and stay together. A leg ends on the day nearest to its true end:
+once less than half a day's march is left, the host arrives, as the quote rounds its
+days. Sea legs take off one a day in any weather. `moveLeft` is kept to the
 thousandth; in ordinary weather it stays whole. A host on the road in an older save keeps
 its clock and pays the weather of the days that are left. `FB.armyLegDaysLeft` turns the
 clock into the days to expect, at least one, for display, and `FB.delayArmyLeg` adds
@@ -1052,9 +1054,10 @@ Weather this season and Forecast rows (`data-county-weather`, `data-county-forec
 the shared Details disclosure (a `settcard`: side tooltip on roomy layouts, the `?`
 toggle elsewhere; `data-county-weather-card`, `data-county-forecast-card`,
 `data-county-weather-details`, `data-county-forecast-details`). Details state what a
-usual season of the kind does there, for example "march +28%, harvest -15%, … in battle
+usual season of the kind does there, for example "march speed -22%, harvest -15%, … in battle
 -10%, water +20%" (`FB.weatherEffectsText`, `data-county-weather-effects`,
-`data-county-forecast-effects`): march days, harvest, supply use, battle quality by unit
+`data-county-forecast-effects`): march speed (1 divided by the factor of march days, so a
+minus is always the slower march, as in modifiers), harvest, supply use, battle quality by unit
 class, site capacity and the hardship and tournament flags that kind sets. March, supply
 and battle figures are the averages of the county's zone and season
 (`FB.weatherExpectedFactor`), and a line below says so
@@ -1064,7 +1067,7 @@ of everything. The Weather map view's key names the first two of these phrases w
 battles, for a land without snow. Weather today has the same disclosure
 (`data-county-today-card`, `data-county-today-details`); its Details give the figures
 of the day itself (`FB.dayWeatherEffectsText`, `data-county-today-effects`), for example
-"march +41%, … in battle -15%". The forecast is uncertain
+"march speed -29%, … in battle -15%". The forecast is uncertain
 (`FB.weatherForecast`): next season's kind, right with probability 60% plus 3% for each
 point of stewardship of whoever keeps the player's stores, at most 95%
 (`FB.weatherForecastAccuracy`; the council seat with the `market` decision role, the
@@ -1091,11 +1094,12 @@ season on the way changes the later legs, which the card's Details say. The orde
 for an ordinary land march adds the same weather days.
 
 The card of any selected host has a Weather today row (`data-host-weather`) while the
-weather of the day costs that host something: "Rain in Kent: march +41%" for the county
-it is entering by land, "Frost in Kent: supply use +30%" for the county it stands in, or
-both (`FB.armyWeatherText`). It names the kind of day, or the season's weather when only
-that costs, such as a drought on a clear day. Weather that helps or changes nothing
-hides the row. A live tick keeps it up to date.
+weather of the day costs that host something: "Rain in Kent: march speed -29%" for the
+county it is entering by land, "Frost in Kent: supply use +30%" for the county it stands in,
+or both (`FB.armyWeatherText`). It names the kind of day, the season's weather when only
+that costs, such as a drought on a clear day, or the day with the snow on the ground when
+that costs: "Clear · Snow on the ground in Kent: march speed -14%". Weather that helps or
+changes nothing hides the row. A live tick keeps it up to date.
 
 Below it the card has the uncertain outlook on the next days (`FB.dayWeatherOutlook`,
 [time.md](time.md), Weather) for the county the host stands in and for the next one on its

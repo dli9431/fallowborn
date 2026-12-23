@@ -175,11 +175,15 @@ FBDATA.weatherKinds = {
    - marchMult, drainMult and battleFactors have the meaning and ranges they
      have in a weather kind, for the days the kind holds. The shipped kinds set
      marchMult, frost and snow drainMult, and rain, snow and storm
-     battleFactors.
+     battleFactors. Lying snow sets marchMult.
    By the days chances above, the average marchMult of a drought or fair season
    or a hard frost is within 5 percent of 1, of a wet season of 1.35 and of a
-   storms season of 1.15. Snow has the value of rain, so this holds for every
-   snowShare. The average drainMult of the days of a hard frost is within 5
+   storms season of 1.15 where no snow falls. Falling snow has the value of
+   rain; lying snow makes a clear or a frost day slower than an ordinary one
+   (0.93 and 0.9 times 1.25) and still better than a day of snowfall. That adds
+   about 2 percent at most to an average where the snowShare is 0.25 or less,
+   and about 10 percent at most in a snowy winter, so a fair one there comes to
+   1.12 to 1.14. The average drainMult of the days of a hard frost is within 5
    percent of 1.15, of the days of any other season of 1. A wet season where
    nearly all rain falls as snow (snowShare 0.9) comes to 1.05, so snow has no
    room for more than 1.08. The average battleFactors are within 5 percent of
@@ -195,7 +199,7 @@ FBDATA.dayWeatherKinds = {
   storm:{ name:'Storm', icon:'storms', marchMult:1.2, thaw:{ steps:1 },
     battleFactors:{ horse_archer:0.85, missile:0.7 },
     wash:'#26283e', land:0.36, sea:0.42 },
-  snow:{ name:'Snow', icon:'snow', marchMult:1.41, drainMult:1.08, lying:{ land:0.32, sea:0 },
+  snow:{ name:'Snow', icon:'snow', marchMult:1.41, drainMult:1.08, lying:{ land:0.32, sea:0, marchMult:1.25 },
     battleFactors:{ cavalry:0.85, horse_archer:0.85, missile:0.9 },
     wash:'#f2f8fb', land:0.42, sea:0.06 },
   frost:{ name:'Frost', icon:'hard_frost', marchMult:0.9, drainMult:1.3,

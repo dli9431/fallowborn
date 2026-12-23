@@ -687,6 +687,7 @@ test('the expected factor is the season factor without day effects and the avera
       Object.keys(table).forEach(function (id) {
         delete table[id].marchMult; delete table[id].drainMult; delete table[id].battleFactors;
       });
+      delete table.snow.lying.marchMult;
       FB.weatherReset();
       weather.forEach(function (kind) {
         zones.forEach(function (zone) {

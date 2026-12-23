@@ -8286,7 +8286,7 @@ window.FB = window.FB || {};
         const list = FB.dayWeatherOutlook(s, pid);
         outlook.classList.toggle('hidden', !list.length);
         outlook.querySelector('[data-county-outlook]').innerHTML = outlookLinesHtml(s, list);
-        outlook.querySelector('[data-county-outlook-details]').innerHTML = outlookDetailsHtml(s, list);
+        outlook.querySelector('[data-county-outlook-details]').innerHTML = outlookDetailsHtml(s, pid, list);
       }
       return;
     }
@@ -8316,16 +8316,19 @@ window.FB = window.FB || {};
     }).join('');
   }
 
-  /* What each kind of day in the outlook does, and who reads the weather. */
-  function outlookDetailsHtml(s, list) {
+  /* What each kind of day in the outlook does, what the snow on the ground
+     adds, and who reads the weather. */
+  function outlookDetailsHtml(s, pid, list) {
     if (!list.length) return '';
+    const ground = FB.lyingWeatherText(s, pid);
     const certain = list.every(function (entry) { return entry.accuracy >= 1; });
     const keeper = FB.weatherKeeper(s), ability = FB.skillName(FBDATA.weatherRules.forecastSkill);
     return list.map(function (entry) {
       return '<div><b>' + esc(FB.dayWeatherOutlookText(s, entry)) + '</b></div><div data-weather-outlook-effects="' +
         entry.step + '">' + esc(FB.dayWeatherKindEffectsText(s, entry.kind) ||
           FB.T('no effect on march, supply or battle')) + '</div>';
-    }).join('') + '<div class="hint" data-weather-outlook-keeper>' + esc(certain
+    }).join('') + (ground ? '<div class="hint" data-weather-outlook-ground>' + esc(ground) + '</div>' : '') +
+      '<div class="hint" data-weather-outlook-keeper>' + esc(certain
       ? FB.T('No other weather is possible here on these days, so the outlook is certain.')
       : keeper.source === 'council'
         ? FB.T('Your council’s treasurer reads the signs of the weather ({ability} {skill}). The higher that skill, the more often the outlook is right.', {
@@ -8352,7 +8355,7 @@ window.FB = window.FB || {};
       '<span data-county-today="' + esc(pid) + '">' + esc(today) + '</span>', todayDetailsHtml(s, pid, today)) : '') +
       (weather || outlook.length ? weatherRow('Next days', pid, 'outlook',
       '<span data-county-outlook="' + esc(pid) + '">' + outlookLinesHtml(s, outlook) + '</span>',
-      outlookDetailsHtml(s, outlook), !outlook.length) : '') +
+      outlookDetailsHtml(s, pid, outlook), !outlook.length) : '') +
       (weather ? weatherRow('Weather this season', pid, 'weather',
       '<span data-county-weather="' + esc(pid) + '">' + esc(weather) + '</span>',
       weatherDetailsHtml(s, FB.weatherAt(s, pid), s.date.season, 'weather', pid)) : '') +
@@ -8379,14 +8382,14 @@ window.FB = window.FB || {};
   }
 
   /* What today's weather does in a county, under its name (text), for example
-     "Rain" over "march +41%, Archers in battle -10%". */
+     "Rain" over "march speed -29%, Archers in battle -10%". */
   function todayDetailsHtml(s, pid, text) {
     return '<div><b>' + esc(text) + '</b></div><div data-county-today-effects="' + esc(pid) + '">' +
       esc(FB.dayWeatherEffectsText(s, pid) || FB.T('no effect on march, supply or battle')) + '</div>';
   }
 
   /* What a usual season of a weather kind does in a county, for example
-     "Autumn: Wet" over "march +28%, harvest -15%", and for the forecast who
+     "Autumn: Wet" over "march speed -22%, harvest -15%", and for the forecast who
      keeps the stores and how often the forecast is right. */
   function weatherDetailsHtml(s, kindId, season, which, pid, forecast) {
     const place = { zone:FB.climateZoneOf(pid), season:season };

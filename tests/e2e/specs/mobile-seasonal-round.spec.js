@@ -101,7 +101,8 @@ test('a refused ground leaves a real alternative with paid access, exact travel 
   await start(page,info,'glassroad');
   const departure=await page.evaluate(function () {
     // Without weather of the day on the road the journey takes exactly its quoted days.
-    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {delete FBDATA.dayWeatherKinds[id].marchMult;});FB.weatherReset();
+    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {delete FBDATA.dayWeatherKinds[id].marchMult;});
+    delete FBDATA.dayWeatherKinds.snow.lying.marchMult;FB.weatherReset();
     const X=roundCase,M=FB.mobile,s=FB.state,rid=X.rid,r=M.row(s,rid),host=M.host(s,rid),at=M.migration(s,rid).at;
     const denied=M.roundAccessTerms(s,rid,'pass_ground'),offer=X.approve(denied),cash=FB.treasuryAvailable(s,rid);
     const blocked=!X.review('round',{groundId:'pass_ground'}).review.allowed;
@@ -142,7 +143,8 @@ test('a journey that good weather shortens is saved and restored, and an impossi
   const result=await page.evaluate(function () {
     const X=roundCase,M=FB.mobile,s=FB.state,rid=X.rid,host=M.host(s,rid);
     function marching(factor) {
-      Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {FBDATA.dayWeatherKinds[id].marchMult=factor;});FB.weatherReset();
+      Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {FBDATA.dayWeatherKinds[id].marchMult=factor;});
+      delete FBDATA.dayWeatherKinds.snow.lying.marchMult;FB.weatherReset();
     }
     // The journey is quoted in ordinary weather and every day on the road is then a good one.
     marching(1);
@@ -332,7 +334,8 @@ test('an opted-in command program pays for a ground route once and completes onl
   const result=await page.evaluate(function () {
     FB.game.pending={seed:'SEASONALPROGRAM'};FB.game.startObserve();FB.game.setPaused(true);
     // Without weather of the day on the road the journey takes at least the distance of the ground.
-    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {delete FBDATA.dayWeatherKinds[id].marchMult;});FB.weatherReset();
+    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {delete FBDATA.dayWeatherKinds[id].marchMult;});
+    delete FBDATA.dayWeatherKinds.snow.lying.marchMult;FB.weatherReset();
     const s=FB.state,M=FB.mobile,E=FB.expeditionPrograms,rid='dune_coalition',r=M.row(s,rid),host=M.host(s,rid);
     const q=E.review(s,rid,'spring_ground'),before=r.food,committed=E.commit(s,q),paid=before-r.food;
     const pending=r.expeditionProgram.steps[0].status==='pending',ticket=r.expeditionProgram.execution.orders.length===1;

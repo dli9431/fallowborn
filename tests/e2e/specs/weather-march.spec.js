@@ -198,7 +198,7 @@ test('the host card names today’s weather while it slows the host or raises it
     const row = page.locator('#tab-prov [data-host-weather="e2e_host"]');
     await expect(row).toBeVisible();
     await expect(row.locator('span')).toHaveText('Weather today');
-    await expect(row.locator('b')).toHaveText('Rain in ' + names.goal + ': march +41%');
+    await expect(row.locator('b')).toHaveText('Rain in ' + names.goal + ': march speed -29%');
 
     // the weather turns while the card stays open
     async function turn(kind, day, standing) {
@@ -218,7 +218,7 @@ test('the host card names today’s weather while it slows the host or raises it
     const quiet = { pure:true, kept:true };
     // snow slows the march and raises the use where the host stands
     expect(await turn('fair', 'snow')).toEqual(quiet);
-    await expect(row.locator('b')).toHaveText('Snow in ' + names.goal + ': march +41%; Snow in ' +
+    await expect(row.locator('b')).toHaveText('Snow in ' + names.goal + ': march speed -29%; Snow in ' +
       names.home + ': supply use +8%');
     // frost makes the road better, so only the supply is named
     expect(await turn('fair', 'frost')).toEqual(quiet);
@@ -233,6 +233,64 @@ test('the host card names today’s weather while it slows the host or raises it
     // rain slows only a host on the road
     expect(await turn('fair', 'rain', true)).toEqual(quiet);
     await expect(row).toBeHidden();
+  });
+
+test('snow on the ground slows a march on the clear and frost days after it fell, and the texts say so',
+  async function ({ page }, testInfo) {
+    await stageMarch(page, testInfo);
+    const result = await page.evaluate(function () {
+      const X = window.e2eMarch, s = FB.state, kinds = FBDATA.dayWeatherKinds, out = {};
+      ['clear', 'frost'].forEach(function (kind) {
+        // all rain falls as snow, and between the falls it stays on the ground
+        const only = { rain:1 }; only[kind] = 1;
+        X.weather('fair', only);
+        [X.home, X.goal].forEach(function (id) {
+          FBDATA.climateZones[FB.climateZoneOf(id)].snowShare = [1, 1, 1, 1];
+        });
+        FB.weatherReset();
+        let day = 1;
+        for (; day <= 90; day++) {
+          s.date.day = day;
+          if (FB.dayWeatherAt(s, X.goal) === kind && FB.snowLiesAt(s, X.goal) === 'snow') break;
+        }
+        const factor = FB.weatherFactor(s, X.goal, 'marchMult');
+        const host = X.order(['e2e_host'])[0], clock = host.moveLeft;
+        const text = FB.armyWeatherText(s, host), sheet = FB.dayWeatherEffectsText(s, X.goal);
+        const alone = FB.dayWeatherKindEffectsText(s, kind);
+        FB.ui.showTab('prov');
+        FB.ui.selectProvince(X.goal);
+        const hint = document.querySelector('#tab-prov [data-weather-outlook-ground]');
+        const ground = hint ? hint.textContent : null;
+        const expected = FB.weatherExpectedAt(s, X.goal, s.date.year, s.date.season, 'marchMult');
+        X.day();
+        out[kind] = { day:day, factor:factor, own:kinds[kind].marchMult, snow:kinds.snow.marchMult,
+          clock:clock, left:host.moveLeft, text:text, sheet:sheet, alone:alone, ground:ground, expected:expected };
+      });
+      // without snow the outlook has nothing to add
+      X.weather('fair', { clear:1 });
+      FB.ui.refresh();
+      return { bare:FB.lyingWeatherText(s, X.goal), goal:FB.world.byId[X.goal].name, lying:kinds.snow.lying.marchMult, rows:out };
+    });
+    expect(result.lying).toBe(1.25);
+    Object.keys(result.rows).forEach(function (kind) {
+      const row = result.rows[kind];
+      expect(row.day, kind + ' with snow on the ground').toBeLessThanOrEqual(90);
+      expect(row.factor, kind).toBeCloseTo(row.own * 1.25, 9);
+      // slower than an ordinary day, better than a day of snowfall
+      expect(row.factor, kind).toBeGreaterThan(1);
+      expect(row.factor, kind).toBeLessThan(row.snow);
+      expect(row.left, kind).toBeCloseTo(Math.round((row.clock - 1 / row.factor) * 1000) / 1000, 9);
+      // the quote counts the snow on the ground among its usual days
+      expect(row.expected, kind).toBeGreaterThan((row.own + row.snow) / 2);
+      expect(row.ground, kind).toBe('Snow on the ground: march speed -20% on top, until more falls or it thaws.');
+    });
+    expect(result.bare).toBe('');
+    expect(result.rows.clear.text).toContain('Clear · Snow on the ground in ' + result.goal + ': march speed -14%');
+    expect(result.rows.clear.sheet).toBe('march speed -14%');
+    expect(result.rows.clear.alone).toBe('march speed +8%');
+    expect(result.rows.frost.text).toContain('Frost · Snow on the ground in ' + result.goal + ': march speed -11%');
+    expect(result.rows.frost.sheet).toBe('march speed -11%, supply use +30%');
+    expect(result.rows.frost.alone).toBe('march speed +11%, supply use +30%');
   });
 
 test('the host card shows the outlook where the host stands and in the next county on its road, and follows both',
@@ -302,7 +360,13 @@ test('the days left on a leg are whole, follow the season and take a delay, and 
         Object.keys(FBDATA.climateZones).forEach(function (zone) {
           for (let season = 0; season < 4; season++) {
             const value = FB.weatherExpectedFactor(kind, zone, season, 'marchMult');
-            if (!(Math.abs(value / wanted[kind] - 1) <= 0.05)) off.push([kind, zone, season, value]);
+            // without a zone no snow falls; snow on the ground only ever slows a march
+            const bare = FB.weatherExpectedFactor(kind, undefined, season, 'marchMult');
+            const share = (FBDATA.climateZones[zone].snowShare || [])[season] || 0;
+            const most = share === 0 ? 0.05 : share < 0.35 ? 0.06 : 0.15;
+            const ratio = value / wanted[kind] - 1;
+            if (!(ratio >= -0.05 && ratio <= most) || (share === 0 ? value !== bare : value < bare) ||
+                (share >= 0.35 && value <= bare)) off.push([kind, zone, season, value, bare]);
           }
         });
       });

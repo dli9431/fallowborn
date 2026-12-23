@@ -348,7 +348,8 @@ for (const native of [false,true]) test((native ? 'native' : 'ordinary JSON')+
     step:3,status:'completed',restore:true});
   const departure=await page.evaluate(function () {
     // Without weather of the day on the road the journey takes exactly its quoted days.
-    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {delete FBDATA.dayWeatherKinds[id].marchMult;});FB.weatherReset();
+    Object.keys(FBDATA.dayWeatherKinds).forEach(function (id) {delete FBDATA.dayWeatherKinds[id].marchMult;});
+    delete FBDATA.dayWeatherKinds.snow.lying.marchMult;FB.weatherReset();
     L.access();const s=FB.state,M=FB.mobile,r=M.row(s,L.rid),at=M.migration(s,L.rid).at;
     L.act('stay_ground');
     const stayPending=s.stories[L.agenda].step===3 && s.stories[L.profile].goals.move.status==='pending';
