@@ -1,5 +1,5 @@
 {
-  "total": 5516,
+  "total": 5517,
   "categories": {
     "builtin_content_binding": 133,
     "builtin_event": 222,
@@ -8,7 +8,7 @@
     "effect_ledger": 89,
     "legacy_default": 57,
     "presentation_token": 114,
-    "protocol_enum": 2168,
+    "protocol_enum": 2169,
     "saved_identity": 56,
     "schema_token_collision": 1523,
     "system_capability": 282,
