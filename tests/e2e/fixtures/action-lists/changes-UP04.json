@@ -84,6 +84,9 @@
     "start:1096:alexios_1096": { "deeds": {
       "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" }
     } },
+    "start:1096:bohemond_1096": { "deeds": {
+      "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "Every neighboring sovereign who ranks above you is at war.", "section": "war", "typeSection": "ruler" }
+    } },
     "start:1096:godfrey_1096": { "deeds": {
       "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "Your realm is at war. Swear fealty once there is peace.", "section": "war", "typeSection": "ruler" }
     } },
