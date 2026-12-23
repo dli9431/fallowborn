@@ -129,14 +129,18 @@ function installHelpers() {
   FB.game.setPaused(true);
 }
 
-async function open(page, testInfo, worker) {
+/* The caps below are set to the byte, so the weather signs stand still: a loop
+   made after the bytes were counted would take room of its own. moving: the
+   signs move as in play. */
+async function open(page, testInfo, worker, moving) {
   await openTitle(page, testInfo);
   await startDeterministicGame(page);
   await page.evaluate(installHelpers);
-  await page.evaluate(function (on) {
-    FB.mapTiles.configure({ worker:on });
+  await page.evaluate(function (how) {
+    FB.mapIcons.setMotionOn(how.moving);
+    FB.mapTiles.configure({ worker:how.worker });
     FB.mapTiles.setDetail('full');
-  }, worker);
+  }, { worker:worker, moving:!!moving });
 }
 
 const FULL = { full:true, reason:null, idle:true, missing:0, withinCap:true, counted:true };
@@ -403,7 +407,7 @@ test.describe('a changed pixel ratio on a phone', function () {
   test.use({ viewport:{ width:390, height:844 }, deviceScaleFactor:2, hasTouch:true });
 
   test('keeps its tiles above the phone density cap and repaints them below it', async function ({ page }, testInfo) {
-    await open(page, testInfo, true);
+    await open(page, testInfo, true, true);
     const result = await page.evaluate(async function () {
       const M = FB.map, T = FB.mapTiles, H = window.limitProbe, out = { kept:[] };
       // at this zoom every ratio below draws the same level
@@ -454,7 +458,7 @@ test.describe('moving weather signs on a dense phone', function () {
   test.use({ viewport:{ width:390, height:844 }, deviceScaleFactor:3, hasTouch:true });
 
   test('take only the memory that leaves the map as sharp, and make way for it', async function ({ page }, testInfo) {
-    await open(page, testInfo, true);
+    await open(page, testInfo, true, true);
     const result = await page.evaluate(async function () {
       const M = FB.map, T = FB.mapTiles, I = FB.mapIcons, H = window.limitProbe, out = {};
       const z = 5, pr = FB.world.byId[FB.state.player.provinceId], clock = Date.now;

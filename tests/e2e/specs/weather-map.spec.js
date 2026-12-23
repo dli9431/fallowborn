@@ -365,8 +365,17 @@ describeSharedPage('weather on the map', sharedBoot, function () {
         out.weatherView = shown();
         FB.ui.setMapMode('realm'); O.finish(); M.render();
         out.back = shown();
-        // with everything finished, a layer that is up draws no frame of the map
-        for (let i = 0; i < 200 && (M._raf || O.pending() || !FB.mapTiles.idle() || M.groundPending()); i++) await frame();
+        /* with everything finished, a layer that is up draws no frame of the map;
+           a view that came to rest asks for its last frame within 200 ms */
+        const t0 = performance.now();
+        let drawn = M.frameCount, since = t0;
+        while (performance.now() - since < 500 && performance.now() - t0 < 10000) {
+          await frame();
+          if (M.frameCount !== drawn || M._raf || O.pending() || !FB.mapTiles.idle() || M.groundPending()) {
+            drawn = M.frameCount;
+            since = performance.now();
+          }
+        }
         const frames = M.frameCount;
         for (let i = 0; i < 5; i++) await frame();
         out.frames = M.frameCount - frames;
