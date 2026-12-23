@@ -33,7 +33,8 @@
     label:{ ink:'#120a05', halo:'#f3e8cb', haloAlpha:0.78, wasteInk:'#46362a' },
     /* ruled line under the name of a county seat */
     seat:{ line:'#8d2f25', alpha:0.85 },
-    /* the player's home flag */
+    /* the player's home flag; the double border of the home county takes its
+       cloth and pole colors */
     home:{ cloth:'#f0c04a', pole:'#2c1d12', edge:'#e8d6ac' }
   };
 

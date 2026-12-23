@@ -515,7 +515,8 @@ The map Home control zooms Counts and lower ranks to settlement detail. Counts
 center on their home county; lower ranks center on their exact home settlement,
 falling back to the county at the same detail level if its anchor is unavailable.
 An already closer zoom is preserved. Keyboard and Land-panel Home share this rule;
-Dukes and higher ranks retain the wider county view.
+Dukes and higher ranks retain the wider county view. Home also shows the home
+county's double border (provinces.md) and leaves the selection as it was.
 
 Market legend labels wrap inside their grid cells when the center map column is
 narrow; symbols and labels remain distinct without shrinking the shared text size.

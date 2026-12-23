@@ -188,6 +188,7 @@ window.FB = window.FB || {};
     viewX: 0, viewY: 0, zoom: 1, minZoom: 0.5, maxZoom: 80,
     ownerOf: null, colorOf: null, colorOpacityOf: null,
     selected: null, playerProv: null, capitals: [], capitalSet: {},
+    homeMarked: false, // Center on home was used: the home border shows until the next choice on the map
     focusMembers: null, focusGroupActive: false,
     enemyMembers: null, enemyOutline: null, enemyOutlineSmooth: null,
     groupOutline: null, selectedOutline: null,
@@ -306,6 +307,7 @@ window.FB = window.FB || {};
     if (FB.mapTiles) FB.mapTiles.reset();
     M.selected = null;
     M.playerProv = null;
+    M.homeMarked = false;
     M.capitals = [];
     M.ownerOf = null;
     M.colorOf = null;
@@ -397,6 +399,7 @@ window.FB = window.FB || {};
     }
     const player = s.player;
     const pid = player.provinceId;
+    M.homeMarked = true;
     if (!FB.station.holdsCounty(player, s)) {
       const slot = typeof player.homeSettlement === 'number'
         ? player.homeSettlement : 0;
@@ -2341,7 +2344,30 @@ window.FB = window.FB || {};
     if (M.enemyMembers && !M[enemy]) M[enemy] = trace(M.enemyMembers, enemyMember);
   }
 
+  /* ---------- the home border ----------
+     The player's home county has its own border, a double line in the colors
+     of the home flag, while it is selected and after Center on home. The
+     latter lasts until another county is selected or the map is tapped; a
+     refresh that selects the same county again keeps it. */
+  M.homeBorderShown = function () {
+    return !!M.playerProv && (M.homeMarked || M.selected === M.playerProv);
+  };
+  // ctx is in world units; thinner on the far map, where a county is only a few pixels wide
+  function drawHomeBorder(ctx, smooth, shifted) {
+    const pr = M.homeBorderShown() ? FB.world.byId[M.playerProv] : null;
+    const path = !pr ? null : shifted ? provinceDrawn(pr, 'shape')
+      : smooth ? provinceSmoothOutline(pr) : provincePixelOutline(pr.id);
+    if (!path) return;
+    const look = mapLook.current(), scale = FB.clamp(M.zoom / M.dpr / 2, 0.5, 1);
+    strokeFocusPath(ctx, path, look.homeCloth, 6 * scale, M.zoom, look.homePole);
+    // the dark line down the middle makes it two lines
+    ctx.strokeStyle = look.homePole;
+    ctx.lineWidth = 1.8 * scale * M.dpr / M.zoom;
+    ctx.stroke(path);
+  }
+
   M.selectProvince = function (provId, highlightColor) {
+    if (provId !== M.selected) M.homeMarked = false;
     M.selected = provId;
     M.highlightColor = (typeof highlightColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(highlightColor))
       ? highlightColor.toLowerCase() : null;
@@ -2393,6 +2419,7 @@ window.FB = window.FB || {};
     if (enemies && enemies.indexOf(true) < 0) enemies = null;
     const same = !!members && M.selected === provId && M.focusGroupActive === active &&
       sameMembers(members, M.focusMembers) && sameMembers(enemies, M.enemyMembers);
+    if (provId !== M.selected) M.homeMarked = false;
     M.selected = provId;
     if (!same) {
       M.focusMembers = members;
@@ -2777,6 +2804,14 @@ window.FB = window.FB || {};
         lighterFocusColor(focusColor), 2, M.zoom);
       ctx.restore();
     }
+    // above the selection's lines, and also with nothing selected
+    if (M.homeBorderShown()) {
+      ctx.save();
+      ctx.scale(z, z);
+      ctx.translate(-sx, -sy);
+      drawHomeBorder(ctx, flatA > 0, shifted);
+      ctx.restore();
+    }
 
     drawDejureBorders(ctx, sx, sy, z);
 
@@ -2971,6 +3006,7 @@ window.FB = window.FB || {};
       const site = hitSite(p[0], p[1], e.pointerType);
       // markers on the grid are placed through the same shift
       const g = M.markShift ? M.gridPoint(wx, wy) : [wx, wy];
+      if (M.homeMarked) { M.homeMarked = false; M.request(); }
       if (M.onTap) M.onTap(pr, g[0], g[1], site);
     }
   }

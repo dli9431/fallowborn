@@ -2636,7 +2636,8 @@ levels of speckle and `cell` 1, 2, 4, 8 or 16 image pixels per speckle cell), `i
 color each line keeps, lower is stronger; sovereign must not exceed realm, and realm must
 not exceed demesne), `label` (`ink`, `halo`, `haloAlpha` 0.3-1 and `wasteInk` for
 wasteland names), `seat` (`line` and `alpha`, the red ruled line under a county seat's
-name) and `home` (`cloth`, `pole` and `edge` of the home flag).
+name) and `home` (`cloth`, `pole` and `edge` of the home flag; the double border of the
+home county is drawn in `cloth` with `pole` around and between its two lines).
 
 The merged table must pass `FB.mapLook.catalogFaults`, and a mod that fails it is rejected
 whole: every section is complete and in range, the label `ink` has a contrast ratio of at
