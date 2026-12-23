@@ -514,13 +514,12 @@ not included in either deployment artifact.
 
 ## Running the tests
 
-Tests run in GitHub Actions (see [Continuous integration](#continuous-integration)) or when the
-owner starts them locally. AI coding agents add or update relevant tests but never execute the
-harness on the local machine, install its dependencies or browsers, or start its server. They may
-trigger the CI workflows and read their results. Agents report which tests changed and whether
-and where they ran.
+Tests run in GitHub Actions (see [Continuous integration](#continuous-integration)) or when a
+person starts them locally. AI coding agents add or update relevant tests, trigger the CI
+workflows and read their results; they install or run the harness locally only when asked. Agents
+report which tests changed and whether and where they ran.
 
-For an owner-initiated manual run from `tests/e2e/`:
+For a manual local run from `tests/e2e/`:
 
 ```sh
 # Fast syntax check for shipped and test JavaScript
@@ -747,8 +746,7 @@ has the same test-authoring requirement:
    technology-impact decision under the repository policy and in the owning design doc.
 3. Add or update automated tests that exercise the expected behavior and would catch its
    regression. Keep those tests in the same commit or branch as the implementation.
-4. Do not run any focused test, syntax gate, browser matrix, runtime verifier, or manual browser
-   check locally. Do not install Playwright dependencies or browsers.
+4. Run the focused tests, syntax gate and browser matrix in GitHub Actions.
 5. In the handoff, list the test files added or updated and state whether and where they ran.
 
 Pushes to `main`, `dev`, and `476` run the changed tests in GitHub Actions. The owner decides when
