@@ -303,10 +303,12 @@ test('711 Hindu review adds only two vacant lay groups and preserves every sourc
       const review = FB.bookmark('711','hindu_service_v2_governments_v2');
       const ids = ['debal_temple_service_711','brahmanabad_ritual_support_711'];
       const profiles = ids.map(function (id) { return FBDATA.religiousInstitutionProfiles[review.localInstitutions[id].profileId]; });
+      // The selected rollout alone takes the names of data/realm_names_starts.js.
+      function unnamed(realms) { return realms.map(function (r) { return Object.assign({},r,{name:null}); }); }
       return {selected:FBDATA.bookmarks['711'].revision,
-        unchanged:['provinces','realms','religiousHeads'].every(function (key) {
+        unchanged:['provinces','religiousHeads'].every(function (key) {
           return JSON.stringify(review[key]) === JSON.stringify(source[key]);
-        }),prior:Object.keys(institutions).every(function (id) {
+        }) && JSON.stringify(unnamed(review.realms)) === JSON.stringify(unnamed(source.realms)),prior:Object.keys(institutions).every(function (id) {
           return JSON.stringify(review.localInstitutions[id]) === JSON.stringify(institutions[id]);
         }),newIds:Object.keys(review.localInstitutions).filter(function (id) { return !institutions[id]; }).sort(),
         sites:ids.map(function (id) { return review.localInstitutions[id].site; }),

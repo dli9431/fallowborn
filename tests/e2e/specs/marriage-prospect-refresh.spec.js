@@ -406,6 +406,8 @@ test('Seek a match draws only live culture-faith pairs and raises mixed proposal
       return {
         ids:candidates.map(function (candidate) { return candidate.id; }),
         expected:ids,
+        // The county bears the name its ruling culture uses (data/place_names.js).
+        county:FB.world.byId.dublin.name,
         peerName:candidates[1].name,
         searchProvinces:candidates.map(function (candidate) {
           return candidate.suitorProvinceId;
@@ -424,7 +426,7 @@ test('Seek a match draws only live culture-faith pairs and raises mixed proposal
     expect(reopened.courtshipVisit.daysToThreshold).toBeGreaterThan(
       reopened.friendVisit.daysToThreshold);
     await expect(page.getByText(
-      'These prospects reflect the communities currently living in Dublin.',
+      'These prospects reflect the communities currently living in ' + reopened.county + '.',
       { exact:true }
     )).toBeVisible();
     await expect(page.locator('[data-suitor-card]').nth(0)

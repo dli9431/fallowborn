@@ -308,20 +308,22 @@ test('a JSON mod faith and holy site ambition completes for the player with its 
       return { counties:counties.length, lineage:FB.faithLineage('rabbanite', s),
         hidden:hidden, christian:unmet(christian), away:unmet(away), ready:status.ready,
         unmet:unmet(status), rewards:status.rewards,
+        // The county bears the name its ruling culture uses (data/place_names.js).
+        county:FB.world.byId.jerusalem.name,
         known:FB.hasTech(s, 'windmill', 'player') };
     });
     expect(before.counties).toBeGreaterThanOrEqual(2);
     expect(before.lineage).toContain('jewish');
     expect(before.hidden).toBe(false);
     expect(before.christian).toContain('Ruler of faith: ' + 'Judaism');
-    expect(before.away).toContain('Control the holy site in Jerusalem');
+    expect(before.away).toContain('Control the holy site in ' + before.county);
     expect(before.unmet).toEqual([]);
     expect(before.ready).toBe(true);
     expect(before.known).toBe(false);
-    expect(before.rewards).toEqual(['Pilgrim Peace in Jerusalem', 'Recognition as Civic acceptance',
+    expect(before.rewards).toEqual(['Pilgrim Peace in ' + before.county, 'Recognition as Civic acceptance',
       'Knowledge of Wind-Powered Milling']);
     const card = page.locator('[data-ambition-card="ct04_judah"]');
-    await expect(card.locator('.ambition-requirements')).toContainText('Also grants Pilgrim Peace in Jerusalem');
+    await expect(card.locator('.ambition-requirements')).toContainText('Also grants Pilgrim Peace in ' + before.county);
     await card.locator('[data-ambition-complete]').click();
     await expect(page.locator('#ambition-continue')).toBeVisible();
     const after = await page.evaluate(function () {

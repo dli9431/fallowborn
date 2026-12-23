@@ -175,6 +175,8 @@ function startCode(input) {
    after its focus list. A staged child is ten years old. */
 function liveDeeds(stage) {
   const s = FB.state, p = s.player;
+  // Lists are recorded without a forecast: its deeds follow seeded weather (weather-actions.spec.js).
+  FB.weatherForecast = function () { return null; };
   if (stage === 'child') s.chars[p.charId].born = s.date.year - 10;
   function text(value) {
     return value === undefined || value === null || value === true || value === false ? '' : String(value);

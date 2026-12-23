@@ -754,7 +754,7 @@ const FORK_REVERTS = {
       '    tickTargetChar = null;\n',
       ''],
     { cut:['    tickTargetRealm = state.modifiers.realm || null;\n',
-      '      }\n' +
+      '      tickNextExpiry = Math.min(tickNextExpiry, rememberStore(state, name));\n' +
       '    }\n'] },
     [' &&\n' +
       '      tickTargetRealm === (mods && mods.realm || null) &&\n' +
@@ -790,11 +790,11 @@ const FORK_REVERTS = {
     ['    // Conditional records attach and detach before the day\'s expiries.\n' +
       '    if (FB.conditionalModifierDay && state && state.date) FB.conditionalModifierDay(state);\n',
       ''],
-    ['          // A conditional record expiring in someone else\'s county is quiet.\n' +
-      '          const quiet = !!list[i].sourceCondition && FB.modifierCounties(state).indexOf(pid) < 0;\n',
+    ['            // A conditional record expiring in someone else\'s county is quiet.\n' +
+      '            const quiet = !!list[i].sourceCondition && FB.modifierCounties(state).indexOf(pid) < 0;\n',
       ''],
-    ['          if (!quiet) notice(state, id, \'county\', pid, false);\n',
-      '          notice(state, id, \'county\', pid, false);\n'],
+    ['            if (!quiet) notice(state, id, \'county\', pid, false);\n',
+      '            notice(state, id, \'county\', pid, false);\n'],
     ['    if (expireTargetRecords(state)) changed = true;\n',
       '']
   ],

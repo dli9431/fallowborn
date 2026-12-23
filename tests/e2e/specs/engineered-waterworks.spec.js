@@ -6,6 +6,7 @@ const {openGame} = require('../support/game/navigation');
 const {openGameWithMods} = require('../support/game/stored-mod');
 const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
+const {calmWeather} = require('../support/game/calm-weather');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples={supplied:require('../fixtures/authoring/engineered-waterworks-supplied.json'),
   rain:require('../fixtures/authoring/engineered-waterworks-rain.json')};
@@ -16,7 +17,7 @@ dependsOnRuntime(__filename,['data/buildings_boathouses.js','data/buildings_seas
   'data/buildings_waterworks.js','data/buildings_early_worship.js','data/buildings_fish_drying.js','data/technology_early_refinements.js','data/technology_foundations.js',
   'data/technology_learning.js','data/technology_civic_military.js','data/technology_maritime.js','data/technology_wind.js','data/technology_transmission.js',
   'data/building_operations.js','data/site_resources.js','data/bookmarks.js','data/cultures.js','data/eras.js',
-  'js/technology.js','js/building_operations.js','js/site_resources.js','js/building_profiles.js','js/building_institutions.js',
+  'data/climate.js','js/climate.js','js/weather.js','js/technology.js','js/building_operations.js','js/site_resources.js','js/building_profiles.js','js/building_institutions.js',
   'js/world.js','js/actions.js','js/population.js','js/settlement.js','js/lordships.js','js/treasury.js',
   'js/wars.js','js/armies.js','js/mods.js','js/bookmark_composition.js','js/save.js','js/save_v4.js','js/ui_modals.js']);
 
@@ -31,6 +32,7 @@ async function start(page,info,name,custom,modsScreen){
   const key=name==='supplied'?'river':'upland';
   await page.waitForFunction(function(key){return window.FB&&FB.game&&FB.game.bootReady&&FBDATA.bookmarks['resource_'+key];},key);
   await beginBookmarkFromTitle(page,'resource_'+key,'resource_'+key+'_household');
+  await calmWeather(page);
   await installRestoreFacts(page);
 }
 async function build(page){

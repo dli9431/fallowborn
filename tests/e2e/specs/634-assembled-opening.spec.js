@@ -67,7 +67,11 @@ test('complete opening consumes each court once and preserves the retained ident
       counts:[b.provinces.length,b.provinces.filter(function (p) { return !p.wasteland; }).length,
         b.realms.length,Object.keys(b.duchies).length,Object.keys(b.kingdoms).length,Object.keys(b.empires).length],
       courts:rows.length===122 && new Set(rows.map(function (r) { return r.id; })).size===122 &&
-        rows.every(function (r) { return same(r,b.realms.find(function (x) { return x.id===r.id; })); }),
+        // data/realm_names_starts.js renames some realms after their courts are composed.
+        rows.every(function (r) {
+          const live=b.realms.find(function (x) { return x.id===r.id; });
+          return !!live && same(Object.assign({},r,{name:live.name}),live);
+        }),
       landscape:same(b.provinces,old.provinces) && ['duchies','kingdoms','empires','climate','straits','crossingClasses','systems'].every(function (k) { return same(b[k],old[k]); }),
       layouts:b.provinces.every(function (p) { return p.wasteland || (FBDATA.settlementLayouts['634_opening'][p.id] || []).length>0; }),
       earlierEmpty:FB.bookmarkRevisions('634').filter(function (r) { return r.revision!=='core_courts_v4'; }).every(function (r) {

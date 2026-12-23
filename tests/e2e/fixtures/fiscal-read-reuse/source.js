@@ -37,8 +37,8 @@ function source(file, text, reference) {
     else {
       replace('realms:Object.keys(root).filter(function (key) { return !!(root[key] && root[key].mobile); })',
         'realms:Object.keys(root).filter(function (key) { if (window.fiscalReadCounts) window.fiscalReadCounts.slots++; return !!(root[key] && root[key].mobile); })');
-      replace('      var realmId = known[n];',
-        '      var realmId = known[n]; if (window.fiscalReadCounts) window.fiscalReadCounts.slots++;');
+      replace('      var realmId = known[n], row = root[realmId] && root[realmId].mobile;',
+        '      var realmId = known[n], row = root[realmId] && root[realmId].mobile; if (window.fiscalReadCounts) window.fiscalReadCounts.slots++;');
       replace('      rid = ids.filter(function (id) {',
         '      rid = ids.filter(function (id) { if (window.fiscalReadCounts) window.fiscalReadCounts.slots++;');
       replace('        var id = ids[i];',

@@ -14,9 +14,13 @@ dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'data/markets.js',
   'data/bookmark_476_wider_identities.js',
   'js/tournaments.js',
-  'js/agency.js'
+  'js/agency.js',
+  'data/climate.js',
+  'js/climate.js',
+  'js/weather.js'
 ]));
 const { test, expect } = require('../support/fixture');
+const { calmWeather } = require('../support/game/calm-weather');
 const { beginBookmark } = require('../support/game/bookmark-acceptance');
 const { FRESH_JOURNEYS, startPreparedParityGame } = require('../support/game/parity');
 const { openGame } = require('../support/game/navigation');
@@ -147,6 +151,8 @@ function hostEveryProgramme(ids) {
 Object.keys(DATES).forEach(function (bookmark) {
   test(bookmark + ' offers its South programmes and runs each on a seeded host', async function ({ page }, testInfo) {
     await beginBookmark(page, testInfo, bookmark);
+    // Drought and storms close a season to games; every venue here needs a date.
+    await calmWeather(page);
     const result = await page.evaluate(hostEveryProgramme, SOUTH.programmes);
     await testInfo.attach(bookmark + '-south-editions', {
       body:JSON.stringify(result, null, 2), contentType:'application/json'
