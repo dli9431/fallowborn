@@ -89,9 +89,17 @@ test('a magnate court names its seats, and a dismissal names the person and no p
   await expect(dismissal).toHaveCount(1);
   await expect(dismissal).toContainText('End jurisdiction and future pay.');
   const before = await page.evaluate(function () { return JSON.stringify(FB.state); });
+  // The officers of a public court are named people of this seed.
+  const officers = await page.evaluate(function () {
+    const s = FB.state;
+    return s.authority.appointments.filter(function (row) { return row.status === 'active' && row.holder.kind === 'character'; })
+      .map(function (row) { return 'Dismiss ' + s.chars[row.holder.id].name; });
+  });
   await dismissal.click();
   const confirm = page.locator('#public-confirm');
-  await expect(confirm).toHaveText(/^Dismiss KavadEnd jurisdiction and future pay\./);
+  await expect(confirm).toHaveText(/^Dismiss .+End jurisdiction and future pay\./);
+  const asked = (await confirm.textContent()).split('End jurisdiction')[0];
+  expect(officers).toContain(asked);
   await expect(body.locator('.kv').filter({ hasText:'Payment' })).toContainText('None');
   await expect(body.locator('canvas.pface')).toHaveCount(1);
   await page.keyboard.press('Escape');

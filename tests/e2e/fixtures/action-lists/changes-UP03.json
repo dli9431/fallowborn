@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "card": "UP03",
+  "lists": {
+    "start:1204:constantinople_household_1204": { "deeds": { "abbeys": null } },
+    "start:1204:laskaris_1204": { "deeds": { "abbeys": null, "papacy": null } },
+    "start:1204:muhammad_1204": { "deeds": { "abbeys": null, "papacy": null } },
+    "start:1204:qipchaq_leader_1204": { "deeds": { "abbeys": null } },
+    "start:1204:siwa_delegate_1204": { "deeds": { "abbeys": null } }
+  }
+}

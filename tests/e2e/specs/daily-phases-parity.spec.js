@@ -33,19 +33,21 @@ dependsOnFixtureGuard(__filename);
 // output and ease mounted men's supply use, so a change to their table or effects
 // moves the season and year hashes and bytes and, through prices and hosts, can move
 // RNG. Their introduction moved only those four records' stocks and prices.
+// The first Chronicle line has its own message for a house named after a place ("the
+// House of London"); its key and parameters are saved twice, which adds two bytes.
 // Since 0df5e71f every creation step draws on its own stream, which moved every
 // value below once; a step that draws more or less now moves only its own part.
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:3090597222, uid:21,
-      refreshes:2, autosaves:0, stateBytes:1983423, sha256:'25bb40a657d002d8150b9b7264f9aca9b10919b1f62952efd757c0093f31655f',
-      sortedSha256:'4be9c96a3bd095eebbb8d07336d25ea6793b9f3fb271b440c847890c1efb151d' },
+      refreshes:2, autosaves:0, stateBytes:1983425, sha256:'ef4ea5af25ae0b6b6edaca09baa0291e5ee9dcbad7a2faeccbfb2ea14e37b512',
+      sortedSha256:'336584110628e65efc838f700e74b12e99abdc40e8fdf050be52a33ad420c7ab' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1754493679, uid:93,
-      refreshes:4, autosaves:1, stateBytes:2140899, sha256:'44e50d8eccbffd519fb1fc36dc6e2c0e93fea58c12059000a2c5a337c3842e78',
-      sortedSha256:'22f2483a888e8f527d076f8b930811e3ed4ae20007b4da140c98da67f175903d' },
+      refreshes:4, autosaves:1, stateBytes:2140901, sha256:'9b0e320de87f5eac9ad08c8da4014dbbc0eef2a4cd327ca2d2132c0f6da800fb',
+      sortedSha256:'71b9334b380bf98470fc86df9dfeb67c367e72e443e0d04a65dec1c81dad8594' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:1789631061, uid:133,
-      refreshes:8, autosaves:2, stateBytes:2567908, sha256:'6a4f57f2578be3adbdcf17e68b05ab8f7fdf06d87fddb831aa1b6518c2482d84',
-      sortedSha256:'e849131016572d2e513ed6089642629c997fa23d050faebec21c0487e0c527bd' }
+      refreshes:8, autosaves:2, stateBytes:2567910, sha256:'534cb1312d328dfdb105da567079824d9b12dfc411a3f3c5fe9b5c4c1e5b6a85',
+      sortedSha256:'ec7282e259cc96f33bf59f6f73aa2e9a011f73208a4a6c537088cdaaecb2b9de' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:755475159, uid:38,
