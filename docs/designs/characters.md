@@ -1195,7 +1195,9 @@ Presentation: the details of every Deed and focus whose `visibility` asks about
 js/ui_panels.js), also while the action is unavailable. It is read from the household's
 rise path: the culture, and the faith where the path asks for one, the next step that
 followers can open with the smallest number needed, and whether an heir keeps the rank
-only with enough followers. A mod's path and its actions get the line without extra data.
+only with enough followers. A player whose role hides the household climb
+(`FB.risePaths.climbShown`) is not promised a next step. A mod's path and its actions get
+the line without extra data.
 
 A sovereign king with the royal_warband power keeps the same saved record under a
 king's terms (js/government_warband.js): a size from the realm's counties, a cost in
