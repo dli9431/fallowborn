@@ -446,7 +446,7 @@ Site institution API
 
 FBDATA.localInstitutions definitions contain city (proper place name), kind (council, senate, see or patriarchate), provinceId, physical site, religion and culture. Episcopal definitions add officeId and optional historicalName or vacant. Off-map sees use null provinceId and site. The catalogue is gated by civic_institutions or episcopal_sees and does not add territorial realm nodes.
 
-FB.localInstitutionList returns detached records. FB.localInstitutionQuote(state, id, actorRef, action, terms) accepts petition, bargain, ratify and refuse. Terms contain provision, protection, courts, tolerance and taxRelief booleans and an optional contractId. FB.localInstitutionApply revalidates its stamped quote. FB.localInstitutionSettle uses these same stages for AI and story clients. FB.localInstitutionConsent reads live institutional consent. FB.localInstitutionMediationQuote and FB.localInstitutionMediate review and record episcopal support in an explicit county. FB.localInstitutionRights writes the civic delegate's existing county-scoped Peace and Consent rights separately from ownership. See docs/designs/council.md for voting, fees and effects.
+FB.localInstitutionList returns detached records for the whole campaign. FB.playerCityInstitutions and FB.playerChurchInstitutions return the ones the player deals with, in their own realm. FB.localInstitutionQuote(state, id, actorRef, action, terms) accepts petition, bargain, ratify and refuse. Terms contain provision, protection, courts, tolerance and taxRelief booleans and an optional contractId. FB.localInstitutionApply revalidates its stamped quote. FB.localInstitutionSettle uses these same stages for AI and story clients. FB.localInstitutionConsent reads live institutional consent. FB.localInstitutionMediationQuote and FB.localInstitutionMediate review and record episcopal support in an explicit county. FB.localInstitutionRights writes the civic delegate's existing county-scoped Peace and Consent rights separately from ownership. See docs/designs/council.md for voting, fees and effects.
 
 ## County progression API and save additions
 
@@ -1543,7 +1543,7 @@ and at least one of these fields:
 | heldCaptive | boolean; true while the player is held captive in an intrigue |
 | governanceEligible | boolean; true while the player is a landed ruler with a governance review |
 | estatesSeat | boolean; true while the player sits in the liege's Estates and the estates system is enabled |
-| cityInstitutions | boolean; true while a city council or senate is present where the player stands |
+| cityInstitutions | boolean; true while the player's own realm has a city council or senate to deal with |
 | localKingship | boolean; true while the local realm is chosen by kin and recognition rather than by a crown procedure |
 | electiveSelection | boolean; true while the local realm is chosen by an elective crown procedure |
 | electiveConversion | boolean; true while the player's own realm is not an elective crown and could adopt one |

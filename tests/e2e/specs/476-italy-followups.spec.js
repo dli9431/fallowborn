@@ -107,8 +107,12 @@ test('historical bishops and a non-episcopal congregation use separate living id
     FB.localInstitutionList(s,'church'); FB.stories.cards(s);
     const readsPure=pure===JSON.stringify([s.localInstitutions,s.chars]) && rng===FB.getRngState();
     s.chars[s.player.charId].religion=rep.religion;
+    // The sheet lists the seats of the realm the household lives in.
+    const home=s.player.provinceId;
+    s.player.provinceId='wien';
     FB.ui.showLocalInstitutions('church');
     const mediationUi=!!document.querySelector('[data-local-review="favianis_congregation"][data-local-action="mediate"]');
+    s.player.provinceId=home;
     rep.dead=true;
     const lost=FB.political.legitimacy(s,{kind:'realm',id:'rugi_476'},{kind:'county',id:'wien'},'church_support').length===0;
     s.turn=90; FB.localInstitutionsSeason(s);

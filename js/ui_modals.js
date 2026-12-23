@@ -1123,8 +1123,8 @@ window.FB = window.FB || {};
   UI.showLocalInstitutions = function (kind, view) {
     const s = FB.state;
     if (!s) return;
-    const institutions = kind === 'church' ? FB.playerChurchInstitutions(s) : FB.localInstitutionList(s, kind);
-    if (kind === 'church' && !institutions.length) { UI.closeModal(); return; }
+    const institutions = kind === 'church' ? FB.playerChurchInstitutions(s) : FB.playerCityInstitutions(s);
+    if (!institutions.length) { UI.closeModal(); return; }
     FB.game.setPaused(true);
     const subject = localInstitutionSubject(s), key = subject.kind + ':' + subject.id;
     let h = '<div data-local-institution-list data-modal-scroll>';
@@ -1174,7 +1174,7 @@ window.FB = window.FB || {};
     h += '</div>';
     UI.openModal(kind === 'church' ? FB.T('Bishoprics, patriarchates and congregations') : FB.T('Councils and senates'), h,
       { modalClass:'fullsheet-modal',
-        titleDetailsHtml:'<p>' + FB.esc(FB.T('Cities and congregations have independent standing and consent. A local household may petition its seat; a ruler bargains with the seats it controls. Off-map patriarchs offer mediation without territory.')) + '</p>' });
+        titleDetailsHtml:'<p>' + FB.esc(FB.T('This list covers your own realm. Cities and congregations have independent standing and consent. A local household may petition its seat; a ruler bargains with the seats it controls. Off-map patriarchs offer mediation without territory.')) + '</p>' });
     const list = $('gm-body').querySelector('[data-local-institution-list]');
     if (view) {
       Object.keys(view.terms).forEach(function (id) {

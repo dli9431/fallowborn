@@ -21,7 +21,8 @@ for (const phone of [false, true]) {
         code:'CHURCHFAITH-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' });
       for (const actionType of [false, true]) {
         for (const faith of ['homoian', 'nicene', 'miaphysite', 'zoroastrian', 'germanic_pagan']) {
-          const eligible = ['homoian', 'nicene', 'miaphysite'].includes(faith);
+          // Miaphysite sees exist in this campaign, but none in the realm that holds Ravenna.
+          const eligible = ['homoian', 'nicene'].includes(faith);
           const result = await page.evaluate(function (input) {
             const s = FB.state;
             s.chars[s.player.charId].religion = input.faith;
@@ -34,7 +35,8 @@ for (const phone of [false, true]) {
             const expected = Object.keys(defs).filter(function (id) {
               const def = defs[id];
               return s.localInstitutions[id] && def.religion === input.faith &&
-                (def.officeId || def.kind === 'congregation');
+                (def.officeId || def.kind === 'congregation') &&
+                (!def.provinceId || s.owner[def.provinceId] === s.owner.ravenna);
             }).sort();
             // Lists are detached reads even when the caller edits the returned rows.
             if (personal.length) personal[0].record.demands.length = 0;
@@ -45,6 +47,9 @@ for (const phone of [false, true]) {
               ownCongregation:all.some(function (item) {
                 return item.def.kind === 'congregation' && item.def.religion === input.faith;
               }),
+              ownOffice:all.some(function (item) {
+                return !!item.def.officeId && item.def.religion === input.faith;
+              }),
               foreignRetained:all.some(function (item) { return item.def.religion !== input.faith; }) };
           }, { faith:faith, actionType:actionType });
           expect(result.shown, faith).toBe(eligible);
@@ -54,6 +59,7 @@ for (const phone of [false, true]) {
           const deed = page.locator('#tab-actions [data-action-id="church_dealings"]');
           if (!eligible) {
             if (faith === 'zoroastrian') expect(result.ownCongregation).toBe(true);
+            if (faith === 'miaphysite') expect(result.ownOffice).toBe(true);
             await expect(deed).toHaveCount(0);
             await page.evaluate(function () {
               FB.runInstant(FB.state, 'church_dealings');
@@ -73,11 +79,9 @@ for (const phone of [false, true]) {
             await expect(page.locator('[data-local-institution="ravenna_see"]')).toHaveCount(0);
           }
           if (faith === 'nicene') {
-            const vacant = page.locator('[data-local-institution="carthage_see"]');
-            await expect(vacant).toContainText('Vacant');
-            await expect(vacant.locator('[data-local-action="mediate"]')).toBeDisabled();
-            await expect(page.locator('[data-local-institution="carthage_homoian_see"]')).toHaveCount(0);
-            const review = page.locator('[data-local-institution="altava_see"] [data-local-action="mediate"]');
+            await expect(page.locator('[data-local-institution="carthage_see"]')).toHaveCount(0);
+            await expect(page.locator('[data-local-institution="ravenna_homoian_see"]')).toHaveCount(0);
+            const review = page.locator('[data-local-institution="capua_see"] [data-local-action="mediate"]');
             await review.scrollIntoViewIfNeeded();
             await review.focus();
             const scroll = await page.locator('#gm-body').evaluate(function (node) { return node.scrollTop; });
@@ -90,13 +94,63 @@ for (const phone of [false, true]) {
               return nodes.map(function (node) { return node.dataset.localInstitution; }).sort();
             })).toEqual(result.expected);
           }
-          if (faith === 'miaphysite') {
-            await expect(page.locator('[data-local-institution="alexandria_see"]')).toHaveCount(1);
-            await expect(page.locator('[data-local-institution="antioch_see"]')).toHaveCount(1);
-            await expect(page.locator('[data-local-institution="rome_see"]')).toHaveCount(0);
-          }
           await page.locator('[data-modal-nav="close"]').click();
         }
       }
     });
 }
+
+test('Councils and Bishoprics list the seats of the realm the household lives in', async function ({ page }, testInfo) {
+  await startHistoricalGame(page, testInfo, { bookmark:'476',
+    code:'CHURCHFAITH-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' });
+  function cards() {
+    return page.locator('#gm-body [data-local-institution]').evaluateAll(function (nodes) {
+      return nodes.map(function (node) { return node.dataset.localInstitution; }).sort();
+    });
+  }
+  async function open(kind, home, faith) {
+    await page.evaluate(function (input) {
+      const s = FB.state;
+      s.player.provinceId = input.home;
+      s.chars[s.player.charId].religion = input.faith;
+      FB.ui.showLocalInstitutions(input.kind);
+    }, { kind:kind, home:home, faith:faith });
+    return cards();
+  }
+  const councils = await open('city', 'ravenna', 'nicene');
+  expect(councils).toEqual(expect.arrayContaining(['ravenna_council', 'rome_senate']));
+  expect(await page.evaluate(function (ids) {
+    const s = FB.state, defs = FB.localInstitutionDefinitions(s);
+    const complete = FB.localInstitutionList(s, 'city').map(function (item) { return item.id; });
+    return { local:ids.every(function (id) { return s.owner[defs[id].provinceId] === s.owner.ravenna; }),
+      foreignExist:complete.length > ids.length };
+  }, councils)).toEqual({ local:true, foreignExist:true });
+
+  // Moving home moves the list with it; a vacant see still has its card.
+  expect(await open('church', 'tunis', 'nicene')).not.toContain('rome_see');
+  const vacant = page.locator('[data-local-institution="carthage_see"]');
+  await expect(vacant).toContainText('Vacant');
+  await expect(vacant.locator('[data-local-action="mediate"]')).toBeDisabled();
+  const eastern = await open('church', 'antioch', 'miaphysite');
+  expect(eastern).toContain('antioch_see');
+  expect(eastern).not.toContain('rome_see');
+
+  // An unfinished petition keeps a seat in reach until it lapses or is settled.
+  expect(await page.evaluate(function () {
+    const s = FB.state, key = 'character:' + s.player.charId;
+    s.player.provinceId = 'ravenna';
+    function ids() { return FB.playerCityInstitutions(s).map(function (item) { return item.id; }); }
+    const near = ids();
+    const far = FB.localInstitutionList(s, 'city').filter(function (item) {
+      return near.indexOf(item.id) < 0;
+    })[0].id;
+    const petitions = s.localInstitutions[far].petitions;
+    petitions[key] = { stage:'petition', expiresTurn:s.turn + 10 };
+    const open = ids().indexOf(far) >= 0;
+    petitions[key].expiresTurn = s.turn;
+    const lapsed = ids().indexOf(far) < 0;
+    petitions[key] = { stage:'ratified', expiresTurn:s.turn + 10 };
+    const settled = ids().indexOf(far) < 0;
+    return { open:open, lapsed:lapsed, settled:settled };
+  })).toEqual({ open:true, lapsed:true, settled:true });
+});

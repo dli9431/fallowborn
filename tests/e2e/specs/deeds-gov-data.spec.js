@@ -168,7 +168,13 @@ function governmentDeedFacts(owned) {
     governance:function () { return FB.governanceEligible && FB.governanceEligible(s); },
     the_estates:function () { return FB.parliamentActive && FB.parliamentActive(s); },
     royal_council:function () { return FB.station.isRoyal(s.player, s); },
-    city_dealings:function () { return !!FB.localInstitutionList && FB.localInstitutionList(s, 'city').length > 0; },
+    // Since the lists cover the player's own realm, the deed needs a seat there.
+    city_dealings:function () {
+      return FB.localInstitutionList(s, 'city').some(function (item) {
+        const pid = item.def.provinceId;
+        return !pid || s.owner[pid] === s.owner[p.provinceId] || FB.settlementCountyHolder(s, pid) === 'player';
+      });
+    },
     offices_legitimacy:function () { return FB.systemEnabled(s, 'roman_offices'); },
     local_kingship:function () {
       const rid = FB.governmentSelection && FB.governmentSelection.localRealm(s);

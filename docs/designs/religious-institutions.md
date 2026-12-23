@@ -222,7 +222,7 @@ The institution owner prepares fallible changes on a detached copy and publishes
 
 Presentation
 
-The Bishoprics and mediation deed appears only when the protagonist's current religion has an enabled episcopal office in the campaign. Its sheet lists only institutions of that exact religion, including vacant sees and same-faith congregations. Related denominations, the court's official faith and local residents' faith do not broaden the list. Both Deeds layouts and direct sheet openings use the same current-faith selection; changing personal religion updates availability and the next list opening.
+The Bishoprics and mediation deed appears only when the protagonist's current religion has an enabled episcopal office in the campaign and an institution within the player's own realm (council.md defines that reach). Its sheet lists only institutions of that exact religion in that realm, including vacant sees and same-faith congregations. Related denominations, the court's official faith and local residents' faith do not broaden the list. Both Deeds layouts and direct sheet openings use the same current-faith selection; changing personal religion updates availability and the next list opening.
 
 Religious communities review
 

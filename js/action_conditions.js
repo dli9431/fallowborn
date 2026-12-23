@@ -449,7 +449,7 @@ window.FB = window.FB || {};
   });
   flag('estatesSeat', function (state) { return FB.parliamentActive && FB.parliamentActive(state); });
   flag('cityInstitutions', function (state) {
-    return FB.localInstitutionList && FB.localInstitutionList(state, 'city').length > 0;
+    return FB.playerCityInstitutions && FB.playerCityInstitutions(state).length > 0;
   });
   flag('localKingship', function (state) {
     const profile = selectionProfile(state);
