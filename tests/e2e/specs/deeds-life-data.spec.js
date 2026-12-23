@@ -49,7 +49,9 @@ const GUARDS = {
   begin_plot:['visibility'], intrigue_assets:['visibility'], mediate:[], swear_friend:['visibility'],
   better_household:['availability'], livelihoods:['visibility'], petition_monopoly:['visibility', 'availability'],
   coin_credit:['visibility'], household_service:['visibility'],
-  feast_followers:[], gift_followers:[], host_followers_kin:[]
+  feast_followers:[], gift_followers:[], host_followers_kin:[],
+  weather_ask_relief:['visibility', 'availability'], weather_check_granaries:['visibility', 'availability'],
+  weather_lay_in_provisions:['visibility', 'availability']
 };
 
 /* Two independent JSON mods, imported through the ordinary stored-mod path. */

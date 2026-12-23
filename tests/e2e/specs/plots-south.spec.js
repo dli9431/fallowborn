@@ -539,8 +539,8 @@ test('the seeded 867 AI years change only which killing a Muslim court starts',
    and without the South rows. */
 const FARMER_PASSES = require('../fixtures/seeded-state/farmer-passes.json');
 const CHANGED_WITH_ROWS = {
-  '1066':{ year:{ stateBytes:2828488,
-    sha256:'b6952f25826c2b3d88b688d4fe1a3b069bc4137cb91f66021918e1094810b64d',
+  '1066':{ year:{ stateBytes:2828654,
+    sha256:'15317a9b0ec1ff6bce0b89fd1480a0009286924e9ccd47e0d973be7d12ccf403',
     south:['court_poison'] } }
 };
 

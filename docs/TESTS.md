@@ -1082,6 +1082,10 @@ a specification uses; do not recreate a shared barrel module. Wait for visible s
 browser-observable state, never fixed sleeps. When a test calls the queued `FB.ui.refresh()`
 directly, use `waitForUiRefresh()` before interacting with the replaced controls.
 
+Weather follows the seed, the county and the date, and changes renewing site capacity, games dates
+and daily travel. A case that pins one of the first two and is not about weather calls
+`calmWeather(page)` from `support/game/calm-weather.js` after its start begins.
+
 On Windows only, the Firefox project disables Mozilla's content-process sandbox for its synthetic
 local test browser. Restricted Windows sessions can otherwise block Firefox from spawning a tab
 subprocess before a page exists. Other environments retain the normal Firefox sandbox.

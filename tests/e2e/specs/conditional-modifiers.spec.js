@@ -727,6 +727,11 @@ const FORK_REVERTS = {
     ['  let tickTargetRealm = null;\n' +
       '  let tickTargetChar = null;\n',
       ''],
+    // The record clock names the catalogue revision, which only the removed evaluator counts.
+    [' && clock.revision === catalogueRevision &&\n',
+      ' &&\n'],
+    [' revision:catalogueRevision, world:FB.world,\n',
+      ' world:FB.world,\n'],
     { cut:['  /* Realm and character records live in state.modifiers.<scope>[key], keyed',
       '  for (const name in TARGET_SCOPES) TARGET_SCOPES[name].name = name;\n' +
       '\n'] },

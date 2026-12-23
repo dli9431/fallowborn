@@ -167,12 +167,12 @@ test('every shipped programme runs a fixed edition exactly as before', async fun
 const FARMER_PASSES = require('../fixtures/seeded-state/farmer-passes.json');
 const TOURNAMENT_PASSES = {
   867:{
-    season:'01250d3f0f6f737270ca4fbde7311c8ff8d58b461547bde26bdd463ac7b003ca',
-    year:'65aaf5e7d23259ff7ce348a8ab0f982f254b10f045753e817b386484c6a68f6c'
+    season:'e1341adafe406f78a2a977b6c3dd0c30b45ecb1bd6f583dd43fe21fe626064c3',
+    year:'8ddf08af4e2c19307d0d6c87fc341e1e18d80db609f977a42d3c27d215099c4c'
   },
   1066:{
-    season:'b8d428d2991541295306b4ea9c20cd667d71773319e75759ecd8e938ce2fd85d',
-    year:'e782daec8531a75c427f954613a547f2c914a1843898860317e70a43a5484d9a'
+    season:'5c295e04ab8f363e4a08c68907431bea583878386fd108bf701a4c35af1a6bc4',
+    year:'938c25c831c7040dd23766cd7d94e48836b123afcf8c5b224153dd3e7b871ee6'
   }
 };
 ['867', '1066'].forEach(function (bookmark) {
