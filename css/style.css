@@ -3193,21 +3193,22 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
     flex-basis: 44px; width: 44px; min-height: 44px; height: 44px; font-size: 22px;
   }
   .gm-heading.has-modal-guide h3 { width: calc(100% - 52px); min-height: 44px; }
-  #genmodal.war-target-modal .gm-heading.has-modal-guide.has-modal-title-details {
+  /* title, Guide and ? share one row; floated, the ? would drop below the title */
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details {
     display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: start; gap: 6px;
   }
-  #genmodal.war-target-modal .gm-heading.has-modal-guide.has-modal-title-details::after {
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details::after {
     display: none;
   }
-  #genmodal.war-target-modal .gm-heading.has-modal-guide.has-modal-title-details h3 {
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details h3 {
     float: none; width: auto; min-height: 48px;
   }
-  #genmodal.war-target-modal .gm-heading.has-modal-guide .modal-guide-button,
-  #genmodal.war-target-modal .gm-heading.has-modal-title-details .modal-title-actions {
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details .modal-guide-button,
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details .modal-title-actions {
     margin: 0; transform: none;
   }
-  #genmodal.war-target-modal .gm-heading .modal-title-actions .modal-title-info {
+  #genmodal .gm-heading.has-modal-guide.has-modal-title-details .modal-title-info {
     flex-basis: 44px; width: 44px; min-width: 44px;
     height: 44px; min-height: 44px;
   }

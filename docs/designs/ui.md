@@ -1745,7 +1745,8 @@ the shared layout switch and include regression coverage for both modes; a deskt
 tooltip is a UI bug. For help that applies to the entire modal, generic modal titles may opt into the same system through
 `titleDetailsHtml`: the heading
 becomes the desktop hover/focus anchor, while compact layouts expose the shared
-`?` disclosure and place its details at the top of the modal body. The most
+`?` disclosure and place its details at the top of the modal body. A phone or short-screen
+heading that also has a Guide button keeps the title, Guide and `?` on one row. The most
 crucial facts stay visible on the card face at all times — identity, standing, and
 the numbers a player acts on — while supplementary detail (audit tables,
 descriptions, charter and tenure terms, siege math) lives in a hidden

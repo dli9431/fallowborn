@@ -305,11 +305,17 @@ window.FB = window.FB || {};
       courts.find(function (row) { return FB.realmTerritory(s, row.id).includes(s.player.provinceId); }) || courts[0];
     const officeId = court && court.offices.includes(view.office) ? view.office : court && court.offices[0];
     const scopes = court ? FB.officeOpenScopes(s, court.id, officeId) : [];
-    const scopeIndex = scopes.findIndex(function (at) { return JSON.stringify(at) === view.scope; });
-    const at = scopes[Math.max(0, scopeIndex)];
+    // A county office starts on the player's own county when it is open there.
+    const at = scopes.find(function (row) { return JSON.stringify(row) === view.scope; }) ||
+      scopes.length && scopes[0].kind === 'county' && scopes.find(function (row) {
+        return row.kind === 'county' && row.id === s.player.provinceId;
+      }) || scopes[0];
     const held = FB.political.offices(s, me).concat(actor.kind === 'realm' ? FB.political.offices(s, actor) : [])
       .filter(function (row) { return row.ref.source === 'authority.appointments'; });
     const decisions = {};
+    /* Whether a usable control stands above the recognition mandate. Without one
+       the dialog takes focus, not a list hidden far below the fold. */
+    let leadingControl = !!court;
     function actionCard(q, label, details, key) {
       const index = key || (q.terms ? 'petition' : q.claimant ?
         q.claimant.institutionId + '-' + q.claimant.holder.id + '-' + q.action : q.id + '-' + q.action);
@@ -328,14 +334,19 @@ window.FB = window.FB || {};
         kv('Powers', officePowersHtml(def.powers)) + kv('Term', esc(officeTerm(s, def, term.endTurn)));
       if (row.status === 'contested') {
         const q = FB.officeTransitionQuote(s, actor, term.id, 'confirm');
+        if (q && q.allowed) leadingControl = true;
         body += actionCard(q, FB.T('Review reaffirmation'), '<p>' + esc(FB.T('No payment. The current court must reaffirm the same holder, scope and supporting recognition.')) + '</p>', term.id + '-confirm');
       }
-      if (term.mandate) body += '<button type="button" class="actionbtn" data-court-mandate="' + esc(term.id) + '">' + esc(FB.T('Review court mandate')) + '</button>';
+      if (term.mandate) {
+        leadingControl = true;
+        body += '<button type="button" class="actionbtn" data-court-mandate="' + esc(term.id) + '">' + esc(FB.T('Review court mandate')) + '</button>';
+      }
       return body + '</div>';
     }).join('') : '<p>' + esc(FB.T('You hold no scoped public appointment. Land and private property remain separate.')) + '</p>');
     if (actor.kind === 'realm') (s.authority.appointments || []).filter(function (r) {
       return r.mandate && r.institutionId === actor.id && r.holder.id !== me.id;
     }).forEach(function (r) {
+      leadingControl = true;
       h += reviewFactsCard(FB.officeText(s,r.officeId,'name'),reviewPeopleHtml(reviewPersonHtml(s.chars[r.holder.id],FB.T('Officeholder'),null)) +
         '<button type="button" class="actionbtn" data-court-mandate="' + esc(r.id) + '">' + esc(FB.T('Review court mandate')) + '</button>');
     });
@@ -398,7 +409,7 @@ window.FB = window.FB || {};
       h += reviewFactsCard(FB.officeText(s,claim.officeId,'name'), facts, ' data-office-claimant="' + index + '"');
     });
     h += '</div>';
-    UI.openModal(FB.T('Offices and legitimacy'), h, { modalClass:'fullsheet-modal',
+    UI.openModal(FB.T('Offices and legitimacy'), h, { modalClass:'fullsheet-modal', noFocus:!leadingControl,
       guide:guideModalOption('offices-guide', 'offices-legitimacy', 'Guide: offices and legitimacy'),
       titleDetailsHtml:'<p>' + esc(FB.T('Offices have exact powers and scopes. Honors supply no governing powers. Civil authority follows the court’s current territory; lost territory is excluded immediately. Succession can suspend a mandate until reaffirmed, and an annual consulship ends with the year.')) + '</p>' });
     const list = $('gm-body').querySelector('[data-office-list]');

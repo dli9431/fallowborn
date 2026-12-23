@@ -459,12 +459,20 @@ test('the petition offers only courts, offices and scopes the player could be gr
     const croatia = openings.find(function (row) { return row.id === 'croatia'; });
     const expected = local.offices.filter(function (id) { return allowed('croatia', id).length > 0; });
     const scopes = FB.officeOpenScopes(s, 'croatia', 'defensor_civitatis');
+    const sameScopes = JSON.stringify(scopes) === JSON.stringify(allowed('croatia', 'defensor_civitatis'));
     const pure = before === JSON.stringify(s) && rng === FB.getRngState();
     FB.ui.showOffices();
     const options = function (id) {
       return Array.from(document.querySelectorAll('#' + id + ' option')).map(function (node) { return node.value; });
     };
     const shown = { courts:options('office-court'), offices:options('office-kind') };
+    // The scope starts on the player's county, wherever it stands in the list.
+    const home = scopes[scopes.length - 1].id;
+    s.player.provinceId = home;
+    FB.ui.showOffices({ court:'croatia', office:'defensor_civitatis' });
+    const scopeStart = { count:scopes.length, home:FB.world.byId[home].name,
+      shown:document.getElementById('office-scope').selectedOptions[0].textContent };
+    s.player.provinceId = 'split';
     // One missing requirement closes every office that needs it.
     s.player.prestige = 0;
     const none = FB.officeOpenings(s), near = FB.officeNearestOpening(s);
@@ -472,7 +480,7 @@ test('the petition offers only courts, offices and scopes the player could be gr
     const card = document.querySelector('[data-office-unavailable]');
     return { pure:pure, offered:openings.length, total:all.length, courts:openings.map(function (row) { return row.id; }),
       offices:croatia && croatia.offices, localTotal:local.offices.length, expected:expected,
-      sameScopes:JSON.stringify(scopes) === JSON.stringify(allowed('croatia', 'defensor_civitatis')), shown:shown,
+      sameScopes:sameScopes, shown:shown, scopeStart:scopeStart,
       none:none.length, near:near && { allowed:near.allowed, reason:near.reason },
       card:card && card.textContent, selector:!!document.getElementById('office-court') };
   });
@@ -488,6 +496,10 @@ test('the petition offers only courts, offices and scopes the player could be gr
   expect(result.near.reason).toBeTruthy();
   expect(result.card).toContain(result.near.reason);
   expect(result.selector).toBe(false);
+  expect(result.scopeStart.count).toBeGreaterThan(1);
+  expect(result.scopeStart.shown).toBe(result.scopeStart.home);
+  // With nothing to choose near the top, the dialog itself holds the focus.
+  await expect(page.locator('#genmodal')).toBeFocused();
 });
 
 for (const width of [390,1280]) {
@@ -505,6 +517,13 @@ for (const width of [390,1280]) {
     await page.locator('[data-action-id="offices_legitimacy"]').click();
     // The sheet's Guide button opens the offices entry.
     await expect(page.locator('#offices-guide')).toHaveAttribute('data-modal-guide', 'offices-legitimacy');
+    if (width === 390) {
+      // The title, the Guide button and the ? share one row.
+      const guide = await page.locator('#offices-guide').boundingBox();
+      const info = await page.locator('.gm-heading .modal-title-info').boundingBox();
+      expect(Math.abs(guide.y - info.y)).toBeLessThanOrEqual(2);
+      expect(info.x).toBeGreaterThanOrEqual(guide.x + guide.width);
+    }
     // Every claimant row has a painted portrait and its issuers on their own line.
     await expect.poll(function () {
       return page.evaluate(function () {
