@@ -35,30 +35,33 @@ dependsOnFixtureGuard(__filename);
 // RNG. Their introduction moved only those four records' stocks and prices.
 // The first Chronicle line has its own message for a house named after a place ("the
 // House of London"); its key and parameters are saved twice, which adds two bytes.
+// A court member without the ruler's blood keeps their own house or none, and a ruler's
+// number is not part of a house name, so the houses saved with courts moved the hashes
+// and removed bytes without moving RNG or UIDs.
 // Since 0df5e71f every creation step draws on its own stream, which moved every
 // value below once; a step that draws more or less now moves only its own part.
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:3090597222, uid:21,
-      refreshes:2, autosaves:0, stateBytes:1983425, sha256:'ef4ea5af25ae0b6b6edaca09baa0291e5ee9dcbad7a2faeccbfb2ea14e37b512',
-      sortedSha256:'336584110628e65efc838f700e74b12e99abdc40e8fdf050be52a33ad420c7ab' },
+      refreshes:2, autosaves:0, stateBytes:1981840, sha256:'8d6402f71314c8db98f3419d324bfadf78b9b6f0a64e3532b40c5f7d43de4a4a',
+      sortedSha256:'4c0f18706310caf08a37e7e6c04f4ce33efa48741b23866ab44619f515835aa7' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1754493679, uid:93,
-      refreshes:4, autosaves:1, stateBytes:2140901, sha256:'9b0e320de87f5eac9ad08c8da4014dbbc0eef2a4cd327ca2d2132c0f6da800fb',
-      sortedSha256:'71b9334b380bf98470fc86df9dfeb67c367e72e443e0d04a65dec1c81dad8594' },
+      refreshes:4, autosaves:1, stateBytes:2139306, sha256:'119b5f16cacffb84609a8c65a3458949cb7d60f163a3145c00c4259044e65950',
+      sortedSha256:'7183eb1821cafb41a26a59b2a9943a1630031b9f0373dc1bc468a548b47bfa48' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:1789631061, uid:133,
-      refreshes:8, autosaves:2, stateBytes:2567910, sha256:'534cb1312d328dfdb105da567079824d9b12dfc411a3f3c5fe9b5c4c1e5b6a85',
-      sortedSha256:'ec7282e259cc96f33bf59f6f73aa2e9a011f73208a4a6c537088cdaaecb2b9de' }
+      refreshes:8, autosaves:2, stateBytes:2566312, sha256:'015c215e69275d6bc6840f3f5e8cc451267842edf933d48d107a52c00ef0c079',
+      sortedSha256:'b8834adbd34b00d3606377ec6e4724c28b5ac0bb40b5f32d62e85d81fa3fd555' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:755475159, uid:38,
-      refreshes:1, autosaves:0, stateBytes:1960150, sha256:'8fe224cb06eb36d0fae7e7f6283867733db73ec228f749d7ae7d98ed11e0b8c0',
-      sortedSha256:'0914f45ccf24284f22d7ebd7ba602d68f36d4f0666eaceb0c4992a09cc389889' },
+      refreshes:1, autosaves:0, stateBytes:1958432, sha256:'61b2ffcee3766ff1839ac29401d4af4b32d06c40818f57cb47a03b3cccc4d8d4',
+      sortedSha256:'3eeffbb596728bb91fb4d52f59bf7aedffd49e4fe697ec51130d612ae23be42a' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:2266420281, uid:103,
-      refreshes:2, autosaves:0, stateBytes:2110046, sha256:'7d2761e2c1a98a642c1ed326b160b5f42f855043867c04c27f3785b7097bcd57',
-      sortedSha256:'6173600a39be2e5745811469e2d29384f25e2e9c2f199da2e0a4d84cac468f09' },
+      refreshes:2, autosaves:0, stateBytes:2108318, sha256:'7f4f898cbc7489c1323728fc32d82f9a9a76506b667ed7d9367ddd5fb93b3730',
+      sortedSha256:'31fc7bab6a8b831b31bd0eca285dff10a0bc49a3f88a230afa2c00a081292f35' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:613026844, uid:142,
-      refreshes:3, autosaves:0, stateBytes:2551834, sha256:'f8ce5a5826d852f0862fbc8b8e77bfee63a5e5a70384bd8038163e5b517fc9ef',
-      sortedSha256:'eb5364edf14ee82e1b5161f6ad6edf40aea35a96d1afcb1d903a9787354103e5' }
+      refreshes:3, autosaves:0, stateBytes:2550102, sha256:'3ebbddaead6a0b395b9913538dee0cec72c1a83e9aa9adb7525dd529d742c515',
+      sortedSha256:'19ea99aa39da1029eee4313693452f3f7c01fdd98417ed3ffe56bad96f803478' }
   ]
 };
 

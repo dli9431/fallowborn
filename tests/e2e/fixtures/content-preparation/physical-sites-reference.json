@@ -3,6 +3,66 @@
   "sourceSha256": "503cca79163ba9eb237693c3da34d2b2c3fa9fb6c77f24a1d3e2e1d8a04f8c27",
   "patches": [
     {
+      "current": "  /* The reserved declared id of a court's ruler. */\n  const COURT_RULER = 'ruler';\n\n",
+      "reference": ""
+    },
+    {
+      "current": "          m.dynasty !== undefined && (typeof m.dynasty !== 'string' || !m.dynasty.trim()) ||\n",
+      "reference": ""
+    },
+    {
+      "current": "  /* The declared people of a court who belong to its house: the founder, the\n     ruler, the line between them, their full siblings and everyone who\n     descends from these through fathers. A person who came by marriage, a\n     child of a daughter and an official who stands at court are not in it.\n     Without a founder above the ruler, the oldest recorded forefather counts\n     as one. A member that links to another court is known here by id only. */\n  FB.royalCourtHouse = function (court) {\n    const people = Object.create(null), inHouse = Object.create(null);\n    for (const person of court.members) people[person.id] = person;\n    people.ruler = { fatherId:court.rulerFatherId, motherId:court.rulerMotherId,\n      siblingIds:court.rulerSiblingIds };\n    function add(id) {\n      const m = people[id];\n      if (!m || inHouse[id]) return;\n      inHouse[id] = true;\n      for (const key in people) {\n        const p = people[key];\n        if (p.fatherId ? p.fatherId === id : id === COURT_RULER && p.motherId === id) add(key);\n        else if ((m.fatherId || m.motherId) && p.fatherId === m.fatherId && p.motherId === m.motherId) add(key);\n      }\n      for (const siblingId of m.siblingIds || []) {\n        const p = people[siblingId];\n        if (p && (!p.fatherId || p.fatherId === m.fatherId)) add(siblingId);\n      }\n    }\n    /* the people from the ruler up to the founder, through either parent */\n    function line(id, seen) {\n      if (!id || !people[id] || seen[id]) return null;\n      if (id === court.founderId) return [id];\n      seen[id] = true;\n      const above = line(people[id].fatherId, seen) || line(people[id].motherId, seen);\n      return above && above.concat(id);\n    }\n    let path = line(COURT_RULER, {});\n    if (!path) {\n      path = [];\n      const climb = function (from) {\n        for (let id = from; id && people[id] && path.indexOf(id) < 0; id = people[id].fatherId) path.push(id);\n      };\n      climb(COURT_RULER);\n      if (court.founderId) path.push(court.founderId);\n      /* A ruler without recorded parents whose children have a father here\n         holds the crown of that marriage, as Irene did: the house is his. */\n      else if (!court.rulerFatherId && !court.rulerMotherId) for (const id in people) {\n        if (people[id].motherId === COURT_RULER && people[id].fatherId) climb(people[id].fatherId);\n      }\n    }\n    path.forEach(add);\n    return inHouse;\n  };\n\n  /* The house of a court member. An authored member without one has none;\n     a generated person is named after the seat of the realm. */\n  function memberHouse(r, m) {\n    return m.dyn || (m.localId ? null : realmSeatHouse(r));\n  }\n  /* Hugh of Toulouse, for a realm called Toulouse or the Kingdom of Toulouse.\n     The Ostrogothic Kingdom gives the name of its capital instead, unless\n     that is a description and not a name. */\n  function realmSeatHouse(r) {\n    const within = / of (?!.* of )(\\S.*)$/.exec(r.name);\n    let place = r.nameStyle ? r.nameStyle.place : within ? within[1] : r.name;\n    if (!r.nameStyle && !within && place.indexOf(' ') > 0) {\n      const seat = FB.world.byId[r.capital];\n      if (seat && seat.name && !/ [a-z]/.test(seat.name)) place = seat.name;\n    }\n    return 'of ' + place;\n  }\n\n",
+      "reference": ""
+    },
+    {
+      "current": "        return id === COURT_RULER ? s.rulerMemberId : id ?",
+      "reference": "        return id === 'ruler' ? s.rulerMemberId : id ?"
+    },
+    {
+      "current": "      const root = { id:s.rulerMemberId, localId:COURT_RULER, name:r.ruler.name,\n",
+      "reference": "      const root = { id:s.rulerMemberId, localId:'ruler', name:r.ruler.name,\n"
+    },
+    {
+      "current": "dyn:court.dynasty || r.dynasty || FB.unnumberedName(r.ruler.name),\n",
+      "reference": "dyn:court.dynasty || r.dynasty || r.ruler.name,\n"
+    },
+    {
+      "current": "      const house = court.house || FB.royalCourtHouse(court);\n",
+      "reference": ""
+    },
+    {
+      "current": "          culture:person.culture, religion:person.religion,\n          dyn:person.dynasty || (house[person.id] ? root.dyn : null),\n",
+      "reference": "          culture:person.culture, religion:person.religion, dyn:root.dyn,\n"
+    },
+    {
+      "current": "      s.founderId = resolve(court.founderId || COURT_RULER);\n",
+      "reference": "      s.founderId = resolve(court.founderId || 'ruler');\n"
+    },
+    {
+      "current": "      dyn:dynastySource ? dynastySource.dyn : (realm.dynasty || realmSeatHouse(realm)),\n",
+      "reference": "      dyn:dynastySource ? dynastySource.dyn : (realm.dynasty ||\n        'of ' + (realm.nameStyle ? realm.nameStyle.place : realm.name)),\n"
+    },
+    {
+      "current": "        dyn: memberHouse(r, m),\n",
+      "reference": "        dyn: m.dyn || 'of ' + (r.nameStyle ? r.nameStyle.place : r.name),\n"
+    },
+    {
+      "current": "          dyn:memberHouse(r, m),\n",
+      "reference": "          dyn:m.dyn || 'of ' + (r.nameStyle ? r.nameStyle.place : r.name),\n"
+    },
+    {
+      "current": "        dyn:memberHouse(r, m),\n",
+      "reference": "        dyn:m.dyn || 'of ' + (r.nameStyle ? r.nameStyle.place : r.name),\n"
+    },
+    {
+      "current": "    realm.dynasty = c.dyn || FB.unnumberedName(c.name);\n",
+      "reference": "    realm.dynasty = c.dyn || c.name;\n"
+    },
+    {
+      "current": "    if (policy.publicCrown) r.dynasty = c.dyn || FB.unnumberedName(c.name);\n",
+      "reference": "    if (policy.publicCrown) r.dynasty = c.dyn || c.name;\n"
+    },
+    {
       "current": "    var units = FB.world && FB.world.landRouteUnits;\n    // the key of the two ids in order; route searches ask for every leg\n    return units && units[from < to ? from + '|' + to : to + '|' + from] || 1;\n",
       "reference": "    var key = [from,to].sort().join('|');\n    return FB.world && FB.world.landRouteUnits && FB.world.landRouteUnits[key] || 1;\n"
     },

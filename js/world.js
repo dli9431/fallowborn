@@ -4,6 +4,9 @@ window.FB = window.FB || {};
 (function () {
   'use strict';
 
+  /* The reserved declared id of a court's ruler. */
+  const COURT_RULER = 'ruler';
+
   FB.world = null;
   FB.activeBookmark = null;
   FB.activeBookmarkId = null;
@@ -4620,7 +4623,7 @@ window.FB = window.FB || {};
       inHouse[id] = true;
       for (const key in people) {
         const p = people[key];
-        if (p.fatherId ? p.fatherId === id : id === 'ruler' && p.motherId === id) add(key);
+        if (p.fatherId ? p.fatherId === id : id === COURT_RULER && p.motherId === id) add(key);
         else if ((m.fatherId || m.motherId) && p.fatherId === m.fatherId && p.motherId === m.motherId) add(key);
       }
       for (const siblingId of m.siblingIds || []) {
@@ -4636,18 +4639,18 @@ window.FB = window.FB || {};
       const above = line(people[id].fatherId, seen) || line(people[id].motherId, seen);
       return above && above.concat(id);
     }
-    let path = line('ruler', {});
+    let path = line(COURT_RULER, {});
     if (!path) {
       path = [];
       const climb = function (from) {
         for (let id = from; id && people[id] && path.indexOf(id) < 0; id = people[id].fatherId) path.push(id);
       };
-      climb('ruler');
+      climb(COURT_RULER);
       if (court.founderId) path.push(court.founderId);
       /* A ruler without recorded parents whose children have a father here
          holds the crown of that marriage, as Irene did: the house is his. */
       else if (!court.rulerFatherId && !court.rulerMotherId) for (const id in people) {
-        if (people[id].motherId === 'ruler' && people[id].fatherId) climb(people[id].fatherId);
+        if (people[id].motherId === COURT_RULER && people[id].fatherId) climb(people[id].fatherId);
       }
     }
     path.forEach(add);
@@ -4680,9 +4683,9 @@ window.FB = window.FB || {};
       const s = r.succession = { authoredCourt:true, rulerGeneration:1,
         rulerMemberId:courtMemberId(r, 'authored_ruler'), members:{}, order:[], heirId:null };
       function resolve(id) {
-        return id === 'ruler' ? s.rulerMemberId : id ? courtMemberId(r, 'authored_' + id) : null;
+        return id === COURT_RULER ? s.rulerMemberId : id ? courtMemberId(r, 'authored_' + id) : null;
       }
-      const root = { id:s.rulerMemberId, localId:'ruler', name:r.ruler.name,
+      const root = { id:s.rulerMemberId, localId:COURT_RULER, name:r.ruler.name,
         sex:r.ruler.sex || 'm', born:r.ruler.born, alive:true, parentId:null,
         childIds:[], charId:null, role:null, dyn:court.dynasty || r.dynasty || FB.unnumberedName(r.ruler.name),
         fatherId:resolve(court.rulerFatherId), motherId:resolve(court.rulerMotherId),
@@ -4718,7 +4721,7 @@ window.FB = window.FB || {};
           if (parentId && s.members[parentId]) s.members[parentId].childIds.push(id);
         }
       }
-      s.founderId = resolve(court.founderId || 'ruler');
+      s.founderId = resolve(court.founderId || COURT_RULER);
       if (court.succession) s.policyId = court.succession.policyId;
       if (court.succession && court.succession.preferredMemberId)
         s.openingPreferredId = resolve(court.succession.preferredMemberId);

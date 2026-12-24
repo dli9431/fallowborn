@@ -1,5 +1,11 @@
 {
+  "description": "Descriptions say what the player gains, pays or needs, and 1204 leaves the papacy to the faiths that declare it.",
   "changes": [
+    {
+      "file": "data/bookmark_1204.js",
+      "before": "    systems:{ enable:['papacy','manorial_tenure','feudal_service','scutage','crown_bloc',\n",
+      "after": "    // A date's own list overrules every faith. The papacy is left to the faiths that declare it.\n    systems:{ enable:['manorial_tenure','feudal_service','scutage','crown_bloc',\n"
+    },
     {
       "file": "data/political_institutions.js",
       "before": "desc:'A county receives a bounded remission after coercive collection.',",

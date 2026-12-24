@@ -100,6 +100,11 @@ function loadBaseline() {
   ['start:1241:konrad_cologne_1241', 'start:1241:judenta_zurich_1241'].forEach(function (key) {
     delete lists[key].deeds.household_service;
   });
+  // The closed deed Adopt a new culture names the prestige it lacks (changes-UP05.json).
+  const named = JSON.parse(fs.readFileSync(path.join(BASELINE_DIRECTORY, 'changes-UP05.json'), 'utf8')).lists;
+  Object.keys(named).forEach(function (key) {
+    if (lists[key]) Object.assign(lists[key].deeds, named[key].deeds);
+  });
   return lists;
 }
 const BASELINE = loadBaseline();
