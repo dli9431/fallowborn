@@ -3820,8 +3820,8 @@ window.FB = window.FB || {};
       const petition = row.kind === 'petition', chance = row.kind === 'custom_judgment' || row.kind === 'escape';
       if (FB.colonateTenure(s) && (row.kind === 'escape' || row.kind === 'released_career')) return;
       petitioned = petitioned || petition;
-      const card = { label:row.name, note:row.reason || FB.T('Review before deciding'), warn:!row.ready,
-        detailsId:'freedom-route-details-' + row.route, details:row.text ? '<p>' + esc(row.text) + '</p>' : '' };
+      const card = { label:row.name, note:row.reason || FB.T('Review before deciding'),
+        closed:!row.ready && !(petition && offer), detailsId:'freedom-route-details-' + row.route, details:row.text ? '<p>' + esc(row.text) + '</p>' : '' };
       if (row.agreed) card.data = { freedomRoute:row.route };
       else if (row.kind === 'outright') card.id = 'rank-buy-freedom';
       else if (petition) {
@@ -4089,7 +4089,7 @@ window.FB = window.FB || {};
             const status = FB.colonateReleaseStatus(s, route.id);
             h += reviewActionCardHtml({ data:{ colonateRoute:route.id }, label:route.label,
               note:status.ready ? FB.T('Review before deciding') : status.reason,
-              warn:!status.ready });
+              closed:!status.ready });
           });
           h += '</div>';
         }
@@ -4449,14 +4449,21 @@ window.FB = window.FB || {};
       '<div class="evname"><label>' + esc(FB.T('House name')) + ' ' +
       '<input id="rename-house-name" type="text" maxlength="20"></label></div>' +
       '<p class="adesc" id="rename-house-err" role="alert"></p>' +
-      '<div class="gm-footer">' +
-      '<button class="btn primary" data-rename-house="confirm">' +
-      esc(FB.T('Rename')) + '</button>' +
-      '<button class="btn" data-rename-house="cancel">' +
-      esc(FB.T('Cancel')) + '</button></div>');
+      reviewActionsHtml(reviewActionCardHtml({ label:FB.T('Rename'), note:reasons.unchanged,
+        disabled:true, data:{ renameHouse:'confirm' } })));
     const inp = $('rename-house-name');
+    const rename = $('gm-body').querySelector('[data-rename-house="confirm"]');
+    const note = rename.querySelector('.adesc');
     inp.value = me.dyn;
+    // The act stays closed, with the reason on it, until the name is a new one.
+    function update() {
+      const same = FB.validateHouseName(inp.value, me.dyn).reason === 'unchanged';
+      rename.disabled = same;
+      note.textContent = same ? reasons.unchanged : '';
+      $('rename-house-err').textContent = '';
+    }
     function confirmRename() {
+      if (rename.disabled) return;
       const res = FB.renameHouse(s, inp.value);
       if (!res.ok) {
         $('rename-house-err').textContent = reasons[res.reason] || reasons.chars;
@@ -4468,11 +4475,8 @@ window.FB = window.FB || {};
       if (UI.mapDirty) UI.mapDirty();
       UI.refresh();
     }
-    const gmBody = $('gm-body');
-    gmBody.querySelector('[data-rename-house="confirm"]')
-      .addEventListener('click', confirmRename);
-    gmBody.querySelector('[data-rename-house="cancel"]')
-      .addEventListener('click', UI.closeModal);
+    rename.addEventListener('click', confirmRename);
+    inp.addEventListener('input', update);
     inp.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') {
         ev.preventDefault();

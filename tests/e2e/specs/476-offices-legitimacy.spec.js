@@ -577,7 +577,7 @@ for (const width of [390,1280]) {
       await expect(page.locator('#tooltip')).toBeVisible();
     }
     await review.click();
-    await expect(page.locator('#office-confirm')).toBeVisible();
+    await expect(page.locator('#office-confirm')).toContainText('Take the appointment');
     await page.keyboard.press('Escape');
     await expect(page.locator('#office-court')).toHaveValue('croatia');
     if (width === 390) await expect(details).toHaveAttribute('aria-expanded','true');

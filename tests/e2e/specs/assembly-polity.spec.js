@@ -668,7 +668,7 @@ test('an ordinary household replays a season across restore', async function ({ 
     await tribute.focus();
     const scroll = await page.evaluate(function () { const n = document.getElementById('gm-body'); n.scrollTop = 160; return n.scrollTop; });
     await tribute.click();
-    await expect(page.locator('#assembly-confirm')).toBeVisible();
+    await expect(page.locator('#assembly-confirm')).toContainText('Agree to these terms');
     await page.keyboard.press('Escape');
     await expect(tribute).toBeFocused();
     await expect(page.locator('[aria-controls="' + id + '-details"]')).toHaveAttribute('aria-expanded', 'true');

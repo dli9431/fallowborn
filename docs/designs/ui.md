@@ -1288,6 +1288,8 @@ window, while the compact complete journal described in [state-and-saves.md](sta
 continues across the entire campaign. **Explore full Chronicle** opens that complete paginated
 viewer directly from this panel; Back, Escape, and mobile browser Back close it onto the same
 live Chronicle panel with campaign state and the prior play/pause setting intact.
+Its summary gives the house and the highest title a line each, since names can be long, and
+keeps the four small boxes for numbers.
 The full viewer keeps **Download Chronicle** with the Chronicle summary rather than grouping it
 with Back in the navigation footer. On mobile, its sticky filter tray has a 44-pixel toggle that
 can collapse the search, category, generation, and order controls to leave more room for history;

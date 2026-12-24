@@ -83,7 +83,7 @@ test('a commoner and a household servant are refused; a castellan adopts and a l
   await page.evaluate(function () { const d = FB.deeds.action('civic_constitution'); d.run(FB.state); });
   await expect(page.locator('[data-civic-proposer]')).toContainText('castellan of');
   await page.locator('#civic-conversion-review').click();
-  await expect(page.locator('#civic-convert')).toBeVisible();
+  await expect(page.locator('#civic-convert')).toContainText('Adopt the constitution');
   // Losing the castellany between review and confirmation makes the review stale.
   const saved = await page.evaluate(function () { const k = FB.state.player.castellany; delete FB.state.player.castellany; return k; });
   await page.locator('#civic-convert').click();

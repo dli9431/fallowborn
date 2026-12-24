@@ -1615,6 +1615,28 @@ window.FB = window.FB || {};
   function formRowsHtml(rows) {
     return rows ? '<div class="form-rows">' + rows + '</div>' : '';
   }
+  /* A file picker in the game's own style: the button opens the browser's file
+     window and the line under it names the chosen file. opts: id and accept of
+     the real file input, which stays in the page out of sight, label (its name)
+     and empty (the line before a choice, already translated). */
+  function filePickerHtml(opts) {
+    const id = esc(opts.id);
+    return '<div class="file-picker"><button type="button" class="btn" data-file-pick="' + id +
+      '" aria-describedby="' + id + '-name">' + esc(FB.T('Choose a file…')) + '</button>' +
+      '<p class="hint" id="' + id + '-name" role="status">' + esc(opts.empty || FB.T('No file chosen.')) + '</p>' +
+      '<input type="file" id="' + id + '" accept="' + esc(opts.accept) + '" aria-label="' + esc(opts.label) +
+      '" tabindex="-1" aria-hidden="true"></div>';
+  }
+  function bindFilePickers(root) {
+    root.querySelectorAll('[data-file-pick]').forEach(function (button) {
+      const input = $(button.getAttribute('data-file-pick')), name = $(input.id + '-name');
+      const empty = name.textContent;
+      button.addEventListener('click', function () { input.click(); });
+      input.addEventListener('change', function () {
+        name.textContent = input.files[0] ? input.files[0].name : empty;
+      });
+    });
+  }
   /* A whole-number control for a form row: the field between minus and plus
      buttons of at least 44px. opts: id, value, min and max (null for none),
      label (already translated, for the buttons' names) and describedBy (the
@@ -1673,9 +1695,10 @@ window.FB = window.FB || {};
     return '<div class="settcard modal-action-card review-action-card"' +
       (opts.disabled && hasDetails ? ' tabindex="0" aria-describedby="' + esc(detailsId) + '"' : '') +
       '><div class="settcard-head"><button type="button" class="actionbtn' +
-      (opts.danger ? ' danger' : '') + '"' + attrs + (opts.disabled ? ' disabled' : '') + '>' +
-      (opts.labelHtml || esc(opts.label)) +
-      (opts.note ? '<span class="adesc' + (opts.warn ? ' review-note-warn' : '') + '">' +
+      (opts.danger ? ' danger' : '') + (opts.closed ? ' is-closed' : '') + '"' + attrs +
+      (opts.disabled ? ' disabled' : '') + '>' + (opts.labelHtml || esc(opts.label)) +
+      (opts.note ? '<span class="adesc' +
+        (opts.warn && !opts.disabled && !opts.closed ? ' review-note-warn' : '') + '">' +
         esc(opts.note) + '</span>' : '') + '</button>' +
       (hasDetails ? '<span class="settcard-actions"><button type="button" ' +
         'class="btn small settcard-info" aria-expanded="false" aria-controls="' +
@@ -4209,8 +4232,12 @@ window.FB = window.FB || {};
       if (old.tagName !== 'BUTTON') old.classList.add('modal-body-actions');
       if (!old.children.length && !old.textContent.trim()) old.parentNode.removeChild(old);
     }
-    // Body actions use the same full-width treatment as the plot picker.
-    const actions = root.querySelectorAll('.modal-body-actions > .btn');
+    // Body actions use the same full-width treatment as the plot picker, also a
+    // filled button that an older builder put straight into the sheet.
+    const actions = Array.prototype.slice.call(root.querySelectorAll('.modal-body-actions > .btn'))
+      .concat(Array.prototype.filter.call(root.children, function (node) {
+        return node.classList.contains('btn') && node.classList.contains('primary');
+      }));
     for (const action of actions) {
       if (!action.classList.contains('hidden')) {
         action.classList.remove('btn', 'primary');
@@ -5682,6 +5709,8 @@ window.FB = window.FB || {};
   SH.reviewFactsCard = reviewFactsCard;
   SH.formRow = formRow;
   SH.formRowsHtml = formRowsHtml;
+  SH.filePickerHtml = filePickerHtml;
+  SH.bindFilePickers = bindFilePickers;
   SH.stepperControl = stepperControl;
   SH.bindFormSteppers = bindFormSteppers;
   SH.reviewPersonHtml = reviewPersonHtml;

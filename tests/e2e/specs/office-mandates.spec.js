@@ -79,7 +79,7 @@ test('native court household, typed mandate and ordinary petition retain exact f
   const command = page.locator('[data-mandate-review="command"]');
   await command.focus();
   await command.click();
-  await expect(page.locator('#mandate-confirm')).toBeVisible();
+  await expect(page.locator('#mandate-confirm')).toContainText('Order the march');
   await expect(page.locator('#gm-body')).toContainText('Destination');
   await page.keyboard.press('Escape');
   await expect(command).toBeFocused();

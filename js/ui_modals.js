@@ -229,8 +229,15 @@ window.FB = window.FB || {};
           q.request.action === 'enroll' ? FB.T('This county gains a local interest in the constituency. Enrollment grants no tax right or leadership; obtain assent separately.') :
           q.request.action === 'resolve' ? FB.T('The recognized eligible candidate accedes once. No private land or household property is awarded.') :
           FB.T('The quoted payment funds negotiation even if interests withhold support. Only accepted local obligations can authorize public demands.');
+        const act = {
+          nominate:FB.T('Nominate this candidate'), designate:FB.T('Prefer this candidate'),
+          withdraw:FB.T('Withdraw recognition'), negotiate:FB.T('Pay and negotiate'), resolve:FB.T('Complete the accession'),
+          transform:FB.T('Take the new form of government'), enroll:FB.T('Enroll the county'),
+          open:q.request.cause === 'abdication' ? FB.T('Give up the kingship') : FB.T('Remove the ruler'),
+          support:q.request.withhold ? FB.T('Withhold support') : FB.T('Recognize this candidate')
+        }[q.request.action] || FB.T('Agree to these terms');
         UI.openModal(elective ? FB.T('Review elective crown decision') : FB.T('Review local kingship decision'), reviewFactsCard(FB.T('Decision terms'), facts) +
-          reviewActionCardHtml({ id:'lineage-confirm', label:FB.T('Confirm decision'), detailsId:'lineage-confirm-details', note:consequence,
+          reviewActionCardHtml({ id:'lineage-confirm', label:act, detailsId:'lineage-confirm-details', note:consequence,
             details:'<p>' + esc(consequence) + '</p>' }), { modalClass:'fullsheet-modal', historyView:true, historyBack:true, historyBackRender:back });
         $('lineage-confirm').onclick = function () {
           const result = s === FB.state && S.apply(s, q);
@@ -458,6 +465,8 @@ window.FB = window.FB || {};
         const appointment = !!q.terms, transition = !!q.id;
         const claimPerson = q.claimant && s.chars[q.claimant.holder.id];
         const selected = appointment ? FBDATA.authorityOffices[q.terms.officeId] : transition ? FBDATA.authorityOffices[q.officeId] : null;
+        const act = appointment ? FB.T('Take the appointment') : transition ? FB.T('Reaffirm the appointment') :
+          q.action === 'recognize' ? FB.T('Recognize the claimant') : FB.T('Withdraw your recognition');
         let facts = appointment ? reviewPeopleHtml(reviewPersonHtml(s.chars[s.player.charId], FB.T('Applicant'), null)) :
           transition && q.holder.kind === 'character' && s.chars[q.holder.id]
             ? reviewPeopleHtml(reviewPersonHtml(s.chars[q.holder.id], FB.T('Officeholder'), null)) :
@@ -473,13 +482,13 @@ window.FB = window.FB || {};
           else facts += kv('Office', esc(s.realms[q.claimant.institutionId].name)) +
             kv('Recognition source', esc(FB.legitimacySourceName(s, q.mandate.source))) +
             kv('Issuer', esc(officeIssuerName(s, q.mandate.issuer)));
-          facts += kv('Decision', esc(transition ? FB.T('Reaffirm the appointment') : q.action === 'recognize' ? FB.T('Recognize the claimant') : FB.T('Withdraw your recognition')));
+          facts += kv('Decision', esc(act));
         }
         const consequences = appointment ? FB.officeText(s, q.terms.officeId, 'desc') :
           transition ? FB.T('The same appointment becomes effective under the current ruler; no land transfers.') :
             FB.T('Only this mandate’s support changes. Other legitimacy sources, physical control and competing claims survive.');
         const body = reviewFactsCard(FB.T('Decision terms'), facts) +
-          reviewActionCardHtml({ id:'office-confirm', label:FB.T('Confirm decision'), note:consequences,
+          reviewActionCardHtml({ id:'office-confirm', label:act, note:consequences,
             detailsId:'office-confirm-details', details:'<p>' + esc(consequences) + '</p>' });
         function back() { UI.showOffices(pos); }
         UI.openModal(FB.T('Review office decision'), body, { modalClass:'fullsheet-modal', historyView:true,
@@ -639,9 +648,17 @@ window.FB = window.FB || {};
           kv('Existing forces',esc(FB.T('{count} hosts',{count:forces.length}))) +
           kv('Independent recognition',esc(FB.T('{count} current records',{count:snap.support.length})));
         if (q.operation === 'dismiss') facts += kv('Public arrears retained',esc(FB.T('{money:amount}',{amount:r.publicTerms && r.publicTerms.arrears || 0})));
+        const act = {
+          command:FB.T('Order the march'), confirm:FB.T('Reaffirm the appointment'), dismiss:FB.T('Dismiss the officer'),
+          accept_loss:FB.T('Accept the loss'), offer:FB.T('Make the offer'), consent:FB.T('Give the court’s consent'),
+          refuse:FB.T('Refuse the offer'), renew:FB.T('Renew the service'), propose:FB.T('Submit the proposal'),
+          accept_proposal:FB.T('Accept the proposal'), reject_proposal:FB.T('Refuse the proposal'),
+          acclaim:FB.T('Claim the office'), accede:FB.T('Take the office'), dispute:FB.T('Dispute the acclamation'),
+          withdraw:FB.T('Withdraw the acclamation'), renounce:FB.T('Renounce the claim')
+        }[q.operation];
         UI.openModal(FB.T('Review mandate decision'),reviewPeopleHtml(decisionPeople) + reviewFactsCard(FB.T('Decision terms'),facts +
           kv('Court reserve required',esc(FB.T('{money:amount}',{amount:q.cost}))) + kv('Personal payment',esc(FB.T('None'))) +
-          '<p>' + esc(consequence) + '</p>') + reviewActionCardHtml({id:'mandate-confirm',label:FB.T('Confirm decision'),
+          '<p>' + esc(consequence) + '</p>') + reviewActionCardHtml({id:'mandate-confirm',label:act,
           note:consequence,detailsId:'mandate-confirm-details',details:'<p>' + esc(consequence) + '</p>'}),
           {modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:function () { pos.replace = true; UI.showOfficeMandate(id,pos); }});
         $('mandate-confirm').onclick = function () {
@@ -748,11 +765,11 @@ window.FB = window.FB || {};
     const scope = def.scopes.includes('host') ? host && {kind:'host',id:host.id} : {kind:'county',id:pid};
     const decisions = {}, wording = {};
     function percent(share) { return Math.round(share * 100); }
-    /* confirm names the decision on the review's own button; without it that
-       button stays Confirm decision. */
+    /* confirm names the act on the review's own button; without it the row
+       label, which then names the act itself, is used. */
     function card(key,q,label,note,details,confirm) {
       decisions[key] = q;
-      wording[key] = {label:confirm || FB.T('Confirm decision'),note:confirm ? note : label + ' · ' + note};
+      wording[key] = {label:confirm || label,note:note};
       if (royalProfile && q && q.allowed && q.cost) note = FB.T('Payment: {money:amount}. {note}',{amount:q.cost,note:note});
       return reviewActionCardHtml({data:{publicReview:key},label:label,disabled:!q || !q.allowed,
         warn:!q || !q.allowed,note:q && q.reason || note,detailsId:'public-details-' + key,
@@ -785,7 +802,7 @@ window.FB = window.FB || {};
       kv('Remuneration',esc(profile.finance.kind === 'salary' ? FB.T('Up to {money:salary}, capped at {share}% of source receipts.',{salary:profile.finance.salary,share:percent(profile.finance.share)}) :
         FB.T('{share}% of actual source receipts.',{share:percent(profile.finance.share)}))) +
       kv('Term',esc(FB.T('{days} days; {policy}',{days:profile.termDays,policy:profile.confirmation === 'continues' ? FB.T('continues across sovereign succession') : FB.T('requires sovereign confirmation')}))) +
-      card('appoint',appointment,FB.T('Review public appointment'),FB.T('The court pays once; no land transfers.'),FB.officeText(s,officeId,'desc'));
+      card('appoint',appointment,FB.T('Review public appointment'),FB.T('The court pays once; no land transfers.'),FB.officeText(s,officeId,'desc'),FB.T('Make the appointment'));
     h += reviewFactsCard(FB.T('Appointment'),fields);
     offices.forEach(function (row) {
       if (royalProfile && aristocracy.assignment(s,row)) return;
@@ -799,20 +816,23 @@ window.FB = window.FB || {};
       if (t.last) body += kv('Last payment',esc(FB.T('{money:amount}',{amount:t.last.paid}))) +
         kv('Last remittance',esc(FB.T('{money:amount}',{amount:t.last.remitted})));
       const actions = [
-        {id:'confirm',label:FB.T('Review confirmation'),note:FB.T('Restore this scope under the current sovereign, after arrears are settled.')},
+        {id:'confirm',label:FB.T('Review confirmation'),note:FB.T('Restore this scope under the current sovereign, after arrears are settled.'),
+          confirm:FB.T('Reaffirm the appointment')},
         {id:'remove',label:FB.T('Review dismissal'),note:FB.T('End jurisdiction and future pay. Private property remains; this county stays under its sovereign.'),
-          confirm:person ? FB.T('Dismiss {name}',{name:person.name}) : ''},
-        {id:'audit',label:FB.T('Review audit'),note:FB.T('Require full remittance. Outstanding arrears suspend the commission until repaid and confirmed.')},
-        {id:'repay',label:FB.T('Review repayment'),note:FB.T('Return {money:amount} from the officer’s actual purse.',{amount:t.arrears})}
+          confirm:person ? FB.T('Dismiss {name}',{name:person.name}) : FB.T('Dismiss the officer')},
+        {id:'audit',label:FB.T('Review audit'),note:FB.T('Require full remittance. Outstanding arrears suspend the commission until repaid and confirmed.'),
+          confirm:FB.T('Order the audit')},
+        {id:'repay',label:FB.T('Review repayment'),note:FB.T('Return {money:amount} from the officer’s actual purse.',{amount:t.arrears}),
+          confirm:FB.T('Repay the arrears')}
       ];
       actions.forEach(function (action) { body += card(row.id + '-' + action.id,
         FB.publicOfficeQuote(s,action.id === 'repay' ? me : actor,row.id,action.id),action.label,action.note,undefined,action.confirm); });
       if (row.holder.id === s.player.charId && row.role === 'governor') [1,0.75].forEach(function (share) {
         body += card(row.id + '-remit-' + share,FB.publicOfficeQuote(s,me,row.id,'remit',share),
-          FB.T('Review {share}% remittance',{share:percent(share)}),FB.T('Expenses are paid first. Withheld receipts become recoverable arrears and may cost the office.'));
+          FB.T('Review {share}% remittance',{share:percent(share)}),FB.T('Expenses are paid first. Withheld receipts become recoverable arrears and may cost the office.'),undefined,FB.T('Send {share}% to the court',{share:percent(share)}));
       });
       if (profile.accession.officeCandidates) body += card(row.id + '-nominate',R.nominationQuote(s,actor,rid,row.holder.id),FB.T('Review admission to the succession slate'),
-        FB.T('Admission creates eligibility for recognition, with no invented ancestry, property transfer or automatic accession.'));
+        FB.T('Admission creates eligibility for recognition, with no invented ancestry, property transfer or automatic accession.'),undefined,FB.T('Admit to the slate'));
       if (row.mandate) body += '<button type="button" class="actionbtn" data-public-mandate="' + esc(row.id) + '">' + esc(FB.T('Review court mandate')) + '</button>';
       h += reviewFactsCard(FB.officeText(s,row.officeId,'name'),body,' data-public-office="' + esc(row.id) + '"');
     });
@@ -826,7 +846,7 @@ window.FB = window.FB || {};
           return {id:String(n),name:FB.T('{share}% of existing capacity',{share:percent(n)})};
         }),String(terms.levy)) + '</div>';
       if (royalState.regency) royal += reviewPeopleHtml(reviewPersonHtml(s.chars[royalState.regency.stewardId],FB.T('Minority steward'),null)) +
-        card('steward',aristocracy.stewardQuote(s,actor,rid),FB.T('Review minority stewardship'),FB.T('A living hereditary principal replaces an incapable steward; royal ancestry and private property remain unchanged.'));
+        card('steward',aristocracy.stewardQuote(s,actor,rid),FB.T('Review minority stewardship'),FB.T('A living hereditary principal replaces an incapable steward; royal ancestry and private property remain unchanged.'),undefined,FB.T('Appoint the steward'));
       if (government.publicVacancy) royal += '<p>' + esc(FB.T('The crown is vacant. Provincial administration and private households continue while recognition is divided.')) + '</p>';
       h += reviewFactsCard(FB.T('Royal house and provincial burdens'),royal);
       aristocracy.constituency(s,rid).forEach(function (m) {
@@ -839,19 +859,20 @@ window.FB = window.FB || {};
           kv('Public assignment',esc(FB.T('{share}% of actual receipts',{share:percent(1 - m.terms.revenue)}))) +
           kv('Military obligation',esc(FB.T('{share}% of existing capacity',{share:percent(m.terms.levy)}))) +
           kv('Provincial response',esc(m.terms.status === 'assent' ? FB.T('Assented') : FB.T('Withheld: reduced receipts and military contribution')));
-        body += card('inherit-' + m.id,aristocracy.inheritanceQuote(s,actor,rid,m.id),FB.T('Review inherited local rights'),FB.T('A living adult of this house continues its rights; the personal governor commission stays separate.'));
-        [['negotiate',FB.T('Review provincial bargain')],['withhold',FB.T('Review withholding obligations')],
-          ['assent',FB.T('Review restoring obligations')],['enforce',FB.T('Review lawful enforcement')]].forEach(function (option) {
+        body += card('inherit-' + m.id,aristocracy.inheritanceQuote(s,actor,rid,m.id),FB.T('Review inherited local rights'),FB.T('A living adult of this house continues its rights; the personal governor commission stays separate.'),undefined,FB.T('Renew the inherited rights'));
+        [['negotiate',FB.T('Review provincial bargain'),FB.T('Make the bargain')],['withhold',FB.T('Review withholding obligations'),FB.T('Withhold the obligations')],
+          ['assent',FB.T('Review restoring obligations'),FB.T('Restore the obligations')],['enforce',FB.T('Review lawful enforcement'),FB.T('Enforce the obligations')]].forEach(function (option) {
           const q = aristocracy.provincialQuote(s,option[0] === 'withhold' || option[0] === 'assent' ? me : actor,rid,m.id,option[0],option[0] === 'negotiate' ? terms : undefined);
           body += card('province-' + m.id + '-' + option[0],q,option[1],option[0] === 'enforce' ?
             FB.T('Costs {amount} Popular support in this province; existing lawful courts are required.',{amount:royalProfile.enforcementSupportCost}) :
-            FB.T('Court retains {revenue}% of receipts; levy commitment {levy}%. Changes clear this interest’s previous recognition.',{revenue:percent(terms.revenue),levy:percent(terms.levy)}));
+            FB.T('Court retains {revenue}% of receipts; levy commitment {levy}%. Changes clear this interest’s previous recognition.',{revenue:percent(terms.revenue),levy:percent(terms.levy)}),undefined,option[2]);
         });
         h += reviewFactsCard(title,body,' data-hereditary-interest="' + esc(m.id) + '"');
       });
       const conversions = FB.governments.transformationTargets(FB.governments.forRealm(s,rid).id).map(function (option,index) {
         return card(index ? 'conversion-' + option.formId : 'conversion',aristocracy.conversionQuote(s,actor,rid,option.formId),
-          FB.T(option.name),FB.T('Every hereditary interest must assent. Existing families, estates, communities and surviving local rights retain their holders.'));
+          FB.T(option.name),FB.T('Every hereditary interest must assent. Existing families, estates, communities and surviving local rights retain their holders.'),
+          undefined,FB.T('Take the new form of government'));
       }).join('');
       if (conversions) h += reviewFactsCard(FB.T('Government continuity'),conversions);
     }
@@ -866,20 +887,22 @@ window.FB = window.FB || {};
         FB.T('Permitted; public officers stay in place and keep their powers.') : FB.T('Adult candidate')));
       members.forEach(function (member) {
         const support = R.supportQuote(s,actor,rid,member.id,candidate.id,terms || undefined);
+        const interest = member.id === 'court' ? FB.T('Court designation') :
+          member.principal.kind === 'character' ? s.chars[member.principal.id].name : s.realms[member.principal.id].name;
         succession += card('support-' + member.id,support,
-          FB.T('Review recognition: {interest}',{interest:member.id === 'court' ? FB.T('Court designation') :
-            member.principal.kind === 'character' ? s.chars[member.principal.id].name : s.realms[member.principal.id].name}),
+          FB.T('Review recognition: {interest}',{interest:interest}),
           royalProfile ? FB.T('Weight {weight}. Court retains {revenue}% of receipts; provincial levy {levy}%. A living principal must accept these burdens.',
             {weight:member.weight,revenue:percent(terms.revenue),levy:percent(terms.levy)}) :
-            FB.T('Weight {weight}. Only this interest’s living principal can change its recognition.',{weight:member.weight}));
+            FB.T('Weight {weight}. Only this interest’s living principal can change its recognition.',{weight:member.weight}),
+          undefined,FB.T('Give recognition: {interest}',{interest:interest}));
         if (royalProfile && member.id !== 'court') succession += card('withdraw-' + member.id,
-          R.supportQuote(s,me,rid,member.id,null),FB.T('Review withholding recognition'),FB.T('This principal withdraws its vote without erasing its family or local rights.'));
+          R.supportQuote(s,me,rid,member.id,null),FB.T('Review withholding recognition'),FB.T('This principal withdraws its vote without erasing its family or local rights.'),undefined,FB.T('Withdraw recognition'));
       });
     }
     const accession = FB.publicAccessionQuote(s,actor,rid,government.publicVacancy ? government.publicVacancy.cause : 'abdication');
     succession += kv('Accession policy',esc(profile.accession.mode === 'designation' ? FB.T('The ruler names an eligible successor') :
       profile.accession.mode === 'dynastic' ? FB.T('Dynastic eligibility') : FB.T('More than {share}% of current recognition weight',{share:percent(profile.accession.threshold)}))) +
-      card('accession',accession,FB.T('Review sovereign accession'),FB.T('One political transition. Religious office eligibility is rechecked separately. Public and private property keep their existing owners.'));
+      card('accession',accession,FB.T('Review sovereign accession'),FB.T('One political transition. Religious office eligibility is rechecked separately. Public and private property keep their existing owners.'),undefined,FB.T('Complete the accession'));
     h += reviewFactsCard(FB.T('Sovereign accession'),succession) + '</div>';
     UI.openModal(FB.T('Public administration'),h,{modalClass:'fullsheet-modal'});
     const list = $('gm-body').querySelector('[data-public-list]');
@@ -1085,7 +1108,7 @@ window.FB = window.FB || {};
       button.addEventListener('click', function () {
         const top = body.scrollTop, back = function () { UI.showCourtChange({ top:top, focus:id }, undefined, above); };
         openModal(decision.label, reviewFactsCard('', decision.facts) + '<p>' + esc(decision.note) + '</p>' +
-          reviewActionsHtml(reviewActionCardHtml({ id:'court-decision-confirm', label:FB.T('Confirm decision') })),
+          reviewActionsHtml(reviewActionCardHtml({ id:'court-decision-confirm', label:decision.label })),
         { modalClass:'fullsheet-modal', historyView:true, historyBackRender:back });
         $('court-decision-confirm').onclick = function () {
           const done = s === FB.state && decision.run();
@@ -1278,23 +1301,32 @@ window.FB = window.FB || {};
         }
         const q = action === 'mediate' ? FB.localInstitutionMediationQuote(s, id, subject, s.player.provinceId) :
           FB.localInstitutionQuote(s, id, subject, action, terms);
-        let body = '<section class="governance-card review-fact-card">' +
-          kv('Institution', FB.esc(FB.localInstitutionName(id))) + kv('Cost on acceptance', FB.esc(FB.T('{money:cost}', { cost:q.cost }))) +
-          kv('Decision', FB.esc(action === 'mediate' ? FB.T('Episcopal mediation') : action === 'refuse' ? FB.T('Refuse the petition') : localInstitutionStage(action)));
-        if (q.terms) {
-          body += kv('Provisioning on a passed vote', FB.esc(FB.T('{money:cost}', { cost:q.terms.provision ? 5 : 0 })));
-          ['provision','protection','courts','tolerance','taxRelief'].forEach(function (term) {
-            body += kv(localDemandName(term), FB.esc(q.terms[term] ? FB.T('Guaranteed') : FB.T('Not offered')));
-          });
-          body += kv('Vote forecast', FB.esc(FB.T('{support} support weight; {majority} required.', { support:q.supportWeight, majority:q.majority })));
-          if (q.terms.taxRelief) body += '<p class="hint">' + FB.esc(FB.T('Tax relief applies the ordinary county concession: 8% less tax for its normal term.')) + '</p>';
-        }
-        body += '<p class="hint">' + FB.esc(q.reason || FB.T('No county ownership or resident faith changes. A passed bargain improves institutional Standing by 10; refusal lowers it by 10 and delays a new petition for 90 days.')) + '</p></section>';
-        if (q.allowed) body += '<button type="button" class="btn primary" id="local-confirm">' + FB.esc(FB.T('Confirm decision')) + '</button>';
-        UI.openModal(FB.T('Review institutional decision'), body,
-          { modalClass:'fullsheet-modal', historyView:true, historyBack:true, historyBackRender:back });
+        const refused = FB.T('−10 Standing · no new petition for 90 days');
+        let facts = '';
+        if (q.terms && action !== 'refuse') {
+          const offered = ['provision','protection','courts','tolerance','taxRelief'].filter(function (term) { return q.terms[term]; });
+          const passes = q.supportWeight >= q.majority;
+          facts += kv('Vote forecast', FB.esc(FB.T('{support} of {majority} needed', { support:q.supportWeight, majority:q.majority })) +
+              ' · <span class="' + (passes ? 'op-good' : 'op-bad') + '">' +
+              FB.esc(passes ? FB.T('✓ Will pass') : FB.T('✗ Will not pass')) + '</span>') +
+            kv('Cost on acceptance', FB.esc(q.terms.provision ? FB.T('{money:cost}', { cost:5 }) : FB.T('None'))) +
+            kv('Offered', FB.esc(offered.length ? offered.map(localDemandName).join(' · ') : FB.T('Nothing yet'))) +
+            kv('If it passes', '<span class="op-good">' + FB.esc(FB.T('+10 Standing')) + '</span>') +
+            kv('If it is refused', FB.esc(refused));
+          if (q.terms.taxRelief) facts += '<p class="hint">' + FB.esc(FB.T('Tax relief lowers this county’s tax by 8% for its normal term.')) + '</p>';
+        } else facts = kv('Cost', FB.esc(FB.T('None')));
+        // The act says what it does; the vote itself comes only with the last step.
+        const act = action === 'mediate' ? [FB.T('Ask for mediation'), FB.T('Their support is recorded in your home county.')] :
+          action === 'refuse' ? [FB.T('Refuse the petition'), refused] :
+          action === 'petition' ? [FB.T('Send the petition'), FB.T('Free. You offer terms next, and then they vote.')] :
+          action === 'bargain' ? [FB.T('Offer these terms'), FB.T('Free. The vote comes next.')] :
+            [FB.T('Call the vote'), FB.T('You pay only if it passes.')];
+        UI.openModal(FB.T('Review institutional decision'), reviewFactsCard(FB.localInstitutionName(id), facts) +
+          reviewActionsHtml(reviewActionCardHtml({ id:'local-confirm', label:act[0], note:q.reason || act[1], disabled:!q.allowed })),
+          { modalClass:'fullsheet-modal', historyView:true, historyBack:true, historyBackRender:back,
+            titleDetailsHtml:'<p>' + FB.esc(FB.T('No county changes hands and nobody changes their faith.')) + '</p>' });
         const confirm = $('local-confirm');
-        if (confirm) confirm.onclick = function () {
+        confirm.onclick = function () {
           if (s !== FB.state || subject.id !== localInstitutionSubject(s).id) return;
           const result = action === 'mediate' ? FB.localInstitutionMediate(s, id, subject, q.provinceId, q) : FB.localInstitutionApply(s, q);
           confirm.disabled = true;
@@ -2757,13 +2789,15 @@ window.FB = window.FB || {};
       armEventGuard();
     }
     cancelWarConfirmation = restore;
+    const optionIndex = ev.options ? ev.options.indexOf(opt) : -1;
     const lines = reviewed ? FB.eventReviews.details(state,reviewed) :
       [FB.T('The current people, property or authority no longer allows this review.')];
     body.innerHTML = reviewFactsCard(FB.T('Decision terms'),lines.map(function (line) {
       return '<p>' + esc(line) + '</p>';
     }).join(''));
     for (let i = partyCards.length - 1; i >= 0; i--) body.insertBefore(partyCards[i].card,body.firstChild);
-    box.innerHTML = reviewActionCardHtml({id:'event-review-confirm',label:FB.T('Confirm decision'),
+    box.innerHTML = reviewActionCardHtml({id:'event-review-confirm',label:optionIndex >= 0 ?
+      FB.eventText(state,state.player.charId,ev,'options.' + optionIndex + '.label',ctx) : FB.fmt(state,opt.label,ctx),
       disabled:!reviewed || !reviewed.quote.allowed,
       note:FB.T('Confirmation uses the same current terms as the ordinary review.'),
       detailsId:'event-review-details',details:'<p>' + esc(FB.T('Changed consent, payment, people or authority requires a fresh review. Cancel changes nothing.')) + '</p>'}) +
@@ -11795,7 +11829,8 @@ window.FB = window.FB || {};
         kv('Remaining payment',esc(FB.money(q.due || 0)))+kv('Payer',esc(FB.T('Original private account')))+
         '<p>'+esc(M.reason(q))+'</p><p>'+esc(q.request.operation==='prepare'?FB.T('This reserves materials only. Pay and acquire the enterprise in a separate confirmation.'):q.request.operation==='cancel'?
           FB.T('Release the reserved materials. No processing payment is refunded.'):FB.T('Consume the reserved materials and pay the remaining ordinary invoice now. Existing staffing requirements still apply.'))+'</p></div>'+
-        '<div class="gm-footer"><button class="btn" id="gm-cancel">'+esc(FB.T('Back'))+'</button><button class="btn primary" id="maritime-confirm">'+esc(FB.T('Confirm'))+'</button></div>';
+        '<div class="gm-footer"><button class="btn" id="gm-cancel">'+esc(FB.T('Back'))+'</button><button class="btn primary" id="maritime-confirm">'+
+          esc(q.request.operation==='prepare'?FB.T('Reserve the materials'):q.request.operation==='cancel'?FB.T('Release the materials'):FB.T('Pay and complete'))+'</button></div>';
       openModal(FB.T('Review boat-work invoice'),info,{historyView:true,historyBack:true,historyBackRender:restore});
       $('maritime-confirm').disabled=!q.allowed;
       $('maritime-confirm').onclick=function(){if(!M.commit(FB.state,q))UI.toast(FB.T('Terms changed. Review the current invoice.'));restore();UI.refresh();};
@@ -11806,7 +11841,7 @@ window.FB = window.FB || {};
 
   UI.showProduction = function (pid,idx,back,view,replace) {
     view = view || {dispositions:{},exchangeQuantities:{},scroll:0};
-    const s=FB.state,P=FB.production,E=FB.productionEconomy,site=FB.settlementsOf(s,pid)[idx],actions=[];
+    const s=FB.state,P=FB.production,E=FB.productionEconomy,site=FB.settlementsOf(s,pid)[idx],actions=[],labels=[];
     if (!site) return;
     const holder=FB.settlementHolder(s,pid,idx);
     const actor=holder && holder.kind === 'realm' && holder.id === 'player' ? holder : {kind:'character',id:s.player.charId};
@@ -11826,7 +11861,7 @@ window.FB = window.FB || {};
       return choice==='store' ? FB.T('Keep as owned lots') : FB.T('Consume the output, with no bonus');
     }
     function reviewedAction(label,q,id) {
-      const n=actions.length;actions.push(q);
+      const n=actions.length;actions.push(q);labels.push(label);
       const amend=q.request.operation==='amend';
       return reviewActionCardHtml({id:id || 'production-action-'+n,label:label,data:{productionReview:n},disabled:!q.allowed,
         warn:!q.allowed,note:amend && q.allowed ? dispositionName(q.disposition) :
@@ -12051,7 +12086,7 @@ window.FB = window.FB || {};
           kv('Supplier account',esc(q.payee?accountName(q.payee):FB.T('None')))+
           kv('Last eligible turn',String(q.untilTurn===undefined?'':q.untilTurn-1))+
           '<p>'+esc(FB.relayServices.reason(q))+'</p></div>';
-        info+='<div class="gm-footer"><button class="btn" id="gm-cancel">'+esc(FB.T('Back'))+'</button><button class="btn primary" id="production-confirm">'+esc(FB.T('Confirm'))+'</button></div>';
+        info+='<div class="gm-footer"><button class="btn" id="gm-cancel">'+esc(FB.T('Back'))+'</button><button class="btn primary" id="production-confirm">'+esc(labels[Number(button.dataset.productionReview)])+'</button></div>';
         openModal(relay?FB.T('Review relay provisions'):FB.T('Review production batch'),info,{historyView:true,historyBack:true,historyBackRender:restore});
         $('production-confirm').disabled=!q.allowed;
         $('production-confirm').onclick=function () {
@@ -12070,9 +12105,9 @@ window.FB = window.FB || {};
     const holder = FB.settlementHolder(s,pid,idx);
     const actor = holds && holder && holder.kind === 'realm' && holder.id === 'player'
       ? {kind:'realm',id:'player'} : {kind:'character',id:s.player.charId};
-    const rows = R.snapshot(s,pid,site.site,actor), actions = [];
+    const rows = R.snapshot(s,pid,site.site,actor), actions = [], labels = [];
     function operation(label,request) {
-      const q = R.quote(s,request), n = actions.length; actions.push(q);
+      const q = R.quote(s,request), n = actions.length; actions.push(q); labels.push(label);
       return reviewActionCardHtml({id:'resource-action-' + n,label:label,data:{resourceReview:n},
         disabled:!q.allowed,warn:!q.allowed,note:R.reason(q)});
     }
@@ -12129,7 +12164,7 @@ window.FB = window.FB || {};
             FB.T('Use up this allocation. This action creates no goods or operating benefit.') :
             FB.T('Reserve this amount for the current holder. It is unavailable to competing claims until released, used or expired.')) +
           '</p></div><div class="gm-footer"><button class="btn" id="gm-cancel">' + esc(FB.T('Back')) +
-          '</button><button class="btn primary" id="resource-confirm">' + esc(FB.T('Confirm')) + '</button></div>',
+          '</button><button class="btn primary" id="resource-confirm">' + esc(labels[Number(button.dataset.resourceReview)]) + '</button></div>',
           {historyView:true,historyBack:true,historyBackRender:restore});
         $('resource-confirm').onclick = function () {
           if (!R.commit(FB.state,q)) UI.toast(FB.T('Terms changed. Review the current allocation.'));
@@ -12184,7 +12219,8 @@ window.FB = window.FB || {};
         $('gm-body').scrollTop=view.scroll;
       }
       openModal(FB.T('Review seasonal commitment'),'<div class="governance-card review-fact-card"><p>'+esc(S.reason(q))+'</p>'+entry.facts+'<p>'+esc(FB.T('Current rights, local season, original asset and finite inputs are checked again. Changed terms spend nothing.'))+'</p></div>'+
-        '<div class="gm-footer"><button class="btn" id="gm-cancel">'+esc(FB.T('Back'))+'</button><button class="btn primary" id="season-confirm">'+esc(FB.T('Commit'))+'</button></div>',
+        '<div class="gm-footer"><button class="btn" id="gm-cancel">'+esc(FB.T('Back'))+'</button><button class="btn primary" id="season-confirm">'+
+          esc(q.request.operation==='open'?FB.T('Start the term'):FB.T('Commit this stock'))+'</button></div>',
         {historyView:true,historyBack:true,historyBackRender:restore});
       $('season-confirm').disabled=!q.allowed;
       $('season-confirm').onclick=function(){if(!S.commit(FB.state,q))UI.toast(FB.T('Terms changed. Review seasonal operation again.'));UI.refresh();modalHistoryBack(restore);};
@@ -21395,7 +21431,7 @@ window.FB = window.FB || {};
       options + '</select><div id="household-shortfall-preview" aria-live="polite">' +
       householdShortfallPreview(s, first) + '</div><p class="household-warning">' +
       esc(FB.T('Setting the order costs nothing. It applies to the first level lost in the next upkeep shortfall.')) +
-      '</p><button type="button" class="actionbtn done" id="household-shortfall-save" aria-disabled="true">' +
+      '</p><button type="button" class="actionbtn" id="household-shortfall-save" aria-disabled="true">' +
       esc(first ? FB.T('Set first expense') : FB.T('Restore customary order')) +
       '</button></div></section>';
   }
@@ -21411,7 +21447,6 @@ window.FB = window.FB || {};
       const disabled = id === FB.householdShortfallFirst(s) ||
         (!!id && !FB.householdShortfallQuote(s, id));
       save.setAttribute('aria-disabled', String(disabled));
-      save.classList.toggle('done', disabled);
     }
     choice.addEventListener('change', update);
     save.addEventListener('click', function () {
@@ -24627,13 +24662,13 @@ window.FB = window.FB || {};
   function abbeyRowHtml(opts) {
     const detailsId = opts.id + '-details';
     return '<div class="large-list-work-card settcard"><button type="button" ' +
-      'class="actionbtn large-list-row large-list-person-row" id="' + esc(opts.id) + '"' +
+      'class="actionbtn large-list-row large-list-person-row' +
+      (opts.state === 'unavailable' ? ' is-closed' : '') + '" id="' + esc(opts.id) + '"' +
       largeListRowAttrs({ states:[opts.state], identity:opts.identity, focusKey:opts.id }) +
       ' aria-describedby="' + esc(detailsId) + '"><span class="large-list-row-main">' +
       FB.faceTag(opts.person, 34, 40) + '<span class="large-list-row-copy">' +
       '<span class="large-list-row-title">' + esc(FB.fullName(opts.person)) + '</span>' +
-      '<span class="adesc' + (opts.state === 'unavailable' ? ' review-note-warn' : '') + '">' +
-      esc(opts.note) + '</span></span></span><span class="large-list-face-state">' +
+      '<span class="adesc">' + esc(opts.note) + '</span></span></span><span class="large-list-face-state">' +
       esc(opts.stateLabel) + '</span></button><span class="settcard-actions large-list-work-actions">' +
       '<button type="button" class="btn small settcard-info" aria-expanded="false" aria-controls="' +
       esc(detailsId) + '" title="' + esc(FB.T('Details')) + '" aria-label="' + esc(FB.T('Details')) +
@@ -26115,10 +26150,9 @@ window.FB = window.FB || {};
             opinion:signedNumber(c.curialOpinion)
           })) + '</small></span></label>';
     }
-    h += '</div><div class="modal-actions"><button class="btn primary" ' +
-      'id="papal-appoint-cardinals">' + esc(FB.T('Make appointments')) +
-      '</button><button class="btn" id="gm-cancel">' +
-      esc(FB.T('Back')) + '</button></div>';
+    h += '</div>' + reviewActionsHtml(reviewActionCardHtml({ id:'papal-appoint-cardinals',
+      label:FB.T('Make appointments') })) +
+      '<button class="btn" id="gm-cancel">' + esc(FB.T('Back')) + '</button>';
     openModal(FB.T('Hold a consistory'), h, { historyView:true });
     const checks = document.querySelectorAll('[data-consistory-choice]');
     for (const check of checks) {
@@ -26395,7 +26429,8 @@ window.FB = window.FB || {};
     };
   }
 
-  function enterprisePurchaseOptionHtml(s, status) {
+  // idleStated: the warning above the rows already says that all would be idle.
+  function enterprisePurchaseOptionHtml(s, status, idleStated) {
     const def = status.def;
     const state = enterprisePurchaseState(status);
     const name = dt(s, 'enterprise', status.id, def, 'name');
@@ -26411,10 +26446,9 @@ window.FB = window.FB || {};
             enterprise:name, reason:state.detail
           })) + '"';
     const detailsId = 'enterprise-purchase-details-' + status.id;
-    const critical = FB.T(
-      '{state} · setup {money:cost} · base {money:yield} each season', {
-        state:state.label, cost:status.cost, yield:def.yield || 0
-      }) + (status.industryQuote && status.industryQuote.amount > 0 ? ' · ' +
+    const critical = FB.T('{money:cost} · earns {money:yield} each season', {
+      cost:status.cost, yield:def.yield || 0
+    }) + (status.industryQuote && status.industryQuote.amount > 0 ? ' · ' +
         FB.T('includes operating permission {money:fee}; renewal required', {fee:status.industryQuote.amount}) : '');
     const details = '<span class="adesc enterprise-purchase-desc">' +
       esc(dt(s, 'enterprise', status.id, def, 'desc')) + '</span>' +
@@ -26436,11 +26470,17 @@ window.FB = window.FB || {};
     return '<div class="enterprise-purchase-shell settcard ' +
       state.className + '"><button type="button" ' +
       'class="actionbtn enterprise-purchase-option ' + state.className +
-      '"' + action + ' aria-describedby="' + esc(detailsId) + '">' +
+      (status.ready ? '' : ' is-closed') + '"' + action + ' aria-describedby="' + esc(detailsId) + '">' +
       '<span class="enterprise-purchase-head"><span>' +
       esc(FB.T('{icon} {name}', { icon:def.icon, name:name })) +
       '</span></span><span class="enterprise-purchase-critical">' +
-      esc(critical) + '</span></button>' +
+      esc(critical) + '</span>' +
+      (!status.ready ? '<span class="enterprise-purchase-critical" data-enterprise-need>' +
+          esc(state.detail) + '</span>'
+        : status.warnings.length && !idleStated
+          ? '<span class="enterprise-purchase-critical idle-risk" data-enterprise-idle>' +
+            esc(FB.T('Nobody in your household can work here, so it will be idle.')) + '</span>' : '') +
+      '</button>' +
       '<span class="settcard-actions enterprise-purchase-actions">' +
       '<button type="button" class="btn small settcard-info" ' +
       'aria-expanded="false" aria-controls="' + esc(detailsId) +
@@ -26531,26 +26571,32 @@ window.FB = window.FB || {};
       s, s.player.provinceId, settlement);
     const industryQuotes = {};
     catalogue.forEach(function (row) { industryQuotes[row.id] = row.industryQuote; });
-    let available = 0;
-    for (const status of catalogue) if (status.ready) available++;
+    let available = 0, idle = 0;
+    for (const status of catalogue) {
+      if (status.ready) available++;
+      if (status.ready && status.warnings.length) idle++;
+    }
+    // When every enterprise on offer would be idle, one warning says it for all.
+    const allIdle = idle > 0 && idle === available;
     let h = '<div class="enterprise-market-content" data-modal-scroll><div class="gm-body-text"><p>' + esc(FB.T(
       'One enterprise of each kind may stand in a settlement. It earns only while an eligible household member works there.')) +
-      '</p></div><div class="enterprise-catalogue-summary">' +
-      kv('Available now', esc(String(available))) +
-      kv('Unavailable', esc(String(catalogue.length - available))) +
-      '</div><div class="gm-list">';
+      '</p></div><div class="gm-list">';
     let showingBlocked = false;
     if (available) {
       h += '<div class="panelh enterprise-catalogue-group">' +
-        esc(FB.T('Available now')) + '</div>';
+        esc(FB.T('Available now ({count})', { count:available })) + '</div>';
+      if (allIdle) {
+        h += '<div class="progressnote enterprise-idle-warning" data-enterprise-idle-warning>' +
+          esc(FB.T('Nobody in your household can work here, so an enterprise will be idle.')) + '</div>';
+      }
     }
     for (const status of catalogue) {
       if (!status.ready && !showingBlocked) {
         showingBlocked = true;
         h += '<div class="panelh enterprise-catalogue-group">' +
-          esc(FB.T('Unavailable here')) + '</div>';
+          esc(FB.T('Unavailable here ({count})', { count:catalogue.length - available })) + '</div>';
       }
-      h += enterprisePurchaseOptionHtml(s, status);
+      h += enterprisePurchaseOptionHtml(s, status, allIdle);
     }
     h += '</div></div><button class="btn" id="gm-cancel">' +
       esc(FB.T('Back')) + '</button>';
@@ -30868,7 +30914,8 @@ window.FB = window.FB || {};
       details += '<div>' + esc(FB.T('Unmet: {requirements}', { requirements:offer.missing.join(' ') })) + '</div>';
     }
     const html = '<div class="large-list-work-card settcard" data-service-role="' + id + '">' +
-      '<button type="button" class="actionbtn large-list-row" id="service-review-' + id +
+      '<button type="button" class="actionbtn large-list-row' +
+      (state === 'unavailable' ? ' is-closed' : '') + '" id="service-review-' + id +
       '" data-service-review="' + id + '"' + largeListRowAttrs({
         attention:!!offer.renewal && offer.ready, states:[state], identity:id,
         focusKey:'service-role-' + id
@@ -33771,7 +33818,7 @@ window.FB = window.FB || {};
           button.addEventListener('click', function () {
             const back = returnTo(id);
             openModal(decision.label, reviewFactsCard('', decision.facts) + '<p>' + esc(decision.note) + '</p>' +
-              reviewActionsHtml(reviewActionCardHtml({ id:'division-confirm', label:FB.T('Confirm decision') })),
+              reviewActionsHtml(reviewActionCardHtml({ id:'division-confirm', label:decision.label })),
             { modalClass:'fullsheet-modal', historyView:true, historyBackRender:back });
             $('division-confirm').onclick = function () { finish(s === FB.state && decision.run(), decision.note, back); };
           });
@@ -36462,16 +36509,17 @@ window.FB = window.FB || {};
     const years = Math.max(0,
       Number(campaign.ended && campaign.ended.year) -
       Number(campaign.started && campaign.started.year));
+    const generations = campaign.generations || data.heads.length || 1;
+    function count(number, label) {
+      return '<div><b>' + number + '</b><span>' + esc(label) + '</span></div>';
+    }
+    // Names can be long, so they get a line each; only numbers go in the boxes.
     return '<div class="chronicle-viewer-summary">' +
-      '<div><b>' + esc(SH.houseTitle(campaign.dynasty) || FB.T('Unknown house')) +
-      '</b><span>' + esc(FB.T('House')) + '</span></div>' +
-      '<div><b>' + years + '</b><span>' + esc(FB.T('Years')) + '</span></div>' +
-      '<div><b>' + (campaign.generations || data.heads.length || 1) +
-      '</b><span>' + esc(FB.T('Generations')) + '</span></div>' +
-      '<div><b>' + entries.length + '</b><span>' + esc(FB.T('Entries')) + '</span></div>' +
-      '<div><b>' + choices + '</b><span>' + esc(FB.T('Choices')) + '</span></div>' +
-      '<div><b>' + esc(campaign.peakTitle || FB.T('Unknown')) +
-      '</b><span>' + esc(FB.T('Highest rank')) + '</span></div></div>';
+      kv('House', esc(SH.houseTitle(campaign.dynasty) || FB.T('Unknown house'))) +
+      kv('Highest title', esc(campaign.peakTitle || FB.T('Unknown'))) +
+      '<div class="chronicle-viewer-counts">' + count(years, FB.T('Years')) +
+      count(generations, generations === 1 ? FB.T('Generation') : FB.T('Generations')) +
+      count(entries.length, FB.T('Entries')) + count(choices, FB.T('Choices')) + '</div></div>';
   }
 
   function chronicleHeadsHtml(data) {
@@ -36716,15 +36764,15 @@ window.FB = window.FB || {};
         '</span></button>';
     }
     h += '</div><div class="gm-body-text"><h4>' + esc(FB.T('Open a file')) +
-      '</h4></div><p class="chronicle-file-input"><input type="file" id="chronicle-file" ' +
-      'accept=".json,.txt,application/json,text/plain" aria-label="' +
-      esc(FB.T('Fallowborn Chronicle or save file')) + '"></p>' +
+      '</h4></div>' + SH.filePickerHtml({ id:'chronicle-file', accept:'.json,.txt,application/json,text/plain',
+        label:FB.T('Fallowborn Chronicle or save file') }) +
       '<div class="gm-list"><button class="actionbtn" id="chronicle-file-open">' +
       esc(FB.T('Open Chronicle or save file')) + '<span class="adesc">' +
       esc(FB.T('choose a Chronicle .json file or an exported save .txt file')) +
       '</span></button></div>' +
       '<button class="btn" id="gm-back">' + esc(FB.T('Close')) + '</button>';
     openModal('Chronicle Library', h, { historyView:true });
+    SH.bindFilePickers($('gm-body'));
     if (recent) $('chronicle-open-recent').addEventListener('click', function () {
       UI.showChronicleViewer(recent, { back:UI.showChronicleLibrary });
     });
@@ -36908,12 +36956,13 @@ window.FB = window.FB || {};
   UI.showImport = function () {
     openModal('Load Save File',
       '<div class="gm-body-text"><p>Choose an exported .txt save file. The life wakes where it left off and lands in the autosave slot too.</p></div>' +
-      '<p style="margin:8px 0"><input type="file" id="sl-ifile" accept=".txt,text/plain" aria-label="Fallowborn save file"></p>' +
+      SH.filePickerHtml({ id:'sl-ifile', accept:'.txt,text/plain', label:FB.T('Fallowborn save file') }) +
       '<div class="gm-list"><button class="actionbtn" id="sl-ifileload">📂 Load selected file</button></div>' +
       '<div class="gm-body-text"><p>Or paste exported save text:</p></div>' +
       '<textarea id="sl-itext" class="savetext" rows="6" placeholder="FBS2.…"></textarea>' +
       '<div class="gm-list"><button class="actionbtn" id="sl-iload">📥 Load pasted save</button></div>' +
       '<button class="btn" id="gm-back">Back</button>', { historyView:true });
+    SH.bindFilePickers($('gm-body'));
     $('sl-ifileload').addEventListener('click', function () {
       const file = $('sl-ifile').files[0];
       if (!file) { UI.toast('Choose a Fallowborn save file first.'); return; }
@@ -37748,11 +37797,7 @@ window.FB = window.FB || {};
       '<p><b>Arrows</b> pan the map · <b>Shift+arrows</b> hop between neighboring provinces · <b>PgUp/PgDn</b> zoom · <b>H</b> center home · <b>Enter</b> select the province at screen center.</p>' +
       '<p><b>Space</b> plays / pauses the flow of days · <b>−</b>/<b>+</b> slow and quicken the days (also in menu → Settings) · <b>F</b> skips to the next happening (and pauses) · <b>T G B Y N U</b> open the Self / Kin / Deeds / Land / Network / Chronicle panels · in Deeds, <b>1–6</b> select a section and <b>Q W E / A S D / Z X C</b> activate its first nine entries · in Network, <b>1–6</b> select a section and use the same letter grid for management actions only · <b>1–9</b> select UI sections only; section actions and event choices use <b>QWE / ASD / ZXC</b>, then Shift with the same letters; people, titles, and other list entries use Tab and Enter/Space · <b>[</b> and <b>]</b> cycle panels · <b>Esc</b> menu / back / close · <b>Tab</b> moves between buttons.</p>' +
       '<h4>Saving</h4><p>The game autosaves each spring. Manual slots live in the menu beside Download save file / Load save file. A .txt backup survives browsers that wipe their storage and travels to other devices; copy and paste remains available as a fallback. View Chronicle on the title screen reads the autosave, manual slots, exported .txt saves, and complete Chronicle JSON downloads without resuming a life.</p>' +
-      '</div><button class="btn primary" id="gm-ok">' + esc(FB.T('Close')) + '</button>',
-      { historyView:true });
-    $('gm-ok').addEventListener('click', function () {
-      modalHistoryBack(function () { if (FB.state) UI.showMenu(); else UI.closeModal(); });
-    });
+      '</div>', { historyView:true });
   };
 
   UI.showHelp = function () {
@@ -37775,8 +37820,7 @@ window.FB = window.FB || {};
     const h = '<div class="gm-body-text" data-changelog data-i18n-ignore>' +
       changelogHtml(FB.CHANGELOG.slice(0, CHANGELOG_RECENT)) + '</div>' +
       (older.length ? '<div class="modal-body-actions review-actions"><button type="button" class="actionbtn" id="changelog-older">' +
-        esc(FB.T('Show older versions ({count})', { count:older.length })) + '</button></div>' : '') +
-      '<div class="gm-footer"><button class="btn primary" id="gm-ok">' + esc(FB.T('Close')) + '</button></div>';
+        esc(FB.T('Show older versions ({count})', { count:older.length })) + '</button></div>' : '');
     openModal('Changelog', h, {
       modalClass:'changelog-modal',
       historyView:true
@@ -37787,9 +37831,6 @@ window.FB = window.FB || {};
       this.parentNode.parentNode.removeChild(this.parentNode);
       // The reader stays in place, with the focus on the first version that was added.
       list.querySelectorAll('h4')[CHANGELOG_RECENT].focus({ preventScroll:true });
-    });
-    $('gm-ok').addEventListener('click', function () {
-      modalHistoryBack(function () { if (FB.state) UI.showMenu(); else UI.closeModal(); });
     });
   };
 
@@ -37828,16 +37869,18 @@ window.FB = window.FB || {};
       h += '<p class="cmeta" style="font-size:var(--ui-label-size);margin:4px 0">None — no JSON mods applied.</p>';
     }
     h += panelh('Add a mod') +
-      '<p style="margin:8px 0"><input type="file" id="modfile" accept=".json"></p>' +
+      SH.filePickerHtml({ id:'modfile', accept:'.json', label:FB.T('Mod file'),
+        empty:FB.T('No file chosen. You can also paste the mod below.') }) +
       '<textarea class="modjson" id="modpaste" placeholder="' +
-      esc(FB.T('Or paste mod JSON here, e.g. {example}',
+      esc(FB.T('Paste mod JSON here, e.g. {example}',
         { example: '{"events":[...]}' })) + '"></textarea>' +
-      '<div class="row gap wrap" style="margin-top:8px">' +
-      '<button class="btn primary" id="mod-apply">Apply &amp; reload</button>' +
-      (mods.length || bundled.some(function (m) { return FB.mods.isEnabled(m.id); }) ? '<button class="btn danger" id="mod-clear">Remove all mods</button>' : '') +
-      '<button class="btn" id="gm-ok2">' + esc(FB.T('Close')) + '</button></div>' +
-      '<p class="hint" style="margin-top:8px">Re-applying a mod of the same name replaces it. Adding or removing reloads the page.</p>';
+      reviewActionsHtml(reviewActionCardHtml({ id:'mod-apply', label:FB.T('Apply and reload'),
+        note:FB.T('A mod with the same name is replaced.') }) +
+      (mods.length || bundled.some(function (m) { return FB.mods.isEnabled(m.id); })
+        ? reviewActionCardHtml({ id:'mod-clear', danger:true, label:FB.T('Remove all mods'),
+          note:FB.T('The page reloads without them.') }) : ''));
     openModal('Mods', h, { historyView:true });
+    SH.bindFilePickers($('gm-body'));
     bundled.forEach(function (mod, i) {
       $('mod-bundled-' + i).addEventListener('click', function () { FB.mods.toggle(mod.id); });
     });
@@ -37857,9 +37900,6 @@ window.FB = window.FB || {};
     });
     const mc = $('mod-clear');
     if (mc) mc.addEventListener('click', function () { FB.mods.clear(); });
-    $('gm-ok2').addEventListener('click', function () {
-      modalHistoryBack(function () { if (FB.state) UI.showMenu(); else UI.closeModal(); });
-    });
   };
 
 

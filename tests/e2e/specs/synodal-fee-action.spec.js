@@ -118,6 +118,7 @@ test('a synod opened from Deeds lowers the local quote and matching reload prese
   }
   await feeOption(page).click();
   await expect(page.locator('#event-review-confirm')).toBeEnabled();
+  await expect(page.locator('#event-review-confirm')).toContainText('Enact the lower settlement fee');
   expect(await page.evaluate(function (id) { return FB.religiousCases.synodalFeeRule(FB.state,id); },before.id)).toBeNull();
   await ready(page);
   await page.locator('#event-review-confirm').click();

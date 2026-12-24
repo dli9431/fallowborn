@@ -57,7 +57,8 @@ test('technology search discovers unlocks and locked links follow role access',
       '[data-enterprise-explain="workshop_business"]');
     await expect(lockedWorkshop).toBeVisible();
     await expect(lockedWorkshop).toContainText('Workshop');
-    await expect(lockedWorkshop).toContainText('Unavailable');
+    await expect(lockedWorkshop).toHaveClass(/is-closed/);
+    await expect(lockedWorkshop.locator('[data-enterprise-need]')).toContainText('Requires Horizontal Loom');
     await lockedWorkshop.locator('..').hover();
     await expect(page.locator('#tooltip')).toContainText('Requires Horizontal Loom');
     await expect(lockedWorkshop).toHaveAttribute(
@@ -82,7 +83,7 @@ test('technology search discovers unlocks and locked links follow role access',
     await expect(commonWorkshop).toBeEnabled();
     await expect(commonWorkshop).toHaveAttribute(
       'data-enterprise-available', 'false');
-    await expect(commonWorkshop).toContainText('Unavailable');
+    await expect(commonWorkshop.locator('[data-enterprise-need]')).toContainText('Requires Horizontal Loom');
     await commonWorkshop.focus();
     await expect(page.locator('#tooltip')).toContainText('Requires Horizontal Loom');
     await commonWorkshop.click();
@@ -274,9 +275,9 @@ test('enterprise catalogue keeps blocked choices explainable and idle warnings a
 
     const blockedWorkshop = page.locator(
       '[data-enterprise-explain="workshop_business"]');
-    await expect(blockedWorkshop).toContainText('Unavailable');
-    await expect(blockedWorkshop).toContainText('setup');
-    await expect(blockedWorkshop).not.toContainText('Needs county development');
+    await expect(blockedWorkshop).toHaveClass(/is-closed/);
+    await expect(blockedWorkshop).toContainText('each season');
+    await expect(blockedWorkshop.locator('[data-enterprise-need]')).toContainText('Needs county development');
     const blockedCard = blockedWorkshop.locator('..');
     await expect(blockedCard.locator('.enterprise-purchase-state'))
       .toHaveCount(0);
@@ -335,7 +336,9 @@ test('enterprise catalogue keeps blocked choices explainable and idle warnings a
 
     const idlePurchase = page.locator(
       '[data-enterprise-buy="idle_purchase_fixture"]');
-    await expect(idlePurchase).toContainText('Can buy — will be idle');
+    // One warning speaks for the whole list when everything on offer would stand idle.
+    await expect(page.locator('[data-enterprise-idle-warning]')
+      .or(idlePurchase.locator('[data-enterprise-idle]'))).toContainText('will be idle');
     await expect(idlePurchase).not.toContainText('eligible for Trade work');
     await idlePurchase.locator('..').hover();
     await expect(page.locator('#tooltip')).toContainText('eligible for Trade work');

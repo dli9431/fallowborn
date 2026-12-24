@@ -188,7 +188,8 @@
           FB.T('Paid costs remain spent. No completion reward is granted. Property and restricted funds remain.')) :
           q && (!f || q.funding && q.funding.targetUses !== undefined) ? facts(s, current) : '';
         return SH.reviewFactsCard(FB.T('Exact decision terms'), detail) +
-          SH.reviewActionCardHtml({ id:'activity-confirm', label:offer ? FB.T('Donate and enroll') : FB.T('Confirm decision'),
+          SH.reviewActionCardHtml({ id:'activity-confirm', label:offer ? FB.T('Donate and enroll') : cancellation ? FB.T('Stop the activity') :
+            f ? FB.T('Give to this fund') : q && q.profileId ? FB.T('Make this gift') : FB.T('Begin the activity'),
             disabled:blocked, warn:blocked,
             note:blocked ? reason(q && q.reason) : FB.T('Eligibility and funds are checked again before anything changes.') }) +
           (offer ? SH.reviewActionCardHtml({ id:'activity-leave-funding', label:FB.T('Leave funding unchanged') }) : '');

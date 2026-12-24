@@ -879,7 +879,7 @@ test('household review restores details and keyboard focus, rejects changed term
     FB.state.chars[FB.state.player.charId].skills.int = 0;
     window.institutionStaleState = JSON.stringify(FB.state);
   });
-  await page.getByRole('button', { name:/^Confirm decision/ }).click();
+  await page.getByRole('button', { name:/^Join the community/ }).click();
   await expect(page.getByRole('heading', { name:'Terms changed', exact:true })).toBeVisible();
   expect(await page.evaluate(function () { return institutionStaleState === JSON.stringify(FB.state); })).toBe(true);
   await page.getByRole('button', { name:'Continue', exact:true }).click();

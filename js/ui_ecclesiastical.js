@@ -85,9 +85,9 @@
   UI.showEcclesiasticalGovernment = function (rid,view) {
     var s = FB.state,r = E.row(s,rid),p = E.profile(s,rid),entries = [],facts = '',actions = '',people = '',summary = '';
     view = view || {};
-    function add(label,q,apply,details) {
+    function add(label,q,apply,details,act) {
       if (!q) return;
-      var index = entries.length; entries.push({ label:label,q:q,apply:apply });
+      var index = entries.length; entries.push({ label:label,q:q,apply:apply,act:act });
       actions += SH.reviewActionCardHtml({ id:'ecclesiastical-action-' + index,label:label,
         disabled:!q.allowed,warn:!q.allowed,note:q.allowed ? FB.T('Immediate cost: {money:amount}.',{ amount:q.cost }) : reason(q.reason),
         details:'<p>' + esc(details) + '</p>',data:{ ecclesiasticalReview:index } });
@@ -112,15 +112,15 @@
       var rights = (s.authority.rights || []).filter(function (right) { return right.beneficiary && right.beneficiary.kind === 'realm' && right.beneficiary.id === rid && right.status === 'active'; });
       facts += kv(FB.T('Existing institutional rights'),rights.length) + kv(FB.T('Succession'),FB.T('Office and public property are not inherited by the incumbent’s household'));
       if (p.layRecognition) add(FB.T('Review temporal recognition'),E.review(s,rid,'recognize',{}),E.apply,
-        FB.T('The lay superior recognizes public jurisdiction only. This neither elects nor consecrates a spiritual incumbent.'));
+        FB.T('The lay superior recognizes public jurisdiction only. This neither elects nor consecrates a spiritual incumbent.'),FB.T('Give recognition'));
       if (p.source === 'local_office' || p.source === 'institution_profile') {
         add(FB.T('Review your appointment'),E.review(s,rid,'appoint',{ candidateId:s.player.charId }),E.apply,
-          FB.T('The chapter, office qualification, residence and actual public funds are checked. Standing or wealth alone grants no spiritual office.'));
+          FB.T('The chapter, office qualification, residence and actual public funds are checked. Standing or wealth alone grants no spiritual office.'),FB.T('Take the office'));
         if (c && c.id === s.player.charId) add(FB.T('Review resignation'),E.review(s,rid,'resign',
           p.source === 'institution_profile' ? {} : { characterId:c.id }),E.apply,
-          FB.T('Resignation vacates the spiritual office. The institution retains its public property and obligations; your household retains its own possessions.'));
+          FB.T('Resignation vacates the spiritual office. The institution retains its public property and obligations; your household retains its own possessions.'),FB.T('Resign the office'));
         if (!c) add(FB.T('Review removal of an ineligible holder'),E.review(s,rid,'remove',{}),E.apply,
-          FB.T('Only a recorded holder who no longer meets the spiritual office requirements may be removed through this review.'));
+          FB.T('Only a recorded holder who no longer meets the spiritual office requirements may be removed through this review.'),FB.T('Remove the holder'));
       }
     } else {
       summary = kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s));
@@ -197,7 +197,7 @@
         if (institution && institution.chapterId) detail += kv(FB.T('Chapter'),FB.localInstitutionName(institution.chapterId,s));
         if (s.realms[rid].liege) detail += kv(FB.T('Lay superior'),s.realms[s.realms[rid].liege].name);
         UI.openModal(entry.label,SH.reviewFactsCard(FB.T('Exact decision terms'),detail) +
-          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'ecclesiastical-confirm',label:FB.T('Confirm decision'),
+          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'ecclesiastical-confirm',label:entry.act || entry.label,
             note:FB.T('Office, consent, control and public funds are checked again.') })),
           { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
         FB.paintFaces(SH.$('gm-body'),s);
@@ -349,7 +349,7 @@
           kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Household money'),FB.T('Never used here')) +
           '<p>' + esc(entry.about) + '</p>') +
           SH.reviewActionsHtml(entry.quotes.map(function (q,index) {
-            return SH.reviewActionCardHtml({ id:'church-lands-confirm-' + index,label:entry.quotes.length < 2 ? FB.T('Confirm decision') :
+            return SH.reviewActionCardHtml({ id:'church-lands-confirm-' + index,label:entry.quotes.length < 2 ? entry.label :
               q.share ? FB.T('Promise a share') : FB.T('Promise pay'),note:costText(q) + ' ' + landDeed(s,q).result });
           }).join('')),{ modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
         entry.quotes.forEach(function (q,index) {
@@ -465,7 +465,7 @@
           (q.provinceId ? kv(FB.T('County'),FB.world.byId[q.provinceId].name) : '') +
           kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Household money'),FB.T('Never used here')) +
           '<p>' + esc(entry.about) + '</p>') +
-          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'church-peace-confirm',label:FB.T('Confirm decision'),note:costText(q) + ' ' + entry.result })),
+          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'church-peace-confirm',label:entry.label,note:costText(q) + ' ' + entry.result })),
           { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
         SH.$('church-peace-confirm').onclick = function () {
           var success = s === FB.state && C.act(s,q);
@@ -581,7 +581,7 @@
         UI.openModal(entry.label,SH.reviewFactsCard(FB.T('Exact decision terms'),
           kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Household money'),FB.T('Never used here')) +
           '<p>' + esc(entry.about) + '</p>') +
-          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'church-factions-confirm',label:FB.T('Confirm decision'),note:costText(q) + ' ' + entry.result })),
+          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'church-factions-confirm',label:entry.label,note:costText(q) + ' ' + entry.result })),
           { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
         SH.$('church-factions-confirm').onclick = function () {
           var success = s === FB.state && F.act(s,q);

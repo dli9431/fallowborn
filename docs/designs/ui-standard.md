@@ -39,6 +39,10 @@ Person rows: SH.reviewPersonHtml(person, role, id) renders a portrait row (a but
 
 Action cards: SH.reviewActionCardHtml(opts) renders one full-width action card with its short cost, state or first blocker on the face and its audit in Details; SH.reviewActionsHtml(cards) groups them in .modal-body-actions. Cards placed directly in a sheet or fact card keep the same 8px gap from each other through css/style.css, so add no local margins. A disabled card stays focusable and carries its Details, which is the required cost-disclosure wrapper.
 
+Closed rows have one look everywhere: dimmed, with what the row still needs on its face in the helper color. A row that cannot be used is disabled or aria-disabled; a row that is closed but still opens its requirements passes closed:true (class is-closed). Add no dashed border, colored border or local opacity. Pass warn:true only for a real risk of an action the player can take, such as a permanent or losing choice; the helper never draws amber on a closed row. When every row of a list shares one risk or refusal, say it once above the rows.
+
+File pickers: SH.filePickerHtml(opts) renders a button in the game's style with a line that names the chosen file, and keeps the real file input out of sight under its own id; call SH.bindFilePickers(root) after opening the sheet. Never show the browser's own file control.
+
 Rows that open in place: SH.foldHtml(opts) renders one entry of a long list as a row with its state and first blocker, whose body opens below it, or with group:true a section heading with a count. SH.bindFolds(root, onToggle) wires them and SH.openFolds(root) lists the open ones, which the sheet keeps for its return paths. In such a list say a refusal or fact that every entry shares once above the rows, start the entries the player can act on open unless they are alternatives to choose between, and let a search or filter show its matches.
 
 Interaction cards: UI.interactionCardHtml(model), SH.wireInteractionCard(model, handler) and UI.interactionActionRow for character and realm interactions. An interaction row is a native button with a stable id; its face shows only the primary label (and the desktop key hint), an unavailable row shows its blocking reason, and activation routes to a confirmation that revalidates.
@@ -139,7 +143,9 @@ Every new or changed decision surface makes the choice clear at a glance: intend
 
 Reviews use the shared helpers, not stacked paragraphs: a fact card of label/value rows (destination, payer, cost, duration, commitment, consequences), portrait rows for named people, then full-width action cards. Background rules go to the title Details.
 
-Gameplay actions in modals are full-width, left-aligned action cards stacked in .modal-body-actions, never narrow centered or footer buttons. Settings, saves, mods and inline edits keep their compact controls.
+Gameplay actions in modals are full-width, left-aligned action cards stacked in .modal-body-actions, never narrow centered or footer buttons. Settings, saves and inline edits keep their compact controls. A filled button placed directly in a sheet is drawn as an action row by normalizeModalFooter; new sheets use the card helper.
+
+The button that carries out a reviewed decision names the act in a few words (Repay in full, Order the audit, Join the community), never a bare Confirm, Commit or Confirm decision. When the row that opened the review already names the act, reuse its label; when it starts with Review, give the review its own act name.
 
 Every action with a cost exposes its current itemized price through Details, including when disabled. The price is quoted at review and rechecked at confirmation; if anything changed, the review is replaced in place with the current terms and nothing is spent. Distinguish payers explicitly (household purse, public treasury, institution) whenever more than one exists.
 
@@ -167,7 +173,7 @@ Every modal has one bottom footer with exactly Back and Close, in that order, bu
 
 Back returns one real step: the retained preceding view or an explicit return renderer. Without one it is visible, disabled and grey. Close dismisses the whole dismissible stack in one action. Neither Back nor Close ever executes a purchase, confirmation or assignment. Close is disabled while a required decision cannot be dismissed; an event outcome may close through the same once-only acknowledgment as Continue.
 
-Cancel and Not now are not footer labels. A legacy cancel button is normalized into Back or Close. Every other control (Confirm, Apply, Save, Rename, Continue) lives in the body next to its content. Never add a second footer.
+Cancel and Not now are not footer labels. A legacy cancel button is normalized into Back or Close. Every other control (Confirm, Apply, Save, Rename, Continue) lives in the body next to its content. Never add a second footer, or a Close, Cancel or Back button in the body. The footer covers everything below its line, so no row of the list shows under it.
 
 Every list to detail to return journey preserves the originating list position, filters, sort, pagination, search, selections, expanded Details and originating focus. This applies to visible Back, Escape, browser and mobile Back, Not now and outcome Continue. Prefer retained modal history (historyView) for read-only detail; use historyBackRender only when the parent must be rebuilt from current state (for example after a confirmed transaction), and then restore its scroll, Details and focus on the rebuilt view. If an action changes a list, restore view state and focus the nearest surviving row. Focus restoration must not scroll away from the saved position. A pending restoration does nothing if its view was closed or replaced.
 

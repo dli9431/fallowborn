@@ -645,8 +645,10 @@ family-property rules at every eligible rank.
 
 The enterprise catalogue shows every known enterprise for the selected settlement rather
 than hiding geography-, development-, ownership-, technology-, or money-blocked choices.
-Purchasable rows come first. Every row keeps its Ready, Can buy—will be idle, or
-Unavailable state plus setup cost and base seasonal yield on the face; its description,
+Purchasable rows come first, and both group headings carry their count. Every row keeps its
+setup cost and base seasonal yield on the face. An unavailable row uses the shared closed
+look and adds its first blocker. A purchase that would stand idle says so in amber on its
+row, or once above the rows when that is true of everything on offer. The description,
 primary explanation, affected place, effect, cost, and inheritance terms use the shared tooltip or
 touch disclosure. An unavailable row remains a native,
 keyboard- and touch-activatable button whose action is to open a compact requirements

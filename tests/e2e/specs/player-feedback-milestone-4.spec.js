@@ -1397,8 +1397,10 @@ describeSharedPage('house renaming', sharedBoot, function () {
       await expect(page.locator('#gm-body .modal-actions')).toHaveCount(0);
       await expect(page.locator('#gm-body .modal-body-actions [data-rename-house="confirm"]'))
         .toHaveCount(1);
-      await expect(page.locator('#gm-body .modal-body-actions [data-rename-house="cancel"]'))
-        .toHaveCount(1);
+      /* Back and Close leave the sheet; the act stays closed until the name is new */
+      await expect(page.locator('[data-rename-house="cancel"]')).toHaveCount(0);
+      await expect(page.locator('[data-rename-house="confirm"]')).toBeDisabled();
+      await expect(page.locator('[data-rename-house="confirm"]')).toContainText('already the name');
 
       /* an invalid name keeps the dialog open and explains itself */
       await input.fill('Ada2');

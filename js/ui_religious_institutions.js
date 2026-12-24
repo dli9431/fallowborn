@@ -27,6 +27,14 @@
     return FB.dataText(s, s.player.charId, 'religiousAffiliation', id,
       FBDATA.religiousAffiliations[id], 'name', {});
   }
+  /* What the confirm button does. A row that already names its act keeps its label. */
+  function actLabel(q, label) {
+    return { admit:FB.T('Join the community'), affiliate:FB.T('Take this affiliation'),
+      withdraw:q.terms && q.terms.affiliationId ? label : FB.T('Leave the community'),
+      appoint:FB.T('Appoint this person'), vacate:FB.T('Resign the office'),
+      recognize:FB.T('Give recognition'), mediate:FB.T('Begin the mediation'),
+      dispute:FB.T('Dispute the recognition') }[q.action] || label;
+  }
   UI.showReligiousInstitutions = function (view) {
     var s = FB.state; if (!s) return;
     view = view || {};
@@ -162,7 +170,7 @@
             kv(FB.T('Household restriction'), r.unmarried ? FB.T('Unmarried while a member') : FB.T('Marriage permitted by this role'));
         }
         UI.openModal(entry.label, SH.reviewFactsCard(FB.T('Exact decision terms'), facts) +
-          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'religious-confirm', label:FB.T('Confirm decision'),
+          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'religious-confirm', label:actLabel(q, entry.label),
             disabled:!q.allowed, warn:!q.allowed, note:q.allowed ? FB.T('Qualification, control, consent and funds are checked again.') : reason(q.reason) })),
           { modalClass:'fullsheet-modal', historyView:true, historyBack:true, historyBackRender:back });
         FB.paintFaces(SH.$('gm-body'), s);
@@ -316,7 +324,7 @@
           details:Array.from(list.querySelectorAll('.settcard-info[aria-expanded="true"]')).map(function (n) { return n.getAttribute('aria-controls'); }) };
         function back() { UI.showEpiscopalClaims(pos); }
         UI.openModal(entry.label,rentFacts(s,entry.snap) + SH.reviewActionsHtml(SH.reviewActionCardHtml({
-          id:'rent-confirm',label:FB.T('Confirm decision'),disabled:!q.allowed,warn:!q.allowed,
+          id:'rent-confirm',label:entry.label,disabled:!q.allowed,warn:!q.allowed,
           note:entry.details })),{ modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
         SH.$('rent-confirm').onclick = function () {
           var success = s === FB.state && C.apply(s,q);
@@ -560,7 +568,7 @@
           details:Array.from(list.querySelectorAll('.settcard-info[aria-expanded="true"]')).map(function (n) { return n.getAttribute('aria-controls'); })};
         function back() { UI.showReligiousCases(pos); }
         UI.openModal(e.label,facts(s,e.snap,q.asset) + SH.reviewActionsHtml(SH.reviewActionCardHtml({
-          id:'religious-confirm',label:FB.T('Confirm decision'),note:e.note,disabled:!q.allowed,warn:!q.allowed})),
+          id:'religious-confirm',label:e.label,note:e.note,disabled:!q.allowed,warn:!q.allowed})),
           {modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back});
         SH.$('religious-confirm').onclick = function () {
           var ok = s === FB.state && R.apply(s,q);

@@ -382,6 +382,7 @@ test('candidate review returns with the same terms and rejects a stale confirmat
   await expect(page.locator('[data-lineage-review="negotiate"]')).toBeFocused();
   await page.locator('[data-lineage-review="negotiate"]').click();
   await page.evaluate(function () { FB.adjustCountySupport(FB.state, 'cashel', -1); });
+  await expect(page.locator('#lineage-confirm')).toContainText('Pay and negotiate');
   await page.locator('#lineage-confirm').click();
   await expect(page.locator('#gm-title')).toHaveText('Terms changed');
   expect(await page.evaluate(function () { return FB.state.player.gold; })).toBe(100);

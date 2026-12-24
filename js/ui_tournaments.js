@@ -128,7 +128,8 @@
     var note = [date(e.startTurn), label('scales', e.scale), purse, state].join(' · ');
     var details = (host ? SH.reviewPeopleHtml(SH.reviewPersonHtml(host, FB.T('Host'))) : '') + fact(FB.T('Programme'), programme(e)) +
       fact(FB.T('Closing'), date(e.closeTurn)) + fact(FB.T('Funding paid'), money(e.funding.total));
-    return SH.reviewActionCardHtml({ id:'games-' + e.id, label:T.venueName(s, e), note:note, details:details, warn:!eligibility.ok });
+    return SH.reviewActionCardHtml({ id:'games-' + e.id, label:T.venueName(s, e), note:note, details:details,
+      closed:!eligibility.ok && !p && e.hostId !== s.player.charId });
   }
   UI.showGames = function (filter, replace, ids, back) {
     if (!FB.systemEnabled(FB.state, 'tournaments')) return;

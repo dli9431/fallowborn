@@ -101,7 +101,8 @@ test('career picker uses a current-work card and option cards with fees on the f
   if (choice) {
     const card = page.locator('[data-career-choice="' + choice.id + '"]');
     await expect(card).toBeDisabled();
-    await expect(card.locator('.adesc')).toHaveClass(/review-note-warn/);
+    // A closed row says what it needs in the helper color; amber is for real risks.
+    await expect(card.locator('.adesc')).not.toHaveClass(/review-note-warn/);
     await expect(card.locator('.adesc')).toContainText('you have');
     await expect(card.locator('xpath=ancestor::div[contains(@class,"settcard")][1]')).toHaveAttribute('tabindex', '0');
   }

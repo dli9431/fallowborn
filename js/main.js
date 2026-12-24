@@ -8019,9 +8019,7 @@ FB.CHANGELOG = [
         FB.ui.openModal('Save could not be restored',
           '<div class="gm-body-text"><p>' + FB.esc(FB.T(
             'The saved life is still stored and unchanged, but one of its records could not be repaired. Reload the game and try again; if it still fails, download or share the save for recovery.')) +
-          '</p>' + detail + '</div><button class="btn primary" id="gm-go">' +
-          FB.esc(FB.T('Close')) + '</button>');
-        $('gm-go').addEventListener('click', function () { FB.ui.closeModal(); });
+          '</p>' + detail + '</div>');
         loadTiming.finish('error',loadError);
       }
     }, { geography:data.state && data.state.start && data.state.start.geography,

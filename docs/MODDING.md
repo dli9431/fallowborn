@@ -908,7 +908,7 @@ A useful request to copy and fill in:
 
 To import the file, open Fallowborn and choose **Mods** on the title screen, or open
 the **☰ menu → Mods** during a game. Choose the `.json` file, then select
-**Apply & reload**. You may paste the JSON into the box in the same dialog instead.
+**Apply and reload**. You may paste the JSON into the box in the same dialog instead.
 Begin a new life after changing mods: saves remember their exact mod set and will only
 load while that same set is active. Re-importing a mod with the same `name` replaces
 its previous copy.

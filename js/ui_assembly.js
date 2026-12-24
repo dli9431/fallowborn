@@ -31,6 +31,15 @@
       extraordinary_tax:FB.T('New dues'), pledge:FB.T('Household or communal pledge'), conversion:FB.T('Government conversion') };
     return names[id] || FB.T('Local decision');
   }
+  /* What the confirm button does. A row that already names its act keeps its label. */
+  function actLabel(entry) {
+    if (entry.apply === C.agree) return entry.quote.terms.kind === 'delegated_authority' ? entry.label : FB.T('Agree to these terms');
+    if (entry.apply === C.imposeDues) return FB.T('Impose the dues');
+    if (entry.apply === C.assent) return FB.T('Consent to this campaign');
+    if (entry.apply === C.makePeace) return FB.T('Make peace');
+    if (entry.apply === C.acceptConversion) return FB.T('Take the new form of government');
+    return entry.act || entry.label;
+  }
   function memberName(s, rid, member) {
     var p = C.profile(s, rid), def = p.members.filter(function (m) { return m.id === member.id; })[0];
     return def ? FB.dataText(s, s.player.charId, 'constituencyMember', C.row(s, rid).profileId + '.' + member.id, def, 'name', {}) : FB.T('Unavailable interest');
@@ -40,10 +49,10 @@
     if (!r || !p) return;
     view = view || {};
     var delegate = C.delegate(s, rid), actions = [], people = '', parts = '';
-    function add(label, q, apply, detail) {
+    function add(label, q, apply, detail, act) {
       if (!q) return;
       var index = actions.length;
-      actions.push({ quote:q, apply:apply, label:label });
+      actions.push({ quote:q, apply:apply, label:label, act:act });
       var note = q.allowed ? FB.T('Immediate cost: {money:cost}. Review before committing.', { cost:q.cost || q.charge || 0 }) : q.blocker || reason(q.reason);
       if (q.terms && q.terms.duration) note += ' ' + FB.T('Duration: {days} days.', { days:q.terms.duration });
       if (q.terms && q.terms.levy) note += ' ' + FB.T('Up to {count} troops, subject to available forces.', { count:q.terms.levy });
@@ -86,7 +95,7 @@
     if (r.mandate && r.mandate.status === 'active') {
       var recallReason = !C.eligible(s, rid, r.mandate.delegateId).allowed ? 'ineligible' : r.overreach ? 'overreach' : 'neglect';
       add(FB.T('Review justified recall'), C.quote(s, rid, 'recall', { reason:recallReason, members:C.members(s, rid).map(function (m) { return m.id; }) }),
-        C.apply, FB.T('A recall needs evidence and enough influence behind it. It ends only the public mandate.'));
+        C.apply, FB.T('A recall needs evidence and enough influence behind it. It ends only the public mandate.'), FB.T('Recall the delegate'));
     }
     var partners = Object.keys(s.realms).filter(function (id) { return id !== rid && s.realms[id].alive && !s.realms[id].liege; }).sort();
     var partner = partners.indexOf(view.partner) >= 0 ? view.partner : partners[0];
@@ -166,7 +175,7 @@
           return kv(m ? memberName(s, rid, m) : FB.T('Unavailable interest'), b.assent ? FB.T('Assent') : FB.T('Withheld')); }).join('');
         function back() { UI.showCommunityAssembly(rid, pos); }
         UI.openModal(entry.label, SH.reviewFactsCard(FB.T('Decision terms'), detail) +
-          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'assembly-confirm', label:FB.T('Confirm decision'),
+          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'assembly-confirm', label:actLabel(entry),
             note:FB.T('The exact mandate, membership, eligibility and costs are checked again.'),
             details:'<p>' + esc(FB.T('A changed review applies no charge, accession or public power.')) + '</p>' })),
           { modalClass:'fullsheet-modal', historyView:true, historyBack:true, historyBackRender:back });

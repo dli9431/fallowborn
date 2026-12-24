@@ -281,7 +281,7 @@
         facts += SH.reviewPeopleHtml(SH.reviewPersonHtml(c,FB.T('{office}; age {age}',{ office:officeLabel(p.offices[i]),age:s.date.year - c.born }),null));
       });
       UI.openModal(FB.T('Review constitution'),SH.reviewFactsCard(FB.T('Exact decision terms'),facts) +
-        SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'civic-convert',label:FB.T('Confirm constitution'),
+        SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'civic-convert',label:FB.T('Adopt the constitution'),
           note:ends ? FB.T('No charge. Your appointment as {office} ends when the constitution is adopted.',{ office:ends }) : FB.T('No charge; the terms are checked again.') })),
         { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
       FB.paintFaces(SH.$('gm-body'),s);
@@ -299,9 +299,10 @@
     if (!r || !p || !cp) return;
     view = view || {};
     var entries = [], cards = '', actions = '', electorate = '', rights = '', debts = '';
-    function actionCard(label,q,apply,details,id) {
+    /* act names what the confirm button does; without it the row label is used. */
+    function actionCard(label,q,apply,details,act,id) {
       if (!q) return '';
-      var index = entries.length; entries.push({ label:label,q:q,apply:apply });
+      var index = entries.length; entries.push({ label:label,q:q,apply:apply,act:act || label });
       var note = q.operation === 'repay' ? FB.T('Pay {payment}. Balance afterward: {balance}.',{
         payment:debtMoney(s,q.charge),balance:debtMoney(s,q.remainingAfter) }) :
         FB.T('Immediate cost: {money:amount}.',{ amount:q.cost || q.charge || 0 });
@@ -309,7 +310,7 @@
         note:q.allowed ? note : reason(q.reason),
         details:'<p>' + esc(details) + '</p>',data:{ civicReview:index } });
     }
-    function add(label,q,apply,details) { actions += actionCard(label,q,apply,details); }
+    function add(label,q,apply,details,act) { actions += actionCard(label,q,apply,details,act); }
     var facts = kv(FB.T('Institution'),s.realms[rid].name) + kv(FB.T('Constitution'),FB.dataText(s,s.player.charId,'civicProfile',r.profileId,p,'name',{})) + kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) +
       kv(FB.T('Household money'),FB.money(s.player.gold,s)) + kv(FB.T('Public reserve'),FB.money(cp.obligations.reserve,s)) +
       kv(FB.T('Minimum age'),cp.eligibility.minAge) + kv(FB.T('Required service'),yearsText(s,cp.eligibility.minServiceYears)) +
@@ -332,14 +333,14 @@
         add(FB.T('Seek office: {office}',{ office:officeName(s,rid,o) }),V.officeQuote(s,rid,o.id,'nominate',{ candidateId:s.player.charId }),V.officeApply,
           FB.T('The personal nomination fee buys no office or membership. Civic support and qualification decide selection.'));
         add(FB.T('Review selection: {office}',{ office:officeName(s,rid,o) }),V.officeQuote(s,rid,o.id,'recognize',{}),V.officeApply,
-          FB.T('The city’s interests choose among the people nominated. A chosen magistrate gains the office; household rank and property do not change.'));
+          FB.T('The city’s interests choose among the people nominated. A chosen magistrate gains the office; household rank and property do not change.'),FB.T('Complete the selection'));
       }
       if (c && c.id === s.player.charId) add(FB.T('Resign: {office}',{ office:officeName(s,rid,o) }),V.officeQuote(s,rid,o.id,'resign',{ characterId:c.id }),V.officeApply,
         FB.T('The public office becomes vacant. Your enterprises, household money and family remain yours.'));
       if (o.incumbentId) ['neglect','overreach','ineligible'].forEach(function (cause) {
         var q = V.officeQuote(s,rid,o.id,'remove',{ reason:cause });
         if (q.allowed) add(FB.T('Review lawful removal: {office}',{ office:officeName(s,rid,o) }),q,V.officeApply,
-          FB.T('Removal needs evidence and the city’s assent. It ends the office only; public rights and private property stay.'));
+          FB.T('Removal needs evidence and the city’s assent. It ends the office only; public rights and private property stay.'),FB.T('Remove the officeholder'));
       });
     });
     if (p.eligibility.membership && r.citizens.indexOf(s.player.charId) < 0) add(FB.T('Seek civic admission'),
@@ -363,21 +364,21 @@
     var actorId = s.player.charId, publicActor = V.isMagistrate(s,rid,actorId);
     if (publicActor) {
       add(FB.T('Review extraordinary dues'),V.proposalQuote(s,rid,'extraordinary_tax',{ amount:Math.min(5,cp.obligations.maxDues),duration:90 }),V.proposalApply,
-        FB.T('The additional seasonal public receipts last 90 days and require civic assent. They never enter a magistrate’s private wallet.'));
+        FB.T('The additional seasonal public receipts last 90 days and require civic assent. They never enter a magistrate’s private wallet.'),FB.T('Impose the dues'));
       if (partner) add(FB.T('Review public borrowing'),V.proposalQuote(s,rid,'pledge',{ lenderRealmId:partner,amount:Math.min(20,cp.obligations.maxDues * 5),interest:0.1,duration:360 }),V.proposalApply,
-        FB.T('The lender pays the city’s public treasury. Repayment includes the quoted interest after 360 days. Household property is not collateral.'));
+        FB.T('The lender pays the city’s public treasury. Repayment includes the quoted interest after 360 days. Household property is not collateral.'),FB.T('Take the loan'));
       if (partner && county) ['quarter','jurisdiction','revenue_share'].forEach(function (kind) {
         add(FB.T('Review right: {right}',{ right:rightName(kind) }),V.proposalQuote(s,rid,'treaty',{
           kind:kind,grantorRealmId:partner,provinceId:county,settlement:0,share:kind === 'revenue_share' ? 0.2 : 0,duration:360,price:5 }),V.proposalApply,
-          FB.T('The city pays the host polity once. This is a limited right in one settlement for 360 days. The host retains its county and inhabitants. Assigned receipts are deducted from that settlement’s public revenue.'));
+          FB.T('The city pays the host polity once. This is a limited right in one settlement for 360 days. The host retains its county and inhabitants. Assigned receipts are deducted from that settlement’s public revenue.'),FB.T('Buy the right'));
       });
       if (partner && county) add(FB.T('Review public campaign'),V.warQuote(s,rid,{ causes:[{ type:'aggression',enemy:partner,target:county }] }),V.launchWar,
-        FB.T('Civic interests and the executive must assent. This begins an ordinary campaign; troops, equipment, travel and upkeep use their existing paid rules.'));
+        FB.T('Civic interests and the executive must assent. This begins an ordinary campaign; troops, equipment, travel and upkeep use their existing paid rules.'),FB.T('Launch the campaign'));
       FB.realmWars(s,rid).forEach(function (war) { add(FB.T('Review white peace'),V.peaceQuote(s,rid,{ warId:war.id }),V.makePeace,
-        FB.T('Both polities must accept the current terms. This ends the named campaign through the ordinary peace settlement.')); });
+        FB.T('Both polities must accept the current terms. This ends the named campaign through the ordinary peace settlement.'),FB.T('Make peace')); });
       if (partner) C.row(s,rid).scopes.filter(function (pid) { return pid !== s.realms[rid].capital; }).forEach(function (pid) {
         add(FB.T('Review county grant: {county}',{ county:FB.world.byId[pid].name }),V.proposalQuote(s,rid,'grant',{ provinceId:pid,recipientId:partner }),V.proposalApply,
-          FB.T('This permanent public grant transfers the named county’s sovereignty and public holder to the accepting polity. Private households and enterprises retain their owners.'));
+          FB.T('This permanent public grant transfers the named county’s sovereignty and public holder to the accepting polity. Private households and enterprises retain their owners.'),FB.T('Grant the county'));
       });
     }
     r.debts.filter(function (d) { return d.status === 'active'; }).forEach(function (d) {
@@ -387,9 +388,9 @@
         var amount = Math.max(V.minimumInstallment,Math.floor(Math.min(d.remaining / 2,full.paymentAvailable) * 100) / 100);
         var partial = V.proposalQuote(s,rid,'repay',{ debtId:d.id,amount:amount });
         content += SH.reviewActionsHtml(actionCard(FB.T('Review installment'),partial,V.proposalApply,
-          FB.T('The city pays the original lender now. The remaining balance keeps its original due date.'),id + '-part') +
+          FB.T('The city pays the original lender now. The remaining balance keeps its original due date.'),FB.T('Pay the installment'),id + '-part') +
           actionCard(FB.T('Review full repayment'),full,V.proposalApply,
-            FB.T('The city pays the original lender and clears this public debt.'),id + '-full'));
+            FB.T('The city pays the original lender and clears this public debt.'),FB.T('Repay in full'),id + '-full'));
       }
       debts += SH.reviewFactsCard(FB.T('Public pledge'),content);
     });
@@ -399,9 +400,9 @@
         kv(FB.T('Current right'),V.rightEffective(s,rid,right) ? FB.T('Effective') : FB.T('Inactive')) +
         kv(FB.T('Public receipt share'),FB.T('{percent}%',{ percent:Math.round(right.share * 100) }));
       if (publicActor && ['active','suspended'].indexOf(right.status) >= 0) add(FB.T('Review surrender of right'),V.proposalQuote(s,rid,'revoke',{ rightId:right.id }),V.proposalApply,
-        FB.T('Only this institution-owned right ends. The host’s sovereignty and private household enterprises remain.'));
+        FB.T('Only this institution-owned right ends. The host’s sovereignty and private household enterprises remain.'),FB.T('Give up the right'));
       if (publicActor && right.status === 'suspended') add(FB.T('Review renewed recognition'),V.proposalQuote(s,rid,'renew',{ rightId:right.id }),V.proposalApply,
-        FB.T('Recognition requires the original host’s restored control and fresh assent; an expired right cannot be renewed by this review.'));
+        FB.T('Recognition requires the original host’s restored control and fresh assent; an expired right cannot be renewed by this review.'),FB.T('Renew the right'));
     });
     UI.openModal(FB.T('Civic government'),'<div data-civic-list data-modal-scroll>' + SH.reviewFactsCard(FB.T('Public institution'),facts) +
       cards + SH.reviewFactsCard(FB.T('Represented civic interests'),electorate) + SH.reviewFactsCard(FB.T('Foreign rights'),rights || esc(FB.T('No foreign rights'))) +
@@ -452,7 +453,7 @@
         ballots.forEach(function (b) { var def = cp.members.filter(function (m) { return m.id === b.memberId; })[0];
           detail += kv(FB.dataText(s,s.player.charId,'constituencyMember',p.constituency + '.' + b.memberId,def,'name',{}),b.assent ? FB.T('Assent') : FB.T('Withheld')); });
         UI.openModal(entry.label,SH.reviewFactsCard(FB.T('Exact decision terms'),detail) + SH.reviewActionsHtml(SH.reviewActionCardHtml({
-          id:'civic-confirm',label:FB.T('Confirm decision'),note:FB.T('Current office, civic interests, resources and exact terms are checked again.'),
+          id:'civic-confirm',label:entry.act,note:FB.T('Current office, civic interests, resources and exact terms are checked again.'),
           details:'<p>' + esc(FB.T('A changed review applies no charge or public authority.')) + '</p>' })),
           { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
         FB.paintFaces(SH.$('gm-body'),s);
