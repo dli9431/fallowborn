@@ -4,8 +4,8 @@
     "rng": 1963192150, "uid": 88, "hosts": 5, "aiHosts": 4, "wars": 3, "armiesFnv": 2478571283,
     "slices": {
       "market": 1018597092, "armies": 3548499590, "armyLogistics": 445582873,
-      "treasuryAccounting": 122832441, "council": 3448930103, "realms": 1747113317,
-      "player": 3211618019, "fiscalCrisis": 2759407169, "chars": 2185605022,
+      "treasuryAccounting": 122832441, "council": 3448930103, "realms": 4283340301,
+      "player": 3211618019, "fiscalCrisis": 2759407169, "chars": 2203212232,
       "owner": 333448592, "dev": 3846711632
     },
     "facts": {
@@ -16,16 +16,16 @@
     },
     "passes": [["day", 350], ["day", 351], ["day", 352], ["day", 353], ["day", 354], ["day", 355],
       ["day", 356], ["day", 357], ["day", 358], ["day", 359], ["season", 360], ["day", 361]],
-    "stateBytes": 2505290,
-    "sha256": "4263874f56296741503232bd0ea10fc153e3a55c7793ce3073bc054144283b30"
+    "stateBytes": 2503539,
+    "sha256": "841db637f53f48e51d3b89c9c8ac4b7576454c60dcaafebf79d758305e86ac8f"
   },
   "1066": {
     "label": "season", "turn": 361, "date": { "year": 1067, "season": 0, "day": 2 },
-    "rng": 331026228, "uid": 65, "hosts": 6, "aiHosts": 5, "wars": 4, "armiesFnv": 3550411331,
+    "rng": 962861898, "uid": 65, "hosts": 7, "aiHosts": 6, "wars": 4, "armiesFnv": 2330049427,
     "slices": {
-      "market": 3239150664, "armies": 2960284227, "armyLogistics": 2300532794,
-      "treasuryAccounting": 1788241966, "council": 1996966820, "realms": 3730803631,
-      "player": 3011606134, "fiscalCrisis": 634287013, "chars": 3656207111,
+      "market": 732969735, "armies": 1013649889, "armyLogistics": 4046359004,
+      "treasuryAccounting": 1788241966, "council": 1996966820, "realms": 4268499777,
+      "player": 3011606134, "fiscalCrisis": 634287013, "chars": 3549007894,
       "owner": 3793793656, "dev": 303307329
     },
     "facts": {
@@ -35,7 +35,7 @@
     },
     "passes": [["day", 350], ["day", 351], ["day", 352], ["day", 353], ["day", 354], ["day", 355],
       ["day", 356], ["day", 357], ["day", 358], ["day", 359], ["season", 360], ["day", 361]],
-    "stateBytes": 2764468,
-    "sha256": "7836c0da20ed89e924028ae6983098e39cb7d977168594284d71402e38ae432b"
+    "stateBytes": 2761038,
+    "sha256": "89c52ca7abc85c042c217164c9d4071a69ba77b8d67576bc9e5deeb427224eff"
   }
 }

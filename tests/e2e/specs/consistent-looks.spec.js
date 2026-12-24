@@ -10,7 +10,7 @@ dependsOnRuntime(__filename, [
 ]);
 
 const { test, expect } = require('../support/fixture');
-const { openTitle } = require('../support/game/navigation');
+const { openTitle, prepareGameContent } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 
 test.describe.configure({ mode:'parallel' });
@@ -64,6 +64,7 @@ test('a filled button in a sheet is a full-width row, and the footer covers the 
 });
 
 test('sheets leave only through Back and Close', async function ({ page }) {
+  await prepareGameContent(page); // the Mods sheet waits for the whole catalogue
   const seen = await page.evaluate(function () {
     const out = {};
     ['showMods', 'showChangelog', 'showRenameHouse', 'showImport'].forEach(function (name) {
@@ -87,6 +88,7 @@ test('sheets leave only through Back and Close', async function ({ page }) {
 });
 
 test('the game’s own button chooses a mod file and names it', async function ({ page }) {
+  await prepareGameContent(page);
   await page.evaluate(function () { FB.ui.showMods(); });
   const pick = page.locator('[data-file-pick="modfile"]');
   await expect(page.locator('#modfile-name')).toContainText('No file chosen');
