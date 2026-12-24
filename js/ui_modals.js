@@ -110,7 +110,7 @@ window.FB = window.FB || {};
         kv('Vacancy administration', esc(p.procedure.interimRevenue ? FB.T('Local receipts and courts continue') : FB.T('Public receipts await accession'))) +
         kv('Vacancy defense', esc(p.procedure.defensiveLevy ? FB.T('May defend against an actual attack') : FB.T('Public levy awaits accession'))) +
         kv('Public treasury', esc(FB.T('{money:amount}', { amount:FB.treasuryAvailable(s, rid) }))) +
-        '<p>' + esc(FB.T('Only a living elector can nominate. If the candidate dies, is captured, goes into exile or no longer qualifies, the accession stops. The election does not anoint a king or crown an emperor.')) + '</p>');
+        '<p>' + esc(FB.T('Only a living elector can nominate. If the candidate dies, is captured, goes into exile or no longer qualifies, the accession stops. The election includes no anointing or coronation.')) + '</p>');
       const pool = p.candidatePool;
       h += reviewFactsCard(FB.T('Who can stand'),
         kv('Legal status', esc(pool.gentle ? FB.T('Free adult of gentle standing') : FB.T('Free adult'))) +

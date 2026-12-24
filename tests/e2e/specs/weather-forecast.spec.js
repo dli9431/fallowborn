@@ -233,7 +233,7 @@ test('the county sheet shows the outlook on two lines with their days, and follo
         return FB.dayWeatherOutlook(FB.state, id).map(function (entry) {
           const march = FBDATA.dayWeatherKinds[entry.kind].marchMult || 1, change = Math.round((1 / march - 1) * 100);
           return { name:FBDATA.dayWeatherKinds[entry.kind].name,
-            march:change ? 'march speed ' +(change > 0 ? '+' : '') + change + '%' : 'no effect on march' };
+            march:change ? 'march speed ' + (change > 0 ? '+' : '−') + Math.abs(change) + '%' : 'no effect on march' };
         });
       }, pid);
       expect(wanted.length).toBe(2);

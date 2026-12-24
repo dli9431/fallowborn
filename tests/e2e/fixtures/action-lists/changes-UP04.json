@@ -21,20 +21,20 @@
     } },
     "start:493:clovis_493": { "deeds": {
       "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" },
-      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No rank above king is open to you by recognition.", "section": "realm", "typeSection": "personal" }
+      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No higher rank is open to you by recognition.", "section": "realm", "typeSection": "personal" }
     } },
     "start:493:colonus_493": { "deeds": {
       "offices_legitimacy": { "can": false, "label": "🏛 Offices and legitimacy…", "reason": "You must be free to hold an office.", "section": "offices", "typeSection": "offices" }
     } },
     "start:568:chilperic_568": { "deeds": {
       "swear_fealty": { "can": false, "label": "🤝 Swear fealty…", "reason": "No neighboring sovereign ranks above you.", "section": "war", "typeSection": "ruler" },
-      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No rank above king is open to you by recognition.", "section": "realm", "typeSection": "personal" }
+      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No higher rank is open to you by recognition.", "section": "realm", "typeSection": "personal" }
     } },
     "start:568:guntram_568": { "deeds": {
-      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No rank above king is open to you by recognition.", "section": "realm", "typeSection": "personal" }
+      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No higher rank is open to you by recognition.", "section": "realm", "typeSection": "personal" }
     } },
     "start:568:sigebert_568": { "deeds": {
-      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No rank above king is open to you by recognition.", "section": "realm", "typeSection": "personal" }
+      "seek_station": { "can": false, "label": "🏛 Seek station recognition", "reason": "No higher rank is open to you by recognition.", "section": "realm", "typeSection": "personal" }
     } },
     "start:568:colonus_568": { "deeds": {
       "offices_legitimacy": { "can": false, "label": "🏛 Offices and legitimacy…", "reason": "You must be free to hold an office.", "section": "offices", "typeSection": "offices" }

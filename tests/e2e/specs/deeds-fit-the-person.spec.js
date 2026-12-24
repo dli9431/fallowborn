@@ -21,7 +21,7 @@ async function begin(page, testInfo, bookmark, scenario) {
   await page.evaluate(function () { FB.game.setPaused(true); FB.ui.closeModal(); });
 }
 
-const BAR = 'No rank above king is open to you by recognition.';
+const BAR = 'No higher rank is open to you by recognition.';
 
 test('Clovis has no former calling and cannot petition to become Augustus', async function ({ page }, testInfo) {
   await begin(page, testInfo, '493', 'clovis_493');

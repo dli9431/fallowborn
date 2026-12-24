@@ -1184,7 +1184,8 @@ describeSharedPage('house renaming', sharedBoot, function () {
           news:s.log.some(function (entry) {
             return entry.msg && entry.msg.key === 'news.house.renamed' &&
               entry.msg.params.dynasty === 'Nightingale' &&
-              entry.msg.params.old === oldDyn;
+              // The line reads "The house of {old}", so a place name goes in without its "of".
+              entry.msg.params.old === (FB.housePlace(oldDyn) || oldDyn);
           })
         };
       });

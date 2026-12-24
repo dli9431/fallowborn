@@ -264,7 +264,7 @@
   FB.standingElevationBar = function (s) {
     var c = s.chars[s.player.charId];
     return c && lacksRomanOffice(s, c, ruleFor(s, c))
-      ? FB.T('No rank above king is open to you by recognition.') : '';
+      ? FB.T('No higher rank is open to you by recognition.') : '';
   };
   FB.standingElevationStatus = function (s, c, countyId, prospectiveOffice, routeId) {
     c = c || s.chars[s.player.charId];
@@ -283,7 +283,7 @@
     var reason = f.dead ? FB.T('A living candidate is required.') :
       f.age < 16 ? FB.T('Come of age before seeking recognition.') :
       f.travel ? FB.T('Return home before seeking recognition at a new rank.') :
-      lacksRomanOffice(s, c, rule) ? FB.T('No rank above king is open to you by recognition.') :
+      lacksRomanOffice(s, c, rule) ? FB.T('No higher rank is open to you by recognition.') :
       !qualified ? FB.T('Meet every requirement in at least one recognition route.') :
       rule.countyGrant && !site ? FB.T('A living ruler must have an eligible county to invest. Their seat and last county remain protected.') : '';
     var cost = rule.cost, eligible = !reason;
